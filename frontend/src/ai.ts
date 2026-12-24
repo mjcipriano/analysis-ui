@@ -134,7 +134,7 @@ export async function runAssistant(history: ChatMessage[], userText: string, onS
         out = { error: e?.message ?? String(e) }
       }
       const text = typeof out === 'string' ? out : JSON.stringify(out)
-      onStep({ kind: 'tool', name, args, ok, summary: ok ? (out?.name ?? out?.id ?? '') : out.error })
+      onStep({ kind: 'tool', name, args, ok, summary: ok ? String(out?.name ?? out?.id ?? '') : String(out.error).slice(0, 90) + (String(out.error).length > 90 ? '…' : '') })
       turn.push({ role: 'tool', tool_call_id: call.id, content: text.length > 12000 ? text.slice(0, 12000) + '…(truncated)' : text })
       if (signal.aborted) throw new Error('Stopped.')
     }

@@ -34,7 +34,7 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | `list_styles` | – | `{styles: [{id, label, description, builtin}], default_style}` |
 | `apply_style` | `style` (id or label), `graphs?` (ids/names; default: every graph), `set_default?` (bool: also use for new graphs) | `{applied: n}` |
 | `save_style` | `name`, `from_graph` | `{id, label}` |
-| `create_layout` | `graphs` (ids/names), `template?` (see below), `name?`, `title?`, `width?`, `panel_height?`, `labels?` (`A` \| `a` \| `1` \| `none`) | `{id, name, status, message?}` |
+| `create_layout` | `graphs` (ids/names), `template?` (see below), `cols?`, `name?`, `title?`, `width?`, `panel_height?`, `labels?` (`A` \| `a` \| `1` \| `none`) | `{id, name, status, message?}` |
 | `update_layout` | `layout`, any of the `create_layout` fields | same |
 | `get_graph_export` | `item` | `{graph: {type, engine, options}, columns: […]}` — POST as `{graph, data: {columns}, format, dpi}` to `/api/graphs/export` to get the image |
 | `get_layout_export` | `layout` | `{layout: {...}}` — POST as `{layout, format, dpi}` to `/api/layouts/export` |

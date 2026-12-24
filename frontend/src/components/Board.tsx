@@ -16,15 +16,15 @@ export function Board() {
   const last = useRef<string | null>(null)
   const chosen = multi.filter((id) => graphs.some((g) => g.id === id))
 
-  // draw previews of graphs that have not been opened yet (two at a time)
-  const key = graphs.map((g) => `${g.id}:${g.ranKey ? 1 : 0}`).join(',')
+  // keep every preview up to date (two at a time); runItemNow returns at once for graphs that are current
+  const items = useStore((s) => s.items)
   useEffect(() => {
     let cancelled = false
-    const todo = graphs.filter((g) => !g.svg && g.status !== 'error' && g.status !== 'incomplete').map((g) => g.id)
+    const todo = items.filter((g) => g.kind === 'graph' && g.status !== 'running').map((g) => g.id)
     const worker = async () => { while (!cancelled && todo.length) await runItemNow(todo.shift()!) }
     worker(); worker()
     return () => { cancelled = true }
-  }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items])
 
   const click = (e: React.MouseEvent, id: string) => {
     if (e.shiftKey && last.current) {

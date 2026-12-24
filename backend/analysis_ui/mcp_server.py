@@ -61,6 +61,10 @@ run_analysis_on_data and render_graph_from_data work without an app window (noth
 
 mcp = FastMCP("analysis-ui", instructions=INSTRUCTIONS)
 
+import logging  # noqa: E402
+
+logging.getLogger("httpx").setLevel(logging.WARNING)      # no per-request log lines on stderr
+
 _started: subprocess.Popen | None = None      # the server process started by start_app
 _catalog_cache: dict[str, tuple[float, dict]] = {}
 
@@ -231,7 +235,7 @@ def _grid(header: list[str], rows: list[list[str]], right: list[bool] | None = N
         parts = []
         for i, c in enumerate(r):
             c = c if len(c) <= 40 else c[:39] + "…"
-            parts.append(c.rjust(widths[i]) if right[i] and n else c.ljust(widths[i]))
+            parts.append(c.rjust(widths[i]) if right[i] else c.ljust(widths[i]))
         out.append("  ".join(parts).rstrip())
         if n == 0:
             out.append("  ".join("-" * w for w in widths))
@@ -267,8 +271,7 @@ def _render_results(results: dict | None) -> str:
     for w in results.get("warnings") or []:
         out.append(f"Warning: {w}")
     if plots:
-        out.append(f"[{plots} diagnostic plot{'s' if plots > 1 else ''} omitted — open the analysis in the app to see "
-                   f"{'them' if plots > 1 else 'it'}.]")
+        out.append(f"[{plots} diagnostic plot{'s' if plots > 1 else ''} omitted from this text rendering.]")
     return "\n\n".join(out) if out else "(the analysis returned no results)"
 
 

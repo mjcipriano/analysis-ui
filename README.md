@@ -44,6 +44,26 @@ results that update live as you change options or data.
   or XY graph into panels by a variable; add text and arrows by clicking and
   dragging on the graph; combine graphs into multi-panel figures (A, B, C …).
   → [full list](docs/graphs.md)
+* **Theme sets and figures** — apply a style set (Nature, Science, Cell,
+  clinical journal, slide, grayscale … or your own saved look) to one graph,
+  to a selection, or to every graph, and make it the default for new graphs so
+  a whole project looks the same. The *All graphs* board shows every graph
+  side by side for multi-select restyling. Combine graphs into multi-panel
+  figures with ten arrangements (grid, 1 over 2, 1 beside 2, hero + grid …),
+  panel labels and a title.
+* **AI, with your own key** — connect any OpenAI-compatible server (OpenAI,
+  OpenRouter, Groq, a local Ollama or LM Studio …). The assistant runs
+  analyses, builds and restyles graphs and tidies tables for you; *Import with
+  AI* reads messy spreadsheets (title rows, unit rows, several tables on a
+  sheet), shows the tables it found, and creates them when you confirm. The
+  model only decides *where* the data are — values are copied by the program,
+  never retyped — and everything it creates stays fully editable.
+* **MCP server** — `analysis-ui-mcp` lets Claude (Desktop or Code) start the
+  app, load data, run analyses, make graphs and figures, and look at the
+  results. → [docs/mcp.md](docs/mcp.md)
+* **Fast to drive** — Ctrl/⌘+K command palette, paste anywhere to create a
+  table, select columns in the grid and click *Analyze selected*,
+  Ctrl/Shift-click to multi-select items.
 * **Projects** — everything (tables, analyses, graphs) is kept in one project
   file (`.aui.json`); the session is also auto-saved in the browser.
   Result sheets can be saved as HTML or printed; tables copy straight into
@@ -120,7 +140,9 @@ backend/.venv/bin/python scripts/render_gallery.py    # render every graph type 
 backend/.venv/bin/python scripts/make_docs.py         # regenerate docs/analyses.md, docs/graphs.md
 ```
 
-Settings (environment variables): `AUI_RSCRIPT` (path to Rscript),
+Settings (environment variables): `AUI_OPENAI_BASE_URL`, `AUI_OPENAI_API_KEY`,
+`AUI_OPENAI_MODEL` (server-side AI defaults, used when no key is entered in the
+app), `AUI_RSCRIPT` (path to Rscript),
 `AUI_R_WORKERS` (R processes, default 2), `AUI_R_TIMEOUT` (seconds, default
 120).
 
@@ -128,6 +150,10 @@ Settings (environment variables): `AUI_RSCRIPT` (path to Rscript),
 
 * Analysis UI is a local, single-user application: it has no accounts or
   access control, so do not expose the server to an untrusted network.
+* AI features send the cells shown in the import preview, your table
+  structure and analysis results to the AI server you configure; nothing is
+  sent anywhere unless you set one up. The API key is kept in the browser's
+  local storage.
 * Statistical results are validated in the test-suite against reference
   implementations (R, scipy, statsmodels, lifelines), but this is young
   software — check critical results independently.

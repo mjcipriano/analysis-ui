@@ -76,13 +76,18 @@ async def event_stream(request):
     cid, queue = bridge.connect()
     try:
         yield f"event: hello\ndata: {json.dumps({'connection': cid, 'time': time.time()})}\n\n"
+        idle = 0.0
         while True:
-            if await request.is_disconnected():
+            if await request.is_disconnected():      # checked every second so a closed tab is noticed quickly
                 break
             try:
-                msg = await asyncio.wait_for(queue.get(), timeout=15)
+                msg = await asyncio.wait_for(queue.get(), timeout=1.0)
+                idle = 0.0
                 yield f"data: {json.dumps(msg)}\n\n"
             except asyncio.TimeoutError:
-                yield ": keep-alive\n\n"
+                idle += 1.0
+                if idle >= 15:
+                    idle = 0.0
+                    yield ": keep-alive\n\n"
     finally:
         bridge.disconnect(cid)
