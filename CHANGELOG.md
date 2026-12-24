@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.2.0
+
+**Graphs**
+- A third drawing engine: interactive Plotly charts (hover to read values,
+  zoom, click legend entries to hide series), next to matplotlib and ggplot2.
+- 20 more themes (30 in total), 16 more palettes (34), and Inter, IBM Plex and
+  Montserrat fonts.
+- A median combined with SD or SEM error bars now draws the interquartile
+  range and says so.
+
+**Exports you can keep editing**
+- Graphs: PowerPoint with a native, editable chart (bar, line, scatter, pie)
+  including error bars; Excel with the plotted numbers and a live chart; EPS.
+- Figures: PowerPoint with every panel and label as a separate object; PDF as
+  true vector.
+- Results: Word with real tables, Excel with real numbers, Markdown.
+- Data: Excel, CSV, GraphPad Prism (.pzfx), SPSS, Stata, R (.rds), Parquet.
+- "Export everything": one zip with data, results, graphs, figures and slides.
+
+**Start page**
+- New landing page: the three steps at a glance and eight one-click examples
+  that load data, run the analysis and draw the graph.
+
+**Statistics**
+- Fixes for the behaviours found while writing the guides, including: nested
+  ANOVA with zero subgroup variance is tested on subgroup means; nested
+  cluster labels in mixed models; Welch-consistent trend test and effect size
+  in one-way ANOVA; Hodges–Lehmann estimates that match the Wilcoxon tests;
+  the mixed-model option of repeated-measures ANOVA with several within
+  factors; a homogeneity-of-slopes check for ANCOVA; generalized VIF; clearer
+  naming of the test quoted in contingency-table summaries.
+- Result tables state exactly which statistic, correction or interval was
+  used wherever one is substituted.
+
+**Known limitations**
+- Exports were verified by re-reading the files and in LibreOffice, not in
+  Microsoft Office, Prism, SPSS or Stata.
+- Interactive graphs need a headless Chrome on the server for static export.
+
 ## 0.1.0 — first release
 
 Point-and-click statistics and publication-quality graphs in the browser,
