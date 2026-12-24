@@ -36,6 +36,13 @@ def themes() -> list[dict]:
 
 
 @lru_cache(maxsize=1)
+def stylesets() -> list[dict]:
+    """Built-in theme sets: named bundles of look-and-feel options that make
+    every graph of a project look the same."""
+    return json.loads((SHARED / "stylesets.json").read_text(encoding="utf-8"))["stylesets"]
+
+
+@lru_cache(maxsize=1)
 def fonts() -> list[tuple[str, str]]:
     """Font families that are actually installed (first one is the default)."""
     from matplotlib import font_manager

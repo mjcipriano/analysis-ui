@@ -76,6 +76,8 @@ export interface Catalog {
   palettes: Palette[]
   colormaps: Palette[]
   themes: Theme[]
+  stylesets: StyleSet[]
+  ai: { configured: boolean; base_url: string; model: string; has_key: boolean }
   transforms: { id: string; label: string; group: string }[]
   import_extensions: string[]
 }
@@ -126,6 +128,7 @@ export type Selection =
   | { kind: 'analysis'; id: string }
   | { kind: 'graph'; id: string }
   | { kind: 'layout'; id: string }
+  | { kind: 'board' }
 
 export interface WireColumn { name: string; type: ColType; values: Cell[]; levels?: string[] }
 export interface WireSheet { name: string; columns: WireColumn[] }
@@ -145,8 +148,16 @@ export interface LayoutItem {
   gap: number
   labels: 'A' | 'a' | '1' | 'none'
   labelSize: number
+  /** arrangement of the panels, see layoutCells() */
+  template?: string
+  title?: string
   status: RunStatus
   svg?: string
   message?: string
   ranKey?: string
 }
+
+/** A named bundle of look-and-feel options that makes graphs look alike. */
+export interface StyleSet { id: string; label: string; description?: string; options: Record<string, any>; builtin?: boolean }
+
+export interface AiConfig { base_url: string; api_key: string; model: string; importWithAi: boolean }

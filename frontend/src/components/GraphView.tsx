@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import type { GraphDef, GraphItem, Palette, Sheet } from '../types'
 import { AnnotationLayer, AnnotationTool } from './AnnotationLayer'
 import { OptionsForm } from './OptionsForm'
+import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
 
 const FORMATS = [
@@ -184,11 +185,13 @@ export function GraphView({ item }: { item: GraphItem }) {
           <EditableText className="content-title" value={item.name} onCommit={(v) => renameItem(item.id, v)} />
           <div className="content-actions">
             {item.status === 'running' && <span className="status"><Spinner /> Drawing…</span>}
-            <button className="btn" title="Copy the look of this graph" onClick={() => copyStyle(item.id)}><Icon name="wand" /> Copy style</button>
-            {hasClip && <button className="btn" onClick={() => pasteStyle(item.id)}><Icon name="paste" /> Paste style</button>}
+            <StyleMenu graphIds={[item.id]} sourceId={item.id} />
             <button className="btn primary" onClick={() => setExporting(true)} disabled={!sheet}><Icon name="download" /> Export</button>
             <MenuButton className="btn" items={[
               { label: 'Copy image to clipboard', icon: 'image', onClick: copyImage },
+              { label: 'Copy this graph’s look', icon: 'wand', onClick: () => copyStyle(item.id) },
+              { label: 'Paste look', icon: 'paste', disabled: !hasClip, onClick: () => pasteStyle(item.id) },
+              { label: 'Show all graphs', icon: 'layers', onClick: () => select({ kind: 'board' }) },
               { label: 'Redraw', icon: 'refresh', onClick: rerun },
               { label: 'Reset appearance to defaults', icon: 'refresh', onClick: () => resetOptions(item.id) },
               { divider: true },

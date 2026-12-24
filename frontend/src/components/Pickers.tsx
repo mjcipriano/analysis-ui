@@ -9,16 +9,16 @@ function matches(q: string, ...texts: string[]) {
   return words.every((w) => hay.includes(w))
 }
 
-export function AnalysisPicker({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
+export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose: () => void; only?: string[] }) {
   const catalog = useStore((s) => s.catalog)!
   const addAnalysis = useStore((s) => s.addAnalysis)
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string | null>(null)
   const list = useMemo(() => catalog.analyses.filter((a) => (q ? matches(q, a.name, a.description, a.keywords, a.category) : !cat || a.category === cat)), [catalog, q, cat])
   const cats = catalog.analysis_categories.filter((c) => catalog.analyses.some((a) => a.category === c))
-  const pick = (a: AnalysisDef) => { if (!a.available) return; addAnalysis(sheet.id, a.id); onClose() }
+  const pick = (a: AnalysisDef) => { if (!a.available) return; addAnalysis(sheet.id, a.id, only); onClose() }
   return (
-    <Modal title={<>Analyze <span className="muted">“{sheet.name}”</span></>} onClose={onClose} width={860}>
+    <Modal title={<>Analyze <span className="muted">“{sheet.name}”{only?.length ? ` — ${only.length} selected column${only.length === 1 ? '' : 's'}` : ''}</span></>} onClose={onClose} width={860}>
       <div className="picker">
         <div className="picker-side">
           <div className="picker-search">
@@ -108,14 +108,14 @@ export function GraphThumb({ def }: { def: GraphDef }) {
 }
 const ICON_IDS: Record<string, true> = { xy_line: true, xy_regression: true, dose_response: true, bubble: true, donut: true, ridgeline: true, corr_matrix: true }
 
-export function GraphGallery({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
+export function GraphGallery({ sheet, onClose, only }: { sheet: Sheet; onClose: () => void; only?: string[] }) {
   const catalog = useStore((s) => s.catalog)!
   const addGraph = useStore((s) => s.addGraph)
   const engine = useStore((s) => s.defaultEngine)
   const [q, setQ] = useState('')
   const list = catalog.graphs.filter((g) => !q || matches(q, g.name, g.description, g.category))
   return (
-    <Modal title={<>New graph of <span className="muted">“{sheet.name}”</span></>} onClose={onClose} width={920}>
+    <Modal title={<>New graph of <span className="muted">“{sheet.name}”{only?.length ? ` — ${only.length} selected column${only.length === 1 ? '' : 's'}` : ''}</span></>} onClose={onClose} width={920}>
       <div className="gallery-top">
         <div className="picker-search">
           <Icon name="search" size={14} />
@@ -138,7 +138,7 @@ export function GraphGallery({ sheet, onClose }: { sheet: Sheet; onClose: () => 
               <div className="picker-group">{c}</div>
               <div className="gallery-grid">
                 {items.map((g) => (
-                  <button key={g.id} className="gallery-card" title={g.description} onClick={() => { addGraph(sheet.id, g.id); onClose() }}>
+                  <button key={g.id} className="gallery-card" title={g.description} onClick={() => { addGraph(sheet.id, g.id, undefined, only); onClose() }}>
                     <div className="gallery-thumb"><GraphThumb def={g} /></div>
                     <div className="gallery-name">{g.name}</div>
                   </button>

@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
+import { startAgentBridge } from './agent'
+import { loadAiConfig } from './ai'
 import { AnalysisView } from './components/AnalysisView'
+import { AiImport, AiSettings, Assistant, useAiReady } from './components/Assistant'
+import { Board } from './components/Board'
+import { CommandPalette } from './components/CommandPalette'
 import { GraphView } from './components/GraphView'
 import { LayoutView } from './components/LayoutView'
 import { AnalysisPicker, GraphGallery } from './components/Pickers'
 import { SheetView } from './components/SheetView'
 import { Sidebar } from './components/Sidebar'
 import { EditableText, Icon, Menu, MenuButton, Spinner } from './components/ui'
-import { importFiles, PasteDialog, Welcome } from './components/Welcome'
+import { importFiles, importText, PasteDialog, Welcome } from './components/Welcome'
 import { download, safeName } from './format'
 import { projectSnapshot, useStore } from './store'
 import type { Sheet } from './types'
+
+let bridgeStarted = false
 
 export default function App() {
   const catalog = useStore((s) => s.catalog)
@@ -21,17 +28,41 @@ export default function App() {
   const name = useStore((s) => s.name)
   const dark = useStore((s) => s.dark)
   const toasts = useStore((s) => s.toasts)
-  const { loadCatalog, setDark, setProjectName, newProject, select, addBlankSheet, dismissToast } = useStore.getState()
-  const [analyzeFor, setAnalyzeFor] = useState<Sheet | null>(null)
-  const [graphFor, setGraphFor] = useState<Sheet | null>(null)
+  const ui = useStore((s) => s.ui)
+  const agentBusy = useStore((s) => s.agentBusy)
+  const { loadCatalog, setDark, setProjectName, newProject, select, addBlankSheet, dismissToast, setUi } = useStore.getState()
+  const [analyzeFor, setAnalyzeFor] = useState<{ sheet: Sheet; only?: string[] } | null>(null)
+  const [graphFor, setGraphFor] = useState<{ sheet: Sheet; only?: string[] } | null>(null)
   const [paste, setPaste] = useState(false)
   const [dataMenu, setDataMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const file = useRef<HTMLInputElement>(null)
+  const aiOn = useAiReady()
 
   useEffect(() => { loadCatalog() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (catalog && !bridgeStarted) { bridgeStarted = true; startAgentBridge() } }, [catalog])
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
   useEffect(() => { document.title = `${name} — Analysis UI` }, [name])
+
+  // Global shortcuts and "paste anywhere to create a table"
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => { const tag = (t as HTMLElement)?.tagName; return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t as HTMLElement)?.isContentEditable }
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setUi({ palette: !useStore.getState().ui.palette }) }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); setUi({ assistant: !useStore.getState().ui.assistant }) }
+    }
+    const onPaste = (e: ClipboardEvent) => {
+      const st = useStore.getState()
+      if (typing(e.target) || st.selection.kind === 'sheet' || document.querySelector('.modal-backdrop')) return
+      const text = e.clipboardData?.getData('text/plain') ?? ''
+      if (text.trim().split(/\r?\n/).length < 2 && !text.includes('\t')) return
+      e.preventDefault()
+      importText(text)
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('paste', onPaste)
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('paste', onPaste) }
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveProject = () => {
     download(new Blob([JSON.stringify(projectSnapshot(true))], { type: 'application/json' }), `${safeName(name)}.aui.json`)
@@ -52,7 +83,9 @@ export default function App() {
   const sheet = selection.kind === 'sheet' ? sheets.find((s) => s.id === selection.id) : undefined
   const item = selection.kind === 'analysis' || selection.kind === 'graph' ? items.find((i) => i.id === selection.id) : undefined
   const layout = selection.kind === 'layout' ? layouts.find((l) => l.id === selection.id) : undefined
-  const showWelcome = selection.kind === 'welcome' || (!sheet && !item && !layout)
+  const board = selection.kind === 'board'
+  const showWelcome = selection.kind === 'welcome' || (!sheet && !item && !layout && !board)
+  const mac = /Mac/i.test(navigator.platform)
 
   return (
     <div className={`app ${dragging ? 'dragging' : ''}`}
@@ -65,13 +98,20 @@ export default function App() {
           <span>Analysis UI</span>
         </button>
         <EditableText className="project-name" value={name} onCommit={setProjectName} />
+        <button className="search-pill" onClick={() => setUi({ palette: true })}>
+          <Icon name="search" size={14} /><span>Search or run anything…</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
+        </button>
         <div className="topbar-actions">
+          {agentBusy && <span className="agent-pill" title="An AI agent is operating the app"><span className="pulse" /> AI working</span>}
           <MenuButton className="btn ghost" items={[
             { label: 'New project', icon: 'plus', onClick: () => { if (!sheets.length || confirm('Start a new project? Unsaved work in the current project will be lost.')) newProject() } },
             { label: 'Open project or data file…', icon: 'folder', onClick: () => file.current?.click() },
             { label: 'Save project', icon: 'save', onClick: saveProject, disabled: !sheets.length, hint: '.aui.json' },
+            { divider: true },
+            { label: 'AI settings (API key)…', icon: 'sliders', onClick: () => setUi({ aiSettings: true }) },
           ]}><Icon name="folder" /> File <Icon name="down" size={12} /></MenuButton>
-          <button className="btn ghost" onClick={() => file.current?.click()}><Icon name="upload" /> Import</button>
+          <button className="btn ghost" onClick={() => file.current?.click()} title={aiOn && loadAiConfig().importWithAi ? 'Import a file (AI helps structure it)' : 'Import a file'}><Icon name="upload" /> Import</button>
+          <button className={`btn ${ui.assistant ? 'accent-soft' : 'ghost'}`} onClick={() => setUi({ assistant: !ui.assistant })} title={`Assistant (${mac ? '⌘' : 'Ctrl'}+J)`}><Icon name="sparkle" /> Assistant</button>
           <span className="engines" title={`Python ready · ${catalog.engines.r ? `R ${catalog.engines.r_version} ready` : 'R not found — R analyses and ggplot2 graphs are disabled'}`}>
             <span className="engine-pill ok">Python</span>
             <span className={`engine-pill ${catalog.engines.r ? 'ok' : 'off'}`}>R</span>
@@ -82,14 +122,16 @@ export default function App() {
           onChange={(e) => { if (e.target.files) importFiles(e.target.files); e.target.value = '' }} />
       </header>
       <div className="workspace">
-        <Sidebar onAnalyze={setAnalyzeFor} onGraph={setGraphFor} onNewData={(e) => { const r = e.currentTarget.getBoundingClientRect(); setDataMenu({ x: r.left, y: r.bottom + 4 }) }} />
+        <Sidebar onAnalyze={(s) => setAnalyzeFor({ sheet: s })} onGraph={(s) => setGraphFor({ sheet: s })} onNewData={(e) => { const r = e.currentTarget.getBoundingClientRect(); setDataMenu({ x: r.left, y: r.bottom + 4 }) }} />
         <main className="main">
           {showWelcome && <Welcome />}
-          {!showWelcome && sheet && <SheetView key={sheet.id} sheet={sheet} onAnalyze={() => setAnalyzeFor(sheet)} onGraph={() => setGraphFor(sheet)} />}
+          {!showWelcome && sheet && <SheetView key={sheet.id} sheet={sheet} onAnalyze={(only) => setAnalyzeFor({ sheet, only })} onGraph={(only) => setGraphFor({ sheet, only })} />}
           {!showWelcome && item?.kind === 'analysis' && <AnalysisView key={item.id} item={item} />}
           {!showWelcome && item?.kind === 'graph' && <GraphView key={item.id} item={item} />}
           {!showWelcome && layout && <LayoutView key={layout.id} layout={layout} />}
+          {!showWelcome && board && <Board />}
         </main>
+        <Assistant />
       </div>
       {dataMenu && <Menu at={dataMenu} onClose={() => setDataMenu(null)} items={[
         { label: 'Empty table', icon: 'table', onClick: addBlankSheet },
@@ -97,10 +139,13 @@ export default function App() {
         { label: 'Paste data…', icon: 'paste', onClick: () => setPaste(true) },
         { label: 'Example data…', icon: 'sparkle', onClick: () => select({ kind: 'welcome' }) },
       ]} />}
-      {analyzeFor && <AnalysisPicker sheet={analyzeFor} onClose={() => setAnalyzeFor(null)} />}
-      {graphFor && <GraphGallery sheet={graphFor} onClose={() => setGraphFor(null)} />}
+      {analyzeFor && <AnalysisPicker sheet={analyzeFor.sheet} only={analyzeFor.only} onClose={() => setAnalyzeFor(null)} />}
+      {graphFor && <GraphGallery sheet={graphFor.sheet} only={graphFor.only} onClose={() => setGraphFor(null)} />}
       {paste && <PasteDialog onClose={() => setPaste(false)} />}
-      {dragging && <div className="drop-overlay"><Icon name="upload" size={34} /><div>Drop files to import</div></div>}
+      {ui.aiSettings && <AiSettings onClose={() => setUi({ aiSettings: false })} />}
+      <AiImport />
+      <CommandPalette onImport={() => file.current?.click()} />
+      {dragging && <div className="drop-overlay"><Icon name="upload" size={34} /><div>Drop files to import</div>{aiOn && loadAiConfig().importWithAi && <span>AI will work out where the tables are</span>}</div>}
       <div className="toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`} onClick={() => dismissToast(t.id)}>

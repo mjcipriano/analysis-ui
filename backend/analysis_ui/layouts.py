@@ -23,21 +23,44 @@ MAX_PANELS = 24
 
 
 def _geometry(spec: dict):
+    """Resolve the page grid. Each panel may carry ``cell`` =
+    ``{"col", "row", "colspan", "rowspan"}`` (grid units); panels without one
+    flow left-to-right, top-to-bottom, one cell each. Returns the panels, the
+    page size and one rectangle (x, y, w, h in inches) per panel."""
     panels = spec.get("panels") or []
     if not panels:
         raise AnalysisError("Add at least one graph to the layout.")
     if len(panels) > MAX_PANELS:
         raise AnalysisError(f"A layout can hold at most {MAX_PANELS} graphs.")
-    cols = max(1, min(int(spec.get("cols") or 2), len(panels), 8))
+    cols = max(1, min(int(spec.get("cols") or 2), 12))
     width = min(max(float(spec.get("width") or 7.0), 2.0), 40.0)
     gap = min(max(float(spec.get("gap") if spec.get("gap") is not None else 0.15), 0.0), 2.0)
-    ph = min(max(float(spec.get("panel_height") or 2.8), 1.0), 20.0)
-    rows = -(-len(panels) // cols)
+    ph = min(max(float(spec.get("panel_height") or 2.8), 0.8), 20.0)
+    cells, flow = [], 0
+    for p in panels:
+        c = p.get("cell") if isinstance(p.get("cell"), dict) else None
+        if c:
+            col = min(max(int(c.get("col") or 0), 0), cols - 1)
+            row = max(int(c.get("row") or 0), 0)
+            cs = min(max(int(c.get("colspan") or 1), 1), cols - col)
+            rs = min(max(int(c.get("rowspan") or 1), 1), 12)
+        else:
+            col, row, cs, rs = flow % cols, flow // cols, 1, 1
+            flow += 1
+        cells.append((col, row, cs, rs))
+    if all(not isinstance(p.get("cell"), dict) for p in panels):
+        cols = min(cols, len(panels))
+    rows = max(r + rs for _, r, _, rs in cells)
     cw = (width - gap * (cols - 1)) / cols
-    if cw < 1.0:
+    if cw < 0.8:
         raise AnalysisError("The page is too narrow for this many columns.")
-    height = rows * ph + gap * (rows - 1)
-    return panels, cols, rows, width, height, cw, ph, gap
+    title = str(spec.get("title") or "").strip()
+    tsize = min(max(float(spec.get("title_size") or 16), 6.0), 60.0)
+    top = (tsize * 1.6 / 72) if title else 0.0
+    height = top + rows * ph + gap * (rows - 1)
+    rects = [(col * (cw + gap), top + row * (ph + gap), cs * cw + (cs - 1) * gap, rs * ph + (rs - 1) * gap)
+             for col, row, cs, rs in cells]
+    return panels, width, height, rects, title, tsize
 
 
 def _label(style: str, i: int) -> str:
@@ -50,14 +73,14 @@ def _label(style: str, i: int) -> str:
     return ""
 
 
-def _render_panels(panels, cw, ph, fmt, dpi):
-    def one(p):
+def _render_panels(panels, rects, fmt, dpi):
+    def one(p, rect):
         g = dict(p.get("graph") or {})
-        g["options"] = dict(g.get("options") or {}, width=round(cw, 4), height=round(ph, 4))
+        g["options"] = dict(g.get("options") or {}, width=round(rect[2], 4), height=round(rect[3], 4))
         return render_graph(g, p.get("data"), fmt=fmt, dpi=dpi)[0]
     # matplotlib renders are serialised by a lock; ggplot2 panels use the R pool
     with ThreadPoolExecutor(max_workers=2) as ex:
-        futures = [ex.submit(one, p) for p in panels]
+        futures = [ex.submit(one, p, r) for p, r in zip(panels, rects)]
         out = []
         for i, f in enumerate(futures):
             try:
@@ -92,27 +115,32 @@ def _embed_svg(svg: str, prefix: str, x: float, y: float, w: float, h: float) ->
 
 
 def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
-    panels, cols, rows, width, height, cw, ph, gap = _geometry(spec)
+    panels, width, height, rects, title, tsize = _geometry(spec)
     style = spec.get("labels") or "A"
     size = min(max(float(spec.get("label_size") or 14), 4.0), 60.0)
     bg = spec.get("background") or "#FFFFFF"
+    ink = spec.get("label_color") or "#111111"
     transparent = bool(spec.get("transparent"))
+    family = "Liberation Sans, Arial, Helvetica, sans-serif"
 
     if fmt == "svg":
-        parts = _render_panels(panels, cw, ph, "svg", dpi)
+        parts = _render_panels(panels, rects, "svg", dpi)
         W, H = width * 72, height * 72
         out = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
                f'width="{W:.2f}pt" height="{H:.2f}pt" viewBox="0 0 {W:.2f} {H:.2f}">']
         if not transparent:
             out.append(f'<rect width="100%" height="100%" fill="{bg}"/>')
-        for i, svg in enumerate(parts):
-            x = (i % cols) * (cw + gap) * 72
-            y = (i // cols) * (ph + gap) * 72
-            out.append(_embed_svg(svg.decode("utf-8"), f"p{i}-", x, y, cw * 72, ph * 72))
+        if title:
+            safe = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            out.append(f'<text x="{W / 2:.2f}" y="{tsize * 1.05:.2f}" text-anchor="middle" font-family="{family}" '
+                       f'font-weight="700" font-size="{tsize:.2f}" fill="{ink}">{safe}</text>')
+        for i, (svg, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
+            x, y = rx * 72, ry * 72
+            out.append(_embed_svg(svg.decode("utf-8"), f"p{i}-", x, y, rw * 72, rh * 72))
             lab = _label(style, i)
             if lab:
-                out.append(f'<text x="{x + 3:.2f}" y="{y + size * 0.95:.2f}" font-family="Liberation Sans, Arial, Helvetica, sans-serif" '
-                           f'font-weight="700" font-size="{size:.2f}" fill="{spec.get("label_color") or "#111111"}">{lab}</text>')
+                out.append(f'<text x="{x + 3:.2f}" y="{y + size * 0.95:.2f}" font-family="{family}" '
+                           f'font-weight="700" font-size="{size:.2f}" fill="{ink}">{lab}</text>')
         out.append("</svg>")
         return "\n".join(out).encode("utf-8")
 
@@ -121,30 +149,35 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
     from matplotlib import font_manager
     from PIL import Image, ImageDraw, ImageFont
     dpi = int(min(max(dpi, 50), 1200))
-    parts = _render_panels(panels, cw, ph, "png", dpi)
     W, H = round(width * dpi), round(height * dpi)
     if W * H > 250_000_000:
         raise AnalysisError("This layout is too large at the chosen resolution; lower the dpi.")
+    parts = _render_panels(panels, rects, "png", dpi)
     rgba = fmt == "png" and transparent
     page = Image.new("RGBA" if rgba else "RGB", (W, H), (0, 0, 0, 0) if rgba else bg)
     draw = ImageDraw.Draw(page)
-    try:
-        font = ImageFont.truetype(font_manager.findfont(font_manager.FontProperties(
-            family=["Liberation Sans", "Arial", "DejaVu Sans"], weight="bold")), max(6, round(size * dpi / 72)))
-    except Exception:
-        font = ImageFont.load_default()
-    pw, phh = round(cw * dpi), round(ph * dpi)
-    for i, png in enumerate(parts):
+
+    def font(pt):
+        try:
+            return ImageFont.truetype(font_manager.findfont(font_manager.FontProperties(
+                family=["Liberation Sans", "Arial", "DejaVu Sans"], weight="bold")), max(6, round(pt * dpi / 72)))
+        except Exception:
+            return ImageFont.load_default()
+    if title:
+        f = font(tsize)
+        tw = draw.textlength(title, font=f)
+        draw.text(((W - tw) / 2, round(tsize * 0.2 * dpi / 72)), title, font=f, fill=ink)
+    lf = font(size)
+    for i, (png, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
         im = Image.open(io.BytesIO(png)).convert("RGBA")
+        pw, phh = round(rw * dpi), round(rh * dpi)
         if im.size != (pw, phh):
             im = im.resize((pw, phh), Image.LANCZOS)
-        x = round((i % cols) * (cw + gap) * dpi)
-        y = round((i // cols) * (ph + gap) * dpi)
+        x, y = round(rx * dpi), round(ry * dpi)
         page.paste(im, (x, y), im)
         lab = _label(style, i)
         if lab:
-            draw.text((x + round(3 * dpi / 72), y + round(1 * dpi / 72)), lab, font=font,
-                      fill=spec.get("label_color") or "#111111")
+            draw.text((x + round(3 * dpi / 72), y + round(1 * dpi / 72)), lab, font=lf, fill=ink)
     buf = io.BytesIO()
     if fmt == "png":
         page.save(buf, "PNG", dpi=(dpi, dpi))

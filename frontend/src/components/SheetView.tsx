@@ -229,7 +229,7 @@ export function TransformDialog({ sheet, initial, onClose }: { sheet: Sheet; ini
   )
 }
 
-export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnalyze: () => void; onGraph: () => void }) {
+export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnalyze: (only?: string[]) => void; onGraph: (only?: string[]) => void }) {
   const dark = useStore((s) => s.dark)
   const canUndo = useStore((s) => s.past.length > 0)
   const canRedo = useStore((s) => s.future.length > 0)
@@ -325,6 +325,15 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
     return () => window.removeEventListener('keydown', key)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Columns picked in the grid (whole columns, or the columns spanned by a cell range of 2+ columns)
+  const picked = (() => {
+    const cols = selection.columns.toArray()
+    if (cols.length) return cols
+    const r = selection.current?.range
+    return r && r.width > 1 ? Array.from({ length: r.width }, (_, i) => r.x + i) : []
+  })().map((i) => sheet.columns[i]?.name).filter((n): n is string => !!n)
+  const only = picked.length ? picked : undefined
+
   const filled = sheet.columns.reduce((n, c) => Math.max(n, c.values.reduce<number>((m, v, i) => (isBlank(v) ? m : i + 1), 0)), 0)
   const hasData = filled > 0
 
@@ -338,8 +347,9 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           <button className="icon-btn" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
           <button className="btn" onClick={() => addColumn(sheet.id)}><Icon name="plus" /> Column</button>
           <button className="btn" onClick={() => setTransform({})} disabled={!hasData}><Icon name="function" /> Transform</button>
-          <button className="btn primary" onClick={onAnalyze} disabled={!hasData}><Icon name="results" /> Analyze</button>
-          <button className="btn accent" onClick={onGraph} disabled={!hasData}><Icon name="graph" /> Graph</button>
+          {only && <span className="sel-chip" title="Analyze and Graph will use the selected columns">{only.length} column{only.length === 1 ? '' : 's'} selected</span>}
+          <button className="btn primary" onClick={() => onAnalyze(only)} disabled={!hasData}><Icon name="results" /> Analyze{only ? ' selected' : ''}</button>
+          <button className="btn accent" onClick={() => onGraph(only)} disabled={!hasData}><Icon name="graph" /> Graph{only ? ' selected' : ''}</button>
           <MenuButton className="btn" items={[
             { label: 'Duplicate table', icon: 'copy', onClick: () => duplicateSheet(sheet.id) },
             { label: 'Add 100 rows', icon: 'plus', onClick: () => addRows(sheet.id, 100) },
@@ -368,6 +378,9 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           gridSelection={selection}
           onGridSelectionChange={setSelection}
           rowMarkers="both"
+          rangeSelect="multi-rect"
+          columnSelect="multi"
+          rowSelect="multi"
           fillHandle
           smoothScrollX
           smoothScrollY

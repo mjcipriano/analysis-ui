@@ -8,14 +8,15 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, importer, layouts, transforms
+from . import __version__, ai, importer, layouts, transforms
+from .agent_bridge import bridge, event_stream
 from .core import registry
 from .core.curvefit import MODELS
 from .core.errors import AnalysisError
@@ -99,6 +100,8 @@ def catalog():
         "palettes": style.palettes()["palettes"],
         "colormaps": style.palettes()["colormaps"],
         "themes": style.themes(),
+        "stylesets": style.stylesets(),
+        "ai": ai.server_config(),
         "transforms": transforms.TRANSFORMS,
         "curve_models": [{"id": m.id, "name": m.name, "equation": m.equation, "group": m.group}
                          for m in MODELS.values()],
@@ -147,6 +150,90 @@ def layout_export(req: LayoutRequest):
     except Exception as exc:
         return JSONResponse(_error(exc), status_code=400)
     return Response(content=img, media_type=graph_registry.FORMATS.get(req.format, "application/octet-stream"))
+
+
+class ChatRequest(BaseModel):
+    config: dict[str, Any] | None = None
+    messages: list[dict[str, Any]]
+    tools: list[dict[str, Any]] | None = None
+    temperature: float | None = 0.2
+
+
+class AiImportText(BaseModel):
+    config: dict[str, Any] | None = None
+    text: str
+    name: str = "Pasted data"
+    hint: str = ""
+
+
+class AgentCall(BaseModel):
+    action: str
+    args: dict[str, Any] = {}
+    timeout: float = 60.0
+
+
+class AgentResult(BaseModel):
+    id: str
+    ok: bool
+    result: Any = None
+    error: str | None = None
+
+
+@app.post("/api/ai/chat")
+def ai_chat(req: ChatRequest):
+    try:
+        return {"status": "ok", **ai.chat(req.config, req.messages, req.tools, req.temperature)}
+    except Exception as exc:
+        return _error(exc)
+
+
+def _ai_import(raw, config, hint):
+    ids = ", ".join(a.id for a in registry.ANALYSES.values() if not a.id.startswith("_"))
+    ids += ". Graph ids: " + ", ".join(GRAPHS)
+    plan = ai.plan_import(config, raw, hint, ids)
+    return {"status": "ok", "sheets": importer.apply_plan(raw, plan), "summary": str(plan.get("summary") or ""), "plan": plan}
+
+
+@app.post("/api/ai/import/file")
+async def ai_import_file(file: UploadFile = File(...), config: str = Form("{}"), hint: str = Form("")):
+    content = await file.read()
+    try:
+        from starlette.concurrency import run_in_threadpool
+        raw = importer.read_raw(file.filename or "data.csv", content)
+        return await run_in_threadpool(_ai_import, raw, json.loads(config or "{}"), hint)
+    except Exception as exc:
+        return _error(exc)
+
+
+@app.post("/api/ai/import/text")
+def ai_import_text(req: AiImportText):
+    try:
+        return _ai_import(importer.read_raw_text(req.text, req.name), req.config, req.hint)
+    except Exception as exc:
+        return _error(exc)
+
+
+# ---- agent bridge (MCP server / scripts <-> the open browser tab) -----------
+@app.get("/api/agent/events")
+async def agent_events(request: Request):
+    return StreamingResponse(event_stream(request), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/agent/result")
+async def agent_result(req: AgentResult):
+    bridge.resolve(req.id, req.ok, req.result, req.error)
+    return {"status": "ok"}
+
+
+@app.post("/api/agent/call")
+async def agent_call(req: AgentCall):
+    return await bridge.call(req.action, req.args, min(max(req.timeout, 1.0), 600.0))
+
+
+@app.get("/api/agent/status")
+async def agent_status():
+    return {"status": "ok", "connected": bridge.connected}
 
 
 @app.post("/api/import/file")

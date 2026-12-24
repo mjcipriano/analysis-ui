@@ -1,0 +1,24 @@
+{
+  "stylesets": [
+    {"id": "prism", "label": "Classic lab figure", "description": "Bold axes, centered bold titles, vivid colors — the familiar bench-science look.",
+     "options": {"theme": "publication", "palette": "vivid", "font_family": "theme", "font_size": 11, "width": 5, "height": 4, "axis_width": null, "grid": "theme", "frame": "theme", "tick_direction": "out"}},
+    {"id": "nature", "label": "Nature (single column)", "description": "89 mm wide, 7 pt sans-serif, thin axes, NPG colors.",
+     "options": {"theme": "classic", "palette": "npg", "font_family": "theme", "font_size": 7, "width": 3.5, "height": 2.8, "axis_width": 0.5, "grid": "none", "frame": "L", "tick_direction": "out", "point_size": 3, "line_width": 1, "outline_width": 0.5, "error_width": 0.6}},
+    {"id": "nature2", "label": "Nature (double column)", "description": "183 mm wide, 7 pt sans-serif, thin axes, NPG colors.",
+     "options": {"theme": "classic", "palette": "npg", "font_family": "theme", "font_size": 7, "width": 7.2, "height": 3.6, "axis_width": 0.5, "grid": "none", "frame": "L", "tick_direction": "out", "point_size": 3, "line_width": 1, "outline_width": 0.5, "error_width": 0.6}},
+    {"id": "science", "label": "Science", "description": "Compact 2.25 in column, 8 pt, AAAS colors.",
+     "options": {"theme": "classic", "palette": "aaas", "font_size": 8, "width": 2.3, "height": 2.1, "axis_width": 0.6, "grid": "none", "frame": "L", "point_size": 3, "line_width": 1, "outline_width": 0.5, "error_width": 0.6}},
+    {"id": "cell", "label": "Cell Press", "description": "85 mm column, 8 pt, boxed-free axes, colorblind-safe colors.",
+     "options": {"theme": "classic", "palette": "colorblind", "font_size": 8, "width": 3.35, "height": 2.8, "axis_width": 0.6, "grid": "none", "frame": "L", "point_size": 3.5, "line_width": 1.1, "outline_width": 0.6}},
+    {"id": "clinical", "label": "Clinical journal (NEJM / Lancet)", "description": "Restrained palette, light horizontal grid, 9 pt.",
+     "options": {"theme": "minimal", "palette": "nejm", "font_size": 9, "width": 4.5, "height": 3.4, "axis_width": 0.7, "grid": "y", "frame": "L", "point_size": 4, "line_width": 1.4}},
+    {"id": "modern", "label": "Modern minimal", "description": "Soft grid, no frame, left-aligned titles — for reports and the web.",
+     "options": {"theme": "soft", "palette": "tableau10", "font_size": 11, "width": 5.5, "height": 3.8, "axis_width": null, "grid": "theme", "frame": "theme", "point_size": 5, "line_width": 1.8}},
+    {"id": "slide", "label": "Slide (large, bold)", "description": "Big type and thick lines that read from the back of the room.",
+     "options": {"theme": "poster", "palette": "vivid", "font_size": 14, "width": 8, "height": 5.5, "axis_width": null, "grid": "none", "frame": "L", "point_size": 8, "line_width": 2.6, "outline_width": 1.5, "error_width": 1.8}},
+    {"id": "slide_dark", "label": "Dark slide", "description": "Light-on-dark for dark presentation backgrounds.",
+     "options": {"theme": "dark", "palette": "set2", "font_size": 14, "width": 8, "height": 5.5, "axis_width": 1.2, "grid": "y", "frame": "L", "point_size": 8, "line_width": 2.4}},
+    {"id": "print_bw", "label": "Grayscale print", "description": "Black, white and grays with a full box — safe for black-and-white printing.",
+     "options": {"theme": "boxed", "palette": "grayscale", "font_size": 10, "width": 4.5, "height": 3.6, "axis_width": 0.8, "grid": "none", "frame": "box", "point_size": 4.5, "line_width": 1.4, "outline": "black"}}
+  ]
+}

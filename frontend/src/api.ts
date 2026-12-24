@@ -53,6 +53,20 @@ export const api = {
     return res.blob()
   },
 
+  aiChat: (config: object, messages: object[], tools?: object[], signal?: AbortSignal) =>
+    post<Reply<{ message: any; model?: string }>>('/api/ai/chat', { config, messages, tools }, signal),
+
+  aiImportFile: async (file: File, config: object, hint: string): Promise<Reply<{ sheets: any[]; summary: string }>> => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('config', JSON.stringify(config))
+    form.append('hint', hint)
+    return (await fetch('/api/ai/import/file', { method: 'POST', body: form })).json()
+  },
+
+  aiImportText: (text: string, config: object, hint: string) =>
+    post<Reply<{ sheets: any[]; summary: string }>>('/api/ai/import/text', { text, config, hint }),
+
   importFile: async (file: File): Promise<Reply<{ sheets: WireSheet[] }>> => {
     const form = new FormData()
     form.append('file', file)

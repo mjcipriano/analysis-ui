@@ -85,3 +85,55 @@ export function useGraphRunner(item: GraphItem, def: GraphDef | undefined, sheet
 export function wireForItem(schema: OptionDef[], options: Record<string, any>, sheet: Sheet) {
   return wireFor(schema, options, sheet)
 }
+
+// ---------------------------------------------------------------------------
+// Running items that are not on screen (assistant, MCP bridge, graph board).
+// The keys match the ones the hooks compute, so a result produced here is
+// recognised as up to date when the item is opened later.
+
+const inflight = new Map<string, Promise<void>>()
+
+export function runItemNow(id: string): Promise<void> {
+  const existing = inflight.get(id)
+  if (existing) return existing
+  const p = (async () => {
+    const s = useStore.getState()
+    const item = s.items.find((i) => i.id === id)
+    if (!item) return
+    const sheet = s.sheets.find((x) => x.id === item.sheetId)
+    if (item.kind === 'analysis') {
+      const def = s.catalog?.analyses.find((a) => a.id === item.analysisId)
+      if (!def || !sheet) return
+      const key = JSON.stringify([item.analysisId, item.options, sheet.id, sheet.version, 0])
+      if (item.ranKey === key && item.status !== 'running') return
+      const missing = missingInputs(def.options, item.options, sheet)
+      if (!def.available) return s.patchItem(id, { status: 'error', message: `This analysis is unavailable: ${def.unavailable_reason ?? 'engine missing'}.`, ranKey: key })
+      if (missing.length) return s.patchItem(id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
+      s.patchItem(id, { status: 'running' })
+      try {
+        const res = await api.runAnalysis(def.id, item.options, wireFor(def.options, item.options, sheet))
+        if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', results: res.results, message: undefined, ranKey: key })
+        else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
+      } catch (e: any) {
+        useStore.getState().patchItem(id, { status: 'error', message: e?.message ?? 'The request failed.', ranKey: key })
+      }
+    } else {
+      const def = s.catalog?.graphs.find((g) => g.id === item.graphType)
+      if (!def || !sheet) return
+      const key = JSON.stringify([item.graphType, item.engine, item.options, sheet.id, sheet.version, 0])
+      if (item.ranKey === key && item.status !== 'running') return
+      const missing = missingInputs(def.options, item.options, sheet)
+      if (missing.length) return s.patchItem(id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
+      s.patchItem(id, { status: 'running' })
+      try {
+        const res = await api.renderGraph(graphSpec(item), wireFor(def.options, item.options, sheet))
+        if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', svg: res.svg, meta: res.meta, message: undefined, ranKey: key })
+        else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
+      } catch (e: any) {
+        useStore.getState().patchItem(id, { status: 'error', message: e?.message ?? 'The request failed.', ranKey: key })
+      }
+    }
+  })().finally(() => inflight.delete(id))
+  inflight.set(id, p)
+  return p
+}

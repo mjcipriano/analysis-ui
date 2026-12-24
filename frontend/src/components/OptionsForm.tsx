@@ -165,13 +165,26 @@ function VarPicker({ def, value, sheet, onChange }: FieldProps) {
 function VarsPicker({ def, value, sheet, onChange }: FieldProps) {
   const selected: string[] = Array.isArray(value) ? value : []
   const cols = permittedColumns(def, sheet)
-  const available = cols.filter((c) => !selected.includes(c.name))
   const atMax = def.max != null && selected.length >= def.max
   const drag = useRef<number | null>(null)
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const box = useRef<HTMLDivElement>(null)
   const typeOf = (n: string) => sheet?.columns.find((c) => c.name === n)?.type
+  useEffect(() => {
+    if (!open) return
+    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    window.addEventListener('mousedown', down)
+    return () => window.removeEventListener('mousedown', down)
+  }, [open])
+  const toggle = (n: string) => {
+    if (selected.includes(n)) onChange(selected.filter((x) => x !== n))
+    else if (!atMax) onChange([...selected, n])
+  }
+  const shown = cols.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
   return (
-    <div className={`vars-picker ${selected.length < (def.min ?? 0) ? 'needs' : ''}`}>
-      <div className="chips">
+    <div className={`vars-picker ${selected.length < (def.min ?? 0) ? 'needs' : ''}`} ref={box}>
+      <div className="chips" onClick={(e) => { if (e.target === e.currentTarget) setOpen(true) }}>
         {selected.map((n, i) => (
           <span key={n} className={`chip ${typeOf(n) ? '' : 'missing'}`} draggable
             onDragStart={() => { drag.current = i }}
@@ -191,19 +204,32 @@ function VarsPicker({ def, value, sheet, onChange }: FieldProps) {
             <button onClick={() => onChange(selected.filter((x) => x !== n))} aria-label={`Remove ${n}`}><Icon name="x" size={11} /></button>
           </span>
         ))}
-        {!selected.length && <span className="muted small">No columns chosen</span>}
+        {!selected.length && <span className="muted small" onClick={() => setOpen(true)}>No columns chosen</span>}
       </div>
       <div className="vars-actions">
-        <select value="" disabled={!available.length || atMax}
-          onChange={(e) => { if (e.target.value) onChange([...selected, e.target.value]) }}>
-          <option value="">{atMax ? 'Maximum reached' : available.length ? 'Add column…' : 'No more columns'}</option>
-          {available.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-        </select>
-        {available.length > 1 && !atMax && def.max == null && (
-          <button className="link" onClick={() => onChange([...selected, ...available.map((c) => c.name)])}>All</button>
-        )}
+        <button className="btn vars-open" onClick={() => setOpen(!open)}><Icon name="plus" size={13} /> Choose columns{def.max ? ` (max ${def.max})` : ''}</button>
         {selected.length > 0 && <button className="link" onClick={() => onChange([])}>Clear</button>}
       </div>
+      {open && (
+        <div className="vars-pop">
+          {cols.length > 8 && <input autoFocus placeholder="Filter columns…" value={q} onChange={(e) => setQ(e.target.value)} />}
+          <div className="vars-pop-actions">
+            {def.max == null && <button className="link" onClick={() => onChange([...new Set([...selected, ...shown.map((c) => c.name)])])}>Select all</button>}
+            <button className="link" onClick={() => onChange(selected.filter((n) => !shown.some((c) => c.name === n)))}>Select none</button>
+            <span style={{ flex: 1 }} />
+            <button className="link" onClick={() => setOpen(false)}>Done</button>
+          </div>
+          <div className="vars-pop-list">
+            {shown.map((c) => (
+              <label key={c.id} className={`field check ${!selected.includes(c.name) && atMax ? 'off' : ''}`}>
+                <input type="checkbox" checked={selected.includes(c.name)} disabled={!selected.includes(c.name) && atMax} onChange={() => toggle(c.name)} />
+                <TypeGlyph type={c.type} /><span>{c.name}</span>
+              </label>
+            ))}
+            {!shown.length && <span className="muted small">{cols.length ? 'No column matches.' : 'This table has no suitable columns.'}</span>}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -23,13 +23,17 @@ dependencies = [
   "scikit-posthocs>=0.9",
   "openpyxl>=3.1",
   "pyreadstat>=1.2",
+  "httpx>=0.27",
+  "pillow>=10",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = ["pytest>=8"]
+mcp = ["mcp>=1.2"]
 
 [project.scripts]
 analysis-ui = "analysis_ui.cli:main"
+analysis-ui-mcp = "analysis_ui.mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["analysis_ui*"]

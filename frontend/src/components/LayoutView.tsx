@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { download, safeName, svgUrl } from '../format'
+import { layoutCells, layoutRows, TEMPLATES } from '../layoutCells'
 import { graphSpec, wireForItem } from '../runner'
 import { useStore } from '../store'
 import type { GraphItem, LayoutItem } from '../types'
+import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
 
 /** The request body for the backend: every panel carries its own graph spec and data. */
@@ -13,16 +15,17 @@ function useLayoutSpec(layout: LayoutItem) {
   const catalog = useStore((s) => s.catalog)
   return useMemo(() => {
     const graphs = layout.graphIds.map((id) => items.find((i) => i.id === id)).filter((g): g is GraphItem => !!g && g.kind === 'graph')
-    const panels = graphs.map((g) => {
+    const { cols, cells } = layoutCells(layout.template, graphs.length, layout.cols)
+    const panels = graphs.map((g, i) => {
       const def = catalog?.graphs.find((d) => d.id === g.graphType)
       const sheet = sheets.find((s) => s.id === g.sheetId)
-      return { graph: graphSpec(g), data: { columns: def && sheet ? wireForItem(def.options, g.options, sheet) : [] } }
+      return { graph: graphSpec(g), data: { columns: def && sheet ? wireForItem(def.options, g.options, sheet) : [] }, cell: cells[i] }
     })
-    const spec = { panels, cols: layout.cols, width: layout.width, panel_height: layout.panelHeight, gap: layout.gap, labels: layout.labels, label_size: layout.labelSize }
-    const key = JSON.stringify([layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize,
+    const spec = { panels, cols, width: layout.width, panel_height: layout.panelHeight, gap: layout.gap, labels: layout.labels, label_size: layout.labelSize, title: layout.title ?? '' }
+    const key = JSON.stringify([layout.template, layout.title, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize,
       graphs.map((g) => [g.id, g.graphType, g.engine, g.options, sheets.find((s) => s.id === g.sheetId)?.version])])
-    return { spec, key, count: graphs.length }
-  }, [layout.graphIds, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize, items, sheets, catalog])
+    return { spec, key, count: graphs.length, rows: layoutRows(cells) }
+  }, [layout.graphIds, layout.template, layout.title, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize, items, sheets, catalog])
 }
 
 function ExportLayout({ layout, spec, onClose }: { layout: LayoutItem; spec: object; onClose: () => void }) {
@@ -70,7 +73,7 @@ function Num({ label, value, min, max, step, onChange }: { label: string; value:
 export function LayoutView({ layout }: { layout: LayoutItem }) {
   const graphs = useStore((s) => s.items).filter((i): i is GraphItem => i.kind === 'graph')
   const { patchLayout, deleteLayout, select } = useStore.getState()
-  const { spec, key, count } = useLayoutSpec(layout)
+  const { spec, key, count, rows } = useLayoutSpec(layout)
   const [exporting, setExporting] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 800, h: 600 })
@@ -102,8 +105,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
     return () => { window.clearTimeout(t); ctrl.abort() }
   }, [key, layout.ranKey, layout.id])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = Math.max(1, Math.ceil(count / Math.max(1, Math.min(layout.cols, count || 1))))
-  const hIn = rows * layout.panelHeight + (rows - 1) * layout.gap
+  const hIn = rows * layout.panelHeight + (rows - 1) * layout.gap + (layout.title ? 16 * 1.6 / 72 : 0)
   const natW = layout.width * 96, natH = hIn * 96
   const scale = Math.max(0.15, Math.min((box.w - 56) / natW, (box.h - 56) / natH, 2))
   const set = (patch: Partial<LayoutItem>) => patchLayout(layout.id, patch)
@@ -119,6 +121,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
           <span className="muted small">{layout.width} × {hIn.toFixed(2)} in</span>
           <div className="content-actions">
             {layout.status === 'running' && <span className="status"><Spinner /> Composing…</span>}
+            <StyleMenu graphIds={chosen.map((g) => g.id)} label="Style panels" />
             <button className="btn primary" disabled={!count} onClick={() => setExporting(true)}><Icon name="download" /> Export</button>
             <MenuButton className="btn" items={[{ label: 'Delete', icon: 'trash', danger: true, onClick: () => deleteLayout(layout.id) }]}><Icon name="more" /></MenuButton>
           </div>
@@ -172,8 +175,29 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
               </div>
             )}
           </div></div>
+          <div className="opt-section"><div className="opt-section-head" style={{ cursor: 'default' }}><span>Arrangement</span></div><div className="opt-section-body">
+            <div className="template-grid">
+              {TEMPLATES.map((t) => {
+                const n = Math.max(count, t.id === 'grid' || t.id === 'row' || t.id === 'column' ? 2 : 3)
+                const { cols: tc, cells } = layoutCells(t.id, Math.min(n, 6), layout.cols)
+                const tr = layoutRows(cells)
+                return (
+                  <button key={t.id} className={`template ${(layout.template ?? 'grid') === t.id ? 'on' : ''}`} title={t.hint} onClick={() => set({ template: t.id })}>
+                    <svg viewBox={`0 0 ${tc * 10} ${tr * 8}`} preserveAspectRatio="xMidYMid meet">
+                      {cells.map((c, i) => <rect key={i} x={c.col * 10 + 0.800} y={c.row * 8 + 0.800} width={c.colspan * 10 - 1.600} height={c.rowspan * 8 - 1.600} rx="1.200" />)}
+                    </svg>
+                    <span>{t.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {(layout.template ?? 'grid') === 'grid' || layout.template === 'hero+grid' ? <Num label="Columns" value={layout.cols} min={1} max={6} step={1} onChange={(v) => set({ cols: v })} /> : null}
+            <div className="field">
+              <div className="field-label">Figure title</div>
+              <input type="text" value={layout.title ?? ''} placeholder="none" onChange={(e) => set({ title: e.target.value })} />
+            </div>
+          </div></div>
           <div className="opt-section"><div className="opt-section-head" style={{ cursor: 'default' }}><span>Page</span></div><div className="opt-section-body">
-            <Num label="Columns" value={layout.cols} min={1} max={6} step={1} onChange={(v) => set({ cols: v })} />
             <Num label="Page width (inches)" value={layout.width} min={3} max={20} step={0.25} onChange={(v) => set({ width: v })} />
             <Num label="Panel height (inches)" value={layout.panelHeight} min={1.5} max={10} step={0.1} onChange={(v) => set({ panelHeight: v })} />
             <Num label="Gap between panels (inches)" value={layout.gap} min={0} max={1} step={0.05} onChange={(v) => set({ gap: v })} />

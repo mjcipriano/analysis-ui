@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { api } from './api'
 import { autofill, blankSheet, defaultsOf, inferType, isBlank, migrateOptions, newColumn, sheetFromWire, uniqueName, columnLetter } from './data'
 import { uid } from './format'
-import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, WireColumn, WireSheet } from './types'
+import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, StyleSet, WireColumn, WireSheet } from './types'
 
 export type Item = AnalysisItem | GraphItem
 
@@ -13,11 +13,31 @@ interface Project {
   sheets: Sheet[]
   items: Item[]
   layouts?: LayoutItem[]
+  styles?: StyleSet[]
+  defaultStyle?: string | null
 }
 
 interface State extends Project {
   layouts: LayoutItem[]
-  addLayout: (graphIds?: string[]) => void
+  /** user-defined style sets (built-in ones come from the catalog) */
+  styles: StyleSet[]
+  /** style applied to every new graph */
+  defaultStyle: string | null
+  /** items picked with Ctrl/Shift-click for bulk actions */
+  multi: string[]
+  /** true while an external agent (MCP) or the assistant is driving the app */
+  agentBusy: boolean
+  /** which overlay is open */
+  ui: { assistant: boolean; aiSettings: boolean; palette: boolean; aiImport: { files?: File[]; text?: string } | null }
+  setUi: (patch: Partial<State['ui']>) => void
+  allStyles: () => StyleSet[]
+  applyStyle: (styleId: string, graphIds?: string[]) => number
+  saveStyle: (name: string, graphId: string) => StyleSet | null
+  deleteStyle: (id: string) => void
+  setDefaultStyle: (id: string | null) => void
+  setMulti: (ids: string[]) => void
+  deleteItems: (ids: string[]) => void
+  addLayout: (graphIds?: string[], patch?: Partial<LayoutItem>) => string
   patchLayout: (id: string, patch: Partial<LayoutItem>) => void
   deleteLayout: (id: string) => void
   catalog: Catalog | null
@@ -60,8 +80,8 @@ interface State extends Project {
   undo: () => void
   redo: () => void
 
-  addAnalysis: (sheetId: string, analysisId: string) => void
-  addGraph: (sheetId: string, graphType: string, options?: Record<string, any>) => void
+  addAnalysis: (sheetId: string, analysisId: string, only?: string[]) => string | null
+  addGraph: (sheetId: string, graphType: string, options?: Record<string, any>, only?: string[]) => string | null
   patchItem: (id: string, patch: Partial<AnalysisItem> | Partial<GraphItem>) => void
   setOptions: (id: string, patch: Record<string, any>) => void
   resetOptions: (id: string) => void
@@ -118,11 +138,39 @@ function renameInOptions(items: Item[], catalog: Catalog | null, sheetId: string
   })
 }
 
+const NOT_STYLE = new Set(['title', 'subtitle', 'caption', 'x_label', 'y_label', 'legend_title', 'group_colors', 'annotations',
+  'x_min', 'x_max', 'y_min', 'y_max', 'x_tick_step', 'y_tick_step', 'hlines', 'vlines', 'x_scale', 'y_scale', 'flip'])
+const DATA_SECTIONS = new Set(['Data', 'Significance', 'Panels', 'Thresholds', 'Curve fit', 'Annotations'])
+
+/** Options that describe how a graph looks (not what it shows). */
+export function isStyleOption(o: { name: string; type: string; section?: string }): boolean {
+  return !(DATA_SECTIONS.has(o.section ?? '') || o.type === 'variable' || o.type === 'variables' || o.type === 'level' || NOT_STYLE.has(o.name))
+}
+
+/** Lay a style's options over a graph's options (only options this graph type has). */
+export function mergeStyle(options: Record<string, any>, style: Record<string, any>, schema: { name: string; type: string; choices?: { value: string }[]; section?: string }[]): Record<string, any> {
+  const out = { ...options }
+  for (const o of schema) {
+    if (!(o.name in style) || !isStyleOption(o)) continue
+    const v = style[o.name]
+    if (o.type === 'choice' && !o.choices?.some((c) => c.value === v)) continue
+    out[o.name] = v
+  }
+  if ('palette' in style) out.group_colors = {}
+  return out
+}
+
 export const useStore = create<State>((set, get) => ({
   name: 'Untitled project',
   sheets: [],
   items: [],
   layouts: [],
+  styles: [],
+  defaultStyle: null,
+  multi: [],
+  agentBusy: false,
+  ui: { assistant: false, aiSettings: false, palette: false, aiImport: null },
+  setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
   catalog: null,
   catalogError: null,
   selection: { kind: 'welcome' },
@@ -152,12 +200,14 @@ export const useStore = create<State>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   setDark: (dark) => set({ dark }),
   setProjectName: (name) => set({ name }),
-  newProject: () => set({ name: 'Untitled project', sheets: [], items: [], layouts: [], selection: { kind: 'welcome' }, past: [], future: [] }),
+  newProject: () => set({ name: 'Untitled project', sheets: [], items: [], layouts: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
   loadProject: (p) => set({
     name: p.name || 'Untitled project',
     sheets: p.sheets ?? [],
     items: (p.items ?? []).map((it) => ({ ...it, status: it.status === 'running' ? 'idle' : it.status })),
     layouts: (p.layouts ?? []).map((l) => ({ ...l, status: l.status === 'running' ? 'idle' : l.status })),
+    styles: [...get().styles.filter((x) => !(p.styles ?? []).some((y) => y.id === x.id)), ...(p.styles ?? [])],
+    defaultStyle: p.defaultStyle ?? null, multi: [],
     selection: p.sheets?.length ? { kind: 'sheet', id: p.sheets[0].id } : { kind: 'welcome' },
     past: [], future: [],
   }),
@@ -345,21 +395,31 @@ export const useStore = create<State>((set, get) => ({
     return { sheets, future: s.future.slice(1), past: [...s.past, s.sheets] }
   }),
 
-  addAnalysis: (sheetId, analysisId) => set((s) => {
+  addAnalysis: (sheetId, analysisId, only) => {
+   let created: string | null = null
+   set((s) => {
     const def = s.catalog?.analyses.find((a) => a.id === analysisId)
-    const sheet = s.sheets.find((x) => x.id === sheetId)
+    const full = s.sheets.find((x) => x.id === sheetId)
+    // "only": restrict the automatic column assignment to the columns the user selected
+    const sheet = full && only?.length ? { ...full, columns: full.columns.filter((c) => only.includes(c.name)) } : full
     if (!def) return {}
     const options = sheet ? autofill(def.options, sheet, { twoGroups: def.category === 'Compare two groups' }) : defaultsOf(def.options)
     const item: AnalysisItem = {
       id: uid('a'), kind: 'analysis', sheetId, analysisId, options, status: 'idle',
       name: uniqueName(def.name, s.items.map((i) => i.name)),
     }
+    created = item.id
     return { items: [...s.items, item], selection: { kind: 'analysis', id: item.id } }
-  }),
+   })
+   return created
+  },
 
-  addGraph: (sheetId, graphType, given) => set((s) => {
+  addGraph: (sheetId, graphType, given, only) => {
+   let created: string | null = null
+   set((s) => {
     const def = s.catalog?.graphs.find((g) => g.id === graphType)
-    const sheet = s.sheets.find((x) => x.id === sheetId)
+    const full = s.sheets.find((x) => x.id === sheetId)
+    const sheet = full && only?.length ? { ...full, columns: full.columns.filter((c) => only.includes(c.name)) } : full
     if (!def) return {}
     let options: Record<string, any>
     if (given && Object.keys(given).length) {
@@ -372,8 +432,14 @@ export const useStore = create<State>((set, get) => ({
       id: uid('g'), kind: 'graph', sheetId, graphType, engine: s.defaultEngine, options, status: 'idle',
       name: uniqueName(def.name, s.items.map((i) => i.name)),
     }
+    // new graphs take the project's default style so that figures look alike
+    const style = s.defaultStyle ? get().allStyles().find((x) => x.id === s.defaultStyle) : undefined
+    if (style) item.options = mergeStyle(item.options, style.options, def.options)
+    created = item.id
     return { items: [...s.items, item], selection: { kind: 'graph', id: item.id } }
-  }),
+   })
+   return created
+  },
 
   patchItem: (id, patch) => set((s) => {
     const next: Partial<State> = { items: s.items.map((it) => (it.id === id ? ({ ...it, ...patch } as Item) : it)) }
@@ -402,13 +468,58 @@ export const useStore = create<State>((set, get) => ({
 
   renameItem: (id, name) => set((s) => ({ items: s.items.map((it) => (it.id === id ? ({ ...it, name: name.trim() || it.name } as Item) : it)) })),
 
-  addLayout: (graphIds) => set((s) => {
+  addLayout: (graphIds, patch) => {
+    const s = get()
     const ids = graphIds ?? s.items.filter((i) => i.kind === 'graph').slice(0, 4).map((i) => i.id)
     const layout: LayoutItem = {
       id: uid('l'), name: uniqueName('Figure 1', s.layouts.map((l) => l.name)), graphIds: ids,
       cols: ids.length === 1 ? 1 : 2, width: 7, panelHeight: 2.8, gap: 0.15, labels: 'A', labelSize: 14, status: 'idle',
+      template: 'grid', title: '', ...patch,
     }
-    return { layouts: [...s.layouts, layout], selection: { kind: 'layout', id: layout.id } }
+    set({ layouts: [...s.layouts, layout], selection: { kind: 'layout', id: layout.id } })
+    return layout.id
+  },
+
+  allStyles: () => [...(get().catalog?.stylesets ?? []).map((x) => ({ ...x, builtin: true })), ...get().styles],
+  applyStyle: (styleId, graphIds) => {
+    const s = get()
+    const style = s.allStyles().find((x) => x.id === styleId || x.label.toLowerCase() === styleId.toLowerCase())
+    if (!style) return 0
+    let n = 0
+    set({
+      items: s.items.map((it) => {
+        if (it.kind !== 'graph' || (graphIds && !graphIds.includes(it.id))) return it
+        const def = s.catalog?.graphs.find((g) => g.id === it.graphType)
+        if (!def) return it
+        n++
+        return { ...it, options: mergeStyle(it.options, style.options, def.options) }
+      }),
+    })
+    return n
+  },
+  saveStyle: (name, graphId) => {
+    const s = get()
+    const it = s.items.find((x) => x.id === graphId)
+    const def = it?.kind === 'graph' ? s.catalog?.graphs.find((g) => g.id === it.graphType) : undefined
+    if (!it || !def) return null
+    const options: Record<string, any> = {}
+    for (const o of def.options) if (isStyleOption(o)) options[o.name] = it.options[o.name]
+    const style: StyleSet = { id: uid('st'), label: name.trim() || 'My style', options }
+    set({ styles: [...s.styles, style] })
+    return style
+  },
+  deleteStyle: (id) => set((s) => ({ styles: s.styles.filter((x) => x.id !== id), defaultStyle: s.defaultStyle === id ? null : s.defaultStyle })),
+  setDefaultStyle: (id) => set({ defaultStyle: id }),
+  setMulti: (multi) => set({ multi }),
+  deleteItems: (ids) => set((s) => {
+    const gone = new Set(ids)
+    const sel = s.selection
+    const selGone = (sel.kind === 'analysis' || sel.kind === 'graph') && gone.has(sel.id)
+    return {
+      items: s.items.filter((x) => !gone.has(x.id)), multi: [],
+      layouts: s.layouts.map((l) => ({ ...l, graphIds: l.graphIds.filter((g) => !gone.has(g)) })),
+      selection: selGone ? (s.sheets.length ? { kind: 'sheet', id: s.sheets[0].id } : { kind: 'welcome' }) : sel,
+    }
   }),
   patchLayout: (id, patch) => set((s) => ({ layouts: s.layouts.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
   deleteLayout: (id) => set((s) => ({
@@ -520,6 +631,7 @@ export function projectSnapshot(includeOutputs = true): Project & { format: stri
   return {
     format: 'analysis-ui-project', version: 1, name: s.name, sheets: s.sheets,
     layouts: s.layouts.map((l) => (includeOutputs ? l : { ...l, svg: undefined, ranKey: undefined, status: 'idle' as const })),
+    styles: s.styles, defaultStyle: s.defaultStyle,
     items: includeOutputs ? s.items : s.items.map((it) => {
       const { ...rest } = it as any
       delete rest.results; delete rest.svg; delete rest.meta; delete rest.ranKey
@@ -535,6 +647,9 @@ export async function restoreSession() {
       useStore.getState().loadProject(saved)
       if (saved.selection) useStore.setState({ selection: saved.selection })
     }
+    // the style library is shared by all projects in this browser
+    const lib = await idbGet<StyleSet[]>('styles')
+    if (lib?.length) useStore.setState((st) => ({ styles: [...lib.filter((x) => !st.styles.some((y) => y.id === x.id)), ...st.styles] }))
     const prefs = await idbGet<any>('prefs')
     if (prefs) useStore.setState({ dark: !!prefs.dark, defaultEngine: prefs.defaultEngine ?? 'matplotlib' })
     else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) useStore.setState({ dark: true })
@@ -544,7 +659,8 @@ export async function restoreSession() {
     if (s.dark !== prev.dark || s.defaultEngine !== prev.defaultEngine) {
       idbSet('prefs', { dark: s.dark, defaultEngine: s.defaultEngine }).catch(() => {})
     }
-    if (s.sheets === prev.sheets && s.items === prev.items && s.layouts === prev.layouts && s.name === prev.name && s.selection === prev.selection) return
+    if (s.styles !== prev.styles) idbSet('styles', s.styles).catch(() => {})
+    if (s.sheets === prev.sheets && s.items === prev.items && s.layouts === prev.layouts && s.name === prev.name && s.selection === prev.selection && s.styles === prev.styles && s.defaultStyle === prev.defaultStyle) return
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
       idbSet('session', { ...projectSnapshot(true), selection: useStore.getState().selection }).catch(() => {})

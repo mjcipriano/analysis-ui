@@ -1,0 +1,144 @@
+/**
+ * Bring-your-own-key assistant. The key and server address are kept in this
+ * browser's local storage and sent only to the local Analysis UI server,
+ * which forwards the request to the OpenAI-compatible endpoint.
+ */
+import { api } from './api'
+import { executeAction } from './agent'
+import { useStore } from './store'
+import type { AiConfig, OptionDef } from './types'
+
+const KEY = 'analysis-ui-ai'
+export const DEFAULT_AI: AiConfig = { base_url: 'https://api.openai.com/v1', api_key: '', model: 'gpt-4o-mini', importWithAi: true }
+
+export function loadAiConfig(): AiConfig {
+  try { return { ...DEFAULT_AI, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return { ...DEFAULT_AI } }
+}
+export function saveAiConfig(c: AiConfig) {
+  try { localStorage.setItem(KEY, JSON.stringify(c)) } catch { /* private mode: keep for this page only */ }
+  window.dispatchEvent(new Event('aui-ai-config'))
+}
+/** True when a key is set here, or the server was started with one. */
+export function aiReady(): boolean {
+  const c = loadAiConfig()
+  const server = useStore.getState().catalog?.ai
+  return !!c.api_key || !!server?.has_key || (!!c.base_url && !/api\.openai\.com/.test(c.base_url))
+}
+/** What to send to the server: empty fields fall back to the server's own settings. */
+export function requestConfig() {
+  const c = loadAiConfig()
+  const server = useStore.getState().catalog?.ai
+  const useServer = !c.api_key && server?.configured
+  return useServer ? {} : { base_url: c.base_url, api_key: c.api_key, model: c.model }
+}
+
+export interface ChatMessage { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; tool_calls?: any[]; tool_call_id?: string; name?: string }
+export interface Step { kind: 'tool'; name: string; args: any; ok: boolean; summary: string }
+
+const obj = (properties: Record<string, any>, required: string[] = []) => ({ type: 'object', properties, required })
+const str = (description: string) => ({ type: 'string', description })
+
+const TOOLS = [
+  { name: 'get_table', description: 'Read rows of a data table.', parameters: obj({ table: str('table name or id'), max_rows: { type: 'integer' } }, ['table']) },
+  { name: 'create_table', description: 'Create a new data table from columns of values.', parameters: obj({ name: str('table name'), columns: { type: 'array', items: obj({ name: str('column name'), type: { type: 'string', enum: ['continuous', 'nominal', 'ordinal'] }, values: { type: 'array', items: {} } }, ['name', 'values']) } }, ['name', 'columns']) },
+  { name: 'update_table', description: 'Rename a table or its columns, change column types (continuous = numbers, nominal = categories, ordinal = ordered categories), delete or add columns, or set cells.', parameters: obj({ table: str('table name or id'), name: str('new table name'), rename: { type: 'object', description: '{old column name: new name}' }, types: { type: 'object', description: '{column: continuous|nominal|ordinal}' }, delete_columns: { type: 'array', items: { type: 'string' } }, add_columns: { type: 'array', items: obj({ name: str('column name'), values: { type: 'array', items: {} } }, ['name', 'values']) }, set_cells: { type: 'array', items: obj({ column: str('column name'), row: { type: 'integer', description: '0-based' }, value: {} }, ['column', 'row']) } }, ['table']) },
+  { name: 'describe', description: 'Get the full list of options (names, types, choices, defaults) of one analysis or graph type. Call this before add_analysis / add_graph / set_options when you need options beyond the data columns.', parameters: obj({ kind: { type: 'string', enum: ['analysis', 'graph'] }, id: str('analysis id or graph type id') }, ['kind', 'id']) },
+  { name: 'add_analysis', description: 'Run a statistical analysis on a table. Unspecified options are filled automatically from the table. Returns the result tables and conclusion as text.', parameters: obj({ table: str('table name or id'), analysis: str('analysis id'), options: { type: 'object', description: 'option values by option name' }, name: str('optional title') }, ['table', 'analysis']) },
+  { name: 'add_graph', description: 'Create a graph of a table. Unspecified options are filled automatically.', parameters: obj({ table: str('table name or id'), graph_type: str('graph type id'), options: { type: 'object' }, engine: { type: 'string', enum: ['matplotlib', 'ggplot2'] }, style: str('style id to apply'), name: str('optional title') }, ['table', 'graph_type']) },
+  { name: 'set_options', description: 'Change options of an existing analysis or graph (a partial patch) and get the updated result.', parameters: obj({ item: str('analysis/graph name or id'), options: { type: 'object' }, engine: { type: 'string', enum: ['matplotlib', 'ggplot2'] }, name: str('new title') }, ['item']) },
+  { name: 'get_item', description: 'Get the current results (analysis) or status (graph) of an item, with the options that differ from the defaults.', parameters: obj({ item: str('name or id') }, ['item']) },
+  { name: 'delete_item', description: 'Delete an analysis or graph.', parameters: obj({ item: str('name or id') }, ['item']) },
+  { name: 'apply_style', description: 'Apply a style set (look and feel) to graphs so that they look alike.', parameters: obj({ style: str('style id'), graphs: { type: 'array', items: { type: 'string' }, description: 'graph names or ids; omit for all graphs' }, set_default: { type: 'boolean', description: 'also use for new graphs' } }, ['style']) },
+  { name: 'create_layout', description: 'Combine graphs into one multi-panel figure with panel labels.', parameters: obj({ graphs: { type: 'array', items: { type: 'string' } }, template: { type: 'string', enum: ['grid', 'row', 'column', '1+2', '2+1', '1|2', '2|1', '1+3', '3+1', 'hero+grid'] }, name: str('figure name'), title: str('title printed on the figure') }, ['graphs']) },
+].map((f) => ({ type: 'function', function: f }))
+
+function describeSchema(schema: OptionDef[]): string {
+  const style = new Set(['Titles & labels', 'Colors & theme', 'Axes', 'Legend', 'Fonts', 'Size', 'Annotations'])
+  const line = (o: OptionDef) => {
+    let t: string = o.type
+    if (o.type === 'choice') t = `one of ${o.choices?.map((c) => `"${c.value}" (${c.label})`).join(', ')}`
+    if (o.type === 'variable') t = `column name (${o.permitted?.join('/')})${o.required ? ', required' : ', optional'}`
+    if (o.type === 'variables') t = `list of column names (${o.permitted?.join('/')})${o.min ? `, at least ${o.min}` : ''}`
+    if (o.type === 'number' || o.type === 'integer') t = `${o.type}${o.min != null ? ` ≥ ${o.min}` : ''}${o.max != null ? ` ≤ ${o.max}` : ''}${o.nullable ? ' or null (auto)' : ''}`
+    const vis = o.visible ? ` [only when ${Object.entries(o.visible).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('|') : v}`).join(', ')}]` : ''
+    return `- ${o.name}: ${o.label} — ${t}; default ${JSON.stringify(o.default)}${vis}`
+  }
+  const own = schema.filter((o) => !style.has(o.section ?? ''))
+  const look = schema.filter((o) => style.has(o.section ?? '') && !['group_colors', 'annotations'].includes(o.type))
+  return own.map(line).join('\n') + (look.length ? `\nLook-and-feel options (all optional): ${look.map((o) => o.name + (o.type === 'choice' ? `{${o.choices?.map((c) => c.value).join('|')}}` : '')).join(', ')}` : '')
+}
+
+async function runTool(name: string, args: any): Promise<any> {
+  const catalog = useStore.getState().catalog!
+  if (name === 'describe') {
+    const def = args.kind === 'graph' ? catalog.graphs.find((g) => g.id === args.id) : catalog.analyses.find((a) => a.id === args.id)
+    if (!def) throw new Error(`Unknown ${args.kind} “${args.id}”.`)
+    return `${def.name}: ${def.description}\nOptions:\n${describeSchema(def.options)}`
+  }
+  return executeAction(name, args)
+}
+
+function systemPrompt(): string {
+  const s = useStore.getState()
+  const c = s.catalog!
+  return `You are the assistant inside Analysis UI, a point-and-click statistics and graphing program (like GraphPad Prism). \
+You operate the program for the user with the tools: you create and tidy data tables, run analyses, make and restyle graphs, and combine graphs into figures. \
+Everything you create stays editable by the user afterwards, so prefer doing the task over explaining how to do it. \
+Be concise: after acting, say in one or two sentences what you did and the key result (with the P value or estimate when relevant). \
+Never invent data values or results; read them with the tools. If the request is ambiguous about which columns to use, pick the sensible reading and say what you assumed. \
+Data layout: a table can have one column per group ("wide": set layout="wide" and columns=[…]) or a values column plus a grouping column ("long": layout="long", dep, group); most analyses and graphs accept both. \
+Call describe before using options you are not sure about. Option values must use the exact names and choice values from describe.
+
+Analyses (id — name):
+${c.analyses.filter((a) => a.available).map((a) => `${a.id} — ${a.name}`).join('\n')}
+
+Graph types (id — name):
+${c.graphs.map((g) => `${g.id} — ${g.name}`).join('\n')}
+
+Style sets: ${s.allStyles().map((x) => `${x.id} (${x.label})`).join(', ')}
+R engine available: ${c.engines.r ? 'yes' : 'no'}.`
+}
+
+async function stateMessage(): Promise<string> {
+  const st = await executeAction('get_state')
+  return `Current project state (JSON): ${JSON.stringify(st)}`
+}
+
+/**
+ * One user turn: lets the model call tools until it answers in text.
+ * `history` holds the earlier user/assistant turns (no system message).
+ */
+export async function runAssistant(history: ChatMessage[], userText: string, onStep: (s: Step) => void, signal: AbortSignal): Promise<{ reply: string; messages: ChatMessage[] }> {
+  const turn: ChatMessage[] = [{ role: 'user', content: userText }]
+  for (let i = 0; i < 16; i++) {
+    const messages = [{ role: 'system', content: systemPrompt() }, { role: 'system', content: await stateMessage() }, ...history, ...turn]
+    const res = await api.aiChat(requestConfig(), messages, TOOLS, signal)
+    if (res.status !== 'ok') throw new Error(res.message)
+    const msg = res.message
+    const calls: any[] = msg.tool_calls ?? []
+    if (!calls.length) {
+      turn.push({ role: 'assistant', content: msg.content || '' })
+      return { reply: msg.content || 'Done.', messages: [...history, ...turn] }
+    }
+    turn.push({ role: 'assistant', content: msg.content || '', tool_calls: calls })
+    for (const call of calls) {
+      const name = call.function?.name ?? ''
+      let args: any = {}
+      let out: any
+      let ok = true
+      try {
+        args = call.function?.arguments ? JSON.parse(call.function.arguments) : {}
+        out = await runTool(name, args)
+      } catch (e: any) {
+        ok = false
+        out = { error: e?.message ?? String(e) }
+      }
+      const text = typeof out === 'string' ? out : JSON.stringify(out)
+      onStep({ kind: 'tool', name, args, ok, summary: ok ? (out?.name ?? out?.id ?? '') : out.error })
+      turn.push({ role: 'tool', tool_call_id: call.id, content: text.length > 12000 ? text.slice(0, 12000) + '…(truncated)' : text })
+      if (signal.aborted) throw new Error('Stopped.')
+    }
+  }
+  turn.push({ role: 'assistant', content: 'I stopped after many steps; tell me how to continue.' })
+  return { reply: 'I stopped after many steps; tell me how to continue.', messages: [...history, ...turn] }
+}

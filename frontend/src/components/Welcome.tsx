@@ -1,10 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
+import { aiReady, loadAiConfig } from '../ai'
 import { api } from '../api'
 import { useStore } from '../store'
 import { Icon, Modal, Spinner } from './ui'
 
+const useAi = () => aiReady() && loadAiConfig().importWithAi
+
+/** Pasted text becomes a table (through the AI import preview when that is switched on). */
+export async function importText(text: string) {
+  const { addWireSheets, toast, setUi } = useStore.getState()
+  if (useAi()) { setUi({ aiImport: { text } }); return }
+  try {
+    const res = await api.importText(text)
+    if (res.status === 'ok') { addWireSheets(res.sheets); toast('Table created from the pasted data.') } else toast(res.message, 'error')
+  } catch { toast('Could not read the pasted data.', 'error') }
+}
+
 export async function importFiles(files: FileList | File[]) {
-  const { addWireSheets, toast, loadProject } = useStore.getState()
+  const { addWireSheets, toast, loadProject, setUi } = useStore.getState()
+  const forAi: File[] = []
   for (const file of Array.from(files)) {
     if (/\.aui(\.json)?$/i.test(file.name)) {
       try {
@@ -15,12 +29,15 @@ export async function importFiles(files: FileList | File[]) {
       } catch { toast(`“${file.name}” is not a valid Analysis UI project.`, 'error') }
       continue
     }
+    // spreadsheets and text files can be messy: let the AI find the tables (with a preview)
+    if (useAi() && /\.(csv|tsv|txt|tab|xlsx|xlsm|xls)$/i.test(file.name)) { forAi.push(file); continue }
     try {
       const res = await api.importFile(file)
       if (res.status === 'ok') { addWireSheets(res.sheets); toast(`Imported ${file.name}.`) }
       else toast(res.message, 'error')
     } catch { toast(`Could not import ${file.name}.`, 'error') }
   }
+  if (forAi.length) setUi({ aiImport: { files: forAi } })
 }
 
 export function PasteDialog({ onClose }: { onClose: () => void }) {
@@ -28,6 +45,7 @@ export function PasteDialog({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const go = async () => {
+    if (useAi()) { useStore.getState().setUi({ aiImport: { text } }); onClose(); return }
     setBusy(true)
     try {
       const res = await api.importText(text)
@@ -77,7 +95,11 @@ export function Welcome() {
             <Icon name="upload" size={26} /><b>Import a file</b><span>CSV, Excel, SPSS, Stata, SAS, R, JSON, Parquet — or drop a file anywhere</span>
           </button>
           <button className="start-card" onClick={() => setPaste(true)}>
-            <Icon name="paste" size={26} /><b>Paste from clipboard</b><span>Copy cells from Excel or Google Sheets</span>
+            <Icon name="paste" size={26} /><b>Paste from clipboard</b><span>Copy cells from Excel or Google Sheets — or just press Ctrl/⌘+V here</span>
+          </button>
+          <button className="start-card ai" onClick={() => useStore.getState().setUi(aiReady() ? { assistant: true } : { aiSettings: true })}>
+            <Icon name="sparkle" size={26} /><b>{aiReady() ? 'Ask the assistant' : 'Connect an AI model'}</b>
+            <span>{aiReady() ? 'Drop in messy files and let AI structure them, or describe the analysis you want' : 'Bring your own OpenAI-compatible key: AI structures messy files and runs analyses for you'}</span>
           </button>
         </div>
         <input ref={file} type="file" hidden multiple accept={[...(catalog?.import_extensions ?? []), '.aui', '.json'].join(',')}
