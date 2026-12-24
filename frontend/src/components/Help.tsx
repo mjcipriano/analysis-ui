@@ -7,6 +7,7 @@ import { Icon, Modal } from './ui'
 
 // ------------------------------------------------------------------ glossary
 let glossaryIndex: Map<string, GlossaryTerm> | null = null
+const AMBIGUOUS = new Set(['estimate', 'value', 'lower', 'upper', 'k', 'top', 'bottom', 'bias', 'summary', 'source', 'variable', 'w', 'group', 'statistic', 'difference'])
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9%²χαβ]+/g, ' ').trim()
 
 /** The glossary entry that explains a label such as a result-table column header. */
@@ -16,7 +17,8 @@ export function glossaryFor(label: string): GlossaryTerm | undefined {
     glossaryIndex = new Map()
     for (const t of terms) {
       glossaryIndex.set(norm(t.term), t)
-      for (const a of t.aliases ?? []) if (!glossaryIndex.has(norm(a))) glossaryIndex.set(norm(a), t)
+      // generic labels mean different things in different tables, so they get no tooltip
+      for (const a of t.aliases ?? []) if (!AMBIGUOUS.has(norm(a)) && !glossaryIndex.has(norm(a))) glossaryIndex.set(norm(a), t)
     }
   }
   const key = norm(label)

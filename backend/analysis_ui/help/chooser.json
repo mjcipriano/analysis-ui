@@ -1,0 +1,319 @@
+{
+  "start": "goal",
+  "nodes": {
+    "goal": {
+      "question": "What do you want to do?",
+      "help": "Start from the scientific question, not from the name of a test. If several apply, pick the one that matches the main conclusion you want to draw.",
+      "options": [
+        {"label": "Describe or check my data", "hint": "Summaries, distribution shape, normality, outliers", "next": "describe"},
+        {"label": "Compare groups on a measured value", "hint": "Is the mean or typical value different between treatments, genotypes, time points …?", "next": "compare_n"},
+        {"label": "Relate two measurements to each other", "hint": "Does Y go up when X goes up? How strongly? By how much?", "next": "relate"},
+        {"label": "Explain or predict an outcome from several variables", "hint": "Adjust for age and sex; find which predictors matter", "next": "predict"},
+        {"label": "Fit a curve or read values off a standard curve", "hint": "Dose–response, enzyme kinetics, decay, ELISA standards, area under a curve", "next": "curve"},
+        {"label": "Analyze counts or proportions", "hint": "The outcome is a category: responder or not, genotype, alive or dead at a fixed time", "next": "counts"},
+        {"label": "Analyze time until an event", "hint": "Survival, time to relapse or to tumor onset, with some subjects still event-free at the end", "next": "survival"},
+        {"label": "Assess agreement or a diagnostic test", "hint": "Two methods or raters measuring the same thing; a marker against a known diagnosis", "next": "agree"},
+        {"label": "Find structure in many variables", "hint": "Reduce dimensions, find clusters of samples, find groups of related variables", "next": "structure"},
+        {"label": "Plan an experiment", "hint": "How many subjects do I need? What power does my design have?", "next": "plan"}
+      ]
+    },
+
+    "describe": {
+      "question": "What do you want to know about the data?",
+      "help": "Looking at the data before testing anything is the most useful step of an analysis: it reveals skew, outliers and data-entry errors that would otherwise distort every later result.",
+      "options": [
+        {"label": "Summarize each group in numbers", "hint": "Mean, SD, SEM, confidence interval, median, quartiles",
+         "results": [{"analysis": "descriptives", "why": "Gives the center, spread and confidence interval for each group; report mean with SD for symmetric data and median with quartiles for skewed data."}]},
+        {"label": "See the shape of the distribution", "hint": "Symmetric or skewed, one peak or two",
+         "results": [{"analysis": "frequency", "why": "Tabulates the values into bins and draws a histogram; needs roughly 30 or more values to show a reliable shape."},
+                     {"analysis": "descriptives", "why": "Skewness, kurtosis and the gap between mean and median describe the shape in numbers when there are too few values for a histogram."}]},
+        {"label": "Check whether the data are normally distributed", "hint": "Before choosing between a t test and a rank test",
+         "results": [{"analysis": "normality", "why": "Tests each group for normality or lognormality and draws QQ plots; remember that small samples pass almost any test, so judge the plot as well."}]},
+        {"label": "Look for outliers", "hint": "One value seems far from the rest",
+         "results": [{"analysis": "outliers", "why": "Flags values that are improbably extreme for a normal distribution (Grubbs' test, generalized ESD, Tukey fences or a robust rule); a flag is a prompt to investigate, not permission to delete."},
+                     {"analysis": "normality", "why": "A lognormal distribution produces high values that look like outliers on a linear scale; check this before excluding anything."}]},
+        {"label": "Compare one group with a known or theoretical value", "hint": "Is the mean different from 100%? From 0?",
+         "results": [{"analysis": "one_sample", "why": "The one-sample t test compares the group mean with a fixed value (the Wilcoxon signed-rank test does the same for the median without assuming normality)."}]}
+      ]
+    },
+
+    "compare_n": {
+      "question": "How many groups or conditions are you comparing?",
+      "help": "Count the groups defined by what you varied. Control, low dose and high dose are three groups of one factor; drug or vehicle in males and females are four groups defined by two factors.",
+      "options": [
+        {"label": "One group against a fixed value", "hint": "Is the change different from 0? Is the ratio different from 1?",
+         "results": [{"analysis": "one_sample", "why": "Compares the mean (t test) or median (Wilcoxon signed-rank) of one group with a hypothetical value; assumes independent values, and the t test roughly normal data."}]},
+        {"label": "Two groups or conditions", "hint": "Control vs treated; before vs after", "next": "two_design"},
+        {"label": "Three or more groups that differ in one factor", "hint": "Several doses; several genotypes; several time points", "next": "multi_design"},
+        {"label": "Groups defined by two or more factors", "hint": "Treatment × genotype; treatment × time", "next": "factorial_design"},
+        {"label": "Two groups compared on many different outcomes", "hint": "Control vs treated for each of 30 cytokines or genes",
+         "results": [{"analysis": "multiple_ttests", "why": "Runs one t test per outcome and corrects the P values for the number of tests (false discovery rate, Holm–Šidák or Bonferroni), which separate t tests would not do."}]}
+      ]
+    },
+
+    "two_design": {
+      "question": "How do the values of the two groups relate to each other?",
+      "help": "This is a question about the design of the experiment, not about the numbers. Pairing means each value in one group has a specific partner in the other; it usually makes the comparison much more sensitive.",
+      "options": [
+        {"label": "Different subjects in each group", "hint": "10 control mice and 10 other treated mice", "next": "two_unpaired"},
+        {"label": "The same subjects measured twice, or matched pairs", "hint": "Before and after in the same patients; littermate pairs; control and treated wells within each experiment", "next": "two_paired"},
+        {"label": "Many measurements from each of a few subjects", "hint": "50 cells from each of 3 control and 3 treated animals",
+         "results": [{"analysis": "nested_anova", "why": "The nested t test compares the treatments against the variation between animals, so the sample size is the number of animals rather than the number of cells."},
+                     {"analysis": "mixed_model", "why": "A random intercept for each animal does the same and also handles unequal numbers of cells or additional predictors."}]}
+      ]
+    },
+
+    "two_unpaired": {
+      "question": "What do the values look like?",
+      "help": "Decide from what is known about this kind of measurement and from a plot of the data, not only from a normality test. Many biological quantities (concentrations, titers, expression levels) are lognormal: skewed, with scatter that grows with the mean.",
+      "options": [
+        {"label": "Roughly symmetric, bell-shaped scatter", "hint": "Or groups large enough (about 30 or more) for the means to behave normally",
+         "results": [{"analysis": "ttest_unpaired", "why": "Compares the two means and gives the difference with its confidence interval; Welch's version (the default) does not require equal SDs."}]},
+        {"label": "Skewed toward high values (lognormal)", "hint": "Concentrations, titers, fold changes",
+         "results": [{"analysis": "ttest_unpaired", "why": "Run it on the log-transformed values: this compares geometric means and is more powerful than a rank test when the data are lognormal."},
+                     {"analysis": "mann_whitney", "why": "A rank-based alternative that needs no transformation; it tests whether one group tends to have larger values rather than comparing means."}]},
+        {"label": "Scores, ranks, or data with outliers I cannot explain", "hint": "Pain scores, histology grades, values beyond a detection limit",
+         "results": [{"analysis": "mann_whitney", "why": "Uses only the rank order of the values, so outliers and skew have little influence; it has low power with very small groups (at least 4 per group are needed to reach P < 0.05)."}]},
+        {"label": "I want to know whether the whole distributions differ", "hint": "Not just the center: also spread or shape",
+         "results": [{"analysis": "ks_two_sample", "why": "The Kolmogorov–Smirnov test is sensitive to any difference between the two cumulative distributions (location, spread or shape), but less powerful than a t or Mann–Whitney test for a simple shift."}]}
+      ]
+    },
+
+    "two_paired": {
+      "question": "What do the paired differences look like?",
+      "help": "For paired data only the differences within pairs matter — the raw values in each condition need not be normal. Ask whether the treatment adds a roughly constant amount or multiplies by a roughly constant factor.",
+      "options": [
+        {"label": "The differences (after − before) are roughly symmetric", "hint": "The treatment shifts values by a similar amount in every subject",
+         "results": [{"analysis": "ttest_paired", "why": "Tests whether the mean of the within-pair differences is zero; assumes the differences are roughly normal and that the pairs are independent of each other."}]},
+        {"label": "The treatment changes values by a similar factor", "hint": "Subjects with high baselines change more in absolute terms; fold changes",
+         "results": [{"analysis": "ttest_paired", "why": "Choose the ratio paired t test: it analyzes the logarithms of the ratios and reports a geometric mean ratio, which fits multiplicative effects; all values must be positive."}]},
+        {"label": "The differences are skewed, have outliers, or the data are scores", "hint": "Symptom scores before and after; a few subjects change far more than the rest",
+         "results": [{"analysis": "wilcoxon_paired", "why": "Ranks the within-pair differences, so it does not assume normality; it does assume the differences are symmetrically distributed around their median and needs at least 6 pairs to reach P < 0.05."}]}
+      ]
+    },
+
+    "multi_design": {
+      "question": "Was each subject measured in every condition?",
+      "help": "If the same subjects (or matched sets) provide a value in every group, the values are repeated measures and must be analyzed as such. If each subject belongs to one group only, the groups are independent.",
+      "options": [
+        {"label": "No — different subjects in each group", "hint": "8 mice per dose group", "next": "multi_independent"},
+        {"label": "Yes — every subject has a value in every condition", "hint": "Each patient at baseline, week 4 and week 8; matched sets across treatments", "next": "multi_repeated"},
+        {"label": "Many measurements from each of a few subjects per group", "hint": "Cells within animals within treatments",
+         "results": [{"analysis": "nested_anova", "why": "The nested one-way ANOVA tests the treatments against the variation between subjects, avoiding the inflated significance that comes from treating technical replicates as independent."},
+                     {"analysis": "mixed_model", "why": "A random intercept per subject handles the same structure with unequal replicate numbers or extra predictors."}]}
+      ]
+    },
+
+    "multi_independent": {
+      "question": "What do the values look like?",
+      "help": "ANOVA is fairly tolerant of mild non-normality, especially with equal group sizes. Unequal scatter between groups and strong skew or outliers matter more.",
+      "options": [
+        {"label": "Roughly normal, with similar scatter in all groups", "hint": "The usual case for well-behaved continuous measurements",
+         "results": [{"analysis": "anova_oneway", "why": "Tests whether all group means are equal and then compares groups with Tukey (all pairs) or Dunnett (each against control) tests that control the overall error rate."}]},
+        {"label": "Roughly normal, but some groups scatter much more than others", "hint": "One SD more than about twice another",
+         "results": [{"analysis": "anova_oneway", "why": "Choose Welch's or the Brown–Forsythe ANOVA within this analysis: they do not assume equal SDs, and the follow-up comparisons then use unpooled variances."}]},
+        {"label": "Skewed toward high values (lognormal)", "hint": "Concentrations, titers",
+         "results": [{"analysis": "anova_oneway", "why": "Run it on log-transformed values, which usually makes the data normal and equalizes the scatter; the comparisons are then ratios of geometric means."},
+                     {"analysis": "kruskal_wallis", "why": "A rank-based alternative that needs no transformation, with Dunn's test for the pairwise comparisons."}]},
+        {"label": "Scores, ranks, or data with unexplained outliers", "hint": "Histology grades, behavioral scores, values at a detection limit",
+         "results": [{"analysis": "kruskal_wallis", "why": "Compares the groups using ranks and follows up with Dunn's multiple comparisons; it assumes independent observations and tests whether some group tends to have larger values."}]}
+      ]
+    },
+
+    "multi_repeated": {
+      "question": "What do the values look like, and are any missing?",
+      "help": "Repeated-measures methods need to know which values belong to the same subject. Classical repeated-measures ANOVA uses only subjects with a value in every condition; mixed-effects models can use incomplete subjects.",
+      "options": [
+        {"label": "Roughly normal, every subject complete", "hint": "No empty cells: each subject has a value in every condition",
+         "results": [{"analysis": "anova_rm_oneway", "why": "Removes the variation between subjects before comparing conditions, with Greenhouse–Geisser correction when the sphericity assumption is doubtful, followed by multiple comparisons between conditions."}]},
+        {"label": "Roughly normal, but some subjects have missing values", "hint": "A sample was lost; a patient missed a visit",
+         "results": [{"analysis": "anova_rm_oneway", "why": "Choose its mixed-effects option to keep subjects with missing values; valid when values are missing for reasons unrelated to what they would have been."},
+                     {"analysis": "mixed_model", "why": "A random intercept per subject gives the same kind of analysis with full control over the model, for example treating time as a number."}]},
+        {"label": "Scores, ranks, or clearly non-normal data", "hint": "Each subject rates or is scored under every condition",
+         "results": [{"analysis": "friedman", "why": "Ranks the conditions within each subject and tests whether some condition tends to rank higher; uses complete subjects only, with Dunn's test for the comparisons."}]}
+      ]
+    },
+
+    "factorial_design": {
+      "question": "How are the subjects distributed over the factors?",
+      "help": "A factor is “between subjects” when each subject experiences only one of its levels (genotype, treatment group) and “within subjects” or repeated when each subject is measured at every level (time, or several conditions applied to the same subject).",
+      "options": [
+        {"label": "Every subject belongs to one combination only", "hint": "Male and female mice, each receiving drug or vehicle, measured once",
+         "results": [{"analysis": "anova_factorial", "why": "Tests each factor and their interaction — whether the effect of one factor depends on the other — and compares cells using estimated marginal means; assumes independent subjects, normal residuals and equal variances."}]},
+        {"label": "At least one factor is repeated within subjects", "hint": "Treatment groups followed over time; each animal tested under every condition", "next": "factorial_repeated"},
+        {"label": "One combination per subject, and I also want to adjust for a numeric variable", "hint": "Compare groups adjusting for baseline value or body weight",
+         "results": [{"analysis": "anova_factorial", "why": "Add the numeric variable as a covariate (ANCOVA): group means are then compared at the same covariate value; the covariate should not itself be affected by the treatment."},
+                     {"analysis": "multiple_regression", "why": "The same model seen as a regression, which is more convenient when there are several numeric predictors or you want the coefficients themselves."}]},
+        {"label": "Measurements are clustered within subjects, litters or batches", "hint": "Cells within animals; pups within litters; experiments run on different days",
+         "results": [{"analysis": "mixed_model", "why": "Random intercepts for the clusters account for the fact that values from the same cluster are alike, while fixed effects test the factors of interest."},
+                     {"analysis": "nested_anova", "why": "A simpler option when there is a single treatment factor and replicates are nested within subjects."}]}
+      ]
+    },
+
+    "factorial_repeated": {
+      "question": "Is the data set complete?",
+      "help": "Classical repeated-measures ANOVA drops every subject with even one missing value. Mixed-effects models use all available values and also allow measurement times that differ between subjects.",
+      "options": [
+        {"label": "Yes — every subject has a value in every repeated condition", "hint": "All animals measured at all time points",
+         "results": [{"analysis": "anova_mixed", "why": "Handles repeated (within-subject) factors together with optional between-subject factors, tests their interaction (for example treatment × time) and corrects for violations of sphericity."}]},
+        {"label": "No — some values are missing, or subjects were measured at different times", "hint": "Animals lost before the last time point; missed visits",
+         "results": [{"analysis": "mixed_model", "why": "Uses every available value, with a random intercept (and optionally a random slope) per subject; valid when values are missing for reasons unrelated to what they would have been."},
+                     {"analysis": "anova_mixed", "why": "Can fit a mixed-effects model in place of the classical ANOVA when values are missing, keeping the familiar ANOVA-style output."}]}
+      ]
+    },
+
+    "relate": {
+      "question": "What do you want to learn about the two measurements?",
+      "help": "Correlation asks how strongly two variables go together and treats them symmetrically. Regression asks how much Y changes per unit of X and lets you predict Y; it needs you to decide which variable is X.",
+      "options": [
+        {"label": "How strongly they are associated", "hint": "A single number between −1 and +1",
+         "results": [{"analysis": "correlation", "why": "Pearson's r measures straight-line association for roughly normal data; choose Spearman's coefficient within the analysis for skewed data, outliers or a curved but steadily rising relationship."}]},
+        {"label": "How much Y changes with X, along a straight line", "hint": "Slope, intercept, prediction; compare slopes between groups",
+         "results": [{"analysis": "linear_regression", "why": "Fits the best straight line and gives slope and intercept with confidence intervals; assumes X is known precisely and the scatter of Y around the line is normal and constant."}]},
+        {"label": "The relationship is curved", "hint": "Saturation, sigmoidal dose–response, exponential decay",
+         "results": [{"analysis": "nonlinear_regression", "why": "Fits a model chosen for its scientific meaning (dose–response, Michaelis–Menten, exponential …) and reports its parameters with confidence intervals."},
+                     {"analysis": "correlation", "why": "Spearman's rank correlation quantifies a monotonic curved association when no particular model is intended."}]},
+        {"label": "Both variables are measured with error and I want the line relating them", "hint": "Neither is the “true” X",
+         "results": [{"analysis": "deming", "why": "Deming regression allows for measurement error in both X and Y, whereas ordinary regression would underestimate the slope; it needs the ratio of the two error variances (1 if the methods are equally precise)."}]},
+        {"label": "They are two measurements of the same quantity", "hint": "Two assays, two instruments, two observers", "next": "agree_numeric"}
+      ]
+    },
+
+    "predict": {
+      "question": "What kind of outcome do you want to explain?",
+      "help": "The type of the outcome variable determines the model. The predictors can be any mix of numeric and categorical variables in all of these models.",
+      "options": [
+        {"label": "A numeric measurement", "hint": "Blood pressure, tumor volume, expression level",
+         "results": [{"analysis": "multiple_regression", "why": "Estimates the effect of each predictor while holding the others constant; assumes independent observations and normal residuals with constant scatter, and reports checks for collinearity."}]},
+        {"label": "Yes or no", "hint": "Responder or not; diseased or healthy",
+         "results": [{"analysis": "logistic_regression", "why": "Models the probability of the outcome and reports an odds ratio for each predictor; as a rule of thumb it needs at least 10 subjects in the rarer outcome group per predictor."}]},
+        {"label": "A count of events", "hint": "Number of colonies, seizures, infections per subject",
+         "results": [{"analysis": "poisson_regression", "why": "Models counts or rates and reports rate ratios; it checks for overdispersion and offers the negative-binomial model when counts vary more than a Poisson distribution allows."}]},
+        {"label": "Time until an event", "hint": "Survival with censored subjects",
+         "results": [{"analysis": "cox_regression", "why": "Gives a hazard ratio for each predictor adjusted for the others, without assuming a shape for the survival curve; assumes the hazard ratios stay constant over time, which the analysis checks."}]},
+        {"label": "A numeric measurement, repeated or clustered", "hint": "Several visits per patient; several animals per litter",
+         "results": [{"analysis": "mixed_model", "why": "Adds random effects for subjects or clusters to a regression, so that related measurements are not treated as independent."}]}
+      ]
+    },
+
+    "curve": {
+      "question": "What do you want from the curve?",
+      "help": "Fitting a model gives you parameters with a scientific meaning (EC50, Km, half-life). Interpolation uses a fitted standard curve only as a tool to convert signals into concentrations.",
+      "options": [
+        {"label": "Estimate the parameters of a model", "hint": "EC50 or IC50, Vmax and Km, rate constant and half-life",
+         "results": [{"analysis": "nonlinear_regression", "why": "Fits built-in models by least squares and reports best-fit parameters with confidence intervals and goodness of fit; the data must cover enough of the curve (for example both plateaus) to define the parameters."}]},
+        {"label": "Convert measured signals to concentrations with a standard curve", "hint": "ELISA, protein assay, qPCR standards",
+         "results": [{"analysis": "interpolate_standard_curve", "why": "Fits the standards (straight line, 4- or 5-parameter logistic …) and reads the unknowns off the curve; values outside the range of the standards are extrapolations and should not be trusted."}]},
+        {"label": "Fit a straight line", "hint": "Linear standard curve; rate from a linear phase",
+         "results": [{"analysis": "linear_regression", "why": "Gives slope, intercept and their confidence intervals, tests whether the slope differs from zero and can compare the lines of several groups."}]},
+        {"label": "Summarize each curve as one number", "hint": "Glucose tolerance test; drug exposure over time",
+         "results": [{"analysis": "auc", "why": "Computes the area under each curve by the trapezoid rule, relative to a baseline you choose; computed per subject, the areas can then be compared between groups with a t test or ANOVA."}]},
+        {"label": "Test whether two fitted curves differ", "hint": "Does the drug shift the EC50?",
+         "results": [{"analysis": "nonlinear_regression", "why": "Fits each data set and can compare models or data sets (extra sum-of-squares F test or AICc) to ask whether one curve fits all or the parameters differ."}]}
+      ]
+    },
+
+    "counts": {
+      "question": "What is the question about the categories?",
+      "help": "These analyses work on counts of subjects in categories. Each subject must be counted once; enter or tabulate actual counts, never percentages or averages.",
+      "options": [
+        {"label": "Do two or more independent groups differ in a proportion?", "hint": "Responders among treated vs control; genotype frequencies in cases vs controls",
+         "results": [{"analysis": "contingency", "why": "Fisher's exact test (best for small counts) or the chi-square test of association; for 2×2 tables it also gives the relative risk and odds ratio with confidence intervals."}]},
+        {"label": "The same subjects were classified twice", "hint": "Positive or negative before and after treatment; two tests applied to each sample",
+         "results": [{"analysis": "mcnemar", "why": "Compares paired proportions using only the subjects whose classification changed; a chi-square or Fisher test would wrongly treat the two classifications as independent groups."}]},
+        {"label": "Do observed counts match expected proportions?", "hint": "A 3:1 Mendelian ratio; a 50:50 sex ratio",
+         "results": [{"analysis": "binomial", "why": "The exact binomial test (two categories) or chi-square goodness-of-fit test (more categories) compares the counts with proportions specified in advance by theory."}]},
+        {"label": "How precisely is a single proportion known?", "hint": "12 of 40 animals developed tumors",
+         "results": [{"analysis": "proportions_ci", "why": "Gives the confidence interval of a proportion; the Wilson interval behaves well even for small samples and proportions near 0 or 1."}]},
+        {"label": "A yes/no outcome with several predictors", "hint": "Does response depend on dose, age and sex?",
+         "results": [{"analysis": "logistic_regression", "why": "Estimates an odds ratio for each predictor adjusted for the others, which a contingency table cannot do."}]},
+        {"label": "Counts of events per subject or unit", "hint": "Colonies per plate; lesions per animal",
+         "results": [{"analysis": "poisson_regression", "why": "Compares event rates between groups as rate ratios and allows for overdispersion; a contingency table does not apply because each unit contributes a count, not a category."}]}
+      ]
+    },
+
+    "survival": {
+      "question": "What do you want to do with the time-to-event data?",
+      "help": "Use survival methods whenever some subjects have not had the event by the end of observation (censoring). Comparing mean survival times or the percentage alive at the end wastes or distorts that information.",
+      "options": [
+        {"label": "Draw survival curves and compare groups", "hint": "Treated vs control; median survival",
+         "results": [{"analysis": "kaplan_meier", "why": "Estimates survival curves that account for censored subjects and compares groups with the log-rank test; assumes censoring is unrelated to prognosis."}]},
+        {"label": "Estimate the effect of several variables, or adjust for covariates", "hint": "Hazard ratio for treatment adjusted for age and stage",
+         "results": [{"analysis": "cox_regression", "why": "Gives adjusted hazard ratios with confidence intervals for numeric and categorical predictors; assumes proportional hazards, which the analysis tests."},
+                     {"analysis": "kaplan_meier", "why": "Run it as well, to show the unadjusted curves that readers expect to see."}]},
+        {"label": "Plan a survival study", "hint": "How many events and subjects are needed?",
+         "results": [{"analysis": "power_survival", "why": "Computes the number of events — which, not the number of subjects, determines power — and the subjects required to detect a given hazard ratio with the log-rank test."}]}
+      ]
+    },
+
+    "agree": {
+      "question": "What kind of agreement or accuracy do you want to assess?",
+      "help": "Agreement is not correlation: two methods can be perfectly correlated and still disagree systematically. Choose by the type of measurement (numeric or categorical) and by whether one of them is a reference standard.",
+      "options": [
+        {"label": "Two methods or instruments giving numeric values", "hint": "New assay vs established assay on the same samples", "next": "agree_numeric"},
+        {"label": "Two or more raters giving numeric scores", "hint": "Three observers each measure every lesion",
+         "results": [{"analysis": "icc_agreement", "why": "The intraclass correlation expresses reliability as the share of variance due to real differences between subjects; state which ICC form you report, and remember it depends on how variable the subjects are."}]},
+        {"label": "Two raters assigning categories", "hint": "Two pathologists grading the same slides",
+         "results": [{"analysis": "cohen_kappa", "why": "Kappa measures agreement beyond what chance alone would produce (weighted kappa for ordered grades); it is lower when one category is rare."},
+                     {"analysis": "mcnemar", "why": "For two categories, it tests whether one rater says “positive” systematically more often than the other — a different question from agreement."}]},
+        {"label": "A numeric marker against a known yes/no diagnosis", "hint": "How well does a biomarker separate patients from controls?",
+         "results": [{"analysis": "roc", "why": "The ROC curve shows sensitivity and specificity at every cut-off and summarizes discrimination by the AUC; a cut-off chosen on the same data should be validated in new subjects."}]},
+        {"label": "A yes/no test against a known yes/no diagnosis", "hint": "Rapid test vs reference method",
+         "results": [{"analysis": "contingency", "why": "Tabulate test result against true status and turn on the diagnostic statistics: sensitivity, specificity, predictive values and likelihood ratios with confidence intervals."}]},
+        {"label": "Items of a questionnaire or scale", "hint": "Do the items measure the same thing?",
+         "results": [{"analysis": "reliability", "why": "Cronbach's alpha and McDonald's omega measure internal consistency, with item statistics showing which items weaken the scale."}]}
+      ]
+    },
+
+    "agree_numeric": {
+      "question": "What do you want to show about the two methods?",
+      "help": "To decide whether one method can replace another, you need to know how far apart their results can be for the same sample — not how well they correlate.",
+      "options": [
+        {"label": "How large the disagreement between them can be", "hint": "Can the new method replace the old one?",
+         "results": [{"analysis": "bland_altman", "why": "Gives the average difference (bias) and the 95% limits of agreement; whether those limits are acceptable is a scientific judgment to make in advance."}]},
+        {"label": "The line that converts one method's values into the other's", "hint": "Constant and proportional bias",
+         "results": [{"analysis": "deming", "why": "Fits a line allowing for measurement error in both methods: an intercept different from 0 indicates constant bias and a slope different from 1 proportional bias."},
+                     {"analysis": "bland_altman", "why": "Shows the same disagreement sample by sample and whether it changes over the measuring range."}]},
+        {"label": "A single reliability coefficient", "hint": "Test–retest reliability; repeatability",
+         "results": [{"analysis": "icc_agreement", "why": "The intraclass correlation (absolute-agreement form) penalizes systematic differences between the methods, unlike Pearson's r."},
+                     {"analysis": "bland_altman", "why": "Complements the coefficient by showing the size of the disagreement in the units of measurement."}]}
+      ]
+    },
+
+    "structure": {
+      "question": "What kind of structure are you looking for?",
+      "help": "These are exploratory methods: they describe patterns and generate hypotheses, and they give no P value for a treatment effect. Standardize variables measured on different scales first.",
+      "options": [
+        {"label": "Summarize many correlated variables in a few dimensions", "hint": "Plot samples in two dimensions; see which variables drive the differences",
+         "results": [{"analysis": "pca", "why": "Principal component analysis finds the combinations of variables that capture the most variation; it suits numeric variables with roughly linear relationships and is strongly affected by scaling."}]},
+        {"label": "Group samples into a chosen number of clusters", "hint": "I expect about three subtypes",
+         "results": [{"analysis": "kmeans", "why": "Partitions the rows into k clusters of similar observations and reports silhouette values to judge the choice of k; it always returns clusters, whether or not real groups exist."},
+                     {"analysis": "hclust", "why": "Builds a tree instead, so you do not have to fix the number of clusters beforehand."}]},
+        {"label": "See how samples or variables group at every level of similarity", "hint": "A dendrogram",
+         "results": [{"analysis": "hclust", "why": "Hierarchical clustering merges the most similar items step by step into a dendrogram; the result depends on the distance measure and linkage method chosen."}]},
+        {"label": "Find the hidden factors behind a set of items", "hint": "Questionnaire items; panels of related measurements",
+         "results": [{"analysis": "factor_analysis", "why": "Exploratory factor analysis models the correlations among variables by a few latent factors and helps decide how many to keep; it needs a generous sample, commonly at least 5 to 10 subjects per variable."},
+                     {"analysis": "reliability", "why": "Once the items of a factor are identified, Cronbach's alpha checks their internal consistency as a scale."}]},
+        {"label": "See which variables are related to which", "hint": "An overview of all pairwise relationships",
+         "results": [{"analysis": "correlation", "why": "Computes the matrix of correlations between all pairs of variables with P values; with many pairs, some will be significant by chance unless the P values are adjusted."}]}
+      ]
+    },
+
+    "plan": {
+      "question": "What will the main analysis of the experiment compare?",
+      "help": "A sample size calculation needs the smallest effect you would care to detect, an estimate of the variability (from pilot data or the literature), the significance level and the power you want — usually 80% or 90%.",
+      "options": [
+        {"label": "The means of two groups, or paired measurements", "hint": "Unpaired, paired or one-sample t test",
+         "results": [{"analysis": "power_ttest", "why": "Gives the subjects needed (or the power achieved) from the expected difference and SD; halving the difference to detect roughly quadruples the sample size."}]},
+        {"label": "The means of three or more groups", "hint": "One-way ANOVA",
+         "results": [{"analysis": "power_anova", "why": "Gives the subjects per group for the overall ANOVA F test from the expected group means and the within-group SD; the pairwise comparisons that follow have less power than the overall test."}]},
+        {"label": "Two proportions", "hint": "Response rate of 30% vs 60%",
+         "results": [{"analysis": "power_proportions", "why": "Gives the subjects needed to distinguish two proportions with a chi-square or Fisher's exact test; proportions need far larger samples than means."}]},
+        {"label": "Two survival curves", "hint": "Log-rank test",
+         "results": [{"analysis": "power_survival", "why": "Gives the number of events required to detect a given hazard ratio, and the subjects needed to observe that many events."}]},
+        {"label": "A correlation", "hint": "Is r different from zero?",
+         "results": [{"analysis": "power_correlation", "why": "Gives the subjects needed to show that a correlation of the expected size differs from zero; a weak correlation such as r = 0.3 needs about 85 subjects for 80% power."}]}
+      ]
+    }
+  }
+}
