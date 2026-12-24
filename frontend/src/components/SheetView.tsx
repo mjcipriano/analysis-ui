@@ -253,10 +253,11 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
     const v = c?.values[row] ?? null
     const text = display(v)
     const mismatch = c?.type === 'continuous' && typeof v === 'string' && v !== ''
+    const out = !!c?.excluded?.includes(row) && text !== ''
     return {
-      kind: GridCellKind.Text, data: text, displayData: text, allowOverlay: true,
+      kind: GridCellKind.Text, data: text, displayData: out ? `${text} ✕` : text, allowOverlay: true,
       contentAlign: typeof v === 'number' ? 'right' : 'left',
-      themeOverride: mismatch ? { textDark: '#DC2626' } : undefined,
+      themeOverride: out ? { textDark: '#9CA3AF', bgCell: 'rgba(148,163,184,0.12)' } : mismatch ? { textDark: '#DC2626' } : undefined,
     }
   }, [])
 
@@ -335,6 +336,17 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
   })().map((i) => sheet.columns[i]?.name).filter((n): n is string => !!n)
   const only = picked.length ? picked : undefined
 
+  // cells covered by the current selection (ranges, whole rows, whole columns)
+  const selectedCells = () => {
+    const cells: { col: number; row: number }[] = []
+    const ranges = [selection.current?.range, ...(selection.current?.rangeStack ?? [])].filter(Boolean) as Rectangle[]
+    for (const r of ranges) for (let c = r.x; c < r.x + r.width; c++) for (let y = r.y; y < r.y + r.height; y++) cells.push({ col: c, row: y })
+    for (const row of selection.rows.toArray()) sheet.columns.forEach((_, c) => cells.push({ col: c, row }))
+    for (const c of selection.columns.toArray()) for (let y = 0; y < sheet.nrows; y++) cells.push({ col: c, row: y })
+    return cells
+  }
+  const nExcluded = sheet.columns.reduce((n, c) => n + (c.excluded?.length ?? 0), 0)
+
   const filled = sheet.columns.reduce((n, c) => Math.max(n, c.values.reduce<number>((m, v, i) => (isBlank(v) ? m : i + 1), 0)), 0)
   const hasData = filled > 0
 
@@ -347,6 +359,9 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           <button className="icon-btn" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Icon name="undo" /></button>
           <button className="icon-btn" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
           <button className="btn" onClick={() => addColumn(sheet.id)}><Icon name="plus" /> Column</button>
+          <button className="btn" disabled={!hasData} title="Leave the selected values out of analyses and graphs without deleting them (click again to include them)"
+            onClick={() => { const cells = selectedCells(); if (cells.length) useStore.getState().toggleExcluded(sheet.id, cells); else toast('Select the values to exclude first.') }}>
+            <Icon name="x" /> Exclude{nExcluded ? ` (${nExcluded})` : ''}</button>
           <button className="btn" onClick={() => setTransform({})} disabled={!hasData}><Icon name="function" /> Transform</button>
           {only && <span className="sel-chip" title="Analyze and Graph will use the selected columns">{only.length} column{only.length === 1 ? '' : 's'} selected</span>}
           <MenuButton className="btn" title="Save this table in another program's format" items={DATA_FORMATS.map((f) => ({ label: f.label, hint: f.hint, icon: 'download', onClick: () => { exportSheet(sheet, f.id) } }))}><Icon name="download" /> Export</MenuButton>
@@ -355,6 +370,7 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           <MenuButton className="btn" items={[
             { label: 'Duplicate table', icon: 'copy', onClick: () => duplicateSheet(sheet.id) },
             { label: 'Add 100 rows', icon: 'plus', onClick: () => addRows(sheet.id, 100) },
+            { label: `Include all excluded values${nExcluded ? ` (${nExcluded})` : ''}`, icon: 'refresh', disabled: !nExcluded, onClick: () => useStore.getState().clearExcluded(sheet.id) },
             { divider: true },
             { label: 'Delete table', icon: 'trash', danger: true, onClick: () => { if (confirm(`Delete “${sheet.name}” and its analyses and graphs?`)) deleteSheet(sheet.id) } },
           ]}><Icon name="more" /></MenuButton>

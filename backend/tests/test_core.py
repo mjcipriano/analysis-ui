@@ -312,3 +312,30 @@ def test_median_with_sd_or_sem_bars_draws_the_iqr_and_says_so():
     assert payload["computed"]["error"] == "iqr" and any("interquartile" in w for w in meta["warnings"])
     _, meta = build_payload({"type": "column_bar", "options": {"layout": "wide", "columns": ["Control", "Drug A"]}}, WIDE)
     assert not meta["warnings"]
+
+
+def test_family_tests_for_brackets_match_reference_procedures():
+    from scipy import stats
+    rng = np.random.default_rng(11)
+    groups = {"ctrl": rng.normal(0, 1, 9), "a": rng.normal(1.2, 1, 8), "b": rng.normal(0.3, 3, 10), "c": rng.normal(2.5, 1, 9)}
+    names = list(groups)
+    tk = {(b["g1"], b["g2"]): b["p"] for b in compute.pairwise_brackets(groups, "tukey", adjust="bonferroni")}
+    ref = stats.tukey_hsd(*groups.values()).pvalue
+    assert len(tk) == 6 and tk[("ctrl", "c")] == pytest.approx(ref[0, 3])        # the correction option is not applied on top
+    dn = compute.pairwise_brackets(groups, "dunnett", comparisons="all", control="ctrl")
+    refd = stats.dunnett(groups["a"], groups["b"], groups["c"], control=groups["ctrl"]).pvalue
+    assert [(b["g1"], b["g2"]) for b in dn] == [("ctrl", "a"), ("ctrl", "b"), ("ctrl", "c")]
+    assert [b["p"] for b in dn] == pytest.approx(list(refd), rel=2e-2)             # scipy's Dunnett integrates numerically
+    gh = compute.pairwise_brackets(groups, "games_howell")
+    assert all(0 <= b["p"] <= 1 for b in gh) and len(gh) == 6
+    x, y = groups["ctrl"], groups["c"]
+    se = np.sqrt(x.var(ddof=1) / len(x) + y.var(ddof=1) / len(y))
+    df = se ** 4 / ((x.var(ddof=1) / len(x)) ** 2 / (len(x) - 1) + (y.var(ddof=1) / len(y)) ** 2 / (len(y) - 1))
+    assert next(b["p"] for b in gh if (b["g1"], b["g2"]) == ("ctrl", "c")) == pytest.approx(
+        stats.studentized_range.sf(abs(x.mean() - y.mean()) / se * np.sqrt(2), 4, df))
+    import scikit_posthocs as sp
+    du = compute.pairwise_brackets(groups, "dunn", adjust="holm")
+    assert [b["p"] for b in du] == pytest.approx(
+        [sp.posthoc_dunn(list(groups.values()), p_adjust="holm").to_numpy()[names.index(b["g1"]), names.index(b["g2"])] for b in du])
+    payload, _ = build_payload({"type": "column_bar", "options": {"layout": "wide", "columns": ["Control", "Drug A"], "stat_test": "tukey"}}, WIDE)
+    assert len(payload["computed"]["brackets"]) == 1

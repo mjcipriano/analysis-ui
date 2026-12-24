@@ -606,3 +606,5 @@ kbd { font: 600 10.500px var(--font); padding: 1px 5px; border-radius: 4px; bord
 .bundle-counts { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
 .bundle-counts span { padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: 12.500px; }
 .export-formats { grid-template-columns: repeat(3, 1fr); margin-bottom: 10px; }
+
+.methods-text { width: 100%; font: 13.500px/1.6 var(--font); padding: 12px 14px; margin-top: 10px; }

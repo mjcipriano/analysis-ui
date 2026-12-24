@@ -71,12 +71,16 @@
     },
     "stat_test": {
       "help": "Runs this two-group test for each chosen pair and draws a bracket with the result.",
-      "info": "The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel.",
+      "info": "The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel. With three or more groups prefer Tukey, Dunnett, Games–Howell or Dunn: they analyze all groups together and give the same P values as the one-way ANOVA or Kruskal–Wallis analysis, whereas separate t tests with a correction are a cruder approximation.",
       "choices": {
         "none": "No brackets.",
         "welch": "Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.",
         "t": "Classic unpaired t test, which assumes the two groups have the same SD.",
-        "mannwhitney": "Nonparametric rank test for two independent groups; for skewed data, scores or data with outliers. It compares ranks, not means."
+        "mannwhitney": "Nonparametric rank test for two independent groups; for skewed data, scores or data with outliers. It compares ranks, not means.",
+        "tukey": "Tukey's test: every pair, with the family-wise error controlled across all pairs. The standard follow-up to an ordinary one-way ANOVA when the groups have similar SDs. No further correction is applied.",
+        "dunnett": "Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.",
+        "games_howell": "Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.",
+        "dunn": "Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below."
       }
     },
     "stat_comparisons": {

@@ -11,6 +11,8 @@ export interface Column {
   levels?: string[]
   /** true once the user picked the type by hand (stops auto-detection) */
   typeLocked?: boolean
+  /** rows whose value is kept in the table but left out of analyses and graphs */
+  excluded?: number[]
 }
 
 export interface Sheet {

@@ -74,8 +74,10 @@ export function Sidebar({ onAnalyze, onGraph, onNewData }: { onAnalyze: (s: Shee
         { label: `Delete ${multi.length} items`, icon: 'trash', danger: true, onClick: () => { if (confirm(`Delete ${multi.length} items?`)) deleteItems(multi) } },
       ]
     }
+    const others = sheets.filter((s) => s.id !== it.sheetId).slice(0, 8)
     return [
       { label: 'Duplicate', icon: 'copy', onClick: () => duplicateItem(it.id) },
+      ...others.map((s) => ({ label: `Use on “${s.name}”`, icon: 'table', hint: 'same settings', onClick: () => useStore.getState().applyItemToSheet(it.id, s.id) })),
       ...(it.kind === 'graph' ? [{ label: 'Make a figure with this graph', icon: 'layers', onClick: () => { addLayout([it.id]) } }] : []),
       { divider: true },
       { label: 'Delete', icon: 'trash', danger: true, onClick: () => deleteItem(it.id) },

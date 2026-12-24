@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Significance brackets on graphs can use Tukey, Dunnett, Games–Howell or
+  Dunn, so the stars match the one-way ANOVA / Kruskal–Wallis analysis.
+- Exclude values without deleting them (Exclude button on a data table):
+  they stay visible, greyed out, and are left out of analyses and graphs.
+- "Use on another table": copy an analysis or graph, with its settings, onto
+  a different data table from its menu in the sidebar.
+- File → Methods paragraph: a draft "Statistical analysis" text listing the
+  tests, settings, exclusions and software used in the project.
+
 ## 0.2.0
 
 **Graphs**

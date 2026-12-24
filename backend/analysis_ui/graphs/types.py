@@ -81,6 +81,9 @@ def _stat_opts(paired=False, grouped=False, section="Significance"):
     if paired:
         tests += [("paired_t", "Paired t test"), ("wilcoxon", "Wilcoxon matched-pairs")]
     tests += [("welch", "Welch's t test"), ("t", "Student's t test"), ("mannwhitney", "Mann–Whitney test")]
+    if not grouped:      # procedures for three or more groups, matching the ANOVA / Kruskal–Wallis analyses
+        tests += [("tukey", "Tukey (after one-way ANOVA)"), ("dunnett", "Dunnett vs. control (after ANOVA)"),
+                  ("games_howell", "Games–Howell (unequal SDs)"), ("dunn", "Dunn (after Kruskal–Wallis)")]
     comps = [("all", "All pairs"), ("control", "Each vs. a control group")]
     if not grouped:
         comps += [("adjacent", "Neighbouring groups"), ("custom", "Custom pairs")]
@@ -95,7 +98,8 @@ def _stat_opts(paired=False, grouped=False, section="Significance"):
                         visible={"stat_comparisons": "control"}),
               opt.text("stat_custom", "Pairs", placeholder="A vs B; A vs C", section=section,
                        visible={"stat_comparisons": "custom"})]
-    o += [opt.choice("stat_adjust", "Multiple-comparison correction", opt.P_ADJUST, default="holm", section=section),
+    o += [opt.choice("stat_adjust", "Multiple-comparison correction", opt.P_ADJUST, default="holm", section=section,
+                     visible={"stat_test": [t for t, _ in tests if t not in ("none", "tukey", "dunnett", "games_howell")]}),
           opt.choice("stat_label", "Label", [("stars", "Stars (*, **, ***)"), ("p", "P value")],
                      default="stars", section=section),
           opt.boolean("stat_hide_ns", "Hide non-significant", False, section=section)]

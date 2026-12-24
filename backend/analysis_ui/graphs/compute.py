@@ -102,6 +102,59 @@ def _test(a: np.ndarray, b: np.ndarray, test: str) -> float:
     raise AnalysisError(f"Unknown test: {test}")
 
 
+#: tests that analyse all groups together and carry their own multiplicity control
+FAMILY_TESTS = ("tukey", "dunnett", "games_howell", "dunn")
+
+
+def _family_pvalues(groups: dict[str, np.ndarray], test: str, pairs: list[tuple[str, str]]) -> list[float]:
+    """P values for ``pairs`` from a procedure that uses all groups at once —
+    the same procedures the one-way ANOVA and Kruskal–Wallis analyses report."""
+    names = list(groups)
+    usable = {n: v for n, v in groups.items() if len(v) >= 2}
+    nan = float("nan")
+    if len(usable) < 2:
+        return [nan] * len(pairs)
+    keys = list(usable)
+    arrays = [usable[k] for k in keys]
+    idx = {k: i for i, k in enumerate(keys)}
+    try:
+        if test == "tukey":                       # Tukey–Kramer after ordinary one-way ANOVA
+            pm = stats.tukey_hsd(*arrays).pvalue
+            return [float(pm[idx[a], idx[b]]) if a in idx and b in idx else nan for a, b in pairs]
+        if test == "dunnett":                     # many-to-one comparisons with a control
+            ctrl = pairs[0][0] if pairs else names[0]
+            if ctrl not in idx:
+                return [nan] * len(pairs)
+            others = [k for k in keys if k != ctrl]
+            res = stats.dunnett(*[usable[k] for k in others], control=usable[ctrl])
+            pv = dict(zip(others, np.atleast_1d(res.pvalue)))
+            return [float(pv[b]) if b in pv else nan for _, b in pairs]
+        if test == "games_howell":                # unequal variances: Welch t with the studentized range
+            k = len(keys)
+            out = []
+            for a, b in pairs:
+                if a not in idx or b not in idx:
+                    out.append(nan)
+                    continue
+                x, y = usable[a], usable[b]
+                va, vb = np.var(x, ddof=1) / len(x), np.var(y, ddof=1) / len(y)
+                se = math.sqrt(va + vb)
+                if se == 0:
+                    out.append(nan)
+                    continue
+                df = (va + vb) ** 2 / (va ** 2 / (len(x) - 1) + vb ** 2 / (len(y) - 1))
+                q = abs(np.mean(x) - np.mean(y)) / se * math.sqrt(2)
+                out.append(float(stats.studentized_range.sf(q, k, df)))
+            return out
+        if test == "dunn":                        # Dunn's rank-sum z tests after Kruskal–Wallis (uncorrected here)
+            import scikit_posthocs as sp
+            pm = sp.posthoc_dunn(arrays, p_adjust=None).to_numpy()
+            return [float(pm[idx[a], idx[b]]) if a in idx and b in idx else nan for a, b in pairs]
+    except ValueError:
+        return [nan] * len(pairs)
+    raise AnalysisError(f"Unknown test: {test}")
+
+
 def p_label(p: float, style: str) -> str:
     if p is None or p != p:
         return "n/a"
@@ -139,9 +192,24 @@ def pairwise_brackets(groups: dict[str, np.ndarray], test: str, comparisons: str
         pairs = _parse_custom(custom, names)
     else:
         pairs = list(itertools.combinations(names, 2))
+    if test == "dunnett":          # Dunnett's test is by definition "each group against the control"
+        ctrl = control if control in names else names[0]
+        pairs = [(ctrl, n) for n in names if n != ctrl]
     if len(pairs) > 45:
         raise AnalysisError("Too many comparisons to draw (more than 45). "
                             "Compare against a control or list custom pairs instead.")
+    if test in FAMILY_TESTS:
+        ps = _family_pvalues(groups, test, pairs)
+        if test == "dunn":         # Dunn's z tests are corrected over the comparisons shown, as in the analysis
+            finite = [i for i, p in enumerate(ps) if p == p]
+            for i, p in zip(finite, _adjust([ps[i] for i in finite], adjust)):
+                ps[i] = float(p)
+        out = []
+        for (a, b), p in zip(pairs, ps):
+            if hide_ns and not (p == p and p < 0.05):
+                continue
+            out.append({"g1": a, "g2": b, "p": None if p != p else p, "label": p_label(p, label)})
+        return out
     ps = []
     for a, b in pairs:
         if test in ("paired_t", "wilcoxon"):

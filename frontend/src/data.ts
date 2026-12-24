@@ -89,7 +89,9 @@ export function toWire(sheet: Sheet, names?: string[] | null): WireColumn[] {
     }
   }
   return cols.map((c) => {
-    const out: WireColumn = { name: c.name, type: c.type, values: c.values.slice(0, last + 1) }
+    const values = c.values.slice(0, last + 1)
+    for (const r of c.excluded ?? []) if (r < values.length) values[r] = null      // excluded values count as missing
+    const out: WireColumn = { name: c.name, type: c.type, values }
     if (c.type !== 'continuous') out.levels = levelsOf(c)
     return out
   })

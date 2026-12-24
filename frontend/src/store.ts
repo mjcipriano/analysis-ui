@@ -75,6 +75,11 @@ interface State extends Project {
   setColumnType: (sheetId: string, index: number, type: ColType) => void
   setColumnLevels: (sheetId: string, index: number, levels: string[]) => void
   moveColumn: (sheetId: string, from: number, to: number) => void
+  /** exclude (or include again) values without deleting them */
+  toggleExcluded: (sheetId: string, cells: { col: number; row: number }[]) => void
+  clearExcluded: (sheetId: string) => void
+  /** copy an analysis or graph onto another table (columns are matched by name) */
+  applyItemToSheet: (id: string, sheetId: string) => void
   addRows: (sheetId: string, count: number, at?: number) => void
   deleteRows: (sheetId: string, rows: number[]) => void
   sortRows: (sheetId: string, col: number, descending: boolean) => void
@@ -351,7 +356,8 @@ export const useStore = create<State>((set, get) => ({
     columns: sheet.columns.map((c) => {
       const values = c.values.slice()
       values.splice(at ?? values.length, 0, ...new Array(count).fill(null))
-      return { ...c, values }
+      const excluded = at === undefined ? c.excluded : c.excluded?.map((r) => (r >= at ? r + count : r))
+      return { ...c, values, excluded }
     }),
   }), at !== undefined)),
 
@@ -362,7 +368,8 @@ export const useStore = create<State>((set, get) => ({
       columns: sheet.columns.map((c) => {
         const values = c.values.filter((_, i) => !drop.has(i))
         if (!values.length) values.push(null)
-        return { ...c, values }
+        const excluded = c.excluded?.filter((r) => !drop.has(r)).map((r) => r - rows.filter((d) => d < r).length)
+        return { ...c, values, excluded: excluded?.length ? excluded : undefined }
       }),
     }
   })),
@@ -379,8 +386,49 @@ export const useStore = create<State>((set, get) => ({
       const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })
       return (descending ? -cmp : cmp) || a - b
     })
-    return { ...sheet, columns: sheet.columns.map((c) => ({ ...c, values: order.map((i) => c.values[i] ?? null) })) }
+    return {
+      ...sheet,
+      columns: sheet.columns.map((c) => {
+        const was = new Set(c.excluded ?? [])
+        const excluded = was.size ? order.map((old, i) => (was.has(old) ? i : -1)).filter((i) => i >= 0) : undefined
+        return { ...c, values: order.map((i) => c.values[i] ?? null), excluded: excluded?.length ? excluded : undefined }
+      }),
+    }
   })),
+
+  toggleExcluded: (sheetId, cells) => set((s) => withSheet(s, sheetId, (sheet) => {
+    const filled = cells.filter((c) => !isBlank(sheet.columns[c.col]?.values[c.row]))
+    if (!filled.length) return null
+    // if every chosen value is already excluded, include them again; otherwise exclude them all
+    const allOut = filled.every((c) => sheet.columns[c.col].excluded?.includes(c.row))
+    return {
+      ...sheet,
+      columns: sheet.columns.map((col, ci) => {
+        const rows = filled.filter((c) => c.col === ci).map((c) => c.row)
+        if (!rows.length) return col
+        const set = new Set(col.excluded ?? [])
+        rows.forEach((r) => (allOut ? set.delete(r) : set.add(r)))
+        return { ...col, excluded: set.size ? [...set].sort((a, b) => a - b) : undefined }
+      }),
+    }
+  })),
+  clearExcluded: (sheetId) => set((s) => withSheet(s, sheetId, (sheet) => ({ ...sheet, columns: sheet.columns.map((c) => ({ ...c, excluded: undefined })) }))),
+
+  applyItemToSheet: (id, sheetId) => set((s) => {
+    const it = s.items.find((x) => x.id === id)
+    const sheet = s.sheets.find((x) => x.id === sheetId)
+    if (!it || !sheet) return {}
+    const schema = it.kind === 'analysis' ? s.catalog?.analyses.find((a) => a.id === it.analysisId)?.options : s.catalog?.graphs.find((g) => g.id === it.graphType)?.options
+    const names = new Set(sheet.columns.map((c) => c.name))
+    const options = JSON.parse(JSON.stringify(it.options))
+    for (const o of schema ?? []) {
+      if (o.type === 'variable' && options[o.name] && !names.has(options[o.name])) options[o.name] = null
+      if (o.type === 'variables' && Array.isArray(options[o.name])) options[o.name] = options[o.name].filter((n: string) => names.has(n))
+    }
+    const copy = { ...it, id: uid(it.kind === 'analysis' ? 'a' : 'g'), sheetId, options, status: 'idle', results: undefined, svg: undefined, figure: undefined, meta: undefined, ranKey: undefined, message: undefined,
+      name: uniqueName(`${it.name} — ${sheet.name}`, s.items.map((i) => i.name)) } as unknown as Item
+    return { items: [...s.items, copy], selection: { kind: copy.kind, id: copy.id } as Selection }
+  }),
 
   undo: () => set((s) => {
     if (!s.past.length) return {}
