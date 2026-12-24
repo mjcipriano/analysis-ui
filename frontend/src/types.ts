@@ -1,5 +1,6 @@
 export type ColType = 'continuous' | 'nominal' | 'ordinal'
 export type Cell = number | string | null
+export type Engine = 'matplotlib' | 'ggplot2' | 'plotly'
 
 export interface Column {
   id: string
@@ -74,7 +75,7 @@ export interface Theme { id: string; label: string; bg: string; panel_bg: string
 
 export interface Catalog {
   version: string
-  engines: { python: boolean; r: boolean; r_version: string | null }
+  engines: { python: boolean; r: boolean; r_version: string | null; plotly?: { available: boolean; export: boolean } }
   analysis_categories: string[]
   analyses: AnalysisDef[]
   graph_categories: string[]
@@ -120,10 +121,12 @@ export interface GraphItem {
   kind: 'graph'
   sheetId: string
   graphType: string
-  engine: 'matplotlib' | 'ggplot2'
+  engine: Engine
   name: string
   options: Record<string, any>
   status: RunStatus
+  /** the interactive figure (Plotly engine) */
+  figure?: any
   svg?: string
   meta?: { groups: { name: string; color: string }[]; warnings: string[] }
   message?: string

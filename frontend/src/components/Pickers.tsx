@@ -140,6 +140,7 @@ export function GraphGallery({ sheet, onClose, only }: { sheet: Sheet; onClose: 
           <div className="segmented">
             <button className={engine === 'matplotlib' ? 'on' : ''} onClick={() => useStore.setState({ defaultEngine: 'matplotlib' })}>Matplotlib (Python)</button>
             <button className={engine === 'ggplot2' ? 'on' : ''} disabled={!catalog.engines.r} onClick={() => useStore.setState({ defaultEngine: 'ggplot2' })}>ggplot2 (R)</button>
+            <button className={engine === 'plotly' ? 'on' : ''} disabled={!catalog.engines.plotly?.available} title="Interactive graphs: hover to read values, zoom, hide series" onClick={() => useStore.setState({ defaultEngine: 'plotly' })}>Interactive (Plotly)</button>
           </div>
         </div>
       </div>

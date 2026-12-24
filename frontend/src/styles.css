@@ -560,3 +560,45 @@ kbd { font: 600 10.500px var(--font); padding: 1px 5px; border-radius: 4px; bord
 .glossary-term p { font-size: 13px; line-height: 1.5; margin: 0 0 4px; }
 .keys { border-collapse: collapse; margin-top: 12px; } .keys td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--border); font-size: 13.500px; vertical-align: top; }
 .keys kbd { font-size: 11.500px; white-space: nowrap; }
+
+/* interactive (Plotly) graphs */
+.plotly-wrap { position: relative; overflow: hidden; }
+.plotly-host { position: absolute; left: 0; top: 0; }
+.plotly-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+.graph-paper.interactive .anno-layer { pointer-events: none; }
+.graph-paper.interactive .anno-layer .anno-handle, .graph-paper.interactive .anno-layer .anno-edit, .graph-paper.interactive.placing .anno-layer { pointer-events: auto; }
+
+/* ------------------------------------------------------------ landing page */
+.welcome { padding-top: 4vh; }
+.welcome-inner { max-width: 1120px; }
+.hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; align-items: center; padding: 26px 30px; border-radius: 18px; border: 1px solid var(--border);
+  background: radial-gradient(900px 300px at 0% 0%, var(--accent-soft), transparent 70%), var(--surface); box-shadow: var(--shadow); }
+.hero h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.025em; }
+.hero .welcome-sub { margin: 12px 0 18px; font-size: 14.500px; line-height: 1.55; max-width: none; }
+.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn.big { height: 38px; padding: 0 16px; font-size: 13.500px; border-radius: 9px; }
+.hero-hint { margin: 12px 0 0; font-size: 12px; color: var(--text-3); }
+.hero-steps { display: flex; flex-direction: column; gap: 10px; }
+.hero-step { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.hero-step-n { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 12.500px; display: flex; align-items: center; justify-content: center; }
+:root[data-theme='dark'] .hero-step-n { color: #0b1120; }
+.hero-step div { display: flex; flex-direction: column; gap: 2px; }
+.hero-step b { display: flex; align-items: center; gap: 6px; font-size: 13.500px; }
+.hero-step span { font-size: 12.500px; color: var(--text-2); line-height: 1.45; }
+.welcome h2 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 15px; text-transform: none; letter-spacing: -0.01em; color: var(--text); margin: 30px 0 12px; }
+.welcome h2 span { font-size: 12.500px; font-weight: 400; color: var(--text-2); }
+.tasks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.task { display: flex; flex-direction: column; text-align: left; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); overflow: hidden; padding: 0; transition: border-color 0.1s, box-shadow 0.1s, transform 0.1s; }
+.task:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); transform: translateY(-2px); }
+.task-thumb { height: 128px; background: #fff; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--border); }
+.task-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.task-text { padding: 10px 13px 12px; display: flex; flex-direction: column; gap: 3px; }
+.task-text b { font-size: 13.500px; } .task-text span { font-size: 12px; color: var(--text-2); line-height: 1.45; }
+.features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.feature { text-align: left; display: flex; flex-direction: column; gap: 5px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.feature .icon { color: var(--accent); } .feature b { font-size: 13.500px; } .feature span { font-size: 12px; color: var(--text-2); line-height: 1.45; }
+.feature:hover { border-color: var(--accent); }
+.choose-banner { margin-top: 18px; }
+@media (max-width: 1250px) { .hero { grid-template-columns: 1fr; } .tasks, .features { grid-template-columns: repeat(2, 1fr); } }
+.hero-step .hero-step-n { color: #fff; font-size: 12.500px; }
+:root[data-theme='dark'] .hero-step .hero-step-n { color: #0b1120; }

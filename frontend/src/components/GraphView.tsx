@@ -8,6 +8,7 @@ import type { GraphDef, GraphItem, Palette, Sheet } from '../types'
 import { AnnotationLayer, AnnotationTool } from './AnnotationLayer'
 import { GuideView } from './Help'
 import { OptionsForm } from './OptionsForm'
+import { PlotlyView } from './PlotlyView'
 import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
 
@@ -215,6 +216,9 @@ export function GraphView({ item }: { item: GraphItem }) {
               <button className={item.engine === 'matplotlib' ? 'on' : ''} onClick={() => patchItem(item.id, { engine: 'matplotlib' })} title="Python · matplotlib">Matplotlib</button>
               <button className={item.engine === 'ggplot2' ? 'on' : ''} disabled={!catalog.engines.r}
                 title={catalog.engines.r ? 'R · ggplot2' : 'R is not installed'} onClick={() => patchItem(item.id, { engine: 'ggplot2' })}>ggplot2</button>
+              <button className={item.engine === 'plotly' ? 'on' : ''} disabled={!catalog.engines.plotly?.available}
+                title={catalog.engines.plotly?.available ? 'Interactive: point at marks to read values, drag to zoom, click legend entries to hide series' : 'Plotly is not installed'}
+                onClick={() => patchItem(item.id, { engine: 'plotly' })}>Interactive</button>
             </div>
           </div>
           <div className="tool">
@@ -271,7 +275,16 @@ export function GraphView({ item }: { item: GraphItem }) {
               </div>
             </div>
           )}
-          {sheet && item.svg && item.status !== 'incomplete' && item.status !== 'error' && (
+          {sheet && item.engine === 'plotly' && item.figure && item.status !== 'incomplete' && item.status !== 'error' && (
+            <div className={`graph-paper interactive ${item.status === 'running' ? 'stale' : ''} ${tool ? 'placing' : ''}`} style={{ width: natW * scale, height: natH * scale }}>
+              <PlotlyView figure={item.figure} width={natW} height={natH} scale={scale} onSvg={(svg) => patchItem(item.id, { svg })} />
+              {has('annotations') && (
+                <AnnotationLayer items={Array.isArray(item.options.annotations) ? item.options.annotations : []} tool={tool}
+                  onChange={(next) => setOptions(item.id, { annotations: next })} onToolDone={() => setTool(null)} />
+              )}
+            </div>
+          )}
+          {sheet && item.engine !== 'plotly' && item.svg && item.status !== 'incomplete' && item.status !== 'error' && (
             <div className={`graph-paper ${item.status === 'running' ? 'stale' : ''} ${item.options.transparent ? 'checker' : ''}`}
               style={{ width: natW * scale, height: natH * scale }} onDoubleClick={jumpTo}
               title="Double-click the title, an axis or the data to edit it">
@@ -282,7 +295,7 @@ export function GraphView({ item }: { item: GraphItem }) {
               )}
             </div>
           )}
-          {sheet && !item.svg && (item.status === 'idle' || item.status === 'running') && <div className="empty-state"><Spinner size={22} /><p>Drawing…</p></div>}
+          {sheet && !(item.engine === 'plotly' ? item.figure : item.svg) && (item.status === 'idle' || item.status === 'running') && <div className="empty-state"><Spinner size={22} /><p>Drawing…</p></div>}
         </div>
         {item.meta?.warnings?.length ? (
           <div className="graph-warnings"><Icon name="warn" size={14} /> {item.meta.warnings.join(' ')}</div>

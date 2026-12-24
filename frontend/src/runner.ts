@@ -69,7 +69,7 @@ export function useGraphRunner(item: GraphItem, def: GraphDef | undefined, sheet
       try {
         const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, sheet) }, wireFor(def.options, item.options, sheet), ctrl.signal)
         if (ctrl.signal.aborted) return
-        if (res.status === 'ok') patchItem(item.id, { status: 'ok', svg: res.svg, meta: res.meta, message: undefined, ranKey: key })
+        if (res.status === 'ok') patchItem(item.id, res.figure ? { status: 'ok', figure: res.figure, meta: res.meta, message: undefined, ranKey: key } : { status: 'ok', svg: res.svg, figure: undefined, meta: res.meta, message: undefined, ranKey: key })
         else patchItem(item.id, { status: 'error', message: res.message, ranKey: key })
       } catch (e: any) {
         if (ctrl.signal.aborted) return
@@ -127,7 +127,14 @@ export function runItemNow(id: string): Promise<void> {
       s.patchItem(id, { status: 'running' })
       try {
         const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, sheet) }, wireFor(def.options, item.options, sheet))
-        if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', svg: res.svg, meta: res.meta, message: undefined, ranKey: key })
+        if (res.status === 'ok' && res.figure) {
+          // off-screen (board, assistant): the interactive figure plus a static picture for thumbnails
+          useStore.getState().patchItem(id, { status: 'ok', figure: res.figure, meta: res.meta, message: undefined, ranKey: key })
+          try {
+            const blob = await api.exportGraph(graphSpec(item), wireFor(def.options, item.options, sheet), 'svg', 96, false)
+            useStore.getState().patchItem(id, { svg: await blob.text() })
+          } catch { /* no static export available: the thumbnail appears once the graph is opened */ }
+        } else if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', svg: res.svg, figure: undefined, meta: res.meta, message: undefined, ranKey: key })
         else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
       } catch (e: any) {
         useStore.getState().patchItem(id, { status: 'error', message: e?.message ?? 'The request failed.', ranKey: key })

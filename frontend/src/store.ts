@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { api } from './api'
 import { autofill, blankSheet, defaultsOf, inferType, isBlank, migrateOptions, newColumn, sheetFromWire, uniqueName, columnLetter } from './data'
 import { uid } from './format'
+import type { Engine } from './types'
 import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, StyleSet, WireColumn, WireSheet } from './types'
 
 export type Item = AnalysisItem | GraphItem
@@ -45,7 +46,7 @@ interface State extends Project {
   selection: Selection
   toasts: Toast[]
   dark: boolean
-  defaultEngine: 'matplotlib' | 'ggplot2'
+  defaultEngine: Engine
   styleClipboard: { options: Record<string, any>; engine: string } | null
   past: Sheet[][]
   future: Sheet[][]
@@ -634,7 +635,7 @@ export function projectSnapshot(includeOutputs = true): Project & { format: stri
     styles: s.styles, defaultStyle: s.defaultStyle,
     items: includeOutputs ? s.items : s.items.map((it) => {
       const { ...rest } = it as any
-      delete rest.results; delete rest.svg; delete rest.meta; delete rest.ranKey
+      delete rest.results; delete rest.svg; delete rest.figure; delete rest.meta; delete rest.ranKey
       return { ...rest, status: 'idle' }
     }),
   }

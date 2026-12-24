@@ -187,7 +187,7 @@ export async function executeAction(action: string, args: Record<string, any> = 
       const options = checkOptions(def.options, args.options, `graph type ${def.id}`)
       const id = s.addGraph(sh.id, def.id) ?? fail('Could not create the graph.')
       if (args.engine) {
-        if (!['matplotlib', 'ggplot2'].includes(args.engine)) fail('engine must be "matplotlib" or "ggplot2".')
+        if (!['matplotlib', 'ggplot2', 'plotly'].includes(args.engine)) fail('engine must be "matplotlib", "ggplot2" or "plotly".')
         if (args.engine === 'ggplot2' && !catalog.engines.r) fail('R is not installed, so the ggplot2 engine is unavailable.')
         S().patchItem(id, { engine: args.engine })
       }

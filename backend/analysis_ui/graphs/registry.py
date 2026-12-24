@@ -31,7 +31,7 @@ log = logging.getLogger("analysis_ui")
 
 CATEGORIES = ["Column", "Grouped", "XY", "Distribution", "Survival",
               "Parts of whole", "Matrix", "Specialized"]
-ENGINES = ("matplotlib", "ggplot2")
+ENGINES = ("matplotlib", "ggplot2", "plotly")
 FORMATS = {"svg": "image/svg+xml", "png": "image/png", "pdf": "application/pdf",
            "tiff": "image/tiff", "jpg": "image/jpeg"}
 
@@ -153,6 +153,9 @@ def render_graph(spec: dict, data: dict | None, fmt: str = "svg", dpi: int = 300
     payload, meta = build_payload(spec, data)
     payload.update(format=fmt, dpi=int(dpi), editable_text=bool(editable_text))
     meta["engine"] = engine
+    if engine == "plotly":
+        from .plotly_engine import render as plotly_render
+        return plotly_render(payload), meta
     if engine == "matplotlib":
         from ..core.plotstyle import MPL_LOCK
         from .mpl import render as mpl_render
@@ -174,3 +177,18 @@ def render_graph(spec: dict, data: dict | None, fmt: str = "svg", dpi: int = 300
             os.unlink(path)
         except OSError:
             pass
+
+
+def graph_figure(spec: dict, data: dict | None) -> tuple[dict, dict]:
+    """The interactive (Plotly) figure of a graph: ``(figure JSON, meta)``."""
+    payload, meta = build_payload(spec, data)
+    meta["engine"] = "plotly"
+    from .plotly_engine import figure
+    return figure(payload), meta
+
+
+def plotly_status() -> dict:
+    """Whether the interactive engine and its static export are installed."""
+    import importlib.util
+    return {"available": importlib.util.find_spec("plotly") is not None,
+            "export": importlib.util.find_spec("kaleido") is not None}

@@ -93,7 +93,8 @@ def catalog():
     r = r_info()
     return {
         "version": __version__,
-        "engines": {"python": True, "r": bool(r["available"]), "r_version": r.get("version")},
+        "engines": {"python": True, "r": bool(r["available"]), "r_version": r.get("version"),
+                    "plotly": graph_registry.plotly_status()},
         "analysis_categories": registry.CATEGORIES,
         "analyses": [a.public() for a in registry.ANALYSES.values() if not a.id.startswith("_")],
         "graph_categories": graph_registry.CATEGORIES,
@@ -121,6 +122,9 @@ def run(req: RunRequest):
 def render(req: GraphRequest):
     """Preview: always returns JSON with an SVG string."""
     try:
+        if (req.graph or {}).get("engine") == "plotly":      # interactive: the browser draws the figure
+            fig, meta = graph_registry.graph_figure(req.graph, req.data)
+            return {"status": "ok", "figure": fig, "meta": meta}
         img, meta = graph_registry.render_graph(req.graph, req.data, fmt="svg")
         return {"status": "ok", "svg": img.decode("utf-8"), "meta": meta}
     except Exception as exc:

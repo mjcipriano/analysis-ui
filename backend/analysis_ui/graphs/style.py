@@ -12,6 +12,11 @@ SHARED = Path(__file__).resolve().parent.parent / "shared"
 
 FONT_CANDIDATES = [
     ("Liberation Sans", "Arial / Helvetica (Liberation Sans)"),
+    ("Inter", "Inter"),
+    ("IBM Plex Sans", "IBM Plex Sans"),
+    ("Montserrat", "Montserrat"),
+    ("IBM Plex Serif", "IBM Plex Serif"),
+    ("IBM Plex Mono", "IBM Plex Mono"),
     ("Arial", "Arial"),
     ("Helvetica", "Helvetica"),
     ("DejaVu Sans", "DejaVu Sans"),
@@ -241,7 +246,8 @@ def resolve(o: dict, color_keys: list[str], single: bool = False,
 
     family = o.get("font_family")
     if not family or family == "theme":
-        family = fonts()[0][0]
+        have = [n for n, _ in fonts()]
+        family = theme.get("font") if theme.get("font") in have else fonts()[0][0]
     base = float(o.get("font_size") or 11) * float(theme.get("font_scale", 1.0))
 
     def size(key, factor):

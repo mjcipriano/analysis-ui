@@ -50,6 +50,7 @@ export function Board() {
           <MenuButton className="btn" items={[
             { label: 'Draw with Matplotlib', onClick: () => target.forEach((id) => patchItem(id, { engine: 'matplotlib' })) },
             { label: 'Draw with ggplot2', disabled: !r, onClick: () => target.forEach((id) => patchItem(id, { engine: 'ggplot2' })) },
+            { label: 'Draw interactive (Plotly)', onClick: () => target.forEach((id) => patchItem(id, { engine: 'plotly' })) },
           ]}>Engine <Icon name="down" size={12} /></MenuButton>
           <button className="btn accent" disabled={!graphs.length} onClick={() => { addLayout(target.slice(0, 24)); setMulti([]) }}><Icon name="layers" /> Make figure{chosen.length ? ` (${chosen.length})` : ''}</button>
           <MenuButton className="btn" items={[
@@ -69,7 +70,7 @@ export function Board() {
                   : <Spinner size={18} />}
             </div>
             <div className="board-name" title={g.name}>{g.name}</div>
-            <div className="board-meta">{sheets.find((s) => s.id === g.sheetId)?.name} · {g.engine === 'ggplot2' ? 'ggplot2' : 'matplotlib'}</div>
+            <div className="board-meta">{sheets.find((s) => s.id === g.sheetId)?.name} · {g.engine === 'ggplot2' ? 'ggplot2' : g.engine === 'plotly' ? 'interactive' : 'matplotlib'}</div>
           </div>
         ))}
         {!graphs.length && <div className="empty-state"><Icon name="graph" size={28} /><h3>No graphs yet</h3><p>Open a data table and click <b>Graph</b>.</p></div>}

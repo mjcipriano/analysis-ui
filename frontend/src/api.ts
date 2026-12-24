@@ -22,7 +22,7 @@ export const api = {
     post<Reply<{ results: Results }>>('/api/analyses/run', { analysis, options, data: { columns } }, signal),
 
   renderGraph: (graph: object, columns: WireColumn[], signal?: AbortSignal) =>
-    post<Reply<{ svg: string; meta: any }>>('/api/graphs/render', { graph, data: { columns } }, signal),
+    post<Reply<{ svg?: string; figure?: any; meta: any }>>('/api/graphs/render', { graph, data: { columns } }, signal),
 
   exportGraph: async (graph: object, columns: WireColumn[], format: string, dpi: number, editable_text: boolean): Promise<Blob> => {
     const res = await fetch('/api/graphs/export', {

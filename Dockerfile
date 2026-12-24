@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       r-cran-haven r-cran-readxl r-cran-dplyr r-cran-tidyr r-cran-mass r-cran-nortest r-cran-ggthemes \
       r-cran-ggsci r-cran-pwr r-cran-psych r-cran-systemfonts r-cran-ragg r-cran-gridextra r-cran-coin \
       r-cran-epitools \
-      fonts-dejavu fonts-liberation fonts-open-sans fonts-roboto fonts-lato \
+      fonts-dejavu fonts-liberation fonts-open-sans fonts-roboto fonts-lato fonts-inter fonts-ibm-plex fonts-montserrat \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/ /app/backend/
