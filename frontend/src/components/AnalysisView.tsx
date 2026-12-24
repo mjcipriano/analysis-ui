@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { download, safeName } from '../format'
+import { graphForAnalysis } from '../graphFor'
 import { useAnalysisRunner } from '../runner'
 import { useStore } from '../store'
 import type { AnalysisItem } from '../types'
@@ -18,6 +19,13 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
 
   if (!def) return <div className="empty-state"><h3>Unknown analysis</h3><p>“{item.analysisId}” is not available in this version.</p></div>
 
+  const suggestion = graphForAnalysis(item)
+  const makeGraph = () => {
+    if (!suggestion) return
+    const st = useStore.getState()
+    const id = st.addGraph(item.sheetId, suggestion.type, suggestion.options)
+    if (id) { st.select({ kind: 'graph', id }); st.toast(`Graph created: ${suggestion.why}.`) }
+  }
   const exportResults = (format: string) => {
     if (!item.results) return
     runExport('/api/export/results', { title: item.name, items: [{ name: item.name, subtitle: sheet ? `Data: ${sheet.name}` : undefined, results: item.results }], format, name: item.name }, `${safeName(item.name)}.${format}`)
@@ -55,6 +63,9 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
           )}
           <div className="content-actions">
             {item.status === 'running' && <span className="status"><Spinner /> Calculating…</span>}
+            {suggestion && (
+              <button className="btn" title={`Create a graph of these data: ${suggestion.why}`} onClick={makeGraph}><Icon name="graph" /> Graph these results</button>
+            )}
             <MenuButton className="btn" items={[
               { label: 'Export to Word (.docx)', icon: 'download', disabled: !item.results, hint: 'editable tables', onClick: () => exportResults('docx') },
               { label: 'Export to Excel (.xlsx)', icon: 'download', disabled: !item.results, hint: 'real numbers', onClick: () => exportResults('xlsx') },

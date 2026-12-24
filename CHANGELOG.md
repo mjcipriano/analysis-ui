@@ -8,6 +8,8 @@
   they stay visible, greyed out, and are left out of analyses and graphs.
 - "Use on another table": copy an analysis or graph, with its settings, onto
   a different data table from its menu in the sidebar.
+- "Graph these results" on an analysis creates the matching graph with the
+  same columns and, where a graph can reproduce it, the same test.
 - File → Methods paragraph: a draft "Statistical analysis" text listing the
   tests, settings, exclusions and software used in the project.
 

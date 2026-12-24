@@ -6,20 +6,29 @@ import { Icon, Modal } from './ui'
 
 const SKIP = new Set(['layout', 'show_plot', 'show_descriptives', 'descriptives', 'resid_plots'])
 
-/** "Label: choice" phrases for the settings that define what was computed. */
+const clean = (label: string) => label.replace(/\s*\((recommended|default)[^)]*\)/i, '').replace(/^(Yes|No)\s*[–-]\s*/, '').trim()
+const lower = (t: string) => (/^[A-Z][a-z]/.test(t) && !/^(Tukey|Dunnett|Dunn|Welch|Student|Bonferroni|Holm|Šidák|Sidak|Games|Fisher|Brown|Greenhouse|Huynh|Pearson|Spearman|Kendall|Mann|Wilcoxon|Kaplan|Cox|Benjamini|Geisser|Satterthwaite|Kenward|Grubbs|Hodges|Wald|Wilson|Clopper|Michaelis|Hill|Gompertz|Type)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)
+
+/** Phrases for the settings that define what was computed. */
 function settings(schema: OptionDef[], options: Record<string, any>): string[] {
   const defaults = defaultsOf(schema)
   const out: string[] = []
+  const noComparisons = options.compare === 'none' || options.posthoc === 'none'
   for (const o of schema) {
     if (!isVisible(o, options) || SKIP.has(o.name) || ['Output', 'Titles & labels', 'Colors & theme', 'Axes', 'Legend', 'Fonts', 'Size', 'Annotations'].includes(o.section ?? '')) continue
     const v = options[o.name]
     if (o.type === 'choice') {
       const label = o.choices?.find((c) => c.value === v)?.label
-      // the main method choices are always stated; other choices only when changed
-      const key = /^(test|variant|method|model|posthoc|posthoc_method|compare|tails|ss_type|sphericity|estimation|family|ties|weighting|ci_method)$/.test(o.name)
-      if (label && v !== 'none' && (key || v !== defaults[o.name])) out.push(`${o.label.toLowerCase()}: ${label}`)
-    } else if ((o.type === 'number' || o.type === 'integer') && v != null && v !== defaults[o.name] && o.name !== 'alpha') out.push(`${o.label.toLowerCase()}: ${v}`)
-    else if (o.type === 'bool' && v !== defaults[o.name] && o.section !== 'Assumption checks') out.push(`${o.label.toLowerCase()}: ${v ? 'yes' : 'no'}`)
+      if (!label || v === 'none') continue
+      const text = lower(clean(label))
+      // the choices that name the method are stated as they are; other choices only when changed, with their label
+      if (/^(test|variant|method|model|sphericity|estimation|family|ss_type|ci_method|weighting)$/.test(o.name)) out.push(text)
+      else if (o.name === 'posthoc' || o.name === 'posthoc_method') { if (!noComparisons) out.push(`multiple comparisons: ${text}`) }
+      else if (o.name === 'compare') { if (v === 'control') out.push(`each group compared with ${options.control ? `“${options.control}”` : 'the control'}`) }
+      else if (o.name === 'tails') { if (v !== defaults[o.name]) out.push(text) }
+      else if (v !== defaults[o.name]) out.push(`${lower(o.label.replace(/\?$/, ''))}: ${text}`)
+    } else if ((o.type === 'number' || o.type === 'integer') && v != null && v !== defaults[o.name] && o.name !== 'alpha') out.push(`${lower(o.label)}: ${v}`)
+    else if (o.type === 'bool' && v !== defaults[o.name] && o.section !== 'Assumption checks') out.push(`${lower(o.label.replace(/\?$/, ''))}: ${v ? 'yes' : 'no'}`)
   }
   return out
 }
@@ -39,7 +48,7 @@ export function MethodsDialog({ onClose }: { onClose: () => void }) {
       if (!def) continue
       const sheet = s.sheets.find((x) => x.id === a.sheetId)
       const set = settings(def.options, a.options)
-      parts.push(`${sheet ? `“${sheet.name}”` : 'Data'} ${analyses.length > 1 ? 'were' : 'were'} analyzed with ${def.name.replace(/^([A-Z])(?=[a-z])/, (m) => m.toLowerCase())}${set.length ? ` (${set.join('; ')})` : ''}.`)
+      parts.push(`${sheet ? `“${sheet.name}”` : 'Data'} were analyzed with ${lower(def.name)}${set.length ? ` (${set.join('; ')})` : ''}.`)
     }
     const alphas = [...new Set(analyses.map((a) => a.options.alpha).filter((x) => typeof x === 'number'))]
     if (alphas.length === 1) parts.push(`P values below ${alphas[0]} were considered statistically significant.`)
