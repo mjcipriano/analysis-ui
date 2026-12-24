@@ -46,7 +46,7 @@
     "The answer is only as good as the assumptions. Repeat the calculation with a somewhat smaller effect or a larger variability: halving the effect size roughly quadruples the sample size needed.",
     "The power curve shows how power changes with sample size. Use it to see the cost of recruiting fewer subjects than planned and the diminishing return from recruiting more."
   ],
-  "report": "With expected group means of 10, 12 and 15 and a common standard deviation of 5 (Cohen's f = 0.41), 20 animals per group (60 in total) give at least 80% power for a one-way ANOVA at α = 0.05.",
+  "report": "With expected group means of 10, 12 and 15 and a common standard deviation of 5 (Cohen's f = 0.41), 21 animals per group (63 in total) give at least 80% power for a one-way ANOVA at α = 0.05.",
   "pitfalls": [
     "Choosing the effect size to get an affordable sample size, rather than the smallest effect that would matter scientifically or clinically.",
     "Taking the effect size from a small pilot study or a published first report. Such estimates are imprecise and usually too large, so the calculated sample size is too small.",
