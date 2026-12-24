@@ -302,3 +302,13 @@ def test_layout_composes_panels_with_unique_ids():
     bad = dict(spec, panels=[{"graph": {"type": "column_bar", "options": {"layout": "wide", "columns": []}}, "data": WIDE}])
     r = client.post("/api/layouts/render", json={"layout": bad}).json()
     assert r["status"] == "error" and r["message"].startswith("Panel 1")
+
+
+def test_median_with_sd_or_sem_bars_draws_the_iqr_and_says_so():
+    spec = {"type": "column_bar", "options": {"layout": "wide", "columns": ["Control", "Drug A"], "center": "median", "error": "sem"}}
+    payload, meta = build_payload(spec, WIDE)
+    row = payload["frames"]["summary"].iloc[1]
+    assert (row["lo"], row["hi"]) == tuple(np.percentile([2, 4, 6, 8, 10], [25, 75]))
+    assert payload["computed"]["error"] == "iqr" and any("interquartile" in w for w in meta["warnings"])
+    _, meta = build_payload({"type": "column_bar", "options": {"layout": "wide", "columns": ["Control", "Drug A"]}}, WIDE)
+    assert not meta["warnings"]

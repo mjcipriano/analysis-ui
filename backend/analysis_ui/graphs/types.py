@@ -225,7 +225,8 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
         order = sorted(order, key=lambda g: means[g], reverse=(sort == "desc"))
     long["group"] = pd.Categorical(long["group"], categories=order)
     groups = {g: long.loc[long["group"] == g, "value"].to_numpy(dtype=float) for g in order}
-    center, error = ctx.opt("center", "mean"), ctx.opt("error", "sd")
+    center = ctx.opt("center", "mean")
+    error, error_note = compute.effective_error(center, ctx.opt("error", "sd"))
     rows = [dict(group=g, **compute.summarize(v, center, error)) for g, v in groups.items()]
     summary = pd.DataFrame(rows)
     summary["group"] = pd.Categorical(summary["group"], categories=order)
@@ -247,6 +248,8 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
                  x_label="" if wide else (ctx.opt("group") or ""),
                  y_label="Value" if wide else (ctx.opt("dep") or ""))
     p.single_color = ctx.opt("color_by", "group") == "single"
+    if error_note and ctx.opt("show_summary", True) is not False:
+        p.warnings.append(error_note)
     return p
 
 
@@ -368,7 +371,8 @@ def _prep_grouped(ctx: Context) -> Prepared:
       brackets  [{x, g1, g2, p, label}]  comparisons between groups *within* one x category
     """
     df, xl, yl, ll = _grouped_frame(ctx)
-    center, error = ctx.opt("center", "mean"), ctx.opt("error", "sd")
+    center = ctx.opt("center", "mean")
+    error, error_note = compute.effective_error(center, ctx.opt("error", "sd"))
     xs = [str(c) for c in df["x"].cat.categories]
     gs = [str(c) for c in df["group"].cat.categories]
     rows = []
@@ -404,7 +408,8 @@ def _prep_grouped(ctx: Context) -> Prepared:
     return Prepared(frames={"main": df, "summary": summary},
                     computed={"x_levels": xs, "groups": gs, "brackets": brackets,
                               "center": center, "error": error},
-                    color_keys=gs, x_label=xl, y_label=yl, legend_title=ll)
+                    color_keys=gs, x_label=xl, y_label=yl, legend_title=ll,
+                    warnings=[error_note] if error_note else [])
 
 
 def _grouped_data():
@@ -529,10 +534,13 @@ def _prep_xy(ctx: Context) -> Prepared:
     df = df.reset_index(drop=True)
     frames = {"main": df}
     mode = ctx.opt("xy_mode", "points")
+    xy_error, error_note = compute.effective_error(ctx.opt("center", "mean"), ctx.opt("error", "sd"))
+    if error_note and mode in ("summary", "both"):
+        warnings.append(error_note)
     if mode in ("summary", "both"):
         rows = []
         for (g, xval), sub in df.groupby(["group", "x"], observed=True):
-            rows.append(dict(x=xval, group=g, **compute.summarize(sub["y"], ctx.opt("center", "mean"), ctx.opt("error", "sd"))))
+            rows.append(dict(x=xval, group=g, **compute.summarize(sub["y"], ctx.opt("center", "mean"), xy_error)))
         sm = pd.DataFrame(rows)
         sm["group"] = pd.Categorical(sm["group"], categories=series)
         for c in ("center", "lo", "hi"):
@@ -566,7 +574,7 @@ def _prep_xy(ctx: Context) -> Prepared:
     return Prepared(frames=frames,
                     computed={"series": series, "mode": mode, "fits": fits,
                               "has_size": bool(sv), "has_label": bool(lv), "size_label": sv or "",
-                              "center": ctx.opt("center", "mean"), "error": ctx.opt("error", "sd")},
+                              "center": ctx.opt("center", "mean"), "error": xy_error},
                     color_keys=series, x_label=xv, y_label=ys[0] if len(ys) == 1 else "",
                     legend_title=gv or "", warnings=warnings)
 
