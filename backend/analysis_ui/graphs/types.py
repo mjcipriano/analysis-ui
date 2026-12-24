@@ -81,7 +81,7 @@ def _stat_opts(paired=False, grouped=False, section="Significance"):
     if paired:
         tests += [("paired_t", "Paired t test"), ("wilcoxon", "Wilcoxon matched-pairs")]
     tests += [("welch", "Welch's t test"), ("t", "Student's t test"), ("mannwhitney", "Mann–Whitney test")]
-    if not grouped:      # procedures for three or more groups, matching the ANOVA / Kruskal–Wallis analyses
+    if not grouped and not paired:      # procedures for three or more groups, matching the ANOVA / Kruskal–Wallis analyses
         tests += [("tukey", "Tukey (after one-way ANOVA)"), ("dunnett", "Dunnett vs. control (after ANOVA)"),
                   ("games_howell", "Games–Howell (unequal SDs)"), ("dunn", "Dunn (after Kruskal–Wallis)")]
     comps = [("all", "All pairs"), ("control", "Each vs. a control group")]
