@@ -1,0 +1,139 @@
+{
+  "summary": "Looks for a small number of unobserved factors that explain why a larger set of measured variables are correlated with one another.",
+  "when": [
+    "You measured many related variables (questionnaire items, test scores, biomarkers) and suspect they reflect a few underlying dimensions.",
+    "You are developing a questionnaire and want to see which items group together into subscales.",
+    "You have no fixed hypothesis about the structure and want the data to suggest one (exploratory rather than confirmatory analysis).",
+    "The variables are numeric, reasonably correlated with one another, and you have many more subjects than variables."
+  ],
+  "data": "One row per subject and one numeric column per variable; select at least three, and realistically at least three or four variables for each factor you expect. Rows with a missing value in any selected variable are left out. There must be more complete rows than variables; in practice, aim for at least 100 rows, or 5–10 per variable, and more when the correlations are weak. Do not include a total score together with its components, or two variables that are exact copies.",
+  "assumptions": [
+    {
+      "text": "The variables are correlated enough for common factors to exist.",
+      "check": "Keep “KMO and Bartlett's test” on. Bartlett's test should be significant, and the Kaiser–Meyer–Olkin (KMO) measure should be at least about 0.6. Variables with an individual KMO below 0.5 share little with the others and can be dropped."
+    },
+    {
+      "text": "Relationships between variables are linear, and the variables are roughly continuous.",
+      "check": "Inspect scatter plots or the correlation matrix. Items with only two to four response categories, or with strongly skewed distributions, give distorted correlations; treat results from such items as approximate."
+    },
+    {
+      "text": "For maximum-likelihood extraction and its χ² test: the variables are approximately multivariate normal.",
+      "check": "If variables are clearly skewed or have heavy tails, use minimum-residual extraction, which does not rely on normality, and ignore the χ² test."
+    },
+    {
+      "text": "The sample is large enough for stable correlations.",
+      "check": "Small samples give loadings that will not replicate. Samples can be smaller when communalities are high (above about 0.6) and each factor has several strongly loading variables."
+    },
+    {
+      "text": "No variable is an exact combination of others, and there are no extreme outliers.",
+      "check": "The analysis stops with a message if the correlation matrix is singular. Screen for outliers first, since a few extreme rows can create or hide correlations."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "pca",
+      "when": "you want to reduce many variables to a few summary scores or plot samples in two dimensions, without assuming underlying latent factors"
+    },
+    {
+      "analysis": "reliability",
+      "when": "you already know which items form a scale and want its internal consistency"
+    },
+    {
+      "analysis": "hclust",
+      "when": "you want to group variables or samples by similarity with a tree diagram"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you only want to inspect the pairwise correlations"
+    },
+    {
+      "analysis": "kmeans",
+      "when": "you want to group the subjects, not the variables"
+    }
+  ],
+  "interpret": [
+    "First check suitability: a significant Bartlett's test and a KMO of at least 0.6 mean the variables share enough variation for factoring to make sense.",
+    "Number of factors: the eigenvalue table and scree plot show how much variation each successive dimension captures. In parallel analysis, a factor is kept while its eigenvalue exceeds what random data of the same size would give (where the solid line is above the dashed line). The footnote under the loadings table states how many factors were extracted and why.",
+    "The loadings table is the main result. A loading is the strength of the relationship between a variable and a factor, on a scale from −1 to 1, much like a correlation. Variables that load strongly (roughly 0.4 or more in absolute value) on the same factor belong together; name each factor by what its high-loading variables have in common. Small loadings are hidden to make the pattern easier to see.",
+    "A clean solution has “simple structure”: each variable loads strongly on one factor and weakly on the others. A variable that loads substantially on two factors (a cross-loading), or on none, is ambiguous and a candidate for removal or rewording.",
+    "Communality is the share of a variable's variance that the factors explain together; uniqueness is the rest (specific variance plus measurement error). A communality below about 0.3 means the variable has little in common with the others.",
+    "“Variance explained” shows how much of the total variance each factor accounts for after rotation, and cumulatively. Factor analysis explains shared variance only, so these percentages are lower than those of a principal component analysis of the same data.",
+    "With an oblique rotation (promax or oblimin), a table of correlations between factors is shown and the loadings are a pattern matrix (each variable's unique relationship with each factor). Factor correlations above about 0.3 justify the oblique rotation; if all are near zero, varimax gives essentially the same picture.",
+    "For maximum-likelihood extraction, the χ² test asks whether the chosen number of factors is sufficient to reproduce the correlations. A small P value suggests that more factors are needed, but with large samples it rejects for trivial misfit, so weigh it against interpretability."
+  ],
+  "report": "An exploratory factor analysis (maximum likelihood, promax rotation) was run on the 12 items (n = 240; KMO = 0.84; Bartlett's test P < 0.0001). Parallel analysis indicated three factors, which together explained 54% of the variance. All items loaded at least 0.45 on their primary factor with no cross-loading above 0.30; correlations between factors ranged from 0.21 to 0.48.",
+  "pitfalls": [
+    "Relying on the “eigenvalue greater than 1” rule, which usually suggests too many factors. Prefer parallel analysis and interpretability.",
+    "Using an orthogonal rotation (varimax) out of habit when the underlying dimensions are plausibly related, as most biological and psychological constructs are.",
+    "Factoring a small sample. Loadings from 50 subjects and 20 variables are mostly noise.",
+    "Interpreting factors as real entities. A factor is a statistical summary of a correlation pattern; naming it is an interpretation.",
+    "Confusing factor analysis with principal component analysis. PCA summarizes total variance; factor analysis models shared variance and separates out unique variance.",
+    "Running the analysis repeatedly, dropping items each time until the solution looks clean, and then reporting it as if it were confirmed. An exploratory result should be confirmed in a new sample.",
+    "Ignoring a Heywood case (a uniqueness at or near zero). It signals an unstable solution, often from extracting too many factors."
+  ],
+  "details": "Common factor model fitted to the Pearson correlation matrix of complete cases. Extraction: maximum likelihood (stats::factanal) or minimum residual / unweighted least squares (psych::fa, fm = \"minres\"). With maximum likelihood the number of factors is limited so that the model has non-negative degrees of freedom, ((p − k)² − (p + k))/2 ≥ 0. Number of factors: Horn's parallel analysis compares the eigenvalues of the full (unreduced) correlation matrix with the 95th percentile of eigenvalues from 100 simulated standard-normal data sets of the same size (fixed random seed, so results are reproducible) and keeps factors up to the first eigenvalue that does not exceed its threshold; the Kaiser criterion counts eigenvalues above 1; or a fixed number can be given. Rotation is applied to the unrotated loadings: varimax (stats::varimax, with Kaiser normalization), promax (stats::promax, power 4, starting from varimax) or direct oblimin (GPArotation::oblimin, quartimin; if GPArotation is not installed, promax is used and a warning says so). Factors are ordered by their sum of squared loadings and reflected so that the sum of loadings is positive. For oblique rotations the pattern matrix and the factor correlation matrix Φ are reported; “variance explained” is the column sum of squared pattern loadings divided by p, which is approximate when factors are correlated. Communalities are 1 − uniqueness from the unrotated solution. The sufficiency test is the Bartlett-corrected likelihood-ratio χ² from factanal. KMO and per-variable measures of sampling adequacy are computed from the correlations and the partial (anti-image) correlations; Bartlett's test of sphericity is −(n − 1 − (2p + 5)/6)·ln|R| on p(p − 1)/2 df. A Heywood case is flagged when a uniqueness is at the lower bound (0.005). Not provided: factor scores, polychoric correlations for ordinal items, fit indices such as RMSEA or TLI, and confirmatory factor analysis. The significance-level option is not used by any of these outputs.",
+  "references": [
+    "Horn JL (1965). A rationale and test for the number of factors in factor analysis. Psychometrika 30:179–185.",
+    "Kaiser HF (1974). An index of factorial simplicity. Psychometrika 39:31–36.",
+    "Fabrigar LR, Wegener DT, MacCallum RC, Strahan EJ (1999). Evaluating the use of exploratory factor analysis in psychological research. Psychological Methods 4:272–299.",
+    "Costello AB, Osborne JW (2005). Best practices in exploratory factor analysis: four recommendations for getting the most from your analysis. Practical Assessment, Research & Evaluation 10(7):1–9."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric variables to analyze — at least three, and several per expected factor.",
+      "info": "Include the variables you believe reflect the underlying dimensions, and leave out totals, sums or exact copies of other selected variables. A factor needs at least three variables loading on it to be identified with any confidence."
+    },
+    "n_method": {
+      "help": "How to decide the number of factors to extract.",
+      "info": "This is the most consequential decision in a factor analysis. Too few factors merge distinct dimensions; too many split real factors and produce factors defined by a single variable. Parallel analysis is the best-supported automatic rule. Whatever the rule suggests, check that each factor has several strong loadings and makes sense, and consider trying one factor more and one fewer.",
+      "choices": {
+        "parallel": "Keeps factors whose eigenvalues exceed those of random data with the same numbers of rows and variables. The most accurate simple rule; recommended.",
+        "kaiser": "Keeps as many factors as there are eigenvalues above 1. A traditional default that tends to suggest too many, especially with many variables.",
+        "fixed": "You set the number, for example because theory or an earlier study specifies it, or to explore neighboring solutions."
+      }
+    },
+    "n_factors": {
+      "help": "The number of factors to extract when the number is fixed.",
+      "info": "Base it on theory or on what the scree plot and parallel analysis suggested. The number that can be estimated is limited by the number of variables; a message appears if you ask for too many."
+    },
+    "extraction": {
+      "help": "The method used to estimate the loadings.",
+      "info": "With clean, roughly normal data and an adequate sample, the two methods give very similar loadings. Maximum likelihood adds a formal test of whether the number of factors is sufficient, but it assumes multivariate normality and can fail to converge or produce impossible estimates on difficult data. Minimum residual is more tolerant of non-normal data, small samples and awkward correlation matrices.",
+      "choices": {
+        "ml": "Efficient for approximately normal data and provides a χ² test of the number of factors. The usual first choice.",
+        "minres": "Makes no distributional assumption and almost always converges. Use it for skewed or ordinal-like items, small samples, or when maximum likelihood fails."
+      }
+    },
+    "rotation": {
+      "help": "How the factors are reoriented to make the loadings easier to interpret.",
+      "info": "The unrotated solution is mathematically valid but hard to read, because most variables load on the first factor. Rotation redistributes the loadings so that each variable loads mainly on one factor, without changing how well the model fits. Orthogonal rotation (varimax) forces the factors to be uncorrelated; oblique rotations (promax, oblimin) allow them to correlate and report those correlations. Because related constructs usually are correlated, an oblique rotation is the more realistic default; if the factors turn out to be uncorrelated, it gives nearly the same result as varimax. With a single factor, rotation has no effect.",
+      "choices": {
+        "varimax": "Keeps factors uncorrelated. Simple to report; appropriate when you have reason to think the dimensions are independent.",
+        "promax": "Lets factors correlate. Fast and widely used; a good general choice when dimensions are likely to be related.",
+        "oblimin": "Lets factors correlate, using a different criterion that usually gives similar results to promax. Common in psychology. Falls back to promax if the R package GPArotation is not installed.",
+        "none": "Shows the unrotated loadings. Useful mainly to see whether a single general factor dominates."
+      }
+    },
+    "hide_below": {
+      "help": "Leaves loadings smaller than this (in absolute value) blank, to make the pattern easier to read.",
+      "info": "The hidden loadings are still part of the model; only the display changes. 0.3 is a common threshold. Set it to 0 to see every loading, for example to check for cross-loadings just below the threshold."
+    },
+    "sort_loadings": {
+      "help": "Groups variables by the factor they load on most strongly, strongest first.",
+      "info": "Sorting makes the clusters of variables that define each factor visible at a glance. Turn it off to keep the variables in their original order, for example to match a questionnaire."
+    },
+    "adequacy": {
+      "help": "Checks whether the variables are correlated enough for a factor analysis to be meaningful.",
+      "info": "The Kaiser–Meyer–Olkin (KMO) measure compares the correlations between variables with their partial correlations; values near 1 mean the variables share common variation, and values below 0.5–0.6 mean factoring is unlikely to be useful. Bartlett's test checks whether the correlations differ from zero overall; it should be significant, though with a large sample it almost always is."
+    },
+    "show_plot": {
+      "help": "Plots the eigenvalues in decreasing order, together with the parallel-analysis threshold.",
+      "info": "Look for the “elbow” where the curve levels off — the factors before it are the substantial ones — and for where the data line drops below the dashed random-data line. Both are aids to choosing the number of factors."
+    },
+    "alpha": {
+      "help": "Not used in this analysis: no result here depends on the significance level.",
+      "info": "The tests in the output (Bartlett's test, the χ² test of the number of factors) are reported as P values for you to judge, and the parallel analysis always uses the 95th percentile of random-data eigenvalues."
+    }
+  },
+  "sample": "biomarker_panel"
+}

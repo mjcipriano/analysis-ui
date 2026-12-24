@@ -1,0 +1,101 @@
+{
+  "summary": "Tests whether the proportion of “yes” results changed between two paired yes/no measurements made on the same subjects or on matched pairs.",
+  "when": [
+    "The same subjects were classified yes/no twice: before and after an intervention, or under two conditions.",
+    "Two diagnostic tests or two raters gave a positive/negative result for the same samples and you ask whether one is positive more often than the other.",
+    "Cases and controls were individually matched and you compare exposure (yes/no) within pairs.",
+    "The outcome has exactly two categories and both measurements use the same two."
+  ],
+  "data": "Either two categorical columns with one row per subject (first measurement, second measurement), each holding the same two categories; or the four counts of the paired 2×2 table typed in this order: both positive, first positive / second negative, first negative / second positive, both negative. The table counts pairs, not individual measurements. Rows with a missing value in either column are dropped.",
+  "assumptions": [
+    {
+      "text": "The data are paired: each subject (or matched pair) supplies both measurements.",
+      "check": "A matter of design. If the two measurements come from different, unmatched subjects, use a contingency table with Fisher's or the chi-square test instead."
+    },
+    {
+      "text": "The pairs are independent of each other.",
+      "check": "Each subject should appear in one row only. Several lesions or samples per patient are not independent pairs."
+    },
+    {
+      "text": "The outcome has the same two mutually exclusive categories at both measurements.",
+      "check": "The app stops if more than two categories are found. For three or more categories a different test (marginal homogeneity) is required, which is not available here."
+    },
+    {
+      "text": "The chi-square versions of the test need enough discordant pairs (pairs whose two results differ), roughly 25 or more.",
+      "check": "The exact test is always valid and is the one quoted in the summary. Rely on it when discordant pairs are few."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "contingency",
+      "when": "the two groups are independent (different subjects in each group)"
+    },
+    {
+      "analysis": "cohen_kappa",
+      "when": "you want to measure how well two raters or tests agree, rather than whether one is positive more often"
+    },
+    {
+      "analysis": "ttest_paired",
+      "when": "the paired outcome is a measurement rather than yes/no"
+    },
+    {
+      "analysis": "wilcoxon_paired",
+      "when": "the paired outcome is an ordered score"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "you need to adjust for covariates in unpaired binary data"
+    }
+  ],
+  "interpret": [
+    "The paired table shows how many subjects had each combination of results. Subjects on the diagonal gave the same result twice (concordant pairs); they carry no information about a change.",
+    "The discordant pairs are what matters: subjects who went from the first category to the second, and those who went the other way. If nothing changed systematically, the two kinds should be about equally frequent.",
+    "The P value answers: if changes in both directions were equally likely, how often would the discordant pairs be split at least this unevenly? A small P value is evidence that the proportion differs between the two measurements.",
+    "Difference in proportions (second − first): the change in the percentage of subjects in the first-listed category, with a confidence interval. This is the effect size to report.",
+    "Odds ratio of discordant pairs: the number of changes in one direction divided by the number in the other. 1 means balanced change; 3 means changes in one direction were three times as frequent.",
+    "A nonsignificant result with few discordant pairs is uninformative. High agreement between two tests does not by itself imply a nonsignificant McNemar test, and vice versa: the test concerns the balance of the disagreements, not their number."
+  ],
+  "report": "The proportion of positive results rose from 40% before to 47% after treatment (difference 6.2 percentage points, 95% CI 0.6 to 11.8; 6 vs. 16 discordant pairs of 161; exact McNemar test, P = 0.052).",
+  "pitfalls": [
+    "Analyzing paired yes/no data with an ordinary chi-square or Fisher's test, which treats the two measurements as independent groups.",
+    "Entering the totals of each measurement instead of the four paired cells. You need to know, for each subject, both results.",
+    "Typing the four counts in the wrong order.",
+    "Using McNemar's test to demonstrate agreement between raters; it tests for a systematic difference, not agreement.",
+    "Interpreting a before/after change as a treatment effect without a control group."
+  ],
+  "details": "With b and c the two discordant counts: the exact test is a two-sided binomial test of b out of b + c against 0.5 (R binom.test; equivalent to exact McNemar in exact2x2); the summary sentence and conclusion use this P value. Also shown: the asymptotic chi-square (b − c)²/(b + c) and the continuity-corrected version (|b − c| − 1)²/(b + c) (Edwards), each with 1 df (R mcnemar.test with correct = FALSE / TRUE; Prism reports the corrected chi-square). The mid-P version is not provided. Marginal proportions are given with Wilson intervals. The difference in proportions is (a + c)/n − (a + b)/n = (c − b)/n with the Wald interval for paired proportions, SE = sqrt(b + c − (b − c)²/n)/n; it can be inaccurate for small n, and the Newcombe paired score interval is not implemented. The conditional odds ratio b/c has an exact interval obtained by transforming the Clopper–Pearson limits of b/(b + c); it is not defined when either discordant count is zero. With two columns of raw data the first level of the first variable is treated as the first (“positive”) category; the choice affects only labeling and the sign of the difference, not the P values. All P values are two-sided.",
+  "references": [
+    "McNemar Q (1947). Note on the sampling error of the difference between correlated proportions or percentages. Psychometrika 12:153–157.",
+    "Fagerland MW, Lydersen S, Laake P (2013). The McNemar test for binary matched-pairs data: mid-p and asymptotic are better than exact conditional. BMC Medical Research Methodology 13:91.",
+    "Agresti A (2013). Categorical Data Analysis, 3rd ed. Wiley, Hoboken, NJ."
+  ],
+  "options": {
+    "data_form": {
+      "help": "Whether the table lists individual subjects or you type the four paired counts.",
+      "info": "Use two variables when your table has one row per subject with both results. Type the four counts when you only have the summarized paired table, for example from a publication.",
+      "choices": {
+        "raw": "One row per subject, with the first result in one column and the second result in another.",
+        "counts": "You type the four cells of the paired 2×2 table."
+      }
+    },
+    "var1": {
+      "help": "The column with the first yes/no result of each subject (for example before treatment, or test A)."
+    },
+    "var2": {
+      "help": "The column with the second yes/no result of the same subjects (for example after treatment, or test B).",
+      "info": "It must use the same two category labels as the first column, spelled identically."
+    },
+    "counts": {
+      "help": "Four counts: both positive, first + / second −, first − / second +, both negative.",
+      "info": "These are numbers of pairs (subjects), read row by row from the paired table whose rows are the first measurement and whose columns are the second. The two middle numbers are the discordant pairs, which determine the test."
+    },
+    "names": {
+      "help": "Optional labels: first measurement, second measurement, positive category, negative category.",
+      "info": "Four names separated by commas, for example Before, After, Yes, No. They only label the tables; without them the measurements are called First and Second and the categories + and −."
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals for the proportions, their difference and the odds ratio.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    }
+  }
+}

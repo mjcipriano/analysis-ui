@@ -1,0 +1,135 @@
+{
+  "summary": "Models how one or more predictors affect the rate at which an event occurs over time, allowing for subjects whose follow-up ended before the event.",
+  "when": [
+    "The outcome is the time until an event — death, relapse, failure, first response — and some subjects have not had the event by the end of their follow-up (censored observations).",
+    "You want to adjust a comparison between groups for other variables such as age or disease stage, which Kaplan–Meier curves and the log-rank test cannot do.",
+    "You want to assess a continuous predictor (for example a biomarker level) without cutting it into groups.",
+    "You want the effect of each predictor expressed as a hazard ratio with a confidence interval."
+  ],
+  "data": "One row per subject, with a numeric column for the follow-up time (zero or positive, same unit for everyone), a column indicating whether the event occurred or the subject was censored, and one column per predictor. Tell the analysis which value of the event column means “event occurred” (by default 1); every other value counts as censored. Rows with a missing value in any selected column are left out. Precision depends on the number of events, not the number of subjects: aim for at least about 10 events per estimated coefficient.",
+  "assumptions": [
+    {
+      "text": "Proportional hazards: the hazard ratio between any two subjects is constant over the whole follow-up. A treatment that lowers the event rate by 30% does so early and late alike.",
+      "check": "Keep “Test of proportional hazards” on. A small P value for a predictor is evidence that its effect changes over time; Kaplan–Meier curves that cross are another sign. If it fails for a categorical variable you only want to adjust for, stratify by it. If it fails for the variable of interest, a single hazard ratio is an average over follow-up and should be reported as such, or the follow-up divided into periods."
+    },
+    {
+      "text": "Non-informative censoring: subjects who are censored have the same future risk as those who remain under observation with the same predictor values.",
+      "check": "This cannot be tested from the data. Consider why subjects were censored. End of study is harmless; withdrawal because of worsening disease or side effects is not."
+    },
+    {
+      "text": "Independent subjects, one row each.",
+      "check": "A matter of design. Repeated events per subject and clustered subjects need extensions not offered here."
+    },
+    {
+      "text": "Linearity: each one-unit increase in a continuous predictor multiplies the hazard by the same factor across its range.",
+      "check": "Try a log transformation of skewed predictors or a squared term through the custom model, and see whether the fit (likelihood-ratio test, concordance) improves."
+    },
+    {
+      "text": "Enough events for the number of predictors, and events in every category.",
+      "check": "Warnings appear when there are fewer than about 10 events per coefficient, and when a hazard ratio is infinite or zero because a category has no events. Simplify the model or merge categories."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "kaplan_meier",
+      "when": "you want survival curves, median survival and a log-rank comparison of groups without adjusting for other variables"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "every subject was followed for the same fixed period and only whether the event occurred matters"
+    },
+    {
+      "analysis": "poisson_regression",
+      "when": "subjects can have several events and you are modeling event counts per unit of follow-up time"
+    },
+    {
+      "analysis": "power_survival",
+      "when": "you are planning a study and need the number of events or subjects required"
+    }
+  ],
+  "interpret": [
+    "The hazard is the instantaneous rate at which the event occurs among subjects who have not yet had it. The Cox model does not need to know the shape of the hazard over time; it estimates only how predictors multiply it.",
+    "The hazard-ratio table is the main result. For a categorical predictor, the hazard ratio (HR) compares the event rate at a level with that at the reference level: HR = 0.6 means the event rate is 40% lower at every moment of follow-up; HR = 2 means it is twice as high. For a continuous predictor, the HR is the multiplicative change in the event rate per one-unit increase. HR = 1 means no association, and a confidence interval that excludes 1 corresponds to P < 0.05. Each HR is adjusted for the other predictors in the model.",
+    "A hazard ratio is not a ratio of survival times or of the proportions surviving. HR = 0.5 does not mean patients live twice as long, or that half as many die by the end. Use the survival curves or median survival times to describe how much longer.",
+    "The model summary gives three global tests (likelihood ratio, Wald, score) of whether the predictors together are related to the hazard; they usually agree, and the likelihood-ratio test is the most reliable when they do not. With a single two-group predictor, the score test is the log-rank test.",
+    "Concordance (Harrell's C) measures discrimination: the probability that, of two subjects, the one the model rates at higher risk has the event first. 0.5 is chance, 1 is perfect. It is computed on the data used for fitting and is therefore somewhat optimistic.",
+    "The proportional-hazards table has one row per term and a global row. Small P values indicate that the effect of that term changes over time, so its single hazard ratio is only an average.",
+    "The forest plot shows every hazard ratio with its confidence interval on a logarithmic axis; intervals that cross the line at 1 are not statistically significant. The adjusted survival curves show the model's predicted survival for each level of the first categorical predictor, with the other predictors held at their mean or reference level. They are model-based and smoother in their separation than Kaplan–Meier curves, because the model forces proportional hazards."
+  ],
+  "report": "In a Cox proportional hazards model adjusting for age and stage (n = 180, 96 deaths), treatment was associated with a lower hazard of death (hazard ratio 0.61, 95% CI 0.41 to 0.92, P = 0.018). There was no evidence against proportional hazards (global test P = 0.44).",
+  "pitfalls": [
+    "Interpreting a hazard ratio as a ratio of risks or of survival times.",
+    "Coding the event indicator the wrong way round, so that censored subjects are counted as events. Check the numbers of events and censored subjects in the model summary.",
+    "Dropping censored subjects, or treating their follow-up time as an event time. Both bias the result; the model is designed to use them correctly.",
+    "Including predictors measured after the start of follow-up (for example response to treatment) as if they were known at baseline. This creates immortal-time bias.",
+    "Ignoring a failed proportional-hazards check when curves clearly cross.",
+    "Cutting a continuous predictor at a data-driven “optimal” cut-off; this inflates significance. Keep it continuous or use a pre-specified cut-off.",
+    "Fitting many predictors to few events."
+  ],
+  "details": "Cox proportional hazards model fitted by maximizing the partial likelihood (survival::coxph) with right censoring; tied event times are handled by Efron's approximation (default) or Breslow's. Categorical predictors use treatment coding; an optional stratification variable enters as strata(), giving a separate baseline hazard per stratum and common coefficients. Hazard ratios are exponentiated coefficients with Wald z tests and Wald confidence intervals (no profile-likelihood intervals). Global tests: likelihood-ratio, Wald and score tests on df equal to the number of coefficients. Concordance is Harrell's C with its standard error as reported by coxph. The proportional-hazards check is the Grambsch–Therneau score test on scaled Schoenfeld residuals (survival::cox.zph with the Kaplan–Meier time transform), per term and globally; Schoenfeld residual plots are not drawn. Monotone likelihood (a coefficient diverging because a group has no events, or perfect separation) is flagged from convergence warnings or standard errors above 100; Firth-penalized estimation is not available. Adjusted survival curves come from survfit on the fitted model at each level of the first categorical predictor, with other continuous predictors at their mean and other factors at their reference level; they are not drawn for stratified models. Not supported: time-varying covariates or coefficients, left truncation and interval censoring, competing risks, and frailty or cluster terms. Equivalent to coxph in R, PROC PHREG in SAS and Prism's Cox proportional hazards regression.",
+  "references": [
+    "Cox DR (1972). Regression models and life-tables. Journal of the Royal Statistical Society B 34:187–220.",
+    "Grambsch PM, Therneau TM (1994). Proportional hazards tests and diagnostics based on weighted residuals. Biometrika 81:515–526.",
+    "Therneau TM, Grambsch PM (2000). Modeling Survival Data: Extending the Cox Model. Springer.",
+    "Efron B (1977). The efficiency of Cox's likelihood function for censored data. Journal of the American Statistical Association 72:557–565."
+  ],
+  "options": {
+    "time": {
+      "help": "The follow-up time of each subject: time until the event, or until last contact if no event occurred.",
+      "info": "Measure time from a well-defined starting point that is the same kind of moment for everyone (randomization, diagnosis, start of treatment), in the same unit. For subjects without the event, enter the time they were last known to be event-free."
+    },
+    "event": {
+      "help": "The column that says whether each subject had the event or was censored.",
+      "info": "A censored subject is one whose follow-up ended without the event: the study closed, or the subject was lost to follow-up. Such subjects still contribute information for as long as they were observed."
+    },
+    "event_value": {
+      "help": "The value in the event column that means “the event occurred”. All other values count as censored.",
+      "info": "Commonly 1 (with 0 = censored), but it may be a word such as Dead or Relapse. Type it exactly as it appears in the column. After running, check that the numbers of events and censored subjects in the model summary are what you expect."
+    },
+    "covariates": {
+      "help": "Numeric predictors. Each gets a hazard ratio: the change in event rate per one-unit increase.",
+      "info": "The hazard ratio is per one unit of the predictor, so it depends on the unit: 1.03 per year of age is 1.34 per decade. Rescale the column if a one-unit step is not a meaningful change."
+    },
+    "factors": {
+      "help": "Grouping predictors. Each level gets a hazard ratio relative to the first (reference) level.",
+      "info": "For a treatment variable with control listed first, a hazard ratio below 1 means a lower event rate with treatment. The first categorical predictor is also the one used for the adjusted survival curves."
+    },
+    "interactions": {
+      "help": "Whether the effect of one predictor is allowed to depend on the value of another.",
+      "info": "Without interactions the model assumes every predictor has the same effect whatever the values of the others. An interaction term lets the effect of one predictor change with another (for example a drug that works better in older patients). Interactions use up data quickly and make the individual coefficients harder to read, so add them when you have a specific reason rather than by default.",
+      "choices": {
+        "none": "Each predictor has one effect that is the same at all values of the other predictors. The easiest model to interpret; start here.",
+        "twoway": "Adds an interaction for every pair of predictors. Needs considerably more data, and each main-effect coefficient then applies only at the reference level (or at zero) of the other predictor.",
+        "custom": "Type the model terms yourself, for example to include one specific interaction or a squared term for a curved relationship."
+      }
+    },
+    "formula": {
+      "help": "The model terms, with column names in backticks: `Age` + `Sex` + `Age`:`Sex`.",
+      "info": "Use + to add a term, : for an interaction between two predictors and * as shorthand for both main effects plus their interaction. Curved relationships can be written as I(`x`^2) or poly(`x`, 2), and transformations as log(`x`) or sqrt(`x`). Only predictors selected above can be used, and a categorical predictor cannot be transformed."
+    },
+    "strata": {
+      "help": "Adjusts for a categorical variable by giving each of its levels its own baseline hazard.",
+      "info": "Stratifying is a way to account for a variable — study center, sex, disease stage — without assuming that its hazards are proportional. Subjects are compared only with others in the same stratum. The price is that no hazard ratio is estimated for the stratifying variable itself, and adjusted survival curves are not drawn. Use it for nuisance variables that fail the proportional-hazards test; do not stratify by the variable you want to study."
+    },
+    "ties": {
+      "help": "How to treat subjects who have the event at exactly the same recorded time.",
+      "info": "The Cox model assumes events happen one at a time; with times recorded in days or months, ties occur and need an approximation. With few ties the two methods give almost the same result. With many ties, Efron's method is clearly more accurate, while Breslow's pulls hazard ratios toward 1.",
+      "choices": {
+        "efron": "The more accurate approximation, and the default in R. Recommended.",
+        "breslow": "A simpler approximation, the default in SAS, SPSS and some other programs. Choose it only to reproduce their results."
+      }
+    },
+    "ph_test": {
+      "help": "Tests, for each predictor and overall, whether its hazard ratio stays constant over time.",
+      "info": "The Cox model summarizes each effect as a single hazard ratio, which is only meaningful if the effect is about the same early and late in follow-up. A small P value suggests that it is not. With few events the test has little power, and with very many it detects trivial departures, so also look at whether Kaplan–Meier curves cross or converge."
+    },
+    "forest": {
+      "help": "Draws each hazard ratio with its confidence interval on a log scale; the dashed line marks HR = 1."
+    },
+    "curves": {
+      "help": "Draws the model's predicted survival curve for each level of the first categorical predictor.",
+      "info": "The other predictors are held at their mean (continuous) or reference level (categorical), so the curves show the effect of this predictor for otherwise comparable subjects. They are model predictions, not raw data; compare them with Kaplan–Meier curves to see how well the model describes the data. Not available when the model is stratified."
+    }
+  },
+  "sample": "survival"
+}

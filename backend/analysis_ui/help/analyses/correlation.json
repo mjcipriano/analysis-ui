@@ -1,0 +1,120 @@
+{
+  "summary": "Measures how strongly two numeric variables go up and down together, or gives the matrix of correlations among several variables.",
+  "when": [
+    "You measured two (or more) numeric variables on the same subjects and want to know whether, and how strongly, they are associated.",
+    "Neither variable is under your control or clearly the “cause”: both were simply observed.",
+    "You want an overview of which variables in a panel move together (correlation matrix and heat map).",
+    "Use Pearson for a straight-line relationship between roughly Gaussian variables; Spearman or Kendall for any consistently increasing or decreasing relationship, for ranks and scores, or when outliers are present."
+  ],
+  "data": "Tidy layout: each row is one subject and each selected column is one numeric variable measured on that subject. Choose two columns for a single correlation with a confidence interval and scatter plot, or three or more for a matrix. A pair of variables uses every row where both values are present, and needs at least 3 such rows.",
+  "assumptions": [
+    {
+      "text": "Each row is an independent subject, and the pairs of values were sampled together.",
+      "check": "A matter of design. Several rows per subject (repeated measurements, several cells per animal) inflate n and make P values too small. Average per subject or use a mixed model."
+    },
+    {
+      "text": "Pearson: the relationship is a straight line.",
+      "check": "Always look at the scatter plot. A curved relationship can be strong while r is small; use Spearman for a monotonic curve, or fit a curve with regression."
+    },
+    {
+      "text": "Pearson: both variables are approximately Gaussian, without outliers. This matters for the P value and the confidence interval.",
+      "check": "A single extreme point can create or destroy a Pearson correlation. Check the scatter plot and, if needed, the Normality analysis; switch to Spearman, or log-transform skewed variables."
+    },
+    {
+      "text": "Spearman and Kendall: the relationship is monotonic (consistently rising or falling), but not necessarily linear.",
+      "check": "If the scatter plot shows a U shape or other non-monotonic pattern, no correlation coefficient describes it; describe or model the relationship instead."
+    },
+    {
+      "text": "The subjects cover the range of interest and were not selected on either variable.",
+      "check": "Restricting the range of one variable lowers the correlation; pooling distinct subgroups (for example two sexes or cell types with different means) can create a correlation that exists in neither subgroup. Color the scatter plot by subgroup to check."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "linear_regression",
+      "when": "one variable is the predictor (set or chosen by you) and you want the equation of the line, to predict Y from X or to compare lines"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "you want the association between two variables after adjusting for others"
+    },
+    {
+      "analysis": "bland_altman",
+      "when": "the two variables are two methods measuring the same quantity and the question is agreement, not association"
+    },
+    {
+      "analysis": "icc_agreement",
+      "when": "you want to quantify agreement or reliability between raters or repeated measurements"
+    },
+    {
+      "analysis": "pca",
+      "when": "you have many correlated variables and want to summarize their common patterns"
+    }
+  ],
+  "interpret": [
+    "The coefficient runs from −1 to +1. The sign gives the direction: positive means the variables rise together, negative means one falls as the other rises. The distance from 0 gives the strength; 0 means no linear (Pearson) or monotonic (Spearman, Kendall) association.",
+    "The summary labels |r| below 0.2 very weak, 0.2–0.4 weak, 0.4–0.6 moderate, 0.6–0.8 strong and above 0.8 very strong. These are rough conventions; what counts as strong depends on the field.",
+    "The confidence interval shows how precisely the correlation is known. With small samples it is very wide: r = 0.5 from 12 subjects is compatible with anything from almost no correlation to a strong one.",
+    "R squared (Pearson only) is the fraction of the variation in one variable that is shared with the other: r = 0.5 means only 25%.",
+    "The P value answers: if there were no correlation in the population, how often would a sample of this size show a coefficient at least this far from 0? With large samples even negligible correlations are “significant”; with small samples strong ones may not be. Judge the coefficient and its interval.",
+    "Matrix: each cell is the correlation between its row and column variable; the heat map colors them from −1 to +1. The P values in the matrix are not adjusted for the number of pairs, so some will be small by chance. The matrix of sample sizes shows how many rows each pair used.",
+    "Kendall's τ is numerically smaller than Spearman's ρ for the same data; they are on different scales and should not be compared with each other."
+  ],
+  "report": "Systolic pressure correlated positively with age (Pearson r = 0.52, 95% CI 0.31 to 0.68, n = 60, P < 0.001). [Rank-based:] … (Spearman ρ = 0.47, n = 60, P < 0.001).",
+  "pitfalls": [
+    "Concluding causation. A correlation can arise because X affects Y, Y affects X, or a third factor drives both.",
+    "Not looking at the scatter plot. Very different patterns (a line, a curve, one outlier) can give the same r.",
+    "Equating “significant” with “strong”, or a small r with “no relationship” when the relationship is curved.",
+    "Using correlation to show that two methods agree. Two methods can correlate almost perfectly while one reads twice as high as the other.",
+    "Correlating a variable with something computed from it (a change with its baseline, a part with the total), which builds in a correlation.",
+    "Scanning a large matrix for small P values without correcting for the number of pairs.",
+    "Pooling groups with different means, or treating repeated measurements from the same subject as independent rows."
+  ],
+  "details": "Pearson r with two-tailed P from t = r·sqrt((n − 2)/(1 − r²)) on n − 2 df; CI by Fisher's z with SE 1/sqrt(n − 3) (needs n > 3). Spearman ρ = Pearson correlation of average ranks; P is exact (full permutation distribution of Σd², two-tailed as twice the smaller tail) when n ≤ 9 and there are no ties, otherwise the t approximation with n − 2 df; for a single pair a footnote says which was used, while the matrix output does not mark it. CI by Fisher's z with the Fieller et al. standard error sqrt(1.06/(n − 3)). Kendall τ-b (adjusted for ties); P from scipy.stats.kendalltau (exact for small samples without ties, otherwise normal approximation); approximate CI by Fisher's z with SE sqrt(0.437/(n − 4)) (needs n > 4). All P values are two-tailed; one-tailed tests, partial correlations and multiplicity-adjusted P values are not offered. Matrices use pairwise deletion, so different cells can be based on different rows. For two variables with Pearson, the scatter plot shows the least-squares line of the second variable on the first. Equivalent to R cor.test(method = “pearson” / “spearman” / “kendall”) and Prism's Correlation analysis; Prism computes exact Spearman P values up to larger n, so small differences in P are possible for n between 10 and about 17.",
+  "references": [
+    "Spearman C (1904). The proof and measurement of association between two things. American Journal of Psychology 15:72–101.",
+    "Fieller EC, Hartley HO, Pearson ES (1957). Tests for rank correlation coefficients. I. Biometrika 44:470–481.",
+    "Bonett DG, Wright TA (2000). Sample size requirements for estimating Pearson, Kendall and Spearman correlations. Psychometrika 65:23–28.",
+    "Anscombe FJ (1973). Graphs in statistical analysis. The American Statistician 27:17–21."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric columns to correlate. Two give one correlation; three or more give a matrix.",
+      "info": "Each row must be one subject with all the variables measured on it. Rows with a missing value are left out only for the pairs that involve the missing variable."
+    },
+    "method": {
+      "help": "Which correlation coefficient to compute. Pearson for linear relationships, Spearman or Kendall for ranks.",
+      "info": "Pearson measures how closely the points follow a straight line and is sensitive to outliers. Spearman and Kendall work on ranks, so they capture any consistently rising or falling relationship, tolerate outliers and suit ordinal scores. If Pearson and Spearman differ a lot, look at the scatter plot for curvature or outliers.",
+      "choices": {
+        "pearson": "Strength of a straight-line relationship. Choose for roughly Gaussian variables without outliers.",
+        "spearman": "Pearson correlation of the ranks. Choose for skewed data, outliers, ordinal scores or curved but monotonic relationships.",
+        "kendall": "Based on the share of pairs of subjects ordered the same way on both variables. Good for small samples and many ties; values are smaller than Spearman's."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval for the correlation coefficient. 95% is usual.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "alpha": {
+      "help": "P values below this threshold are called statistically significant.",
+      "info": "It affects only the Yes/No wording and the count of significant pairs in the summary, not the P values. In a matrix no correction for the number of pairs is applied; with many pairs consider using a smaller threshold or treating the result as exploratory."
+    },
+    "show_p": {
+      "help": "Shows the matrix of two-tailed P values, one per pair of variables (three or more variables).",
+      "info": "These P values are not corrected for multiple comparisons. With 10 variables there are 45 pairs, and about two P values below 0.05 are expected even if nothing is correlated."
+    },
+    "show_n": {
+      "help": "Shows how many rows had both values for each pair of variables (three or more variables).",
+      "info": "Useful when some values are missing: pairs based on few rows give unreliable correlations."
+    },
+    "show_ci": {
+      "help": "Lists every pair of variables in one long table with coefficient, confidence interval, P value and n.",
+      "info": "Applies when three or more variables are selected. The confidence intervals are not shown in the matrix, and they are the best guide to how much each coefficient can be trusted."
+    },
+    "show_plot": {
+      "help": "Draws a scatter plot for two variables, or a color-coded heat map of the matrix for more.",
+      "info": "For two variables, always inspect the scatter plot for curvature, clusters and outliers; with Pearson a least-squares line is added. In the heat map, red shades mark positive and blue shades negative correlations."
+    }
+  },
+  "sample": "regression"
+}

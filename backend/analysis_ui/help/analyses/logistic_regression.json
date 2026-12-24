@@ -1,0 +1,139 @@
+{
+  "summary": "Models the probability of a yes/no outcome from one or more predictors and expresses each predictor's effect as an odds ratio.",
+  "when": [
+    "The outcome has exactly two categories: responder or not, diseased or healthy, alive or dead at a fixed time.",
+    "You want to know which predictors are associated with the outcome, and how strongly, while adjusting for the others.",
+    "You want predicted probabilities, or to assess how well a set of variables discriminates between the two outcome categories.",
+    "Predictors may be numeric, categorical or both."
+  ],
+  "data": "One row per subject. One column holds the outcome with exactly two different values (for example Yes/No or 1/0); the other columns are the predictors. Rows with a missing value in any selected column are left out. The precision of the analysis depends on the number of subjects in the rarer outcome category: aim for at least about 10 of those per estimated coefficient.",
+  "assumptions": [
+    {
+      "text": "Independent observations: each row is a different subject, with one outcome each.",
+      "check": "A matter of design. Repeated outcomes per subject or clustered subjects need methods not offered in this analysis; matched case–control pairs need conditional logistic regression."
+    },
+    {
+      "text": "Linearity on the log-odds scale: each one-unit increase in a continuous predictor multiplies the odds by the same factor, wherever you start.",
+      "check": "This cannot be seen in a plot of the raw 0/1 outcome. Try adding a squared term through the custom model, or split the predictor into categories, and see whether the fit improves. Skewed predictors such as concentrations often behave better after a log transformation."
+    },
+    {
+      "text": "Enough events for the number of predictors.",
+      "check": "A warning appears when the rarer outcome occurs fewer than about 10 times per coefficient. With too few, odds ratios are biased away from 1 and unstable; use fewer predictors."
+    },
+    {
+      "text": "No predictor (or combination) separates the two outcomes perfectly.",
+      "check": "A warning about complete or quasi-complete separation appears when this happens; the affected odds ratio is then infinite or zero with a meaningless standard error. Merge sparse categories, remove the predictor, or collect more data."
+    },
+    {
+      "text": "Predictors are not near-duplicates of each other.",
+      "check": "Strongly correlated predictors give wide confidence intervals and unstable estimates. Check the correlations among predictors and keep one of each overlapping set."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "contingency",
+      "when": "you have one categorical predictor and want a simple table with chi-square or Fisher's test, relative risk and odds ratio"
+    },
+    {
+      "analysis": "roc",
+      "when": "you want to evaluate a single marker as a diagnostic test, with cut-offs, sensitivity and specificity"
+    },
+    {
+      "analysis": "cox_regression",
+      "when": "subjects were followed for different lengths of time and the timing of the event matters"
+    },
+    {
+      "analysis": "poisson_regression",
+      "when": "the outcome is a count of events per subject rather than yes/no"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "the outcome is a continuous measurement"
+    }
+  ],
+  "interpret": [
+    "The model predicts the probability of the outcome value you chose to predict (shown in the model summary as “modelled”). It works on the scale of log-odds, where odds = probability / (1 − probability); odds of 1 correspond to a probability of 50%, odds of 3 to 75%.",
+    "The odds-ratio table is the main result. For a continuous predictor, the odds ratio (OR) is the factor by which the odds of the outcome are multiplied for each one-unit increase; for a categorical predictor, it compares the odds at that level with the odds at the reference level. OR = 1 means no association, OR > 1 higher odds, OR < 1 lower odds. Each is adjusted for the other predictors in the model. A confidence interval that excludes 1 corresponds to P < 0.05.",
+    "An odds ratio is not a risk ratio. When the outcome is common, an OR of 2 does not mean the probability doubles (a probability of 50% cannot double). Only for rare outcomes do the two nearly coincide. To communicate effects in terms of probability, describe predicted probabilities at chosen values of the predictors.",
+    "The size of an OR depends on the unit: an OR of 1.05 per year of age corresponds to 1.63 per decade (1.05 to the power 10).",
+    "The likelihood-ratio χ² in the model summary tests whether the predictors together predict the outcome better than a model with no predictors. The pseudo-R² values are rough indices of explanatory power; they are not a fraction of variance explained and are usually much lower than R² in linear regression. Tjur's R² has a direct meaning: the difference between the average predicted probability in those with and those without the outcome.",
+    "Hosmer–Lemeshow test: checks calibration, that is, whether predicted probabilities match observed frequencies across ten groups ordered by predicted risk. A small P value indicates poor fit. A large P value does not prove the model is right; the test has little power in small samples.",
+    "The classification table shows how well the model sorts subjects at the chosen probability cut-off, with sensitivity and specificity. The area under the ROC curve (AUC) summarizes discrimination over all cut-offs: 0.5 is no better than chance, 1 is perfect. Both are computed on the same data used to fit the model, so they are optimistic; performance in new subjects will usually be lower."
+  ],
+  "report": "In a logistic regression (n = 200; 64 with hypertension), each additional year of age increased the odds of hypertension (odds ratio 1.08, 95% CI 1.04 to 1.12, P < 0.0001), as did each kg/m² of BMI (OR 1.15, 95% CI 1.05 to 1.27, P = 0.003), adjusting for sex. The model discriminated moderately well (AUC 0.78, 95% CI 0.71 to 0.85) and showed no evidence of poor calibration (Hosmer–Lemeshow P = 0.52).",
+  "pitfalls": [
+    "Describing an odds ratio as “times more likely”. That phrase describes a risk ratio; odds ratios exaggerate it when the outcome is common.",
+    "Not checking which outcome value is being modeled. If the wrong one is predicted, every odds ratio is inverted.",
+    "Too many predictors for the number of events, which yields extreme, irreproducible odds ratios.",
+    "Dichotomizing a continuous outcome in order to use logistic regression. This discards information; analyze the continuous outcome when you can.",
+    "Reading the classification accuracy as proof of a useful model. With an uncommon outcome, predicting “no” for everyone can be highly accurate, and accuracy depends on the cut-off.",
+    "Taking the AUC and classification table as estimates of performance in new subjects. They are measured on the training data.",
+    "Using it when follow-up time differs between subjects; subjects observed longer have more opportunity to have the event."
+  ],
+  "details": "Binomial generalized linear model with logit link fitted by maximum likelihood (iteratively reweighted least squares; R: glm(family = binomial)), treatment coding for categorical predictors. Coefficient tests are Wald z tests. Confidence intervals are profile-likelihood intervals (confint, default) or Wald intervals; Wald intervals are substituted when profiling fails and are forced when separation is detected. Odds ratios and their limits are the exponentiated coefficients and limits. Model test: likelihood-ratio chi-square against the intercept-only model with df equal to the number of coefficients. Pseudo-R²: McFadden (1 − LL/LL0), Nagelkerke (Cox–Snell rescaled) and Tjur's coefficient of discrimination. Hosmer–Lemeshow test with up to 10 groups of nearly equal size formed from the ranked fitted probabilities and g − 2 df; a note appears when an expected count is below 1. Classification uses predicted probability ≥ cut-off. ROC curve and AUC from pROC with DeLong's confidence interval, computed in-sample (no cross-validation or optimism correction). Separation is flagged from fitting warnings or any standard error above 100; no penalized (Firth) estimation is offered. The predicted-probability plot (single continuous predictor only) shows the fitted curve with a pointwise confidence band computed on the logit scale and back-transformed. The outcome level modeled defaults to the last level in the column's order.",
+  "references": [
+    "Hosmer DW, Lemeshow S, Sturdivant RX (2013). Applied Logistic Regression, 3rd ed. Wiley.",
+    "Peduzzi P, Concato J, Kemper E, Holford TR, Feinstein AR (1996). A simulation study of the number of events per variable in logistic regression analysis. Journal of Clinical Epidemiology 49:1373–1379.",
+    "Tjur T (2009). Coefficients of determination in logistic regression models — a new proposal: the coefficient of discrimination. The American Statistician 63:366–372.",
+    "DeLong ER, DeLong DM, Clarke-Pearson DL (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. Biometrics 44:837–845."
+  ],
+  "options": {
+    "dep": {
+      "help": "The outcome column. It must contain exactly two different values (for example Yes/No, 1/0)."
+    },
+    "positive": {
+      "help": "The outcome value whose probability is modeled (the “event”). Empty = the last value, such as Yes or 1.",
+      "info": "All odds ratios describe the odds of this value. Choose the outcome you would naturally call the event — disease, response, death. Switching to the other value turns every odds ratio into its reciprocal (2 becomes 0.5) without changing P values or the fit."
+    },
+    "covariates": {
+      "help": "Numeric predictors. Each gets one odds ratio: the change in odds per one-unit increase.",
+      "info": "The odds ratio refers to a one-unit step, so its size depends on the unit: per year of age it will be close to 1 even when age matters a great deal. Rescale the column (for example to decades) to get a more readable number."
+    },
+    "factors": {
+      "help": "Grouping predictors. Each level gets an odds ratio relative to the first (reference) level.",
+      "info": "A predictor with k categories produces k − 1 odds ratios, each comparing one category with the reference category. Categories with very few subjects, or in which everyone has the same outcome, cause unstable or infinite estimates; merge them with a neighboring category."
+    },
+    "interactions": {
+      "help": "Whether the effect of one predictor is allowed to depend on the value of another.",
+      "info": "Without interactions the model assumes every predictor has the same effect whatever the values of the others. An interaction term lets the effect of one predictor change with another (for example a drug that works better in older patients). Interactions use up data quickly and make the individual coefficients harder to read, so add them when you have a specific reason rather than by default.",
+      "choices": {
+        "none": "Each predictor has one effect that is the same at all values of the other predictors. The easiest model to interpret; start here.",
+        "twoway": "Adds an interaction for every pair of predictors. Needs considerably more data, and each main-effect coefficient then applies only at the reference level (or at zero) of the other predictor.",
+        "custom": "Type the model terms yourself, for example to include one specific interaction or a squared term for a curved relationship."
+      }
+    },
+    "formula": {
+      "help": "The model terms, with column names in backticks: `Age` + `Sex` + `Age`:`Sex`.",
+      "info": "Use + to add a term, : for an interaction between two predictors and * as shorthand for both main effects plus their interaction. Curved relationships can be written as I(`x`^2) or poly(`x`, 2), and transformations as log(`x`) or sqrt(`x`). Only predictors selected above can be used, and a categorical predictor cannot be transformed."
+    },
+    "ci_method": {
+      "help": "How the confidence intervals of the coefficients and ratios are calculated.",
+      "info": "Profile-likelihood intervals follow the actual shape of the likelihood and are more accurate in small samples or when an estimate is far from zero; they need not be symmetric. Wald intervals (estimate ± z × SE) are quicker and are what many programs print by default; in large samples the two agree closely. The P values in the table are Wald tests in both cases.",
+      "choices": {
+        "profile": "More accurate, especially with small samples or rare outcomes. Recommended; if it cannot be computed, Wald intervals are shown instead.",
+        "wald": "Estimate ± z × SE on the log scale. Matches the default output of many other programs; can be misleading in small samples."
+      }
+    },
+    "hosmer": {
+      "help": "Tests whether predicted probabilities agree with the observed frequencies (calibration).",
+      "info": "Subjects are sorted by predicted probability and split into about ten groups; in each group the predicted number of events is compared with the observed number. A small P value signals that the model's form is wrong somewhere, for example a missing curve or interaction. The test is weak in small samples and oversensitive in very large ones."
+    },
+    "classification": {
+      "help": "Cross-tabulates observed outcomes against the outcomes predicted at the chosen cut-off.",
+      "info": "From it you get sensitivity (events correctly predicted), specificity (non-events correctly predicted) and predictive values. These depend on the cut-off and are optimistic because the model is judged on the data it was fitted to."
+    },
+    "cutoff": {
+      "help": "Subjects with a predicted probability at or above this value are classified as having the outcome.",
+      "info": "0.5 is a convention, not an optimum. Lowering the cut-off raises sensitivity at the cost of specificity, and raising it does the opposite. When the outcome is uncommon, a cut-off near its overall frequency is often more useful. The right value depends on the relative costs of false positives and false negatives."
+    },
+    "roc": {
+      "help": "Shows the ROC curve of the predicted probabilities and its area (AUC) with a confidence interval.",
+      "info": "The ROC curve plots sensitivity against the false-positive rate for every possible cut-off. The AUC is the probability that a randomly chosen subject with the outcome has a higher predicted probability than a randomly chosen subject without it."
+    },
+    "show_plot": {
+      "help": "Plots the fitted probability curve with a confidence band; available with one continuous predictor only.",
+      "info": "The S-shaped curve shows how the predicted probability changes across the range of the predictor; the points are the individual outcomes at 0 and 1, slightly spread vertically so they do not overlap."
+    }
+  },
+  "sample": "regression"
+}

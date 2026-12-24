@@ -1,0 +1,73 @@
+{
+  "summary": "A pie chart with a hole in the middle: each segment of the ring shows one part's share of the whole.",
+  "when": [
+    "The same situations as a pie chart: few, mutually exclusive categories that add up to a whole.",
+    "You want a lighter look, or room in the center for a total or a label (add it with a text annotation)."
+  ],
+  "data": "Either a column of categories with one row per observation (the app counts how often each category occurs), or one row per slice with a name column and a column of positive values. The slices must be parts of one whole: mutually exclusive categories that together make up 100%.",
+  "tips": [
+    "Print the percentages; without the center, readers judge arc length, which is no more accurate than angle.",
+    "Keep the ring reasonably thick — a very thin ring makes segments hard to compare and labels hard to place.",
+    "Put the total n in the hole with a text annotation.",
+    "Order segments from largest to smallest unless the categories have a natural order."
+  ],
+  "avoid": [
+    "More than about five or six segments; use a bar chart.",
+    "Comparing several donuts with each other; use a stacked 100% bar chart.",
+    "Data that are not parts of one whole."
+  ],
+  "options": {
+    "pie_data": {
+      "help": "Whether the app should count categories for you or the table already holds one value per slice.",
+      "choices": {
+        "counts": "The table has one row per observation; each category of the chosen column becomes a slice sized by how often it occurs.",
+        "values": "The table has one row per slice: a name and a number. Rows with the same name are added together."
+      }
+    },
+    "category": {
+      "help": "The column whose categories are counted; each category becomes one slice."
+    },
+    "label": {
+      "help": "The column with the name of each slice."
+    },
+    "value": {
+      "help": "The column with the number that sets the size of each slice. Values must be positive."
+    },
+    "sort_slices": {
+      "help": "The order of the slices, clockwise from the start angle.",
+      "choices": {
+        "data": "The order in which the categories appear in the table. Keep this for categories with a natural order.",
+        "desc": "From the largest slice to the smallest — the easiest to read.",
+        "asc": "From the smallest slice to the largest."
+      }
+    },
+    "hole": {
+      "help": "Size of the hole in the middle, as a fraction of the radius: 0 is a full pie, larger values a thinner ring."
+    },
+    "slice_labels": {
+      "help": "The text printed for each slice.",
+      "info": "Angles and areas are hard to judge, so printing the numbers is what makes a pie chart usable. If the names are printed on the slices, the legend can be hidden.",
+      "choices": {
+        "percent": "The slice's share of the total, in percent.",
+        "value": "The underlying count or value.",
+        "label": "The name of the category.",
+        "label_percent": "The name and the percentage.",
+        "label_value": "The name and the value.",
+        "none": "No labels; the legend identifies the slices."
+      }
+    },
+    "label_position": {
+      "help": "Whether labels are printed on the slices or next to the pie.",
+      "choices": {
+        "inside": "On each slice. Compact; a label that does not fit on a thin slice is moved outside automatically.",
+        "outside": "Around the pie, joined to their slices by thin leader lines. Better for thin slices and long names."
+      }
+    },
+    "start_angle": {
+      "help": "Where the first slice begins, in degrees counter-clockwise from 3 o'clock; 90 starts at 12 o'clock."
+    },
+    "slice_gap": {
+      "help": "Width of the white gap separating neighboring slices, in points; 0 for none."
+    }
+  }
+}

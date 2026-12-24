@@ -1,0 +1,145 @@
+{
+  "summary": "Calculates how many subjects are needed to detect a given difference in means with a t test, or how much power a planned study has.",
+  "when": [
+    "You are planning an experiment that will compare the means of two independent groups, paired measurements, or one group against a fixed value.",
+    "You need to justify a sample size in a grant application, an animal-use protocol or a clinical trial protocol.",
+    "Your sample size is fixed by resources and you want to know what power it gives, or the smallest difference it could reliably detect."
+  ],
+  "data": "No data table is needed — this is a calculation for planning. You type in: the smallest difference in means that would be worth detecting; the standard deviation you expect (from earlier experiments or the literature; for a paired design, the SD of the within-pair differences); the significance level; and either the power you want or the sample size you can afford. Instead of a difference and SD you can enter a standardized effect size (Cohen's d).",
+  "assumptions": [
+    {
+      "text": "The final analysis will be the t test selected here, and its assumptions will hold: independent subjects and approximately normal data (or large samples).",
+      "check": "If you expect to use a Mann–Whitney or Wilcoxon test, a common rule of thumb is to add about 15% to the sample size calculated for the t test."
+    },
+    {
+      "text": "The standard deviation you enter is close to the one the study will show.",
+      "check": "This is the weakest link. Base it on the largest relevant earlier data set, prefer a slightly pessimistic (larger) value, and rerun the calculation with an SD 20–30% larger to see how the answer changes."
+    },
+    {
+      "text": "The difference you enter is the smallest one that matters, not the one you hope for.",
+      "check": "Ask what difference would change a decision or be biologically meaningful. A study sized for an optimistic effect will probably be inconclusive."
+    },
+    {
+      "text": "For two groups, both have the same standard deviation.",
+      "check": "If the groups are expected to have clearly different SDs, enter the larger SD for a conservative answer."
+    },
+    {
+      "text": "For a paired design, the SD is that of the differences between the paired values, not of the raw values.",
+      "check": "The SD of differences is smaller than the between-subject SD when the pairs are positively correlated — that is the gain from pairing. If you have only the between-subject SD and the correlation r, use SD × √(2(1 − r))."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "power_anova",
+      "when": "the study will compare three or more groups"
+    },
+    {
+      "analysis": "power_proportions",
+      "when": "the outcome is yes/no and you will compare two percentages"
+    },
+    {
+      "analysis": "power_survival",
+      "when": "the outcome is time to an event with censoring"
+    },
+    {
+      "analysis": "power_correlation",
+      "when": "the aim is to show that two measured variables are correlated"
+    },
+    {
+      "analysis": "ttest_unpaired",
+      "when": "you already have the data and want to run the test itself"
+    }
+  ],
+  "interpret": [
+    "Power is the probability that the study will give a statistically significant result (P < α) if the true effect is as large as you assumed. A power of 0.8 means that, out of many such studies of a real effect of that size, about 80% would detect it and 20% would miss it. It is not the probability that the hypothesis is true.",
+    "The required sample size is the number of subjects that must be analyzed — per group for two independent groups, the number of pairs for a paired design. It is rounded up to whole subjects, and “actual power” is the power with the rounded numbers.",
+    "Cohen's d is the difference expressed in standard deviations (difference ÷ SD). It is what actually drives the calculation: detecting a difference of half an SD (d = 0.5) with 80% power takes about 64 per group; a full SD (d = 1) about 17; a fifth of an SD (d = 0.2) about 394.",
+    "“Smallest detectable difference” turns the question around: with the sample size you can afford, it is the true difference the study would detect with the stated power. Smaller true differences will usually be missed, so a non-significant result would not rule them out.",
+    "The answer is only as good as the assumptions. Repeat the calculation with a somewhat smaller effect or a larger variability: halving the effect size roughly quadruples the sample size needed.",
+    "The power curve shows how power changes with sample size. Use it to see the cost of recruiting fewer subjects than planned and the diminishing return from recruiting more."
+  ],
+  "report": "A sample size of 17 animals per group was calculated to give 80% power to detect a difference in means of 10 units, assuming a standard deviation of 10 (Cohen's d = 1.0), with a two-tailed unpaired t test at α = 0.05.",
+  "pitfalls": [
+    "Choosing the effect size to get an affordable sample size, rather than the smallest effect that would matter scientifically or clinically.",
+    "Taking the effect size from a small pilot study or a published first report. Such estimates are imprecise and usually too large, so the calculated sample size is too small.",
+    "Calculating “observed power” after the study from the effect that was found. It is just a restatement of the P value and adds no information; report the confidence interval instead.",
+    "Forgetting dropouts and unusable samples. The calculated number is the number that must be analyzed; recruit more to allow for losses.",
+    "Entering the between-subject SD for a paired design (overstates the sample size) or the SD of differences for an unpaired design (understates it).",
+    "Entering the standard error of the mean instead of the standard deviation. SEM is much smaller and gives a far too small sample size; SD = SEM × √n.",
+    "Counting technical replicates (wells, sections, repeated readings) as subjects. The sample size refers to independent experimental units."
+  ],
+  "details": "Power from the noncentral t distribution via statsmodels (TTestIndPower for two groups, TTestPower for paired and one-sample designs). Two independent groups: df = n₁ + n₂ − 2, noncentrality δ = d·√(n₁n₂/(n₁ + n₂)) with n₂ = ratio × n₁ and pooled-variance (Student) test; paired and one-sample: df = n − 1, δ = d·√n with d = mean difference ÷ SD of differences. Two-sided power includes the probability of rejection in the wrong direction (negligible except for tiny effects; R's power.t.test omits it unless strict = TRUE). One-tailed calculations assume the effect is in the predicted direction. The sample size is found by root-finding on a continuous n and rounded up; n₂ is ceil(ratio × n₁). The detectable effect is the d for which power equals the target. No adjustment is made for Welch's test, non-normality, dropouts, clustering or multiple comparisons. Agrees with R power.t.test / pwr::pwr.t.test, G*Power and GraphPad StatMate.",
+  "references": [
+    "Cohen J (1988). Statistical Power Analysis for the Behavioral Sciences, 2nd ed. Lawrence Erlbaum Associates.",
+    "Button KS, Ioannidis JPA, Mokrysz C, Nosek BA, Flint J, Robinson ESJ, Munafò MR (2013). Power failure: why small sample size undermines the reliability of neuroscience. Nature Reviews Neuroscience 14:365–376.",
+    "Hoenig JM, Heisey DM (2001). The abuse of power: the pervasive fallacy of power calculations for data analysis. The American Statistician 55:19–24."
+  ],
+  "options": {
+    "design": {
+      "help": "The kind of comparison the study will make.",
+      "info": "The design determines which t test will be used and therefore the sample size. A paired design (each subject measured twice, or matched pairs) usually needs far fewer subjects than two independent groups, because each subject serves as its own control.",
+      "choices": {
+        "two": "Two separate groups of subjects, for example treated versus control. The result is the number per group.",
+        "paired": "Each subject is measured under both conditions (before/after), or subjects are matched in pairs. The result is the number of pairs; the SD to enter is that of the paired differences.",
+        "one": "One group compared with a fixed reference value (for example a known normal value). The result is the number of subjects."
+      }
+    },
+    "solve_for": {
+      "help": "Which quantity to calculate from the others.",
+      "info": "Sample size, power, effect size and significance level are linked: fix three and the fourth follows. Before a study you normally fix the effect, α and power and ask for the sample size. If the sample size is limited by budget or availability, ask instead what power it gives, or what effect it could detect.",
+      "choices": {
+        "n": "How many subjects are needed for the chosen power. The usual question when planning.",
+        "power": "The chance of detecting the stated difference with a given sample size. Use when the number of subjects is already fixed.",
+        "effect": "The smallest true difference that a given sample size would detect with the chosen power. Use to judge whether a feasible study is worth doing."
+      }
+    },
+    "effect_mode": {
+      "help": "Enter the effect in measurement units (difference and SD) or as a standardized effect size.",
+      "info": "Entering the difference and SD in real units is preferable because it forces you to think about what matters in your system. Use Cohen's d when you have only a standardized estimate from the literature, or as a last resort Cohen's conventions (0.2 small, 0.5 medium, 0.8 large), which are not tailored to any field.",
+      "choices": {
+        "raw": "Type the difference in means you want to detect and the expected standard deviation, in the units of your measurement. Recommended.",
+        "d": "Type the difference already divided by the standard deviation (Cohen's d)."
+      }
+    },
+    "diff": {
+      "help": "The smallest difference between the means that you would not want to miss, in measurement units.",
+      "info": "This should be the smallest difference of scientific or clinical importance, not the difference you expect to see. Its sign does not matter. The smaller it is, the more subjects are needed."
+    },
+    "sd": {
+      "help": "The expected standard deviation within a group; for a paired design, the SD of the paired differences.",
+      "info": "The SD describes how much individual values scatter. Take it from earlier experiments with the same measurement, a pilot study, or publications (convert SEM to SD by multiplying by √n). More scatter means more subjects are needed: doubling the SD quadruples the sample size. When calculating the smallest detectable difference, the SD converts the result into measurement units."
+    },
+    "d": {
+      "help": "Cohen's d: the difference in means divided by the standard deviation.",
+      "info": "A d of 0.5 means the group means differ by half a standard deviation. In laboratory experiments with well-controlled models, effects of d = 1 or more are common; in clinical and behavioral studies, 0.2–0.5 is typical."
+    },
+    "power": {
+      "help": "The chance of obtaining a significant result if the true effect is as large as you assume. Usually 0.8 or 0.9.",
+      "info": "Power is the probability that the study detects (reaches P < α for) an effect of the assumed size. With 0.8, one in five such studies would miss a real effect of that size; with 0.9, one in ten. Higher power needs more subjects — going from 0.8 to 0.9 costs roughly a third more. Use 0.9 when missing a real effect would be costly."
+    },
+    "n": {
+      "help": "The planned number of subjects: in group 1 (two groups), or the number of pairs or subjects.",
+      "info": "For two groups this is the size of group 1; group 2 has this number multiplied by the allocation ratio. Count independent experimental units (animals, patients, independent cultures), not replicate measurements."
+    },
+    "alpha": {
+      "help": "The P value threshold the planned test will use — the false-positive rate you accept. Usually 0.05.",
+      "info": "In a power calculation α changes the answer: a stricter threshold (for example 0.01, or 0.05 divided by the number of primary comparisons) makes a real effect harder to declare significant, so more subjects are needed. Use the threshold you will actually apply in the final analysis."
+    },
+    "tails": {
+      "help": "Whether the planned test looks for a difference in either direction or in one direction only.",
+      "info": "A two-tailed test counts a difference in either direction as a finding and is what readers and journals expect. A one-tailed test needs fewer subjects, but is justified only if a difference in the opposite direction would be treated exactly like no difference at all — and that must be decided before the data exist.",
+      "choices": {
+        "two": "Detects a difference in either direction. The standard choice.",
+        "one": "Detects a difference only in the direction you predict. Needs about 20% fewer subjects; use only with a strong prior justification."
+      }
+    },
+    "ratio": {
+      "help": "Size of group 2 relative to group 1. 1 = equal groups; 2 = group 2 twice as large.",
+      "info": "Equal groups give the most power for a given total. Unequal allocation is useful when one group is cheaper or easier to recruit (for example more controls than cases), at the price of a larger total sample."
+    },
+    "show_plot": {
+      "help": "Plots power against sample size, so you can see what a few more or fewer subjects would buy.",
+      "info": "The curve rises steeply at first and then flattens: beyond a certain point extra subjects add little power. It also shows how sensitive the plan is to recruiting fewer subjects than intended."
+    }
+  }
+}

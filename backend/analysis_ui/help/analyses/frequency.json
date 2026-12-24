@@ -1,0 +1,104 @@
+{
+  "summary": "Counts how many values fall into each interval (bin) and draws a histogram, showing the shape of the distribution.",
+  "when": [
+    "You want to see how the values are distributed: symmetric or skewed, one peak or two, with or without stray values.",
+    "You have enough values per group (roughly 20 or more) for a histogram to be meaningful.",
+    "You want to compare the distributions of a few groups on a common set of bins, as counts or as percentages.",
+    "You need a cumulative distribution, for example to read off what fraction of values lies below a threshold."
+  ],
+  "data": "One or more groups of numbers: one column per group, or a values column plus a grouping column. All groups share the same bins, which are derived from all values together, so their histograms can be compared directly. This analysis bins numeric measurements; to count the categories of a text column use the binomial / goodness-of-fit analysis or a contingency table.",
+  "assumptions": [
+    {
+      "text": "The values are measurements on a numeric scale, so that grouping them into intervals makes sense.",
+      "check": "For categorical data (genotype, yes/no) tabulate the categories instead with the goodness-of-fit or contingency analyses."
+    },
+    {
+      "text": "There are enough values for the shape to be more than noise.",
+      "check": "With fewer than about 20 values a histogram changes a lot with the bin width. Show the individual values (the box plot in Descriptive statistics) instead."
+    },
+    {
+      "text": "The bin width suits the data: bins that are too wide hide features, bins that are too narrow show random spikes.",
+      "check": "Try two or three bin widths. A feature such as a second peak is believable only if it persists when the bins are shifted or resized."
+    },
+    {
+      "text": "When groups differ in size, counts are not comparable between them.",
+      "check": "Tabulate relative frequencies (percent or fraction) to compare groups of different size."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "descriptives",
+      "when": "you want summary numbers and a box plot with all points, or the groups are small"
+    },
+    {
+      "analysis": "normality",
+      "when": "you want to test whether the distribution is Gaussian or lognormal and see QQ plots"
+    },
+    {
+      "analysis": "ks_two_sample",
+      "when": "you want to test whether the cumulative distributions of two groups differ"
+    },
+    {
+      "analysis": "binomial",
+      "when": "you want to count the categories of a categorical variable and compare them with expected proportions"
+    }
+  ],
+  "interpret": [
+    "Each row of the table is one bin, labeled with its limits and its center; the group columns give the number (or percentage, or fraction) of that group's values in the bin.",
+    "A value exactly on a boundary is counted in the higher bin; the last bin also includes its upper limit. The footnote states the number of bins and their width.",
+    "Read the histogram for shape: one symmetric peak suggests a Gaussian distribution; a long tail to the right suggests lognormal data; two peaks suggest a mixture of two populations; isolated bars far from the rest suggest outliers.",
+    "With “Cumulative” on, each bin shows the total up to and including that bin, and the plot becomes a rising step line. The value where the line crosses 50% is approximately the median; a steeper line means values are more concentrated.",
+    "Relative frequencies are computed within each group, so each group's percentages add up to 100%."
+  ],
+  "report": "The distribution of cell diameters is shown as a histogram (bin width 2 µm; n = 214 cells). [Describe the shape in words:] Diameters were right-skewed, with most cells between 10 and 16 µm.",
+  "pitfalls": [
+    "Drawing conclusions from the fine structure of a histogram of few values.",
+    "Trying several bin widths and showing only the one that looks best for the argument. State the bin width used.",
+    "Comparing groups of different sizes by raw counts.",
+    "Confusing a histogram (numeric values grouped into intervals) with a bar chart of means or of category counts.",
+    "Setting both a bin width and a number of bins: the bin width wins and the number of bins is then not used."
+  ],
+  "details": "Bins are equal-width and common to all groups, built from the pooled values. Automatic binning: the number of bins is numpy's “auto” rule (the larger of the Sturges and Freedman–Diaconis estimates), capped at 50; the width is rounded up to a “nice” number (1, 2, 2.5, 5 or 10 × a power of ten) and the first bin starts at the multiple of the width at or below the minimum. If only the number of bins is given, the bins divide the range from the minimum (or the given start) to the maximum exactly. If a bin width is given it takes precedence over the number of bins. Intervals are closed on the left, [a, b), except the last, which is closed on both sides (numpy.histogram convention); if the maximum falls exactly on a boundary an extra bin is added so that it is counted in the higher bin. At most 500 bins. Relative frequency = count / group n; cumulative = running sum over bins. Histogram bars of several groups are drawn side by side within each bin; no density estimate or fitted curve is added.",
+  "references": [
+    "Freedman D, Diaconis P (1981). On the histogram as a density estimator: L2 theory. Zeitschrift für Wahrscheinlichkeitstheorie und verwandte Gebiete 57:453–476.",
+    "Sturges HA (1926). The choice of a class interval. Journal of the American Statistical Association 21:65–66.",
+    "Tukey JW (1977). Exploratory Data Analysis. Addison-Wesley, Reading, MA."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to tabulate, one per group. All groups share the same bins."
+    },
+    "group": {
+      "help": "The column that names the group of each row. Each group gets its own column of frequencies."
+    },
+    "bin_width": {
+      "help": "The width of each interval, in the units of your data. Leave empty to choose automatically.",
+      "info": "Narrow bins show detail but also noise; wide bins are smoother but can hide features such as a second peak. Pick a round number that is natural for your measurement (5 mmHg, 0.5 log units). If you set a width, the “number of bins” field is ignored."
+    },
+    "n_bins": {
+      "help": "How many equal bins to divide the range of the data into. Used only when no bin width is given.",
+      "info": "The bins then run exactly from the smallest to the largest value, so their limits are usually not round numbers. As a rough guide, use about the square root of the number of values, between 5 and 20 bins for most data sets."
+    },
+    "bin_start": {
+      "help": "The lower limit of the first bin. Leave empty to start at a round number at or below the smallest value.",
+      "info": "Set it to align the bins with meaningful limits (for example 0, or a clinical cut-off). It must not be larger than the smallest value in the data."
+    },
+    "tabulate": {
+      "help": "Whether to show counts, percentages or fractions of each group's values.",
+      "info": "Counts are the plain data. Relative frequencies divide each count by the number of values in that group, which is what you need to compare groups of different sizes.",
+      "choices": {
+        "count": "The number of values in each bin. Best for a single group or groups of equal size.",
+        "percent": "The percentage of each group's values in each bin; each group adds up to 100%. Use to compare groups of different size.",
+        "fraction": "The same as percent but on a 0–1 scale; each group adds up to 1."
+      }
+    },
+    "cumulative": {
+      "help": "Shows running totals: each bin includes all values in that bin and all lower bins.",
+      "info": "A cumulative distribution answers “what share of values lies at or below this limit?” and does not depend much on the bin width. Combined with percentages it rises from 0 to 100%; the plot becomes a step line instead of bars."
+    },
+    "show_plot": {
+      "help": "Draws the histogram (or the cumulative step plot when “Cumulative” is on)."
+    }
+  },
+  "sample": "treatment_groups"
+}

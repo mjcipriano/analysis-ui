@@ -1,0 +1,135 @@
+{
+  "summary": "Summarizes each group with numbers such as the mean, SD, median and quartiles, so you can see its center, spread and shape.",
+  "when": [
+    "As the first step with any new data set, before running a test: to see typical values, spread and anything odd.",
+    "You need the numbers for a table or a figure legend (mean ± SD, median and interquartile range, n).",
+    "You want to judge whether the data look symmetric or skewed, which helps choose between tests based on means and tests based on ranks.",
+    "Your data are ratios, concentrations or titers and you want a geometric mean."
+  ],
+  "data": "One or more groups of numbers. Either one column per group (Control | Treated | …), or one column of values plus a column that names the group of each row. A single column is fine. Empty cells are ignored; groups may have different numbers of values.",
+  "assumptions": [
+    {
+      "text": "Each value is one independent observation (one animal, one patient, one culture).",
+      "check": "If several rows come from the same subject (technical replicates), average them per subject first. Otherwise n is inflated and the SEM and confidence interval look far more precise than they are."
+    },
+    {
+      "text": "The mean, SD, SEM and the confidence interval of the mean describe the data well only when the values are roughly symmetric, without extreme outliers.",
+      "check": "Compare the mean with the median and look at the box plot. If they differ clearly, or the skewness is far from 0, report the median with quartiles instead, or the geometric mean if the data are lognormal. The Normality analysis gives a formal check."
+    },
+    {
+      "text": "The confidence interval of the mean assumes the values are a random sample from a roughly Gaussian (bell-shaped) population, or that n is large enough for the mean to behave normally.",
+      "check": "With small, clearly skewed samples the interval is only approximate. Consider the geometric mean and its interval, or report the median."
+    },
+    {
+      "text": "The geometric mean and geometric SD factor need every value to be greater than zero.",
+      "check": "Groups that contain a zero or a negative value are left empty for these rows, and a footnote names them."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "normality",
+      "when": "you want a formal test and QQ plots of whether each group is consistent with a Gaussian or lognormal distribution"
+    },
+    {
+      "analysis": "outliers",
+      "when": "one or two values look suspiciously far from the rest"
+    },
+    {
+      "analysis": "frequency",
+      "when": "you want to see the whole shape of the distribution as a histogram rather than a few summary numbers"
+    },
+    {
+      "analysis": "one_sample",
+      "when": "you want to test whether the mean or median differs from a specific theoretical value"
+    },
+    {
+      "analysis": "proportions_ci",
+      "when": "your data are counts of events (12 of 40 responded) rather than measurements"
+    }
+  ],
+  "interpret": [
+    "Number of values (n): how many non-empty cells each group has. Everything else is more trustworthy with larger n.",
+    "Mean and median: both describe the center. The mean is the arithmetic average; the median is the middle value. When they are close, the data are roughly symmetric. A mean well above the median signals a tail of high values (right skew).",
+    "Standard deviation (SD): how much individual values scatter around the mean. About two thirds of values lie within 1 SD of the mean if the data are Gaussian. The SD describes the variability of your subjects and does not shrink as you collect more data.",
+    "Standard error of the mean (SEM = SD / √n): how precisely you know the mean. It shrinks as n grows. It says nothing about the scatter of individual values, so do not use it to describe variability.",
+    "Confidence interval (CI) of the mean: the range that plausibly contains the true population mean. A 95% CI is built so that it captures the true mean in 95% of repeated experiments.",
+    "Quartiles and interquartile range (IQR): the 25th and 75th percentiles bracket the middle half of the values; the IQR is their distance. They are not distorted by outliers, so they pair naturally with the median.",
+    "Coefficient of variation (CV = 100 × SD / mean): the SD as a percentage of the mean, useful to compare variability between measurements on different scales. It is meaningful only for quantities that cannot be negative and have a true zero (concentration, mass), not for temperatures in °C or changes from baseline.",
+    "Geometric mean and geometric SD factor: the mean and SD computed on logarithms and transformed back. The geometric SD factor is a multiplier: about two thirds of values lie between geometric mean ÷ factor and geometric mean × factor.",
+    "Skewness and excess kurtosis: 0 for a Gaussian distribution. Positive skewness means a longer tail to the right; positive kurtosis means heavier tails than a Gaussian. With fewer than about 20–30 values both are very imprecise."
+  ],
+  "report": "Values are given as mean ± SD (n = 12 per group); control 81.4 ± 12.7, treated 65.2 ± 14.1. [For skewed data:] Median (25th–75th percentile): 4.1 (2.8–7.9) ng/mL.",
+  "pitfalls": [
+    "Showing SEM because it makes error bars smaller. Use the SD to show how variable the subjects are; use the SEM or, better, a confidence interval to show how precisely the mean is known. Always state which one you used and give n.",
+    "Reporting mean ± SD for strongly skewed data. A result such as 5 ± 8 for a quantity that cannot be negative shows that the mean and SD do not describe the data.",
+    "Counting technical replicates as n.",
+    "Comparing quartiles with another program and finding small differences: programs use different percentile rules. This analysis uses the same rule as GraphPad Prism.",
+    "Reading skewness or kurtosis from a handful of values as if it were reliable."
+  ],
+  "details": "SD uses the n − 1 denominator; SEM = SD/√n; CI of the mean = mean ± t(1 − α/2, n − 1) × SEM. Percentiles use the (n + 1)p rule with linear interpolation (Weibull plotting position, Hyndman & Fan type 6; R quantile(type = 6); GraphPad Prism), which differs slightly from R's default type 7 and Excel's QUARTILE.INC; the median is the same under every rule. IQR = 75th − 25th percentile. CV = 100 × SD / mean (empty when the mean is 0). Geometric mean = exp(mean of ln x); geometric SD factor = exp(SD of ln x); the CI of the geometric mean is the back-transformed t interval of mean(ln x). Skewness and excess kurtosis are the bias-corrected sample estimates G1 and G2 (as in Prism, Excel SKEW/KURT, SAS and SPSS; scipy.stats.skew/kurtosis with bias = False) and need n ≥ 3 and n ≥ 4. The box plot is drawn by matplotlib: its box uses the type 7 quartiles, so it can differ marginally from the tabulated quartiles; whiskers reach the most extreme value within 1.5 × IQR of the box, and every value is overlaid as a dot.",
+  "references": [
+    "Altman DG, Bland JM (2005). Standard deviations and standard errors. BMJ 331:903.",
+    "Cumming G, Fidler F, Vaux DL (2007). Error bars in experimental biology. Journal of Cell Biology 177:7–11.",
+    "Hyndman RJ, Fan Y (1996). Sample quantiles in statistical packages. The American Statistician 50:361–365.",
+    "Limpert E, Stahel WA, Abbt M (2001). Log-normal distributions across the sciences: keys and clues. BioScience 51:341–352."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to summarize, one per group. A single column is enough."
+    },
+    "group": {
+      "help": "The column that names the group of each row. Each distinct value becomes one column of the results."
+    },
+    "show_n": {
+      "help": "Shows how many non-empty values each group has."
+    },
+    "show_mean": {
+      "help": "Shows the arithmetic mean (the average) of each group.",
+      "info": "The mean is the natural summary of symmetric data and is what t tests and ANOVA compare. A few extreme values can pull it far from the bulk of the data; compare it with the median."
+    },
+    "show_sd": {
+      "help": "Shows the standard deviation (scatter of the values) and the standard error of the mean.",
+      "info": "The SD describes how much individual values vary. The SEM (SD / √n) describes how precisely the mean is known and gets smaller as n grows. Report the SD to describe variability; use the SEM or a confidence interval to describe precision."
+    },
+    "show_ci": {
+      "help": "Shows the lower and upper confidence limits of the mean.",
+      "info": "The interval gives the range of population means that are compatible with your data. It is easier to interpret than the SEM because it has a direct meaning; it assumes roughly Gaussian data or a reasonably large sample."
+    },
+    "show_median": {
+      "help": "Shows the median: the middle value, half the values lie below it and half above.",
+      "info": "The median is not affected by outliers or long tails, so it is the better description of the center for skewed data and for scores."
+    },
+    "show_quartiles": {
+      "help": "Shows the 25th and 75th percentiles and their distance, the interquartile range.",
+      "info": "The middle half of the values lies between the two quartiles. Report them together with the median when data are skewed. Percentiles use the (n + 1)p rule, the same as GraphPad Prism, so they can differ slightly from Excel or R defaults."
+    },
+    "show_minmax": {
+      "help": "Shows the smallest value, the largest value and the range (largest − smallest).",
+      "info": "Useful for spotting typing errors and impossible values. The range depends on only two values and tends to grow with sample size, so it is a poor measure of variability."
+    },
+    "show_cv": {
+      "help": "Shows the SD as a percentage of the mean (100 × SD / mean).",
+      "info": "The coefficient of variation lets you compare variability between measurements with different units or very different means, for example assay precision at low and high concentrations. It is only meaningful for values that cannot be negative and have a true zero."
+    },
+    "show_geo": {
+      "help": "Shows the geometric mean, the geometric SD factor and the CI of the geometric mean.",
+      "info": "Use these for data that span a wide range and are skewed to the right, such as concentrations, titers, ratios and fold changes (lognormal data). They are computed on logarithms and transformed back. The geometric SD factor is a multiplier, not a ± value. All values must be greater than zero."
+    },
+    "show_shape": {
+      "help": "Shows skewness (asymmetry) and excess kurtosis (heaviness of the tails).",
+      "info": "Both are 0 for a Gaussian distribution. Positive skewness means a longer right tail; negative, a longer left tail. Positive kurtosis means more extreme values than a Gaussian would give. They need at least 3 and 4 values and are unreliable in small samples."
+    },
+    "show_sum": {
+      "help": "Shows the total of all values in each group."
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval for the mean (and the geometric mean). 95% is usual.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "show_plot": {
+      "help": "Draws a box plot of each group with every individual value shown as a dot.",
+      "info": "The box spans the quartiles, the line inside is the median, and the whiskers reach the most extreme value within 1.5 × IQR of the box. Seeing the individual points is the quickest way to notice skew, clusters and outliers."
+    }
+  },
+  "sample": "treatment_groups"
+}

@@ -1,0 +1,101 @@
+{
+  "summary": "Measures how reliable a numeric measurement is when the same subjects are measured by several raters, instruments or occasions: how much of the variation reflects real differences between subjects.",
+  "when": [
+    "Two or more raters (or instruments, laboratories, or repeated sessions) each measured the same set of subjects on a numeric scale.",
+    "You want a single coefficient of inter-rater, intra-rater or test–retest reliability.",
+    "You need to know whether one measurement is reliable enough, or whether the average of several is needed."
+  ],
+  "data": "One row per subject and one numeric column per rater (or per measurement occasion), so every row holds all ratings of one subject. At least 2 columns and 3 complete rows are needed; in practice aim for 30 or more subjects. Rows with a missing value in any chosen column are excluded.",
+  "assumptions": [
+    {
+      "text": "The subjects are a representative sample of the population in which the measurement will be used.",
+      "check": "The ICC depends on how much the subjects differ from one another. The same instrument gives a high ICC in a varied group and a low one in a homogeneous group. Report the range of the subjects and do not carry an ICC over to a different population."
+    },
+    {
+      "text": "The ICC form matches the design: who the raters are and whether systematic differences between them matter.",
+      "check": "Read the three questions under “Model to highlight”. All six coefficients are shown so you can see how much the choice matters; decide which one applies from the design, not from which is largest."
+    },
+    {
+      "text": "Ratings are numeric, on an interval scale, with roughly normal errors of similar size across subjects.",
+      "check": "For categories use Cohen's kappa. If errors grow with the size of the measurement, consider analyzing logarithms. Plot the raters against each other to spot outliers, which can dominate the ICC."
+    },
+    {
+      "text": "Raters measured independently, blind to each other's results (and to their own earlier results for test–retest).",
+      "check": "A matter of design. Raters who confer, or who remember earlier ratings, inflate the ICC."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "bland_altman",
+      "when": "you compare two methods and want the size of the disagreement in the units of measurement, rather than a unit-free coefficient"
+    },
+    {
+      "analysis": "cohen_kappa",
+      "when": "the ratings are categories (positive / negative, grades) rather than numbers"
+    },
+    {
+      "analysis": "reliability",
+      "when": "the columns are items of a questionnaire or scale and you want its internal consistency (Cronbach's alpha)"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you want to know whether two different quantities are associated, not whether repeated measurements of one quantity agree"
+    },
+    {
+      "analysis": "deming",
+      "when": "you want the line that converts one method's results into the other's"
+    }
+  ],
+  "interpret": [
+    "The ICC is the fraction of the total variation in the measurements that is due to real differences between subjects rather than to raters and measurement error. 1 means perfectly reliable; 0 means the measurements tell subjects apart no better than noise. Estimates can come out slightly negative, which is read as zero.",
+    "Pick the row that matches your design. ICC(2,1) — two-way random, absolute agreement — asks whether raters give the same values and counts a rater who always scores higher as a source of error; it is the usual choice when any qualified rater might do the measuring. ICC(3,1) — consistency — asks only whether raters rank and space the subjects alike, ignoring a constant offset between raters. ICC(1,1) is for designs in which each subject is measured by a different set of raters. If ICC(3,1) is clearly larger than ICC(2,1), the raters differ systematically.",
+    "The “single measurement” forms, ICC(·,1), give the reliability of one rater's value. The “average of k” forms, ICC(·,k), give the reliability of the mean of all k raters and are always higher. Report the form that matches how the measurement will be used: if a single rater will measure future subjects, the single-measurement form is the relevant one.",
+    "Judge reliability by the confidence interval, not the point estimate alone: an ICC of 0.85 with an interval from 0.55 to 0.95 does not demonstrate good reliability. A common guide (Koo & Li) reads below 0.5 as poor, 0.5–0.75 moderate, 0.75–0.9 good and above 0.9 excellent.",
+    "The F test and its P value test whether the ICC is zero. Rejecting that is a very weak statement and should not be the reported result.",
+    "With exactly two columns, Lin's concordance correlation coefficient is added. It measures how closely the pairs fall on the line of identity (A = B) and factors into precision (the Pearson r) times accuracy (the bias-correction factor Cb; below 1 when one method reads systematically higher or with a different spread)."
+  ],
+  "report": "Inter-rater reliability of a single measurement was good: ICC(2,1) = 0.86 (95% CI 0.77 to 0.92; two-way random-effects model, absolute agreement; 40 subjects, 3 raters).",
+  "pitfalls": [
+    "Reporting “the ICC” without saying which form. The six coefficients can differ widely for the same data; always state the model, the type (agreement or consistency) and single or average.",
+    "Using the Pearson correlation as a measure of agreement. It ignores systematic differences between raters entirely.",
+    "Quoting the average-measures ICC when single ratings will be used in practice.",
+    "Comparing ICCs between studies with very different ranges of subjects.",
+    "Too few subjects: with 10 subjects the confidence interval typically spans most of the range from poor to excellent.",
+    "Forgetting that a high ICC does not mean small errors in absolute terms; report the Bland–Altman limits or the standard error of measurement as well."
+  ],
+  "details": "Mean squares from the two-way subjects × raters layout on complete rows: MSB (between subjects, n − 1 df), MSW (within subjects, n(k − 1)), MSJ (between raters, k − 1), MSE (residual, (n − 1)(k − 1)). Shrout & Fleiss (1979): ICC(1,1) = (MSB − MSW)/(MSB + (k − 1)MSW); ICC(2,1) = (MSB − MSE)/(MSB + (k − 1)MSE + k(MSJ − MSE)/n); ICC(3,1) = (MSB − MSE)/(MSB + (k − 1)MSE); ICC(1,k) = (MSB − MSW)/MSB; ICC(2,k) = (MSB − MSE)/(MSB + (MSJ − MSE)/n); ICC(3,k) = (MSB − MSE)/MSB, which equals Cronbach's alpha. In McGraw & Wong's (1996) notation these are ICC(1), A-1, C-1, ICC(k), A-k, C-k. F tests of ICC = 0: MSB/MSW on (n − 1, n(k − 1)) df for the one-way forms and MSB/MSE on (n − 1, (n − 1)(k − 1)) df for the two-way forms. Confidence intervals are the exact F-based intervals for ICC(1,·) and ICC(3,·), and the Satterthwaite-type approximation of Shrout & Fleiss for ICC(2,1); the interval of ICC(2,k) is obtained by applying the Spearman–Brown formula to the ICC(2,1) limits. The confidence level is 1 − α. Estimation is by ANOVA moments, not by a mixed model (REML), so incomplete rows cannot be used and negative estimates are not truncated. Lin's CCC = 2s₁₂/(s₁² + s₂² + (x̄₁ − x̄₂)²) with 1/n variances, CI by Fisher's z transformation with Lin's asymptotic variance; Cb = CCC/r. Matches psych::ICC(lmer = FALSE) and irr::icc in R, and DescTools::CCC.",
+  "references": [
+    "Shrout PE, Fleiss JL (1979). Intraclass correlations: uses in assessing rater reliability. Psychological Bulletin 86:420–428.",
+    "McGraw KO, Wong SP (1996). Forming inferences about some intraclass correlation coefficients. Psychological Methods 1:30–46.",
+    "Koo TK, Li MY (2016). A guideline of selecting and reporting intraclass correlation coefficients for reliability research. Journal of Chiropractic Medicine 15:155–163.",
+    "Lin LI (1989). A concordance correlation coefficient to evaluate reproducibility. Biometrics 45:255–268."
+  ],
+  "options": {
+    "variables": {
+      "help": "One column per rater, instrument or occasion; each row is one subject measured by all of them.",
+      "info": "Pick at least two columns. Only rows with a value in every chosen column are used."
+    },
+    "focus": {
+      "help": "Which form of the ICC the summary sentence reports. All six are always in the table.",
+      "info": "Three questions decide the form. Did the same raters measure every subject (two-way) or different raters for each subject (one-way)? Do you want to generalize to other raters like these (random) or only to these particular raters (mixed)? Should a rater who consistently scores higher count as disagreement (absolute agreement) or not (consistency)? When in doubt, ICC(2,1) is the most demanding and most widely applicable.",
+      "choices": {
+        "icc2": "The same raters measured every subject, they stand for raters in general, and their values should be interchangeable — systematic differences between raters count as error. The usual choice for inter-rater and method agreement.",
+        "icc3": "The same raters measured every subject and they are the only raters of interest, or only the ranking and relative spacing of subjects matters. A constant offset between raters is ignored. Often used for test–retest reliability.",
+        "icc1": "Each subject was measured by a different, randomly chosen set of raters, so rater effects cannot be separated from error. Gives the lowest value."
+      }
+    },
+    "show_anova": {
+      "help": "Shows the mean squares from which the ICCs are calculated.",
+      "info": "For readers who want to verify the calculation or compute another variant by hand. A large between-raters mean square indicates systematic differences between raters."
+    },
+    "show_ccc": {
+      "help": "With exactly two columns, adds Lin's concordance correlation coefficient.",
+      "info": "Lin's coefficient measures how far the pairs deviate from perfect identity (the 45° line). It is close to ICC(2,1) for two raters and is widely used in method-comparison studies. It separates lack of agreement into imprecision (scatter) and inaccuracy (shift or scale difference)."
+    },
+    "alpha": {
+      "help": "Sets the confidence level of the intervals: 0.05 gives 95% confidence intervals.",
+      "info": "Here α determines how wide the confidence intervals of the ICCs are — the level is 1 − α, so 0.05 gives 95% and 0.01 gives 99% intervals. The ICC estimates themselves do not change. Lin's coefficient always has a 95% interval."
+    }
+  },
+  "sample": "method_comparison"
+}

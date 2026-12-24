@@ -1,0 +1,145 @@
+{
+  "summary": "Fits a calibration curve to standards of known concentration and uses it to convert the signals of unknown samples into concentrations.",
+  "when": [
+    "You ran an assay (ELISA, Bradford or BCA protein assay, qPCR standard curve, spectrophotometric assay) with a series of standards of known concentration.",
+    "You have signals (absorbance, fluorescence, counts) from unknown samples measured in the same run and want their concentrations.",
+    "You want each result flagged when it falls outside the range covered by the standards."
+  ],
+  "data": "A numeric column with the known concentrations of the standards and a numeric column with their signals. Unknown samples can be given in three ways, which may be combined: rows that have a signal but an empty concentration cell; a separate column of unknown signals; or numbers typed into the box. An optional column can name the samples. Enter replicate standards as separate rows. With the dose–response (logistic) models, concentrations must be greater than zero, so a blank (zero standard) is left out — subtract the blank from all signals instead.",
+  "assumptions": [
+    {
+      "text": "The chosen curve describes how the signal depends on concentration over the whole range of the standards.",
+      "check": "Look at the standard-curve plot: the curve should pass through the standards without systematic bowing. For immunoassays the four-parameter logistic is the usual choice; use a straight line only over a range where the standards are visibly linear."
+    },
+    {
+      "text": "Unknowns and standards were measured under the same conditions (same plate or run, same matrix, same dilution scheme).",
+      "check": "A matter of assay design. A standard curve from another day or another plate does not apply. Remember to multiply the interpolated concentration by the dilution factor of each sample yourself."
+    },
+    {
+      "text": "The signal of each unknown lies within the range covered by the standards.",
+      "check": "Check the Flag column. Results marked extrapolated or out of range are unreliable, especially on the flat plateaus of a sigmoidal curve where a tiny change in signal corresponds to a huge change in concentration. Dilute the sample and re-assay."
+    },
+    {
+      "text": "The scatter of the standards around the curve is similar across the range, or the weighting accounts for it.",
+      "check": "Signals that span orders of magnitude usually scatter more at the top. If low standards are fitted poorly (their back-calculated concentrations are far off), choose 1/Y² weighting."
+    },
+    {
+      "text": "The curve is monotonic (always rising or always falling) over the working range, so each signal corresponds to one concentration.",
+      "check": "Quadratic and cubic curves can turn back on themselves. If the plotted curve has a maximum or minimum inside the range of the standards, choose a different model."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "nonlinear_regression",
+      "when": "you are interested in the parameters of the curve (EC50, slope), want to fix parameters, or want asymmetric confidence intervals and model diagnostics"
+    },
+    {
+      "analysis": "linear_regression",
+      "when": "the standards are linear and you want the full regression output with prediction bands"
+    },
+    {
+      "analysis": "bland_altman",
+      "when": "the question is whether two assays give the same concentrations on the same samples"
+    }
+  ],
+  "interpret": [
+    "The standard-curve table lists the fitted parameters. R² near 1 is expected for any decent standard curve and is not a sensitive check; look at the plot, and at whether the curve bends where the standards bend.",
+    "The “Interpolated values” table gives, for each unknown, the concentration at which the fitted curve equals its signal.",
+    "The 95% confidence interval of an interpolated concentration is usually asymmetric and widens sharply near the plateaus of the curve: where the curve is flat, the signal carries little information about concentration. By default the interval reflects only the uncertainty of the fitted curve; choose the second option to add the measurement scatter of the unknown itself, which gives a wider and more realistic interval for a single reading.",
+    "An empty confidence limit means the uncertainty band of the curve never reaches that signal on that side — the concentration cannot be bounded in that direction.",
+    "Read every flag. “Extrapolated” means the result lies beyond the lowest or highest standard; “out of range” means the curve never reaches that signal near the standards, so no concentration can be given."
+  ],
+  "report": "Concentrations were interpolated from a four-parameter logistic standard curve (eight standards in duplicate, 1/Y² weighting; R² = 0.998) fitted in Analysis UI. Samples reading outside the range of the standards were diluted and re-assayed.",
+  "pitfalls": [
+    "Reporting concentrations that were extrapolated beyond the standards, or that sit on the flat top or bottom of the curve.",
+    "Forgetting the dilution factor: the result is the concentration in the well, not in the original sample.",
+    "Using a straight line for a sigmoidal assay because R² looked high. A line through a curved standard series biases the low and high samples in opposite directions.",
+    "Including the blank as a standard of concentration zero with a logistic model: it is dropped. Subtract the blank from standards and unknowns before the analysis.",
+    "Interpolating only the mean signal of replicate wells. It hides the spread between replicates; interpolate each replicate and then average the concentrations.",
+    "Treating the default confidence interval as the precision of the sample measurement. It covers only the uncertainty of the curve."
+  ],
+  "details": "The standards (rows with both X and Y) are fitted by least squares exactly as in Nonlinear regression (same models, starting values and weighting schemes; no constraints). Parameter CIs in the standard-curve table are symmetric: estimate ± t(0.975, N − P) × SE. Interpolation solves f(x) = y numerically on a grid followed by Brent's method, searching from one tenth of the lowest to ten times the highest standard for models requiring X > 0 (on a log grid), otherwise the range extended by 50% on each side; when the curve crosses the signal more than once, a crossing inside the range of the standards is preferred. Confidence limits are obtained by inverse prediction (inverting the band): the X values nearest the estimate at which the upper and lower 95% delta-method confidence band of the curve — or the prediction band, variance = gᵀCov g + Sy.x²/w — equal the signal. The prediction option treats the unknown as one measurement with the residual scatter of the standards; it does not shrink for averaged replicate unknowns. Intervals are omitted when there are no residual degrees of freedom. Unknowns flagged: outside the X range of the standards (extrapolated), signal outside the range of the standards' signals, or no solution. At most 500 unknowns are listed. Comparable to Prism “Interpolate a standard curve” and to inverse prediction such as investr::invest() or drc::ED(type = \"absolute\") in R.",
+  "references": [
+    "Findlay JWA, Dillard RF (2007). Appropriate calibration curve fitting in ligand binding assays. AAPS Journal 9:E260–E267.",
+    "Gottschalk PG, Dunn JR (2005). The five-parameter logistic: a characterization and comparison with the four-parameter logistic. Analytical Biochemistry 343:54–65.",
+    "Motulsky HJ, Christopoulos A (2004). Fitting Models to Biological Data Using Linear and Nonlinear Regression. Oxford University Press."
+  ],
+  "options": {
+    "x": {
+      "help": "The column with the known concentrations of the standards.",
+      "info": "Leave this cell empty on rows that hold unknown samples; those rows are then interpolated. Enter concentrations themselves, not logarithms, unless you choose the model for log10 concentrations."
+    },
+    "y": {
+      "help": "The measured signal (absorbance, fluorescence, counts). Rows with no concentration are unknowns.",
+      "info": "Rows with both a concentration and a signal are standards and define the curve. Rows with a signal but no concentration are treated as unknown samples."
+    },
+    "unknown_y": {
+      "help": "Optional: a separate column that holds the signals of the unknown samples.",
+      "info": "Use this when your unknowns sit next to the standards in their own column rather than below them. Every number in the column is interpolated."
+    },
+    "unknown_values": {
+      "help": "Optional: type signals of unknowns here, separated by commas or spaces.",
+      "info": "Convenient for a few quick look-ups. These are added to any unknowns found in the table."
+    },
+    "label": {
+      "help": "Optional: a column with sample names, used to label the unknowns in the results."
+    },
+    "model": {
+      "help": "The shape of the standard curve.",
+      "info": "Choose the simplest curve that follows your standards across the whole range. Immunoassays and other binding assays are sigmoidal on a log-concentration axis: use the 4-parameter logistic, or the 5-parameter version if the curve is visibly asymmetric and you have enough standards (at least seven or eight). Colorimetric assays read in their linear range can use a straight line. Polynomials can fit almost anything but may bend back on themselves, so inspect the plot.",
+      "choices": {
+        "4pl": "S-shaped dose–response curve; X must be the concentration itself (not its logarithm). Bottom and Top are the two plateaus, EC50 (or IC50) is the concentration that gives a response half-way between them, and HillSlope is the steepness (negative when the response falls as the dose rises).",
+        "5pl": "An S-shaped curve whose two bends need not be mirror images. Bottom, Top and HillSlope are as in the 4-parameter curve and S is the asymmetry factor (S = 1 gives the 4-parameter curve). When S differs from 1 the EC50 parameter is no longer the concentration giving the half-way response. Needs many points on both plateaus.",
+        "linear": "A straight line. Intercept is Y when X is 0; Slope is how much Y changes for each one-unit increase in X.",
+        "quadratic": "A smooth curve with one bend (a parabola). B0 is Y at X = 0; B1 and B2 set the tilt and the curvature. The parameters have no biological meaning: use it to describe a gently curved trend, not a mechanism.",
+        "cubic": "A smooth curve with up to two bends. B0 is Y at X = 0; B1–B3 shape the curve and have no biological meaning. Flexible, but it can swing wildly between and beyond the data points.",
+        "3pl": "The same S-shaped curve with the Hill slope fixed at 1, the steepness expected when one molecule binds one site. Bottom is the response at zero dose, Top the response at saturating dose (so for an inhibition curve Bottom is the larger number), and EC50 is the half-way concentration. Use it when you have too few points to estimate the steepness.",
+        "4pl_log": "The 4-parameter S-shaped curve for data where X is already log10 of the concentration (for example −9 for 1 nM). Bottom and Top are the plateaus, LogEC50 is the log10 concentration giving the half-way response (EC50 is reported as a derived value), and HillSlope is the steepness.",
+        "michaelis_menten": "Enzyme velocity that rises with substrate concentration and levels off. Vmax is the maximal velocity at saturating substrate; Km is the substrate concentration that gives half of Vmax.",
+        "hill": "Saturable binding or response that may be steeper or shallower than simple one-site binding. Bmax is the maximal binding, Kd the concentration giving half-maximal binding, and h the Hill coefficient (1 = simple binding, above 1 = positive cooperativity).",
+        "exp_assoc": "A quantity that rises quickly at first and then levels off, for example binding over time. Y0 is the starting value, Plateau the value approached, and K the rate constant (time to get half-way = ln 2 / K).",
+        "exp_decay": "A quantity that falls by a constant fraction per unit time and levels off. Y0 is the value at X = 0, Plateau the value it settles at, and K the rate constant (half-life = ln 2 / K).",
+        "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase."
+      }
+    },
+    "weighting": {
+      "help": "Whether standards with large signals are allowed to count for more than those with small signals.",
+      "info": "Ordinary least squares treats every point as equally reliable, which is right when the scatter is about the same size all along the curve. If the scatter grows with Y (common for counts, ELISA signals and anything that spans several orders of magnitude), the large values dominate the fit and the low end of the curve is fitted badly; weighting corrects this. Decide from the residual plot (a funnel shape means weighting is needed) or from what you know about the assay, not from which choice gives the answer you prefer. For standard curves, relative (1/Y²) weighting often improves accuracy at the low end, where unweighted fits can be off by a large percentage.",
+      "choices": {
+        "none": "Every point counts equally. Correct when the scatter (in Y units) is similar at low and high Y. The default.",
+        "1/y": "For data where the variance is proportional to Y, such as radioactive or cell counts (Poisson scatter). Weights use the fitted curve and are recomputed until stable, as in GraphPad Prism.",
+        "1/y2": "For data where the scatter is a constant percentage of Y (constant coefficient of variation); minimizes relative distances. The usual choice for immunoassay standard curves and data spanning orders of magnitude. Weights use the fitted curve, as in Prism.",
+        "1/y_obs": "Poisson weighting with weights computed once from the measured Y values. Matches nls(weights = 1/y) in R; slightly less stable than using the fitted Y because noisy low values get too much weight.",
+        "1/y2_obs": "Relative weighting with weights computed once from the measured Y values. Matches nls(weights = 1/y^2) in R; an unusually low reading receives a very large weight.",
+        "1/sd2": "Weights each point by the scatter actually observed among the replicates at its X. Needs at least two replicates at every X, and is only trustworthy with many replicates (about 6 or more) because an SD from two or three values is itself very uncertain."
+      }
+    },
+    "show_fit": {
+      "help": "Lists the fitted parameters of the standard curve with their standard errors and 95% CIs."
+    },
+    "show_ci": {
+      "help": "Adds a 95% confidence interval to every interpolated concentration.",
+      "info": "The interval shows how uncertain the concentration is. It is narrow on the steep part of the curve and wide near the plateaus."
+    },
+    "ci_kind": {
+      "help": "Which sources of uncertainty the confidence interval of an unknown includes.",
+      "info": "Two things make an interpolated concentration uncertain: the curve itself is only an estimate, and the signal of the unknown is a noisy measurement. The first choice covers only the curve; the second also adds the scatter seen among the standards and is the more honest statement for a sample measured once.",
+      "choices": {
+        "curve": "Only the uncertainty in where the standard curve lies. Narrower; appropriate when the unknown's signal is itself very precise (for example the mean of many replicates).",
+        "prediction": "Curve uncertainty plus the scatter of one measurement, assumed equal to the scatter of the standards around the curve. Wider; appropriate for an unknown measured once."
+      }
+    },
+    "show_plot": {
+      "help": "Draws the standards, the fitted curve and the unknowns placed on the curve."
+    },
+    "x_axis": {
+      "help": "Scale of the concentration axis in the plot. It does not change the results.",
+      "choices": {
+        "auto": "Logarithmic for concentration-based dose–response models and for positive X values spanning more than 100-fold; linear otherwise.",
+        "linear": "Evenly spaced X axis. Best when X is time, or already a logarithm.",
+        "log": "Logarithmic X axis, so 0.1, 1 and 10 are equally spaced. Points with X ≤ 0 cannot be drawn."
+      }
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "summary": "Tests whether the mean of an outcome differs among three or more conditions or time points measured in the same subjects.",
+  "when": [
+    "Every subject was measured under each condition or at each time point (for example baseline, week 4 and week 8).",
+    "Subjects were matched in sets (littermates, or one experiment run with all treatments side by side), so each row is one matched set.",
+    "The outcome is numeric and the differences between conditions are roughly normally distributed.",
+    "You want to remove the consistent differences between subjects from the comparison, which usually gives much more power than treating the conditions as independent groups."
+  ],
+  "data": "Wide layout: one row per subject (or matched set) and one column per condition. Long layout: one column of values, one column naming the condition and a Subject / ID column that says which rows belong to the same subject. Each subject should have one value per condition; subjects with a missing value are either left out or, with the mixed-effects option, kept with the values they have.",
+  "assumptions": [
+    {
+      "text": "Subjects are independent of one another (the measurements within a subject are of course related — that is the point of the design).",
+      "check": "A matter of design. Each row must be a different subject or matched set."
+    },
+    {
+      "text": "The residuals (what is left after removing each subject's overall level and each condition's mean) are approximately normal.",
+      "check": "Keep the normality tests on and look at the QQ plot of residuals. For skewed data try a log transformation; if that does not help, use the Friedman test."
+    },
+    {
+      "text": "Sphericity: the differences between every pair of conditions have the same variance. It is commonly violated with time courses, where measurements close in time are more alike than measurements far apart.",
+      "check": "You do not need to rely on it: the default Greenhouse–Geisser correction adjusts the P value for whatever violation is present. Mauchly's test and the epsilon (ε) values are shown under Assumption checks; ε = 1 means perfect sphericity, smaller values mean stronger violation. With only two conditions sphericity always holds."
+    },
+    {
+      "text": "No carry-over: the response in one condition is not altered by the conditions given before it.",
+      "check": "Randomize or counterbalance the order of treatments and allow wash-out time. For time courses, order cannot be randomized; interpret the effect as change over time."
+    },
+    {
+      "text": "If values are missing and you keep those subjects (mixed-effects model): the values are missing at random, not because of what they would have been.",
+      "check": "Ask why each value is missing. A subject withdrawn because of its response is not missing at random, and no analysis fully repairs that."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_paired",
+      "when": "there are only two conditions"
+    },
+    {
+      "analysis": "friedman",
+      "when": "the differences are far from normal, or the outcome is a score or rank"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "the groups contain different, unmatched subjects"
+    },
+    {
+      "analysis": "anova_mixed",
+      "when": "the subjects also belong to different groups (for example treated and control animals each followed over time), or there are two repeated factors"
+    },
+    {
+      "analysis": "mixed_model",
+      "when": "you need covariates, several levels of grouping, or time as a continuous variable"
+    }
+  ],
+  "interpret": [
+    "The ANOVA table splits the variation into three parts: between conditions (Treatment), between subjects (Subjects, the matching) and what is left (Residual). The treatment F is the treatment mean square divided by the residual mean square. Because consistent differences between subjects have been set aside, the residual is usually much smaller than in an ordinary ANOVA, which is where the extra power comes from.",
+    "F has two df: conditions minus 1, and (conditions − 1) × (subjects − 1). When sphericity is not assumed, both are multiplied by ε to obtain the P value, so the df shown “for P” are usually not whole numbers. The F value itself does not change; only the P value becomes somewhat larger.",
+    "The treatment P value answers: if all conditions had the same population mean, how often would the condition means differ this much? A small P value says at least one condition differs — not which one. A large P value means no evidence of a difference.",
+    "“Was the matching effective?” tests whether subjects differ consistently from one another. A small P value there means the repeated-measures design removed real between-subject variation. Do not switch to an ordinary ANOVA after the fact if it is large; analyze the experiment as it was designed.",
+    "Partial eta squared is the share of the variation, after removing differences between subjects, that is explained by the conditions.",
+    "The multiple-comparison table shows which conditions differ: each row is a mean within-subject difference with a confidence interval and an adjusted P value, which already accounts for the number of comparisons.",
+    "If you kept subjects with missing values, a mixed-effects model is fitted instead: the table shows one F test for the conditions (with a denominator df that need not be whole), the variance between subjects and the residual variance, and model-based (estimated marginal) means. These means can differ from the raw means because they account for which subjects are missing where."
+  ],
+  "report": "Mean score changed over time (repeated-measures one-way ANOVA with Greenhouse–Geisser correction, F(1.6, 22.4) = 9.87, P = 0.0016, ε = 0.80, n = 15). Scores at week 8 were higher than at baseline (mean difference 8.4, 95% CI 3.1 to 13.7; Tukey's test, adjusted P = 0.002).",
+  "pitfalls": [
+    "Analyzing matched data with an ordinary one-way ANOVA. This ignores the matching, usually loses power and treats related values as independent.",
+    "Entering unmatched groups as if the rows were subjects. Row 1 of each column must be the same subject.",
+    "Assuming sphericity for a time course without checking. Uncorrected P values are then too small.",
+    "Silently losing subjects: by default a subject with one missing value is excluded entirely. Check the footnote for how many were dropped, and consider the mixed-effects option.",
+    "Treating the result as proof of a treatment effect when the conditions are time points with no control group; change over time can have many causes."
+  ],
+  "details": "Classic analysis: two-way layout without replication (subjects × conditions); SS total = SS treatment + SS subjects + SS residual; F = MS treatment / MS residual on (k − 1) and (k − 1)(n − 1) df. Sphericity: the Greenhouse–Geisser ε̂ is computed from the eigenvalues of the covariance matrix of k − 1 orthonormal contrasts, the Huynh–Feldt ε̃ = (n(k − 1)ε̂ − 2) / ((k − 1)(n − 1 − (k − 1)ε̂)) is capped at 1, and the lower bound is 1/(k − 1); the P value uses F with both df multiplied by ε. Mauchly's W uses the usual chi-square approximation with k(k − 1)/2 − 1 df and needs more subjects than conditions. The F test for subjects is MS subjects / MS residual. Partial eta² = SS treatment / (SS treatment + SS residual). Multiple comparisons: when sphericity is assumed, SE = sqrt(2·MS residual / n) with (k − 1)(n − 1) df for every comparison; otherwise each comparison is a paired t statistic using the SD of its own differences with n − 1 df. Tukey refers |t|·√2 to the studentized range for k means with that df; Dunnett uses the multivariate t distribution with correlation 0.5 between comparisons (exact for the pooled error; an approximation when each comparison has its own error); Bonferroni, Holm and Šidák adjust the paired-t P values, with Bonferroni or Šidák simultaneous intervals. This follows GraphPad Prism's repeated-measures one-way ANOVA. Mixed-effects option: lmerTest::lmer(value ~ condition + (1 | subject)) fitted by REML, Type III F test with Satterthwaite denominator df; comparisons are made on estimated marginal means (emmeans) with the model's pooled error. This model assumes compound symmetry, so the sphericity setting is not applied to it; with complete data it reproduces the ANOVA that assumes sphericity. With two conditions the analysis is equivalent to a paired t test. R equivalents: aov(value ~ condition + Error(subject)), car::Anova or afex::aov_ez for the corrections.",
+  "references": [
+    "Greenhouse SW, Geisser S (1959). On methods in the analysis of profile data. Psychometrika 24:95–112.",
+    "Huynh H, Feldt LS (1976). Estimation of the Box correction for degrees of freedom from sample data in randomized block and split-plot designs. Journal of Educational Statistics 1:69–82.",
+    "Mauchly JW (1940). Significance test for sphericity of a normal n-variate distribution. Annals of Mathematical Statistics 11:204–209.",
+    "Maxwell SE, Delaney HD (2004). Designing Experiments and Analyzing Data: A Model Comparison Perspective, 2nd ed. Lawrence Erlbaum Associates."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to compare — one per condition or time point. Each row must be one subject."
+    },
+    "group": {
+      "help": "The column that names the condition or time point of each row."
+    },
+    "sphericity": {
+      "help": "Whether to correct the P value for unequal variability of the differences between conditions.",
+      "info": "Sphericity means that the differences between any two conditions vary equally. Real data, especially time courses, often violate it, and the uncorrected test then gives P values that are too small. The corrections multiply the degrees of freedom by a factor ε (epsilon) between 1/(k − 1) and 1, estimated from the data; the more sphericity is violated, the smaller ε and the larger the P value. Not assuming sphericity costs almost nothing when it actually holds, so correcting is the safer default. The setting also decides how the multiple comparisons compute their standard errors. It has no effect with only two conditions, or when subjects with missing values are kept.",
+      "choices": {
+        "gg": "The standard correction. Slightly conservative (P a little too large) when the violation is mild; recommended in general.",
+        "hf": "A less conservative correction; a reasonable choice when ε is above about 0.75, where Greenhouse–Geisser over-corrects.",
+        "assume": "No correction, and the multiple comparisons use one pooled error term. Appropriate only when you have good reason to believe sphericity holds, for example randomized treatment order with similar variability."
+      }
+    },
+    "missing": {
+      "help": "What to do with subjects that lack a value in one or more conditions.",
+      "info": "Classic repeated-measures ANOVA can only use subjects with a value in every condition, so one missing value removes the whole subject. A mixed-effects model uses every value that exists and gives the same answer as the ANOVA (with sphericity assumed) when nothing is missing. It is valid when values are missing for reasons unrelated to what they would have been. With the mixed model the sphericity correction is not available: it assumes sphericity.",
+      "choices": {
+        "exclude": "Uses only subjects with complete data and allows the sphericity corrections. Fine when few or no values are missing.",
+        "mixed": "Keeps all subjects and uses the values available. Choose it when excluding incomplete subjects would lose a meaningful part of the data."
+      }
+    },
+    "compare": {
+      "help": "Which follow-up comparisons between conditions to make after the overall test.",
+      "info": "The overall test only says that at least one condition differs; multiple comparisons show which. Comparing every condition with one control (for example baseline) makes fewer comparisons than all pairs, so each keeps more power. Decide which set you need before looking at the data.",
+      "choices": {
+        "none": "Only the overall test.",
+        "pairs": "Compares each condition with every other condition.",
+        "control": "Compares each condition with one reference condition only, such as baseline."
+      }
+    },
+    "control": {
+      "help": "The condition every other condition is compared with. Leave empty to use the first one.",
+      "info": "Typically baseline or the untreated condition."
+    },
+    "posthoc": {
+      "help": "The multiple-comparison procedure used for the comparisons chosen above.",
+      "info": "All methods except “None” keep the chance of even one false-positive comparison at α. Tukey is the usual choice for all pairs and Dunnett for comparisons with a control (if you pick the one that does not fit the comparisons chosen, the other is used and a note says so). How each comparison's standard error is computed follows the sphericity setting: when sphericity is not assumed, every comparison uses only the paired differences between its own two conditions, which is safer; when it is assumed, all comparisons share the pooled error of the ANOVA, which gives more df.",
+      "choices": {
+        "tukey": "The standard for comparing every pair of conditions.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Always valid; conservative with many conditions.",
+        "holm": "Step-down Bonferroni: the same protection with more power. Its confidence intervals are the Bonferroni ones.",
+        "sidak": "Nearly identical to Bonferroni, very slightly less conservative.",
+        "dunnett": "The standard for comparing every condition with one control condition, such as baseline.",
+        "none": "Paired t tests without correction. Use only for a few comparisons planned in advance, and say so."
+      }
+    },
+    "assumptions": {
+      "help": "Shows Mauchly's test of sphericity with the ε estimates, and normality tests of the residuals.",
+      "info": "Mauchly's test has little power with few subjects, so a non-significant result does not show that sphericity holds; this is why correcting by default is preferred over testing first. The ε values tell you how strong the violation is. With the mixed-effects model only the normality tests are shown."
+    },
+    "qq_plot": {
+      "help": "Plots the residuals against what a normal distribution would give.",
+      "info": "Points close to the line support the normality assumption. Strong curvature or a few points far from the line suggest skew or outliers; consider a log transformation or the Friedman test."
+    },
+    "descriptives": {
+      "help": "Shows n, mean, SD, SEM and confidence interval for each condition."
+    },
+    "show_plot": {
+      "help": "Draws the mean of each condition with its confidence interval, joined by a line, over the individual values."
+    }
+  },
+  "sample": "repeated_measures"
+}

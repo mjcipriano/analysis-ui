@@ -1,0 +1,159 @@
+{
+  "summary": "Models a numeric outcome from several predictors at once, estimating the effect of each while holding the others constant.",
+  "when": [
+    "You have one continuous outcome and two or more predictors, which may be numeric (age, dose) or categorical (sex, genotype).",
+    "You want the effect of one variable adjusted for others — for example the effect of treatment on blood pressure after accounting for age and BMI.",
+    "You want to know how well a set of variables together predicts the outcome.",
+    "You want to test whether a relationship differs between groups (different slopes), or is curved, using interaction or polynomial terms."
+  ],
+  "data": "One row per subject. One numeric column holds the outcome; each predictor is another column — numeric columns for continuous predictors, text or coded columns for categorical ones. An optional numeric column can supply weights. Rows with a missing value in any selected column are left out, so a predictor with many gaps shrinks the data set. As a rough guide, plan for at least 10–15 subjects per estimated coefficient.",
+  "assumptions": [
+    {
+      "text": "Independent observations: each row is a different, unrelated subject.",
+      "check": "A matter of design. Repeated measurements or clustered data need a mixed-effects model."
+    },
+    {
+      "text": "Linearity: the outcome changes by a constant amount for each one-unit step in a continuous predictor, at any value of the other predictors.",
+      "check": "In the residuals-vs-fitted plot the points should scatter evenly around zero with no curve. A U or arch shape means a relationship is curved: transform the predictor or outcome (often a log), or add a squared term through the custom model."
+    },
+    {
+      "text": "Constant variance (homoscedasticity): the scatter around the model is the same across the range of predicted values.",
+      "check": "The Breusch–Pagan test and the scale–location plot check this. A funnel that widens with the fitted values is common for outcomes that span a wide range; a log transformation of the outcome, or weighting, usually fixes it."
+    },
+    {
+      "text": "Normal residuals. This matters mainly for P values and confidence intervals in small samples; with large samples the estimates are robust to moderate non-normality.",
+      "check": "Use the QQ plot and the normality tests of the residuals. Note that the outcome and the predictors themselves do not need to be normally distributed — only the residuals."
+    },
+    {
+      "text": "Predictors are not near-duplicates of one another (no strong collinearity).",
+      "check": "Keep the VIF column on. Values above about 5–10 mean a predictor is largely predictable from the others; its coefficient is then imprecise and unstable. Drop one of the overlapping predictors or combine them."
+    },
+    {
+      "text": "No single observation dominates the fit.",
+      "check": "Look at the Cook's distance panel and turn on the table of influential points. Check flagged rows for data-entry errors; if they are genuine, report results with and without them."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "linear_regression",
+      "when": "there is a single continuous predictor; it adds confidence and prediction bands, slope comparisons and a fitted-line graph"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "all predictors are categorical factors and you mainly want ANOVA tables, estimated means and multiple comparisons"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "the outcome has two categories (yes/no)"
+    },
+    {
+      "analysis": "poisson_regression",
+      "when": "the outcome is a count of events"
+    },
+    {
+      "analysis": "mixed_model",
+      "when": "subjects are measured repeatedly or come in clusters"
+    },
+    {
+      "analysis": "nonlinear_regression",
+      "when": "the relationship follows a specific curve such as a dose–response or saturation model"
+    }
+  ],
+  "interpret": [
+    "Model summary: R² is the fraction of the variation in the outcome that the predictors together account for. Adjusted R² penalizes the number of predictors and is the fairer figure when comparing models of different size. The overall F test asks whether the predictors, taken together, explain more than chance would; its two df are the number of coefficients (without the intercept) and the residual df. The residual SD is the typical distance of an observation from the model's prediction, in the units of the outcome.",
+    "Coefficients: for a continuous predictor, the estimate (B) is the change in the outcome per one-unit increase in that predictor when all other predictors are held fixed. For a categorical predictor, each row is the difference between that level and the reference level (the first level), again with the others held fixed. The confidence interval shows how precisely the effect is known.",
+    "Each coefficient's P value tests whether that predictor adds information beyond the other predictors in the model. A predictor can be strongly related to the outcome on its own and still have a large P value here if another predictor carries the same information.",
+    "The intercept is the predicted outcome when every continuous predictor is 0 and every categorical predictor is at its reference level. It often has no practical meaning (nobody has age 0).",
+    "Standardized β expresses each effect in SD units — the change in the outcome, in SDs, per one-SD change in the predictor — so that predictors measured on different scales can be compared for relative importance.",
+    "The ANOVA table gives one test per term. It matters for categorical predictors with three or more levels, where it tests the factor as a whole instead of level by level, and for interactions.",
+    "With an interaction in the model, the coefficient of each predictor involved is its effect when the other predictor is at zero or at its reference level, not an overall effect. Interpret such models from the interaction term and from predicted values.",
+    "The actual-vs-predicted plot shows how closely the model reproduces the data; points on the dashed line are predicted exactly."
+  ],
+  "report": "In a multiple linear regression (n = 120) with age, BMI and sex as predictors, systolic blood pressure rose by 0.52 mmHg per year of age (95% CI 0.38 to 0.66, P < 0.0001) and by 1.1 mmHg per kg/m² of BMI (95% CI 0.5 to 1.7, P = 0.0004), with no evidence of a difference between sexes (P = 0.41). The model explained 46% of the variation (adjusted R² = 0.45; F(3, 116) = 33.2, P < 0.0001).",
+  "pitfalls": [
+    "Reading coefficients as causal effects. In observational data, “adjusted for” means only adjusted for the variables in the model; unmeasured confounders remain.",
+    "Putting in every available variable. Too many predictors for the sample size gives unstable coefficients and an R² that will not hold up in new data.",
+    "Choosing predictors by which are significant (stepwise selection) and then reporting the P values as if the model had been specified in advance; they are too small.",
+    "Entering category codes (1, 2, 3) as a continuous predictor, which forces a straight-line trend across the codes.",
+    "Interpreting a main-effect coefficient as “the effect” when the model includes an interaction with that predictor.",
+    "Predicting outside the range of the data. The fitted relationship is only supported where you have observations.",
+    "Removing influential points only because they weaken the result."
+  ],
+  "details": "Ordinary least squares (R: lm) with treatment (reference-level) coding for categorical predictors; weighted least squares when a weights column is given (weights proportional to inverse variances; rows with zero weight are dropped). “All two-way interactions” fits (x1 + x2 + …)²; a custom right-hand side accepts +, :, *, I(), log(), sqrt(), exp(), abs() and poly(). Coefficient tests are t tests with n − p df, with matching confidence intervals. Standardized β = B × SD(model-matrix column) / SD(outcome), computed for dummy and interaction columns as well and omitted for weighted fits. VIF is computed per model-matrix column as the diagonal of the inverse correlation matrix of the columns (not the generalized VIF for multi-df terms), and only for models with an intercept. The ANOVA table uses car::Anova with Type II sums of squares (default) or Type III (refitted with sum-to-zero contrasts); partial η² = SS term / (SS term + SS residual). Without an intercept, R² is computed about zero. Diagnostics: Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Lilliefors tests on residuals (weighted residuals for WLS); Breusch–Pagan score test against the fitted values (car::ncvTest); standardized and externally studentized residuals, leverage and Cook's distance, with flags at Cook's D > 4/n, |studentized residual| > 3 or leverage > 3p/n. Perfect collinearity stops the analysis with a message naming the aliased terms. No robust (heteroscedasticity-consistent) standard errors and no automated variable selection are provided. AIC and BIC are from the Gaussian likelihood.",
+  "references": [
+    "Fox J, Weisberg S (2019). An R Companion to Applied Regression, 3rd ed. Sage.",
+    "Harrell FE (2015). Regression Modeling Strategies, 2nd ed. Springer.",
+    "Breusch TS, Pagan AR (1979). A simple test for heteroscedasticity and random coefficient variation. Econometrica 47:1287–1294.",
+    "Cook RD (1977). Detection of influential observation in linear regression. Technometrics 19:15–18."
+  ],
+  "options": {
+    "dep": {
+      "help": "The numeric outcome you want to explain or predict."
+    },
+    "covariates": {
+      "help": "Numeric predictors. Each gets one coefficient: the change in the outcome per one-unit increase.",
+      "info": "The unit matters for reading the result: a coefficient for age in years is the effect of one year, which may look small even when age is important. Rescale (for example to decades) if a one-unit step is not a meaningful change."
+    },
+    "factors": {
+      "help": "Grouping predictors (for example sex, genotype, site). Each level is compared with the first level.",
+      "info": "A categorical predictor with k levels becomes k − 1 coefficients, each comparing one level with the reference level, which is the first level in the column's order. Numbers used as codes (1 = low, 2 = medium, 3 = high) belong here, not under continuous predictors, unless you really mean a straight-line trend across the codes."
+    },
+    "interactions": {
+      "help": "Whether the effect of one predictor is allowed to depend on the value of another.",
+      "info": "Without interactions the model assumes every predictor has the same effect whatever the values of the others. An interaction term lets the effect of one predictor change with another (for example a drug that works better in older patients). Interactions use up data quickly and make the individual coefficients harder to read, so add them when you have a specific reason rather than by default.",
+      "choices": {
+        "none": "Each predictor has one effect that is the same at all values of the other predictors. The easiest model to interpret; start here.",
+        "twoway": "Adds an interaction for every pair of predictors. Needs considerably more data, and each main-effect coefficient then applies only at the reference level (or at zero) of the other predictor.",
+        "custom": "Type the model terms yourself, for example to include one specific interaction or a squared term for a curved relationship."
+      }
+    },
+    "formula": {
+      "help": "The model terms, with column names in backticks: `Age` + `Sex` + `Age`:`Sex`.",
+      "info": "Use + to add a term, : for an interaction between two predictors and * as shorthand for both main effects plus their interaction. Curved relationships can be written as I(`x`^2) or poly(`x`, 2), and transformations as log(`x`) or sqrt(`x`). Only predictors selected above can be used, and a categorical predictor cannot be transformed."
+    },
+    "intercept": {
+      "help": "Estimates the baseline level of the outcome. Leave on unless theory requires the line to pass through zero.",
+      "info": "Removing the intercept forces the predicted outcome to be exactly zero when all predictors are zero. Do this only when that is known to be true and the data extend close to zero; otherwise the slopes are biased. Without an intercept, R² is calculated differently and cannot be compared with that of ordinary models."
+    },
+    "weights": {
+      "help": "A numeric column that makes some rows count more than others (weighted least squares).",
+      "info": "Use weights when some observations are known to be more precise than others, for example when each row is a mean of a different number of measurements (weight = that number) or when the variance is known to grow with the outcome (weight = 1/variance). Rows with larger weights pull the fit more strongly. Leave empty for an ordinary fit."
+    },
+    "ss_type": {
+      "help": "How each term in the ANOVA table is adjusted for the others.",
+      "info": "This affects only the ANOVA table, not the coefficients. For a model without interactions the two types give the same answers. With interactions, Type II tests each main effect without adjusting for interactions that contain it, which is the more sensible test when the interaction is small; Type III adjusts for everything and matches SPSS and SAS.",
+      "choices": {
+        "2": "Each term adjusted for all others except interactions that contain it. Recommended for most regression models.",
+        "3": "Each term adjusted for all other terms, including interactions that contain it. Choose it to match SPSS, SAS or Prism output."
+      }
+    },
+    "assumptions": {
+      "help": "Tests the residuals for normality and for constant variance (Breusch–Pagan).",
+      "info": "Small P values are evidence against the assumption. In large samples these tests detect departures too small to matter, and in small samples they miss real ones, so read them together with the diagnostic plots."
+    },
+    "diag_plots": {
+      "help": "Four plots for checking linearity, normality, constant variance and influential points.",
+      "info": "Residuals vs fitted: look for an even, patternless band (a curve means non-linearity). QQ plot: points near the line mean normal residuals. Scale–location: a rising trend means the scatter grows with the predicted value. Cook's distance: tall spikes above the dashed line mark observations that strongly influence the fit."
+    },
+    "influence": {
+      "help": "Lists the rows with unusually large influence, leverage or residuals.",
+      "info": "Cook's distance measures how much all predictions would change if a row were left out; leverage measures how unusual a row's predictor values are; a studentized residual measures how far the outcome is from its prediction. A flagged row is not necessarily wrong — check it, and if it matters, report the analysis with and without it."
+    },
+    "anova_table": {
+      "help": "Shows one F test per model term.",
+      "info": "Most useful for categorical predictors with more than two levels and for interactions, where a single coefficient does not test the whole term."
+    },
+    "standardized": {
+      "help": "Adds coefficients in SD units, so predictors on different scales can be compared.",
+      "info": "A standardized β of 0.4 means the outcome rises by 0.4 SD for each SD increase in the predictor. They are useful for ranking continuous predictors but hard to interpret for categorical ones, and they are not shown for weighted fits."
+    },
+    "vif": {
+      "help": "Shows how much each coefficient's uncertainty is inflated by overlap with the other predictors.",
+      "info": "A variance inflation factor (VIF) of 1 means a predictor is unrelated to the others; a VIF of 4 means its standard error is twice what it would be without overlap. Values above about 5–10 signal that two or more predictors carry nearly the same information. Interaction and squared terms have high VIFs by construction, which is harmless."
+    },
+    "show_plot": {
+      "help": "Plots observed against predicted values; points near the dashed line are well predicted."
+    }
+  },
+  "sample": "regression"
+}

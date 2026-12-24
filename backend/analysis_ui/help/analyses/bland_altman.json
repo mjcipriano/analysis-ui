@@ -1,0 +1,103 @@
+{
+  "summary": "Shows how closely two methods of measuring the same thing agree: the average difference between them (bias) and the range in which most differences fall.",
+  "when": [
+    "The same samples or subjects were measured by two methods, instruments or observers, and both give results in the same units.",
+    "You want to know whether a new method can replace an established one, or whether two instruments can be used interchangeably.",
+    "You want to quantify disagreement in the units of the measurement, which a correlation coefficient cannot do."
+  ],
+  "data": "Two numeric columns, one per method, with each row holding the two measurements of the same sample or subject. At least 3 complete pairs are needed (in practice 40 or more for stable limits). Rows with a missing value are ignored. Enter one pair per subject; repeated pairs from the same subject need a different analysis.",
+  "assumptions": [
+    {
+      "text": "The differences between the methods are roughly normally distributed.",
+      "check": "The limits of agreement are meant to contain about 95% of the differences; that holds only if the differences are roughly bell-shaped. Look at the plot for skewness or outliers. The measurements themselves need not be normal."
+    },
+    {
+      "text": "The average difference (bias) and the spread of the differences are about the same across the whole measuring range.",
+      "check": "In the plot the points should form a horizontal band of even width. If the cloud tilts (the proportional-bias test is significant) or fans out as values get larger, use the percent difference or the ratio instead of the plain difference."
+    },
+    {
+      "text": "Each pair comes from a different subject or sample.",
+      "check": "Several pairs per subject make the limits too narrow. Average per subject or use a method designed for repeated measurements."
+    },
+    {
+      "text": "The samples span the range in which the methods will be used.",
+      "check": "Agreement in a narrow range says nothing about agreement outside it."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "deming",
+      "when": "you want the calibration line relating one method to the other (constant and proportional error), allowing for measurement error in both"
+    },
+    {
+      "analysis": "icc_agreement",
+      "when": "you want a single reliability coefficient, or have more than two raters or methods"
+    },
+    {
+      "analysis": "ttest_paired",
+      "when": "you only want to test whether the average difference between two paired measurements is zero"
+    },
+    {
+      "analysis": "cohen_kappa",
+      "when": "the two methods give categories (positive / negative, grades) rather than numbers"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you want to know whether two different quantities are related — not whether two methods agree"
+    }
+  ],
+  "interpret": [
+    "The plot shows, for each sample, the difference between the methods (vertical axis) against the mean of the two (horizontal axis, the best available estimate of the true value).",
+    "The bias is the mean difference: how much higher or lower method A reads than method B on average. Its 95% confidence interval shows how precisely it is known; if the interval excludes 0, there is a systematic difference. A constant bias can simply be subtracted.",
+    "The 95% limits of agreement (bias ± 1.96 × SD of the differences) are the range within which the difference between the two methods is expected to lie for about 95% of samples. They are the main result. Whether they are narrow enough is a scientific or clinical judgment — decide beforehand what difference would matter; no P value answers it.",
+    "The limits are themselves estimates. Their confidence intervals (shaded in the plot) show how far the true limits might extend; with small samples they are wide, and the outer ends are the cautious values to compare with your acceptable difference.",
+    "The proportional-bias test fits a line through the plot. A slope different from zero means the disagreement changes with the size of the measurement, so a single bias and one pair of limits do not describe the data well.",
+    "With the ratio option, bias and limits are ratios: a bias of 1.05 means A reads 5% higher on average, and limits of 0.90 to 1.22 mean A is expected to lie between 10% below and 22% above B."
+  ],
+  "report": "Agreement between the two assays was assessed by the Bland–Altman method (n = 60). Assay A read on average 2.1 units higher than assay B (bias 2.1, 95% CI 1.2 to 3.0), with 95% limits of agreement from −4.8 (95% CI −6.4 to −3.3) to 9.0 (95% CI 7.5 to 10.6); there was no evidence of proportional bias (slope 0.01, P = 0.62).",
+  "pitfalls": [
+    "Using a high correlation coefficient as evidence of agreement. Two methods can correlate at r = 0.99 while one reads twice as high as the other; correlation also rises simply by including a wider range of samples.",
+    "Concluding that the methods agree because the bias is not significantly different from zero. Large differences in both directions average out to no bias; look at the limits of agreement.",
+    "Deciding after the fact that the observed limits are acceptable. Define the acceptable difference first.",
+    "Ignoring a funnel shape. If disagreement grows with the measurement, limits from plain differences are too wide for small values and too narrow for large ones; analyze percent differences or ratios.",
+    "Plotting the difference against one method instead of the mean, which creates an artificial trend.",
+    "Entering replicate pairs from the same subjects as independent rows."
+  ],
+  "details": "Differences d = A − B (or 100·(A − B)/mean, or ln(A/B) back-transformed with exp). Bias = mean of d with CI from the t distribution on n − 1 df; limits of agreement = bias ± 1.96·SD(d). CIs of the limits use the approximate standard error √(3·SD²/n) of Bland & Altman (1986) with t(n − 1), not the exact (noncentral t) interval. A one-sample t test of bias = 0 (or 1 on the ratio scale) is reported in the notes. Proportional bias: ordinary least-squares regression of d on the pair mean, with the t test of the slope on n − 2 df. For the ratio option all statistics are computed on natural-log ratios, so the limits are multiplicative; the SD reported is that of the log ratios. Not implemented: limits that vary with the mean (regression-based limits), nonparametric (percentile) limits, and the adjustments for repeated measurements per subject (Bland & Altman 1999, 2007). Comparable to Prism's Bland–Altman analysis and to blandr::blandr.statistics in R.",
+  "references": [
+    "Bland JM, Altman DG (1986). Statistical methods for assessing agreement between two methods of clinical measurement. Lancet 327:307–310.",
+    "Bland JM, Altman DG (1999). Measuring agreement in method comparison studies. Statistical Methods in Medical Research 8:135–160.",
+    "Giavarina D (2015). Understanding Bland Altman analysis. Biochemia Medica 25:141–151."
+  ],
+  "options": {
+    "method_a": {
+      "help": "The column with the measurements of the first method. Differences are A − B.",
+      "info": "By convention put the new or test method here and the reference method under Method B, so a positive bias means the new method reads higher."
+    },
+    "method_b": {
+      "help": "The column with the measurements of the second (usually the reference) method.",
+      "info": "Each row must hold the two methods' results for the same sample."
+    },
+    "diff_type": {
+      "help": "How the disagreement between the two methods is expressed.",
+      "info": "Use the plain difference when the disagreement is about the same size for small and large values. If the scatter of the differences grows with the size of the measurement — common for concentrations spanning a wide range — express the disagreement relative to the size, as a percent or a ratio; the limits of agreement are then valid over the whole range.",
+      "choices": {
+        "absolute": "A − B, in the units of the measurement. Use when the scatter of the differences is similar across the range. The default.",
+        "percent": "The difference as a percentage of the pair's mean. Use when the disagreement grows in proportion to the value and you want limits in percent.",
+        "ratio": "A divided by B, analyzed as logarithms and reported as ratios (1 = identical). Like the percent option but better behaved for large disagreements; requires all values to be positive."
+      }
+    },
+    "prop_bias": {
+      "help": "Tests whether the difference between the methods changes with the size of the measurement.",
+      "info": "Fits a straight line to the points of the Bland–Altman plot. A slope clearly different from zero means one method reads progressively higher (or lower) as values increase, so a single bias does not apply across the range. Consider the percent or ratio option, or Deming regression to describe the relationship."
+    },
+    "show_plot": {
+      "help": "Draws the Bland–Altman plot: difference against mean, with bias and limits of agreement."
+    },
+    "show_ci": {
+      "help": "Shades the 95% confidence intervals of the bias line and of both limits of agreement.",
+      "info": "The shaded bands show how uncertain the bias and the limits are given the number of samples. Wide bands mean more samples are needed before judging agreement."
+    }
+  },
+  "sample": "method_comparison"
+}

@@ -1,0 +1,32 @@
+{
+  "summary": "Shows, for every value on the X axis, the fraction of observations at or below it — the cumulative distribution of each group.",
+  "when": [
+    "You want to compare whole distributions between groups without choosing bins or smoothing.",
+    "You want to read off percentiles (the median is where a curve crosses 50%) or the fraction below a threshold.",
+    "It is the picture behind the Kolmogorov–Smirnov test, which measures the largest vertical gap between two curves."
+  ],
+  "data": "One or more numeric columns (each column is a group), or one column of values plus a column naming the group of each row. A single column is enough.",
+  "tips": [
+    "A curve shifted to the right means larger values. A steeper curve means less spread.",
+    "Curves that cross indicate distributions that differ in spread or shape, not just in location.",
+    "Every step is one observation, so nothing is hidden and no setting changes the shape.",
+    "A log X axis helps when the values span orders of magnitude."
+  ],
+  "avoid": [
+    "Many readers find cumulative curves unfamiliar; explain in the legend how to read them.",
+    "Peaks and modes are harder to see than in a histogram or density plot — they appear as steep sections.",
+    "With very few values the curve is a coarse staircase; a scatter dot plot is clearer."
+  ],
+  "options": {
+    "ecdf_unit": {
+      "help": "Whether the Y axis runs from 0 to 1 or from 0 to 100%.",
+      "choices": {
+        "fraction": "Fraction of values at or below each X (0–1).",
+        "percent": "Percentage of values at or below each X (0–100%)."
+      }
+    },
+    "line_width": {
+      "help": "Thickness of the step curves, in points."
+    }
+  }
+}

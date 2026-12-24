@@ -1,0 +1,75 @@
+{
+  "summary": "Shows how a whole is divided into parts, with each slice's angle proportional to its share.",
+  "when": [
+    "The categories are mutually exclusive and together make up a meaningful whole (100%).",
+    "There are few categories — ideally two to five — and the message is a simple share such as “about a third” or “more than half”.",
+    "You show the composition of a single sample or group."
+  ],
+  "data": "Either a column of categories with one row per observation (the app counts how often each category occurs), or one row per slice with a name column and a column of positive values. The slices must be parts of one whole: mutually exclusive categories that together make up 100%.",
+  "tips": [
+    "Print the percentages or values on the slices; angles alone are read imprecisely.",
+    "Order slices from largest to smallest unless the categories have a natural order, and start at 12 o'clock.",
+    "Combine small categories into “Other” before plotting.",
+    "State the total (n) in the title or caption; a pie shows proportions, not how many observations stand behind them."
+  ],
+  "avoid": [
+    "More than about five or six slices: thin slices cannot be compared or labeled. Use a bar chart.",
+    "Comparing compositions between groups with several pies side by side — a stacked 100% bar chart makes the comparison much easier.",
+    "Data that are not parts of one whole: means of different groups, percentages that do not add up to 100%, or answers where subjects can fall into several categories.",
+    "Showing small differences: slices of 23% and 26% look the same. Bars are compared far more accurately than angles."
+  ],
+  "options": {
+    "pie_data": {
+      "help": "Whether the app should count categories for you or the table already holds one value per slice.",
+      "choices": {
+        "counts": "The table has one row per observation; each category of the chosen column becomes a slice sized by how often it occurs.",
+        "values": "The table has one row per slice: a name and a number. Rows with the same name are added together."
+      }
+    },
+    "category": {
+      "help": "The column whose categories are counted; each category becomes one slice."
+    },
+    "label": {
+      "help": "The column with the name of each slice."
+    },
+    "value": {
+      "help": "The column with the number that sets the size of each slice. Values must be positive."
+    },
+    "sort_slices": {
+      "help": "The order of the slices, clockwise from the start angle.",
+      "choices": {
+        "data": "The order in which the categories appear in the table. Keep this for categories with a natural order.",
+        "desc": "From the largest slice to the smallest — the easiest to read.",
+        "asc": "From the smallest slice to the largest."
+      }
+    },
+    "hole": {
+      "help": "Size of the hole in the middle, as a fraction of the radius: 0 is a full pie, larger values a thinner ring."
+    },
+    "slice_labels": {
+      "help": "The text printed for each slice.",
+      "info": "Angles and areas are hard to judge, so printing the numbers is what makes a pie chart usable. If the names are printed on the slices, the legend can be hidden.",
+      "choices": {
+        "percent": "The slice's share of the total, in percent.",
+        "value": "The underlying count or value.",
+        "label": "The name of the category.",
+        "label_percent": "The name and the percentage.",
+        "label_value": "The name and the value.",
+        "none": "No labels; the legend identifies the slices."
+      }
+    },
+    "label_position": {
+      "help": "Whether labels are printed on the slices or next to the pie.",
+      "choices": {
+        "inside": "On each slice. Compact; a label that does not fit on a thin slice is moved outside automatically.",
+        "outside": "Around the pie, joined to their slices by thin leader lines. Better for thin slices and long names."
+      }
+    },
+    "start_angle": {
+      "help": "Where the first slice begins, in degrees counter-clockwise from 3 o'clock; 90 starts at 12 o'clock."
+    },
+    "slice_gap": {
+      "help": "Width of the white gap separating neighboring slices, in points; 0 for none."
+    }
+  }
+}

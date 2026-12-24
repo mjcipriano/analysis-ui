@@ -1,0 +1,110 @@
+{
+  "summary": "Compares treatment groups when each group contains several subgroups (animals, donors, experiments) that each contribute several replicate values.",
+  "when": [
+    "You measured many technical replicates — cells, fields of view, wells, sections — in each of several animals, donors or repeat experiments, and those units belong to treatment groups.",
+    "Each subgroup belongs to exactly one treatment group (animal 1 is either treated or control, never both).",
+    "You want the comparison between treatments to be judged against the variation between animals or experiments, which is the relevant yardstick, rather than against the variation between individual cells.",
+    "With two treatment groups this is a nested t test; with three or more, a nested one-way ANOVA."
+  ],
+  "data": "Long layout: one row per measured value, with a numeric values column, a column naming the treatment group and a column identifying the subgroup the value came from (for example Animal or Experiment). Every group needs at least two subgroups, and subgroups need more than one value for the nesting to matter. Subgroup labels may be reused in different groups (animal 1, 2, 3 in each): the same label in two groups is treated as two different subgroups.",
+  "assumptions": [
+    {
+      "text": "The subgroups are independent of one another and were assigned to (or sampled from) the treatment groups independently.",
+      "check": "A matter of design. If all treated animals shared one cage or one experimental day, cage or day is a further level of nesting that this analysis does not see."
+    },
+    {
+      "text": "Each subgroup is nested in one group only.",
+      "check": "If the same animal or the same experimental run contributes values to several treatments, the design is matched, not nested: use a repeated-measures analysis on the subgroup means, or a mixed-effects model."
+    },
+    {
+      "text": "Values within a subgroup scatter normally around the subgroup's mean, with similar spread in all subgroups, and the subgroup means scatter normally around their group mean.",
+      "check": "Look at the plot of values by subgroup. For skewed data (for example fluorescence intensities) analyze the logarithms. With very few subgroups normality of their means cannot be verified; the analysis is reasonably robust when subgroup means are averages of many values."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_unpaired",
+      "when": "you have two groups and one value per subject, or you have already averaged the replicates to one value per subject"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "you have three or more groups and one value per subject"
+    },
+    {
+      "analysis": "mixed_model",
+      "when": "there are additional factors, covariates or more than one level of nesting (cells in animals in litters)"
+    },
+    {
+      "analysis": "anova_mixed",
+      "when": "the same animals or experimental runs were measured under every treatment"
+    }
+  ],
+  "interpret": [
+    "The main result tests whether the treatment group means differ. With two groups it is given as a difference between means with a confidence interval, a t value and a P value; with more groups as an F test. Its df reflect the number of subgroups, not the number of individual values — which is the whole point: 300 cells from 3 animals per group carry the information of roughly 3 independent units per group.",
+    "The P value answers: if the treatments had the same population mean, how often would the group means differ this much, given how much subgroups vary among themselves? A large P value means no evidence of a difference; with only a few subgroups per group the power is low, however many replicates were measured.",
+    "“Variance components” splits the random variation into variation between subgroups (animal to animal) and variation within subgroups (replicate to replicate). A large between-subgroup share means replicates from the same animal resemble each other, so treating them as independent would be seriously misleading. It also tells you where to invest in the next experiment: if most of the variation is between animals, more animals help and more cells per animal do not.",
+    "The footnote under the variance components tests whether the subgroups differ at all. It is not a license to pool: if the between-subgroup variation is estimated as exactly zero, the model treats all values as independent and says so; be cautious about relying on that with few subgroups.",
+    "“Group means” are means of the subgroup means, with an SEM based on the number of subgroups. These are appropriate values to plot and report.",
+    "“Ordinary analysis of the subgroup means” shows the t test or one-way ANOVA you would get by averaging the replicates first. When all subgroups have the same number of values and the between-subgroup variation is not zero, it is identical to the nested analysis; with unequal subgroup sizes the nested analysis weights the subgroups by their precision.",
+    "With three or more groups, the multiple-comparison table shows which groups differ, with adjusted P values."
+  ],
+  "report": "Because several cells were measured per animal, groups were compared with a nested t test (mixed-effects model with animal as a random effect nested within treatment). Mean intensity was higher in treated than in control animals (difference 14.2, 95% CI 2.9 to 25.5; t(4.0) = 3.5, P = 0.025; n = 3 animals per group, 148 cells in total). Differences between animals accounted for 31% of the random variation.",
+  "pitfalls": [
+    "Pseudoreplication: analyzing all cells or wells with an ordinary t test or ANOVA as if each were an independent subject. The sample size that matters for comparing treatments is the number of animals, donors or independent experiments.",
+    "Expecting replicates to substitute for subjects. More cells per animal make each animal's mean more precise but do not add independent evidence about the treatment.",
+    "Using this analysis when each experimental run contains all treatments. That design is matched (blocked); analyzing it as nested throws away the pairing.",
+    "Having only one subgroup in a group. The variation between subgroups then cannot be estimated for that group, and the analysis is refused.",
+    "Reporting n as the number of cells. State the number of independent units and the number of replicates separately."
+  ],
+  "details": "Fitted as a linear mixed-effects model, lmerTest::lmer(y ~ group + (1 | subgroup)) by REML, with subgroups labeled uniquely within their group. The group effect is tested with a Type III F test using Satterthwaite's denominator df; with two groups the equivalent t test and the confidence interval of the difference come from emmeans. For balanced data with a positive between-subgroup variance this reproduces the classical nested ANOVA in which F = MS groups / MS subgroups-within-groups, and equals the t test or one-way ANOVA on subgroup means. Variance components are the REML estimates; the test that the subgroup variance is zero is a likelihood-ratio test comparing the REML log-likelihoods of the mixed model and of the same model without the random effect, with the chi-square(1) P value halved because the null value lies on the boundary. When the between-subgroup variance is estimated as zero (singular fit), the denominator df rise toward the residual df and the test approaches an ordinary one-way analysis of the individual values; this matches GraphPad Prism's nested t test and nested one-way ANOVA, but is anti-conservative if the true variance is merely small, so compare with the analysis of subgroup means shown in the output. Multiple comparisons (three or more groups) are made on estimated marginal means with Tukey, Dunnett (multivariate t), Bonferroni, Šidák or Holm adjustment and Satterthwaite df. The model assumes a common within-subgroup variance and a common between-subgroup variance in all groups.",
+  "references": [
+    "Hurlbert SH (1984). Pseudoreplication and the design of ecological field experiments. Ecological Monographs 54:187–211.",
+    "Lazic SE (2010). The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neuroscience 11:5.",
+    "Aarts E, Verhage M, Veenvliet JV, Dolan CV, van der Sluis S (2014). A solution to dependency: using multilevel analysis to accommodate nested data. Nature Neuroscience 17:491–496."
+  ],
+  "options": {
+    "dep": {
+      "help": "The numeric column holding the individual measured values (for example one row per cell)."
+    },
+    "group": {
+      "help": "The column naming the treatment group of each row. These are the groups being compared.",
+      "info": "Two groups give a nested t test; three or more give a nested one-way ANOVA."
+    },
+    "nested": {
+      "help": "The column identifying the unit each value came from: animal, donor, dish or repeat experiment.",
+      "info": "This is the independent experimental unit — the thing that was assigned to a treatment. Values that share a subgroup are treated as related replicates. Labels may repeat across treatment groups; animal 1 in the control group and animal 1 in the treated group are treated as different animals."
+    },
+    "compare": {
+      "help": "Which follow-up comparisons between treatment groups to make (used with three or more groups).",
+      "info": "With two groups the main result already is the comparison, so this setting has no effect. With more groups, the overall test only says that at least one group differs; these comparisons show which.",
+      "choices": {
+        "none": "Only the overall test.",
+        "pairs": "Compares each treatment group with every other group.",
+        "control": "Compares each treatment group with one control group only. Fewer comparisons, so more power for each."
+      }
+    },
+    "control": {
+      "help": "The group every other group is compared with. Leave empty to use the first group.",
+      "info": "Pick the group that serves as your reference, such as vehicle, untreated or wild type. Treated groups are then compared with it but not with each other."
+    },
+    "posthoc_method": {
+      "help": "How P values and confidence intervals are adjusted for making several comparisons.",
+      "info": "When several comparisons are made, the chance that at least one is “significant” by luck alone grows with their number. A correction keeps that family-wise error rate at α; the price is wider confidence intervals and larger (adjusted) P values. Tukey is the usual choice for all pairs and Dunnett for comparisons with a control; Holm is a good general-purpose choice for any other set. If you pick Tukey while comparing with a control (or Dunnett while comparing all pairs), the matching method is used and a note says so.",
+      "choices": {
+        "tukey": "The standard method for comparing all pairs; controls the chance of any false positive and gives simultaneous confidence intervals.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Valid for any set of comparisons but conservative when there are many.",
+        "holm": "A step-down version of Bonferroni: same protection against any false positive, never less powerful. Its confidence intervals are the Bonferroni ones.",
+        "sidak": "Very similar to Bonferroni and slightly less conservative; exact when the comparisons are independent.",
+        "dunnett": "The standard method for comparing every level with one control; more powerful than Tukey for that purpose.",
+        "none": "No adjustment: ordinary t tests and ordinary confidence intervals. Appropriate only for a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "descriptives": {
+      "help": "Lists the mean and number of values of every subgroup."
+    },
+    "show_plot": {
+      "help": "Plots every value in a separate column per subgroup, with a bar at each subgroup's mean.",
+      "info": "This shows at a glance whether the subgroups within a treatment agree with one another, and whether a treatment difference is consistent across subgroups or driven by one of them."
+    }
+  }
+}

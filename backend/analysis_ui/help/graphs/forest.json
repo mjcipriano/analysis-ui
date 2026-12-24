@@ -1,0 +1,75 @@
+{
+  "summary": "Shows a list of estimates, each with its confidence interval, as markers and horizontal lines against a line of no effect.",
+  "when": [
+    "You present several effect estimates side by side: odds ratios or hazard ratios from a regression, effects in subgroups, results of several studies or experiments.",
+    "You want readers to compare both the size and the precision of the estimates at a glance.",
+    "It is the standard figure for meta-analyses and for multivariable regression results."
+  ],
+  "data": "One row per estimate: a label, the estimate, and the lower and upper confidence limits, each in a column of its own. The table holds results that were computed elsewhere (for example copied from a regression table).",
+  "tips": [
+    "Set the reference line to the value of no effect: 1 for ratios (odds, risk, hazard), 0 for differences.",
+    "Plot ratios on a log X axis (Axes ▸ X scale), so that 0.5 and 2 lie equally far from 1 and the intervals are symmetric.",
+    "An interval that crosses the reference line is compatible with no effect; its width shows the precision.",
+    "Order the rows meaningfully — by size, or grouped by theme — and print the numbers beside the graph.",
+    "State the confidence level and what the estimate is (for example “adjusted odds ratio, 95% CI”) in the axis title."
+  ],
+  "avoid": [
+    "Do not read the plot as a count of significant and non-significant rows; compare the estimates and how far the intervals overlap.",
+    "Two intervals that overlap can still differ significantly, and subgroup differences need a test of interaction.",
+    "Ratios on a linear axis look asymmetric and exaggerate values above 1.",
+    "Unlike a meta-analysis plot, the marker size does not reflect the weight or sample size of each row."
+  ],
+  "options": {
+    "label": {
+      "help": "The column with the name of each row (the predictor, subgroup or study)."
+    },
+    "estimate": {
+      "help": "The column with the point estimates: odds ratios, hazard ratios, mean differences …"
+    },
+    "lower": {
+      "help": "The column with the lower end of each confidence interval."
+    },
+    "upper": {
+      "help": "The column with the upper end of each confidence interval."
+    },
+    "sort_rows": {
+      "help": "The order of the rows from top to bottom.",
+      "choices": {
+        "data": "As in the table. Keep this when the rows have a logical grouping or order.",
+        "asc": "From the smallest estimate at the top to the largest.",
+        "desc": "From the largest estimate at the top to the smallest."
+      }
+    },
+    "ref_line": {
+      "help": "Position of the vertical “no effect” line: 1 for ratios, 0 for differences. Leave empty for none.",
+      "info": "An interval that does not cross this line corresponds to a statistically significant effect at the matching level (P < 0.05 for a 95% interval). Odds ratios, risk ratios and hazard ratios have no effect at 1; differences in means and regression coefficients at 0."
+    },
+    "show_text": {
+      "help": "Prints each estimate and its interval as numbers to the right of the graph."
+    },
+    "value_digits": {
+      "help": "Number of decimal places for the estimates printed beside the graph."
+    },
+    "point_size": {
+      "help": "Size of the marker at each estimate, in points."
+    },
+    "point_shape": {
+      "help": "The symbol drawn at each estimate. A filled square is the convention.",
+      "choices": {
+        "circle": "Filled circle.",
+        "square": "Filled square — the conventional forest-plot marker.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond; in meta-analysis usually reserved for a pooled estimate.",
+        "circle_open": "Open circle.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "line_width": {
+      "help": "Thickness of the confidence-interval lines, in points."
+    },
+    "error_cap": {
+      "help": "Height of the small end caps on the confidence-interval lines, in points; 0 for none."
+    }
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "summary": "Tests the effects of factors when at least one is measured repeatedly in the same subjects, optionally combined with factors that distinguish separate groups of subjects.",
+  "when": [
+    "Subjects in two or more groups are each measured at several time points or under several conditions (for example treated and control animals followed over four weeks). This is a two-way repeated-measures, or “mixed”, ANOVA.",
+    "Every subject is measured under all combinations of two repeated factors (for example two drugs, each at three time points).",
+    "The key question is often the group × time interaction: do the groups change differently over time?",
+    "Some repeated values are missing and you want to keep the affected subjects; the mixed-effects model option handles that."
+  ],
+  "data": "Long layout: one row per measurement, with a values column, a Subject / ID column, one column for each within-subjects (repeated) factor such as Time, and one column for each between-subjects factor such as Group. Wide layout: one row per subject, one column per repeated measurement (for example Baseline | Week 4 | Week 8) and, if needed, columns for between-subjects factors; the wide layout handles a single repeated factor. A between-subjects factor must have the same value in all rows of a subject. If a subject has several values for the same condition, they are averaged.",
+  "assumptions": [
+    {
+      "text": "Subjects are independent of each other; the repeated values within a subject are expected to be related.",
+      "check": "A matter of design. Make sure the subject column gives each subject a distinct ID — if IDs restart at 1 in every group, different subjects are treated as the same one."
+    },
+    {
+      "text": "The residuals are approximately normal.",
+      "check": "Keep the assumption checks on: a normality test is run on the residuals after subject and condition effects are removed. For skewed outcomes try a log transformation."
+    },
+    {
+      "text": "Sphericity: for every repeated factor with more than two levels, the differences between all pairs of levels have equal variance. Time courses often violate this.",
+      "check": "Mauchly's test and the ε estimates are shown under Assumption checks. The default Greenhouse–Geisser correction adjusts the P values of the within-subjects effects, so you do not need to rely on the assumption. A factor with only two levels cannot violate it."
+    },
+    {
+      "text": "For between-subjects factors: the groups have similar variability.",
+      "check": "A Brown–Forsythe test on each subject's average is shown. Roughly equal group sizes make the analysis robust to moderate differences."
+    },
+    {
+      "text": "With the mixed-effects model: missing values are missing at random, and the correlation between any two repeated measurements of a subject is the same (compound symmetry).",
+      "check": "Ask why values are missing; dropout caused by the outcome itself biases any analysis. No sphericity correction is available for this method."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "anova_rm_oneway",
+      "when": "there is a single repeated factor and no between-subjects factor"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "no factor is repeated: every combination of levels contains different subjects"
+    },
+    {
+      "analysis": "mixed_model",
+      "when": "you need covariates, time as a continuous variable, random slopes or more than one level of clustering"
+    },
+    {
+      "analysis": "ttest_paired",
+      "when": "there is one repeated factor with two levels and no groups"
+    },
+    {
+      "analysis": "friedman",
+      "when": "there is one repeated factor, no groups, and the data are far from normal"
+    }
+  ],
+  "interpret": [
+    "The table lists every main effect and interaction and labels it Between (compares different subjects) or Within (compares measurements inside subjects). Each effect is tested against its own error term: between-subjects effects against the variation among subjects within groups, within-subjects effects against the variation in how individual subjects respond across conditions. That is why the table shows an error SS and error df for each row, and why within-subjects effects are usually tested more precisely.",
+    "Start with the interaction. In a group × time design it asks whether the time course differs between groups — usually the question the experiment was designed for. If it is significant, the main effects of group and of time are averages over different patterns and should not be read alone; look at simple effects instead (groups compared at each time, or times compared within each group).",
+    "If there is no interaction, a main effect of group means the groups differ on average across all times, and a main effect of time means the outcome changes over time in the same way in all groups.",
+    "For within-subjects effects with more than two levels, the “ε applied” column shows the sphericity correction factor. Both df are multiplied by ε before the P value is computed, so a smaller ε gives a larger P value; F does not change.",
+    "Generalized eta squared (η²) is an effect size that can be compared between studies with and without repeated measures. As a rough guide, 0.01 is small, 0.06 medium and 0.14 large.",
+    "Estimated marginal means and the multiple comparisons are read as in a factorial ANOVA: adjusted P values account for the number of comparisons in each family. In the classic analysis every comparison uses its own error term, so it does not depend on sphericity.",
+    "With the mixed-effects model option, the table shows Type III F tests with fractional denominator df, plus the variance between subjects and the residual variance. With complete data and a single repeated factor it gives the same tests as the ANOVA that assumes sphericity."
+  ],
+  "report": "A mixed ANOVA with group as between-subjects factor and time as within-subjects factor (Greenhouse–Geisser corrected) showed a group × time interaction (F(1.7, 47.6) = 6.3, P = 0.005, generalized η² = 0.07). At week 8 the treated group scored higher than the control group (difference 9.6, 95% CI 3.2 to 16.0; adjusted P = 0.004), whereas the groups did not differ at baseline (difference 0.8, 95% CI −5.6 to 7.2).",
+  "pitfalls": [
+    "Analyzing repeated measurements with an ordinary two-way ANOVA. Treating each time point as a new set of subjects makes P values for group differences far too small.",
+    "Reusing subject IDs across groups (animal 1–10 in each group). Give every subject a unique ID.",
+    "Reporting the main effect of group or time when the interaction is the finding.",
+    "Comparing groups at every time point with separate uncorrected t tests instead of simple-effect comparisons.",
+    "Losing subjects without noticing: the classic ANOVA drops every subject with a missing value in any condition. The footnote reports how many; consider the mixed-effects model.",
+    "Entering baseline as one of the time points when groups were randomized. Adjusting for baseline as a covariate (ANCOVA or a mixed model) is usually more powerful."
+  ],
+  "details": "Classic analysis: afex::aov_ez with Type III sums of squares; univariate tests with separate error strata (subjects within groups for between-subjects effects; subject × within-factor interactions for within-subjects effects). Greenhouse–Geisser or Huynh–Feldt ε (capped at 1) multiply both df of within-subjects effects that have more than one numerator df; Mauchly's test is reported for those effects. Effect size: generalized η² (Olejnik & Algina 2003). Several observations per subject and cell are averaged first; subjects with an empty cell are excluded. Estimated marginal means and comparisons come from emmeans applied to the multivariate (wide-format) model, so each contrast uses its own error term and no sphericity assumption; Tukey, Dunnett (multivariate t), Bonferroni, Šidák and Holm adjustments are available, and for simple effects each level of the conditioning factor is a separate family. Assumption checks: Brown–Forsythe test on subject means across between-subjects cells; normality tests on residuals after removing cell means and subject means. Mixed-effects option: lmerTest::lmer(y ~ between × within factors + (1 | subject)) fitted by REML with sum-to-zero contrasts, Type III F tests with Satterthwaite df, emmeans with the model's pooled error. This model has a random intercept only (compound symmetry). With one within-subjects factor and complete data it reproduces the uncorrected ANOVA; with two or more within-subjects factors it pools the subject × factor error terms that the classic ANOVA keeps separate, so its tests are not identical to the classic ones and rest on a stronger assumption. For richer covariance structures, use the linear mixed-effects model analysis with a random slope. Equivalent to GraphPad Prism's two-way repeated-measures ANOVA / mixed-effects analysis and to SPSS GLM Repeated Measures.",
+  "references": [
+    "Greenhouse SW, Geisser S (1959). On methods in the analysis of profile data. Psychometrika 24:95–112.",
+    "Olejnik S, Algina J (2003). Generalized eta and omega squared statistics: measures of effect size for some common research designs. Psychological Methods 8:434–447.",
+    "Maxwell SE, Delaney HD (2004). Designing Experiments and Analyzing Data: A Model Comparison Perspective, 2nd ed. Lawrence Erlbaum Associates.",
+    "Kuznetsova A, Brockhoff PB, Christensen RHB (2017). lmerTest package: tests in linear mixed effects models. Journal of Statistical Software 82(13):1–26."
+  ],
+  "options": {
+    "data_form": {
+      "help": "How the repeated measurements are arranged in your table.",
+      "info": "Both layouts give the same results. The wide layout is convenient when each time point or condition already has its own column, but it supports only one repeated factor. Use the long layout for two or three repeated factors, or when your data are already one row per measurement.",
+      "choices": {
+        "long": "One row per measurement: a values column, a subject ID column and a column for each factor. Needed for two or more repeated factors.",
+        "wide": "One row per subject with one column per repeated measurement (for example Baseline, Week 4, Week 8). One repeated factor only."
+      }
+    },
+    "dep": {
+      "help": "The numeric column holding the measured outcome."
+    },
+    "subject": {
+      "help": "The column that identifies each subject, so that its repeated measurements are kept together.",
+      "info": "Every subject needs an ID that is unique in the whole table. If the IDs restart in each group (animal 1, 2, 3 … in both groups), animals from different groups are mistaken for the same subject."
+    },
+    "within": {
+      "help": "Factors that vary within a subject: every subject is measured at each level (for example Time).",
+      "info": "A within-subjects (repeated) factor is one where the same subject contributes a value at every level. Comparisons along such a factor are made inside subjects, which removes differences between subjects from the error. Up to three can be used."
+    },
+    "rm_columns": {
+      "help": "The columns that hold the repeated measurements, one per time point or condition, in order.",
+      "info": "Each selected column becomes one level of the repeated factor, and each row is one subject. Select them in their natural order, since that order is used in tables, plots and for the control level."
+    },
+    "within_name": {
+      "help": "A label for what the selected columns represent, for example Time or Dose. Used in tables and plots."
+    },
+    "between": {
+      "help": "Factors that distinguish separate groups of subjects (for example Treatment, Genotype). Optional.",
+      "info": "A between-subjects factor has one fixed value per subject: each subject belongs to one group. Leave this empty for a purely repeated-measures design. Up to three can be used, and each combination of their levels needs at least two subjects for its variability to be estimated."
+    },
+    "engine": {
+      "help": "Classic repeated-measures ANOVA, or a mixed-effects model that tolerates missing values.",
+      "info": "The classic ANOVA needs a value in every condition for every subject and excludes subjects that have a gap; in return it offers sphericity corrections and makes no assumption about how the repeated measurements are correlated in its follow-up comparisons. The mixed-effects model uses all available values, which avoids discarding subjects, but it assumes the repeated measurements of a subject are equally correlated (no sphericity correction). With complete data and a single repeated factor the two agree.",
+      "choices": {
+        "anova": "The standard analysis when data are complete or nearly so. Subjects with any missing condition are excluded.",
+        "lmm": "Keeps subjects with missing values. Choose it when the classic analysis would exclude more than a few subjects, provided the values are missing at random."
+      }
+    },
+    "sphericity": {
+      "help": "Corrects the P values of repeated factors for unequal variability of the differences between levels.",
+      "info": "Sphericity — equal variances of the differences between all pairs of levels — is rarely exactly true, and violating it makes uncorrected P values too small. The corrections shrink the degrees of freedom by a factor ε estimated from the data. They affect only within-subjects effects with more than two levels and cost very little when sphericity actually holds.",
+      "choices": {
+        "gg": "The standard, slightly conservative correction. Recommended as the default.",
+        "hf": "Less conservative; a reasonable choice when ε is above about 0.75.",
+        "none": "Uncorrected df. Use only when sphericity is plausible and Mauchly's test and the ε values support it."
+      }
+    },
+    "posthoc": {
+      "help": "Which follow-up comparisons to make on the estimated marginal means.",
+      "info": "Main-effect comparisons compare the levels of one factor after averaging over the other factors; they are meaningful when that factor is not involved in an important interaction. Simple-effect comparisons compare the levels of one factor separately within each level of another factor; they are the right follow-up when there is an interaction, because they show where the effect is present and where it is not.",
+      "choices": {
+        "none": "Only the ANOVA table and the estimated means.",
+        "main": "For each factor, compare its levels averaged over the other factors. Read these only when there is no important interaction.",
+        "simple": "Compare the levels of one factor within each level of a second factor. Use when the interaction matters.",
+        "both": "Show both sets of comparisons."
+      }
+    },
+    "simple_factor": {
+      "help": "The factor whose levels are compared in the simple-effects table. Empty = the first factor listed.",
+      "info": "For “do the groups differ at each time point?”, choose the group factor here and time in the next box. For “does each group change over time?”, do the reverse. The within-subjects factors are listed before the between-subjects factors."
+    },
+    "simple_by": {
+      "help": "The comparisons are made separately within each level of this factor. Empty = the second factor.",
+      "info": "Each level of this factor gives its own block of comparisons, and the multiple-comparison correction is applied within each block separately. With three or more factors, the remaining factors are averaged over."
+    },
+    "compare": {
+      "help": "Compare every pair of levels, or each level with one control level.",
+      "info": "All pairs answers “which levels differ from which”. Comparing with a control answers “which levels differ from the reference” and makes fewer comparisons, so each one has more power. Decide before looking at the results.",
+      "choices": {
+        "pairs": "Every level against every other level of the same factor.",
+        "control": "Every level against one reference level only (for example vehicle, baseline or wild type)."
+      }
+    },
+    "control": {
+      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level.",
+      "info": "The same name is looked up in every factor that is being compared; upper and lower case do not matter. In a factor that has no level with this name, the first level is used and a warning says so."
+    },
+    "posthoc_method": {
+      "help": "How P values and confidence intervals are adjusted for making several comparisons.",
+      "info": "When several comparisons are made, the chance that at least one is “significant” by luck alone grows with their number. A correction keeps that family-wise error rate at α; the price is wider confidence intervals and larger (adjusted) P values. Tukey is the usual choice for all pairs and Dunnett for comparisons with a control; Holm is a good general-purpose choice for any other set. If you pick Tukey while comparing with a control (or Dunnett while comparing all pairs), the matching method is used and a note says so.",
+      "choices": {
+        "tukey": "The standard method for comparing all pairs; controls the chance of any false positive and gives simultaneous confidence intervals.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Valid for any set of comparisons but conservative when there are many.",
+        "holm": "A step-down version of Bonferroni: same protection against any false positive, never less powerful. Its confidence intervals are the Bonferroni ones.",
+        "sidak": "Very similar to Bonferroni and slightly less conservative; exact when the comparisons are independent.",
+        "dunnett": "The standard method for comparing every level with one control; more powerful than Tukey for that purpose.",
+        "none": "No adjustment: ordinary t tests and ordinary confidence intervals. Appropriate only for a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "assumptions": {
+      "help": "Shows Mauchly's sphericity test with ε, a test of equal variances between groups, and normality tests.",
+      "info": "Mauchly's test is unreliable with few subjects, so correcting by default is safer than testing first. With the mixed-effects model only the normality tests of the residuals are shown."
+    },
+    "descriptives": {
+      "help": "Shows n, mean, SD and SEM for every combination of factor levels."
+    },
+    "emm": {
+      "help": "Shows model-based means for each factor and each combination of factors, with confidence intervals.",
+      "info": "An estimated marginal mean is the mean the model predicts for a level, giving equal weight to every level of the other factors (and holding covariates at their average). In a balanced design it equals the ordinary mean; in an unbalanced design, or with missing values or covariates, it is the fairer number to compare and report."
+    },
+    "show_plot": {
+      "help": "Plots the estimated means with confidence intervals: first factor on the x axis, one line per level of the second.",
+      "info": "Lines that are not parallel indicate an interaction, for example groups that start together and drift apart over time."
+    }
+  },
+  "sample": "repeated_measures"
+}

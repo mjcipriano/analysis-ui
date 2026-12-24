@@ -1,0 +1,47 @@
+{
+  "summary": "Shows the distribution of each group as a smooth curve (kernel density estimate), a continuous alternative to the histogram.",
+  "when": [
+    "You compare the distribution shapes of a few groups on one axis; smooth curves overlap more legibly than histograms.",
+    "Each group has enough values (roughly 30 or more) for a smooth shape to be meaningful.",
+    "You do not want the picture to depend on where histogram bins happen to start."
+  ],
+  "data": "One or more numeric columns (each column is a group), or one column of values plus a column naming the group of each row. A single column is enough.",
+  "tips": [
+    "The area under each curve is 1, so curves of groups with different n are directly comparable; the height is a density, not a count.",
+    "Check that peaks persist when the smoothing is changed.",
+    "Add rug marks to show the actual values and the sample size.",
+    "Use the ridgeline style when there are more than about four groups."
+  ],
+  "avoid": [
+    "With small samples the curve suggests a precision the data do not have; show the points.",
+    "The curve spreads beyond the data and can extend into impossible values (below zero for a concentration).",
+    "Do not use it for discrete data with few distinct values; the smoothing invents values in between.",
+    "A density curve hides the sample size; state n."
+  ],
+  "options": {
+    "density_style": {
+      "help": "Whether the curves of the groups share one axis or are stacked in rows.",
+      "choices": {
+        "overlay": "All curves on one axis, with translucent fills. Best for two to four groups.",
+        "ridgeline": "One row per group, partly overlapping. Stays readable with many groups; the Y axis then carries no scale."
+      }
+    },
+    "bw_adjust": {
+      "help": "How strongly the curves are smoothed: 1 is automatic, lower is bumpier, higher is smoother.",
+      "info": "A density curve is built by replacing each value with a small bell-shaped bump and adding the bumps up. The smoothing factor multiplies the automatic bump width (bandwidth; Scott's rule). Below 1 the curve follows the data more closely and shows more bumps, some of which are noise; above 1 it becomes smoother and may merge real peaks. With fewer than about 20–30 values the shape is largely a product of the smoothing — add rug marks so the data stay visible."
+    },
+    "fill_alpha": {
+      "help": "How opaque the area under each curve is: 0 leaves only the line, 1 is solid."
+    },
+    "line_width": {
+      "help": "Thickness of the density curves, in points."
+    },
+    "ridge_overlap": {
+      "help": "How far each curve may rise into the row above: 1 just touches, larger values overlap more."
+    },
+    "show_rug": {
+      "help": "Adds a small tick mark on the axis for every individual value.",
+      "info": "The marks show the raw data behind the bars or curve, so the reader can see the sample size and exact positions."
+    }
+  }
+}

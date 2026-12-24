@@ -1,0 +1,172 @@
+{
+  "summary": "Shows paired measurements as points joined by a line for each subject, so the change within every subject is visible.",
+  "when": [
+    "The same subjects were measured two or more times (before and after treatment, left and right side) or subjects were matched in pairs.",
+    "The question is whether subjects change consistently, which is what a paired t test or Wilcoxon matched-pairs test evaluates.",
+    "Subjects differ a lot from each other, so that group averages would hide a consistent within-subject change."
+  ],
+  "data": "Either one column per condition with one row per subject (the pairing is by row), or tidy data with a values column, a column naming the condition and, ideally, a subject ID column. Subjects missing a value appear as unconnected points and are left out of paired tests.",
+  "tips": [
+    "Look at the slopes: lines that mostly run in the same direction mean a consistent effect, even if the two groups overlap completely.",
+    "Color the lines by direction to show how many subjects went up and how many went down.",
+    "Use a paired test for the brackets (paired t test, or Wilcoxon for non-normal differences). An unpaired test ignores the pairing and usually loses power.",
+    "Put the conditions in their natural order (time, dose).",
+    "With many subjects, lower the line opacity and overlay the mean with its error bars."
+  ],
+  "avoid": [
+    "Do not use it for independent groups — lines between unrelated values invent a relationship.",
+    "With more than about 50 subjects the lines become a tangle; plot the differences (after − before) as a scatter dot plot instead.",
+    "Error bars for each condition describe the scatter between subjects, not the precision of the change. The paired comparison depends on the scatter of the differences."
+  ],
+  "options": {
+    "columns": {
+      "help": "One column per condition, in the order to show them. Each row is one subject."
+    },
+    "sort_groups": {
+      "help": "The order in which the groups appear along the axis.",
+      "info": "Put the control first and keep related groups next to each other; readers compare neighbors most easily. Sorting by mean makes a ranking easy to read but should not be used when the groups have a natural order such as dose or time.",
+      "choices": {
+        "data": "Wide data: the order in which you picked the columns. Tidy data: the order of the levels of the grouping column.",
+        "alpha": "Alphabetical by group name.",
+        "asc": "From the smallest group mean to the largest.",
+        "desc": "From the largest group mean to the smallest."
+      }
+    },
+    "line_width": {
+      "help": "Thickness of the lines, in points.",
+      "info": "About 1–1.5 pt at final print size reads well; lines thinner than 0.5 pt may disappear in print."
+    },
+    "line_alpha": {
+      "help": "How opaque the connecting lines are: 1 is solid, lower values make them fainter.",
+      "info": "With many subjects, faint lines keep the graph readable and let the overall pattern emerge where lines overlap."
+    },
+    "line_color": {
+      "help": "The color of the lines that join each subject's values.",
+      "choices": {
+        "gray": "Neutral gray, so that the points and the overall pattern stand out.",
+        "black": "Black lines (the theme's ink color).",
+        "direction": "One color for subjects whose value went up and another for those whose value went down (gray for no change), with a legend. Shows at a glance how consistent the change is."
+      }
+    },
+    "show_summary": {
+      "help": "Draws a line at the mean or median of each condition, with error bars, on top of the subject lines."
+    },
+    "center": {
+      "help": "Which summary value is drawn for each group.",
+      "info": "The mean is the natural summary for roughly symmetric data. The median — the middle value — is not pulled by outliers or a long tail and suits skewed data and scores. The geometric mean is the right center for lognormal data, such as concentrations, titers and fold changes, whose scatter is multiplicative; it is always smaller than the ordinary mean of the same values.",
+      "choices": {
+        "mean": "The arithmetic average. Sensitive to outliers and long tails.",
+        "median": "The middle value: half the values lie above it and half below. Robust to outliers.",
+        "geomean": "The antilog of the mean of the logarithms. For lognormal data and ratios; only positive values are used."
+      }
+    },
+    "error": {
+      "help": "What the error bars show: the scatter of the values, or the precision of the mean.",
+      "info": "Error bars answer two different questions, so always say in the legend which one you used. SD, the interquartile range and the range describe the scatter of the individual values: how variable are the subjects? They do not shrink as you collect more data. SEM and the 95% CI describe how precisely the mean is known; they shrink as n grows, so a tiny SEM may only mean a large sample. Use SD (or show every point) to describe the data, and the 95% CI to support a comparison of means. SEM bars are roughly half as long as 95% CI bars (less than half when n is small), which makes data look tidier than they are; overlapping SEM bars do not show that a difference is non-significant, and non-overlapping SEM bars do not show that it is significant. With fewer than about 5 values per group, plot the values themselves instead of any error bar. With the geometric mean, SD, SEM and 95% CI are computed on the logarithms and transformed back, so the bars are asymmetric on a linear axis (center ×/÷ a factor). With the median, the 95% CI is a distribution-free interval for the median; the interquartile range or the range are its usual companions.",
+      "choices": {
+        "sd": "Standard deviation: the typical distance of a value from the mean. Describes the scatter of the data; about two thirds of values from a normal distribution lie within mean ± 1 SD.",
+        "sem": "Standard error of the mean = SD / √n. Describes how precisely the mean is known, not how variable the subjects are. Shrinks as n grows.",
+        "ci95": "95% confidence interval of the center: the range that would contain the true population mean in 95% of repeated experiments. The best choice for showing precision.",
+        "iqr": "From the 25th to the 75th percentile: the middle half of the values. Describes scatter; the natural partner of the median.",
+        "range": "From the smallest to the largest value. Describes scatter, but depends strongly on single values and widens as n grows.",
+        "none": "No error bars."
+      }
+    },
+    "error_cap": {
+      "help": "Width of the small crossbars at the ends of the error bars, as a fraction of the group width; 0 for none."
+    },
+    "error_width": {
+      "help": "Thickness of the error-bar lines, in points."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "point_color": {
+      "help": "The color of the individual points.",
+      "choices": {
+        "group": "Each point takes the color of its group.",
+        "dark": "A darker shade of the group color, so points stand out against a bar or box of the same color.",
+        "black": "Black (the theme's ink color) for every group — a classic, print-safe look.",
+        "gray": "Neutral gray for every group, so the summary rather than the points draws the eye.",
+        "white": "White inside with an outline in the group color; stands out on filled bars."
+      }
+    },
+    "stat_test": {
+      "help": "Runs this two-group test for each chosen pair and draws a bracket with the result.",
+      "info": "The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel.",
+      "choices": {
+        "none": "No brackets.",
+        "paired_t": "Paired t test: for matched measurements of the same subjects whose differences are roughly normal. Uses only complete pairs.",
+        "wilcoxon": "Wilcoxon matched-pairs signed-rank test: the nonparametric test for matched measurements; does not assume normal differences.",
+        "welch": "Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.",
+        "t": "Classic unpaired t test, which assumes the two groups have the same SD.",
+        "mannwhitney": "Nonparametric rank test for two independent groups; for skewed data, scores or data with outliers. It compares ranks, not means."
+      }
+    },
+    "stat_comparisons": {
+      "help": "Which pairs of groups are tested and bracketed.",
+      "info": "Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.",
+      "choices": {
+        "all": "Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.",
+        "control": "Each group with one control group only — the usual design for several treatments and one control.",
+        "adjacent": "Each group with its neighbor on the axis — useful for ordered groups such as doses or time points.",
+        "custom": "Only the pairs you type in the Pairs box."
+      }
+    },
+    "stat_control": {
+      "help": "The group every other group is compared with. Leave empty to use the first group."
+    },
+    "stat_custom": {
+      "help": "The pairs to compare, written as “A vs B”, separated by semicolons. Use the group names as they appear on the axis.",
+      "info": "Example: Control vs Low; Control vs High; Low vs High. Names are not case-sensitive. Pairs whose names do not match a group are ignored."
+    },
+    "stat_adjust": {
+      "help": "Makes the P values larger to account for the number of comparisons drawn.",
+      "info": "Every test has a chance of a false positive, and the chances add up: with 10 comparisons at P < 0.05 and no real differences, the chance of at least one “significant” result is about 40%. A correction makes each P value larger to compensate. Holm, Bonferroni and Šidák control the chance of any false positive among all the comparisons drawn (the family-wise error rate); Holm is never less powerful than Bonferroni and is valid in the same situations, so there is rarely a reason to prefer Bonferroni. The Benjamini–Hochberg method instead controls the expected share of false positives among the results called significant (the false discovery rate) — more powerful, and appropriate for screening many comparisons. The correction covers only the comparisons drawn on this graph, so decide which comparisons you want before looking at the results.",
+      "choices": {
+        "holm": "Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Simple and the most conservative.",
+        "sidak": "Very slightly less conservative than Bonferroni; exact when the comparisons are independent.",
+        "fdr_bh": "Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.",
+        "none": "Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "stat_label": {
+      "help": "Whether brackets carry stars or the P value itself.",
+      "info": "Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.",
+      "choices": {
+        "stars": "ns, *, **, *** or ****, by the thresholds 0.05, 0.01, 0.001 and 0.0001.",
+        "p": "The (adjusted) P value as a number, for example p = 0.013."
+      }
+    },
+    "stat_hide_ns": {
+      "help": "Leaves out the brackets of comparisons with P ≥ 0.05.",
+      "info": "This tidies the graph, but the hidden comparisons were still made and are still counted in the multiple-comparison correction. State in the legend which comparisons were tested. “Not significant” means the data give no clear evidence of a difference — not that the groups are the same."
+    },
+    "color_by": {
+      "help": "Whether every group gets its own color or all groups share one.",
+      "info": "The groups are already identified by their labels on the axis, so color is optional here. A single color is calmer and prints well; separate colors help when the same groups reappear in other panels of the figure.",
+      "choices": {
+        "group": "Each group takes the next color of the palette.",
+        "single": "All groups take the first color of the palette."
+      }
+    }
+  }
+}

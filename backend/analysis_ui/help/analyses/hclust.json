@@ -1,0 +1,128 @@
+{
+  "summary": "Builds a tree (dendrogram) that joins the most similar rows or variables first and progressively merges them into larger groups, showing how the data cluster at every level.",
+  "when": [
+    "You want to see which samples (or which variables) resemble each other, without deciding the number of groups beforehand.",
+    "You expect groups within groups, such as subtypes within types.",
+    "You want to order samples or variables for a heat map, or to see which variables behave alike."
+  ],
+  "data": "One row per sample and one numeric column per variable. To cluster rows choose at least two variables; to cluster variables choose at least three. An optional column can label the rows in the tree. Only rows with a value for every chosen variable are used; at least three items are needed and at most 3000 can be clustered.",
+  "assumptions": [
+    {
+      "text": "The chosen distance expresses what “similar” means for your question.",
+      "check": "Euclidean distance compares actual levels; correlation distance compares the pattern (shape of the profile) regardless of level. Decide which matters and try the other to see whether the main groups persist."
+    },
+    {
+      "text": "Variables are on comparable scales when distances are computed between rows.",
+      "check": "Keep “Standardize variables” on unless all variables share the same units; otherwise the variable with the largest numbers dominates every distance."
+    },
+    {
+      "text": "The tree is a faithful picture of the distances between items.",
+      "check": "The cophenetic correlation measures this. Values above about 0.75 mean the tree represents the distances reasonably; low values mean the data do not have a tree-like structure and the dendrogram distorts them."
+    },
+    {
+      "text": "The groups are real. A dendrogram is produced for any data, including random noise.",
+      "check": "Trust branches that join at a much greater height than the branches within them. See whether the main groups survive a change of linkage or distance, and whether they make scientific sense."
+    },
+    {
+      "text": "No missing values.",
+      "check": "Rows with any missing value are dropped. If many are lost, choose fewer variables or complete the data."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "kmeans",
+      "when": "you know roughly how many groups to expect, the data set is large, or you want a silhouette measure of how well separated the groups are"
+    },
+    {
+      "analysis": "pca",
+      "when": "you want a two-dimensional map of the samples and of how variables relate, rather than a tree"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you want the pairwise correlations between a few variables with confidence intervals and P values"
+    },
+    {
+      "analysis": "factor_analysis",
+      "when": "you want to group variables by the underlying traits they measure"
+    }
+  ],
+  "interpret": [
+    "Read the dendrogram from the leaves toward the root. Each leaf is one row (or variable). Two branches are joined at a height equal to the distance between the groups they represent: items joined low down are very similar; groups joined high up are very different.",
+    "Similarity is shown only by the height at which two items are first connected, not by how close they are drawn along the axis. Any branch can be flipped around its join without changing the tree, so neighboring leaves from different branches are not necessarily alike.",
+    "Clusters are obtained by cutting the tree at some height: every branch crossing the cut becomes one cluster. Long vertical stretches without merges indicate well-separated groups and are natural places to cut. If you request a number of clusters, the cut is drawn, the branches are colored, and sizes and memberships are listed (clusters are numbered from left to right in the tree).",
+    "The cophenetic correlation is the correlation between the original distances and the heights at which pairs are joined in the tree; closer to 1 means the tree summarizes the distances well. It measures faithfulness of the drawing, not the reality of clusters.",
+    "The agglomeration schedule lists the last merges and their heights. A large jump in height between consecutive merges suggests the number of clusters present just before the jump."
+  ],
+  "report": "Samples were clustered by agglomerative hierarchical clustering of the standardized biomarkers using Euclidean distance and Ward's linkage (cophenetic correlation 0.71); cutting the dendrogram into three clusters gave groups of 33, 30 and 27 samples.",
+  "pitfalls": [
+    "Presenting a dendrogram as proof that groups exist. Clustering finds a tree in any data.",
+    "Reading closeness along the leaf axis as similarity.",
+    "Trying several distance and linkage combinations and reporting only the one that gives the expected groups. Report the method chosen and whether the result is robust to the alternatives.",
+    "Using single linkage on noisy data, which produces long chains with items added one by one instead of distinct groups.",
+    "Testing the clustered variables for differences between the clusters obtained; the clusters were built to differ on them.",
+    "Forgetting to standardize variables with different units when clustering rows."
+  ],
+  "details": "Agglomerative clustering with scipy.cluster.hierarchy.linkage on the condensed distance matrix from scipy pdist. Variables are centered and, if requested, divided by their sample SD before distances are computed; for clustering variables the same scaled matrix is transposed, so that with standardization the Euclidean distance between two variables equals √(2(n − 1)(1 − r)) and orders pairs as the correlation distance does. Distances: Euclidean; Manhattan (city block); correlation distance 1 − Pearson r between the two profiles (negatively correlated items are therefore far apart, up to 2). Linkage: Ward's minimum-variance method (on unsquared Euclidean distances, equivalent to ward.D2 in R's hclust; allowed only with Euclidean distance), average (UPGMA), complete, single. Heights are the merge distances returned by the linkage. The cophenetic correlation is the Pearson correlation between the original and the cophenetic distances. Cutting uses the maxclust criterion (the largest number of clusters not exceeding k that tied heights allow), and clusters are renumbered in dendrogram leaf order; the cut line is drawn midway between the last merge kept and the first merge undone. No bootstrap support for branches (as in pvclust), no optimal leaf ordering, no two-way clustered heat map in this analysis. Equivalent to hclust(dist(scale(x)), method = \"ward.D2\" | \"average\" | \"complete\" | \"single\") and cutree() in R.",
+  "references": [
+    "Ward JH (1963). Hierarchical grouping to optimize an objective function. Journal of the American Statistical Association 58:236–244.",
+    "Murtagh F, Legendre P (2014). Ward's hierarchical agglomerative clustering method: which algorithms implement Ward's criterion? Journal of Classification 31:274–295.",
+    "Eisen MB, Spellman PT, Brown PO, Botstein D (1998). Cluster analysis and display of genome-wide expression patterns. Proceedings of the National Academy of Sciences USA 95:14863–14868."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric columns to use: the measurements that define similarity, or the variables to be clustered.",
+      "info": "When clustering rows, these variables determine how alike two rows are. When clustering columns, these are the items placed in the tree, and the rows serve as the observations over which they are compared."
+    },
+    "label": {
+      "help": "Optional: a column with row names to print at the leaves of the tree.",
+      "info": "Without labels, leaves show row numbers. Labels are drawn only when the tree is small enough to read them."
+    },
+    "what": {
+      "help": "Whether the tree groups the samples (rows) or the measured variables (columns).",
+      "choices": {
+        "rows": "Groups samples with similar values across the variables. Use to look for subgroups of subjects, specimens or conditions.",
+        "columns": "Groups variables that behave alike across the samples. Use to see which measurements carry related information."
+      }
+    },
+    "distance": {
+      "help": "How the dissimilarity between two items is measured.",
+      "info": "The distance defines what “similar” means, so it shapes the whole tree. The key choice is between distances that compare actual values (Euclidean, Manhattan) and one that compares only the pattern of ups and downs (correlation).",
+      "choices": {
+        "euclidean": "Straight-line distance: two items are close when their values are close on every variable. The standard choice, and the only one allowed with Ward's linkage.",
+        "manhattan": "Sum of the absolute differences on each variable. Similar to Euclidean but less dominated by one variable with a very large difference, so somewhat more robust to outliers.",
+        "correlation": "One minus the Pearson correlation of the two profiles: items are close when they rise and fall together, even at different overall levels. Typical for expression profiles and for clustering variables."
+      }
+    },
+    "linkage": {
+      "help": "How the distance between two groups of items is defined when deciding which to merge next.",
+      "info": "Once items have been joined into groups, the method needs a rule for the distance between groups. The rule strongly affects the shape of the tree: some rules favor compact, even-sized clusters, others can follow irregular shapes but are sensitive to noise. If the main groups appear with more than one linkage, they are more believable.",
+      "choices": {
+        "ward": "Merges the two groups whose union increases the within-group variance the least. Produces compact clusters of similar size and usually the most readable tree. Requires Euclidean distance. A good default.",
+        "average": "Uses the average distance between all pairs of members of the two groups (UPGMA). A balanced compromise that works with any distance.",
+        "complete": "Uses the distance between the two most distant members. Gives tight clusters of similar diameter, but is sensitive to outliers.",
+        "single": "Uses the distance between the two closest members. Can detect elongated or irregular clusters and isolates outliers, but tends to chain items together one at a time."
+      }
+    },
+    "standardize": {
+      "help": "Rescales every variable to mean 0 and SD 1 before distances are computed.",
+      "info": "Standardizing rescales every variable to mean 0 and SD 1 so that each counts equally. Without it, a variable measured in large numbers (say 0–5000) outweighs one measured in small numbers (0–1) simply because of its units. Keep it on unless all variables are in the same units and their differences in spread are meaningful. When clustering columns, standardizing makes the result depend on how the variables correlate rather than on their units."
+    },
+    "k": {
+      "help": "Optional: cut the tree into this many clusters and list their members.",
+      "info": "Leave empty to show the tree only. Choose the number from the tree itself — where long branches separate the groups — or from prior knowledge. The cut is drawn as a line and each resulting cluster gets its own color."
+    },
+    "show_members": {
+      "help": "Lists which cluster each row or variable belongs to after cutting the tree (first 300).",
+      "info": "Shown only when a number of clusters is given."
+    },
+    "show_plot": {
+      "help": "Draws the tree. Items joined lower down are more similar.",
+      "info": "Leaf labels are drawn when the tree is small enough to be legible; large trees are drawn without labels."
+    },
+    "show_steps": {
+      "help": "Lists the last 20 merges with the height (distance) at which each occurred.",
+      "info": "A sudden jump in height from one merge to the next marks the point where clearly different groups were forced together — a hint for the number of clusters."
+    }
+  },
+  "sample": "biomarker_panel"
+}

@@ -1,0 +1,106 @@
+{
+  "summary": "Tests whether the mean (t test) or median (Wilcoxon test) of a group differs from a fixed, hypothetical value such as 0, 1 or 100%.",
+  "when": [
+    "You have one group of measurements and a specific value to compare it with that comes from theory, a specification or a definition, not from another sample (0 change, a ratio of 1, 100% of control, a label claim).",
+    "Your values are already differences, ratios or percentages relative to a control, and you ask whether they differ from “no effect”.",
+    "You have several such groups and want the same comparison for each one."
+  ],
+  "data": "One or more groups of numbers: one column per group, or a values column plus a grouping column. Each group is compared with the same hypothetical value, separately. Each group needs at least 2 values. If the comparison value was itself measured in your experiment (a control group), use a two-group test instead.",
+  "assumptions": [
+    {
+      "text": "The values are independent: each comes from a different subject or experimental unit.",
+      "check": "This follows from the design. Average technical replicates per subject first."
+    },
+    {
+      "text": "t test: the values come from an approximately Gaussian distribution, or the sample is large enough (about 30 or more) for the mean to behave normally.",
+      "check": "Look at the plot and, if in doubt, run the Normality analysis. For small, clearly skewed samples use the Wilcoxon result, or analyze logarithms (ratios and fold changes are often lognormal: test log values against 0)."
+    },
+    {
+      "text": "Wilcoxon signed-rank test: the values are distributed symmetrically around their median. It does not require a Gaussian shape.",
+      "check": "Check the plot for obvious asymmetry. With strongly skewed data the test can be significant even when the median equals the hypothetical value; a transformation that makes the data symmetric (often the logarithm) helps."
+    },
+    {
+      "text": "The hypothetical value is a fixed number known without error and chosen before looking at the data.",
+      "check": "If it is an estimate from another sample (a control mean, a published mean with its own uncertainty), a one-sample test overstates the evidence. Use an unpaired or paired test with the actual control data."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_paired",
+      "when": "each subject was measured twice and you want to compare the two measurements (it is a one-sample t test on the differences, with more informative output)"
+    },
+    {
+      "analysis": "ttest_unpaired",
+      "when": "the comparison value is the mean of a control group that you measured"
+    },
+    {
+      "analysis": "binomial",
+      "when": "the outcome is a count of yes/no results and you compare a proportion with an expected value"
+    },
+    {
+      "analysis": "normality",
+      "when": "you need to decide whether the t test or the Wilcoxon test suits the data"
+    }
+  ],
+  "interpret": [
+    "Discrepancy: the mean (or median) minus the hypothetical value. This is the size of the effect, in the units of your data.",
+    "The confidence interval of the discrepancy shows how precisely it is known. If the interval excludes 0, the two-tailed t test is significant at the corresponding level. Judge whether the whole interval represents a scientifically meaningful deviation.",
+    "The P value answers: if the true mean (or median) were exactly the hypothetical value, how often would random sampling give a discrepancy at least this large? A small P value is evidence against that hypothesis. It is not the probability that the hypothesis is true.",
+    "Cohen's d is the discrepancy divided by the SD: how many standard deviations the mean lies from the hypothetical value.",
+    "Wilcoxon table: W is the sum of signed ranks; values far from 0 mean most values lie on one side of the hypothetical value. The sum of negative ranks is shown as a negative number. “Exact” or “Normal approximation” says how the P value was computed.",
+    "The confidence interval of the median is distribution-free, so with few values it is wide, its actual confidence level is higher than requested, and it may be empty. It is computed differently from the Wilcoxon P value, so in borderline cases the two can disagree.",
+    "A large P value does not show that the mean equals the hypothetical value. If the confidence interval is wide, the data are compatible with both no difference and a substantial one."
+  ],
+  "report": "Recovery differed from the nominal 100% (mean 94.2%, SD 6.1, n = 12; discrepancy −5.8, 95% CI −9.7 to −1.9; one-sample t test, t(11) = 3.29, P = 0.007).",
+  "pitfalls": [
+    "Normalizing each experiment to its control (control = 100% or 1) and then testing the treated values against 100% or 1. This ignores the variability of the control. Where possible analyze the raw values with a paired or ratio paired t test.",
+    "Using a control mean from your own or someone else's data as the “hypothetical” value.",
+    "Testing ratios or fold changes against 1 on the original scale. Ratios are asymmetric (0.5 and 2 are equally far from 1); test their logarithms against 0.",
+    "Running both tests and reporting whichever gives the smaller P value. Choose the test before looking at the results.",
+    "Choosing a one-tailed P value after seeing the direction of the effect."
+  ],
+  "details": "t test: t = (mean − μ0)/SEM with n − 1 df; the CI of the discrepancy is (mean − μ0) ± t(1 − α/2, n − 1)·SEM; Cohen's d = (mean − μ0)/SD (no small-sample correction, no CI). Equivalent to R t.test(x, mu = μ0) and Prism's one-sample t test. Wilcoxon signed-rank test on x − μ0: values equal to μ0 are discarded (Wilcoxon's method, not Pratt's); ranks of |x − μ0| with average ranks for ties; W = T+ − T− (Prism's convention; R reports V = T+). The P value is exact when there are no tied ranks and at most 50 non-zero differences, otherwise from the normal approximation with tie correction and continuity correction (scipy.stats.wilcoxon; R wilcox.test). The CI of the median is the distribution-free order-statistic (sign-test) interval with coverage at least the nominal level; the actual level is reported. Note that the signed-rank test is a test of the pseudo-median (Hodges–Lehmann center) under symmetry, whereas the reported interval is for the plain median. Groups with fewer than 2 values or zero variance are not tested. One-tailed alternatives refer to mean or median greater (or less) than μ0. No multiplicity correction is applied across groups.",
+  "references": [
+    "Student (1908). The probable error of a mean. Biometrika 6:1–25.",
+    "Wilcoxon F (1945). Individual comparisons by ranking methods. Biometrics Bulletin 1:80–83.",
+    "Motulsky H (2018). Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking, 4th ed. Oxford University Press, New York."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to test, one per group. Each is compared with the hypothetical value separately."
+    },
+    "group": {
+      "help": "The column that names the group of each row. Each group is tested separately against the same value."
+    },
+    "mu": {
+      "help": "The fixed value the mean or median is compared with, for example 0, 1 or 100.",
+      "info": "It must come from theory or a specification, not from your data: 0 for a change or a log ratio, 1 for a ratio, 100 for percent of control, the nominal content of a product. It is in the same units as the data."
+    },
+    "t_test": {
+      "help": "Compares the mean with the hypothetical value. Assumes roughly Gaussian data.",
+      "info": "The t test is the more powerful choice when the data are approximately Gaussian, and it gives a confidence interval for the size of the discrepancy. It is reasonably robust with larger samples but can mislead with small samples that are strongly skewed or contain outliers."
+    },
+    "wilcoxon": {
+      "help": "Rank-based test of the median against the hypothetical value. No Gaussian assumption, but assumes symmetry.",
+      "info": "Use the Wilcoxon signed-rank test for scores, clearly non-Gaussian data or data with outliers. It uses only the ranks of the distances from the hypothetical value. It has slightly less power than the t test for Gaussian data, and with fewer than 6 values it cannot reach P < 0.05 (two-tailed) at all."
+    },
+    "tails": {
+      "help": "Two-tailed tests for a difference in either direction. Keep it unless you fixed the direction in advance.",
+      "info": "A one-tailed P value is half the two-tailed one when the data go in the predicted direction. It is only legitimate if the direction was predicted before the data were collected and a deviation in the other direction would be treated exactly like no deviation.",
+      "choices": {
+        "two-sided": "Tests whether the mean or median differs from the hypothetical value in either direction. The standard choice.",
+        "greater": "Tests only whether the mean or median is higher than the hypothetical value. Use only if predicted in advance.",
+        "less": "Tests only whether the mean or median is lower than the hypothetical value. Use only if predicted in advance."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals for the discrepancy and the median. 95% is usual.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "show_plot": {
+      "help": "Plots every value with the mean and its confidence interval, and a dashed line at the hypothetical value.",
+      "info": "If the confidence interval bar does not touch the dashed line, the two-tailed t test is significant at the matching level."
+    }
+  },
+  "sample": "treatment_groups"
+}

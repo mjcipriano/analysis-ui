@@ -1,0 +1,127 @@
+{
+  "summary": "Models a count outcome (number of events, cells, colonies) from one or more predictors and expresses effects as rate ratios.",
+  "when": [
+    "The outcome is a count: 0, 1, 2, … events, lesions, colonies, seizures, hospital visits.",
+    "Counts are small or include zeros, so a t test or linear regression — which assume symmetric scatter and can predict negative values — fit poorly.",
+    "Subjects were observed for different lengths of time, areas or volumes, and you want to compare rates (events per unit of exposure).",
+    "You want the effect of several predictors on the count or rate, each adjusted for the others."
+  ],
+  "data": "One row per subject or observation unit. One column holds the count (whole numbers, zero or greater); other columns hold the predictors. An optional exposure column gives the amount of observation behind each count — follow-up time, area, volume, number of cells screened — and must be greater than zero. Enter raw counts with the exposure, not pre-computed rates. Rows with missing values in any selected column are left out.",
+  "assumptions": [
+    {
+      "text": "Independent observations, and events that occur independently of one another within an observation.",
+      "check": "A matter of design. Several counts from the same subject or cluster are not independent. Events that come in bursts or spread by contagion usually show up as overdispersion."
+    },
+    {
+      "text": "For the Poisson distribution: the variance of the counts equals their mean, given the predictors. Real biological counts usually vary more than this (overdispersion).",
+      "check": "Read the “Overdispersion check” in the results: a dispersion near 1 is fine, and values above about 1.5 mean the Poisson standard errors are too small and P values too optimistic. Switch the distribution to quasi-Poisson or negative binomial."
+    },
+    {
+      "text": "Predictors act multiplicatively: each one-unit increase in a continuous predictor multiplies the expected count by the same factor (linearity on the log scale).",
+      "check": "Look at the observed-vs-predicted plot for systematic curvature. Consider a log transformation of a skewed predictor, or a squared term through the custom model."
+    },
+    {
+      "text": "With an exposure: the expected count is proportional to the exposure when everything else is equal.",
+      "check": "This is reasonable for observation time, area or volume. If doubling the exposure would not double the expected count, enter the variable as an ordinary predictor instead."
+    },
+    {
+      "text": "No more zeros than the distribution can produce.",
+      "check": "If many subjects have a count of zero for a structural reason (they could never have the event), neither model fits well. Zero-inflated models are not offered here; the negative-binomial model copes with moderate excess."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "logistic_regression",
+      "when": "you only record whether the event happened at all (yes/no) for each subject"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "the counts are large (hundreds or more), where a linear model of the counts or their logarithms works well"
+    },
+    {
+      "analysis": "contingency",
+      "when": "you are comparing how subjects are distributed across categories, not counts per subject"
+    },
+    {
+      "analysis": "cox_regression",
+      "when": "the outcome is the time until a single event per subject, with censoring"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "you only need to compare counts between two groups without predictors or exposure"
+    }
+  ],
+  "interpret": [
+    "The model describes the expected count (or, with an exposure, the expected rate per unit of exposure) on a logarithmic scale, so effects are multiplicative.",
+    "The table of incidence rate ratios (IRR) is the main result. For a continuous predictor, the IRR is the factor by which the expected count is multiplied per one-unit increase; for a categorical predictor, it is the ratio of the expected count at that level to that at the reference level. IRR = 1 means no association; 1.5 means 50% more events; 0.8 means 20% fewer. Each is adjusted for the other predictors, and an interval that excludes 1 corresponds to P < 0.05.",
+    "Check the overdispersion statement before trusting the P values. The dispersion statistic is the Pearson χ² divided by the residual df and should be near 1 for Poisson data. If it is clearly larger and you stayed with the Poisson distribution, the confidence intervals are too narrow.",
+    "With quasi-Poisson, the rate ratios are identical to the Poisson ones, but standard errors are inflated to match the observed scatter. With the negative binomial, the estimates can shift somewhat, and theta describes the extra variation: the smaller theta, the stronger the overdispersion.",
+    "The likelihood-ratio χ² in the model summary tests whether the predictors together improve on a model with none. It is not available for quasi-Poisson, which has no likelihood. For a Poisson model, the P value next to the residual deviance is a goodness-of-fit test: a small value means the model does not fit, most often because of overdispersion.",
+    "The observed-vs-predicted plot shows how well the model reproduces the counts; scatter around the dashed line is expected to widen as counts grow."
+  ],
+  "report": "Seizure counts were analyzed by negative-binomial regression with log follow-up time as an offset. The seizure rate was lower in the treated group than in the placebo group (rate ratio 0.62, 95% CI 0.45 to 0.85, P = 0.003), adjusting for baseline rate. The counts were overdispersed relative to a Poisson model (dispersion 3.1).",
+  "pitfalls": [
+    "Using the Poisson distribution for overdispersed counts. This is the most common error, and it produces P values that are far too small.",
+    "Analyzing pre-computed rates or percentages instead of counts with an exposure. The model then cannot tell a rate based on 2 events from one based on 200.",
+    "Ignoring differing observation times. Without an exposure, subjects followed longer simply appear to have more events.",
+    "Entering non-integer values such as averages or normalized counts. Only quasi-Poisson accepts them here, and the result should be interpreted with care.",
+    "Reading a rate ratio as a difference: an IRR of 1.5 means 50% more, not 1.5 more events.",
+    "Treating repeated counts from the same subject as independent rows."
+  ],
+  "details": "Generalized linear model with log link: Poisson (R: glm(family = poisson)), quasi-Poisson (glm(family = quasipoisson)) or negative binomial NB2 with variance μ + μ²/θ (MASS::glm.nb). An exposure enters as offset(log(exposure)). Categorical predictors use treatment coding. Coefficient tests are Wald z tests (t tests on the residual df for quasi-Poisson); confidence intervals are profile-likelihood (default) or Wald, exponentiated to give rate ratios. The dispersion statistic is always the Pearson χ² / residual df of the Poisson fit; the quasi-Poisson fit scales standard errors by its square root. For Poisson and negative-binomial fits a likelihood-ratio test against the intercept-only model (including the offset) is reported, with AIC; for the Poisson fit the residual deviance is referred to chi-square on the residual df as a goodness-of-fit test, which is unreliable when expected counts are small. If the negative-binomial fit does not converge or θ is estimated as effectively infinite (no overdispersion), the Poisson fit is reported instead with a note. Non-integer outcomes are rejected except under quasi-Poisson. Not provided: zero-inflated or hurdle models, robust (sandwich) standard errors, random effects for repeated counts, and a formal test comparing Poisson with negative binomial.",
+  "references": [
+    "McCullagh P, Nelder JA (1989). Generalized Linear Models, 2nd ed. Chapman & Hall.",
+    "Venables WN, Ripley BD (2002). Modern Applied Statistics with S, 4th ed. Springer.",
+    "Ver Hoef JM, Boveng PL (2007). Quasi-Poisson vs. negative binomial regression: how should we model overdispersed count data? Ecology 88:2766–2772."
+  ],
+  "options": {
+    "dep": {
+      "help": "The column of counts: whole numbers, zero or greater (events, cells, colonies …)."
+    },
+    "covariates": {
+      "help": "Numeric predictors. Each gets a rate ratio: the multiplicative change in the count per one-unit increase.",
+      "info": "Because effects multiply, a rate ratio of 1.1 per unit means 10% more events for each additional unit, compounding over several units. The size depends on the unit of the predictor; rescale it if a one-unit step is too small to be meaningful."
+    },
+    "factors": {
+      "help": "Grouping predictors. Each level gets a rate ratio relative to the first (reference) level.",
+      "info": "For a treatment variable with control listed first, the rate ratio of the treated level is the treated rate divided by the control rate, adjusted for the other predictors."
+    },
+    "interactions": {
+      "help": "Whether the effect of one predictor is allowed to depend on the value of another.",
+      "info": "Without interactions the model assumes every predictor has the same effect whatever the values of the others. An interaction term lets the effect of one predictor change with another (for example a drug that works better in older patients). Interactions use up data quickly and make the individual coefficients harder to read, so add them when you have a specific reason rather than by default.",
+      "choices": {
+        "none": "Each predictor has one effect that is the same at all values of the other predictors. The easiest model to interpret; start here.",
+        "twoway": "Adds an interaction for every pair of predictors. Needs considerably more data, and each main-effect coefficient then applies only at the reference level (or at zero) of the other predictor.",
+        "custom": "Type the model terms yourself, for example to include one specific interaction or a squared term for a curved relationship."
+      }
+    },
+    "formula": {
+      "help": "The model terms, with column names in backticks: `Age` + `Sex` + `Age`:`Sex`.",
+      "info": "Use + to add a term, : for an interaction between two predictors and * as shorthand for both main effects plus their interaction. Curved relationships can be written as I(`x`^2) or poly(`x`, 2), and transformations as log(`x`) or sqrt(`x`). Only predictors selected above can be used, and a categorical predictor cannot be transformed."
+    },
+    "offset": {
+      "help": "The amount of observation behind each count (time, area, volume). Turns counts into rates.",
+      "info": "If subjects were followed for different times, or counts come from different areas or volumes, a larger count may simply reflect more opportunity to observe events. Giving the exposure makes the model compare events per unit of exposure, and the results become rate ratios in the proper sense. Leave it empty when every count comes from the same amount of observation. Values must be greater than zero."
+    },
+    "family": {
+      "help": "The assumed distribution of the counts; it determines how much scatter the model expects.",
+      "info": "A Poisson model assumes the variance of the counts equals their mean. Biological counts usually vary more than that because subjects differ in their underlying rates (overdispersion), and a Poisson model then reports standard errors that are too small. Run the Poisson model first and read the overdispersion check: if the dispersion is well above 1, choose quasi-Poisson or negative binomial. Both widen the confidence intervals to match the data; they differ in how the extra variance is assumed to grow with the mean.",
+      "choices": {
+        "poisson": "Variance equals the mean. Appropriate when the dispersion statistic is close to 1; otherwise its P values are too small.",
+        "quasipoisson": "Same rate ratios as Poisson, with standard errors scaled up (or down) by the observed dispersion. Simple and robust; no likelihood, so no AIC or likelihood-ratio test. The only choice that accepts non-integer values.",
+        "negbin": "Variance grows with the square of the mean. A full likelihood model, usually the better description when dispersion is large or counts range widely; gives AIC and a likelihood-ratio test."
+      }
+    },
+    "ci_method": {
+      "help": "How the confidence intervals of the coefficients and ratios are calculated.",
+      "info": "Profile-likelihood intervals follow the actual shape of the likelihood and are more accurate in small samples or when an estimate is far from zero; they need not be symmetric. Wald intervals (estimate ± z × SE) are quicker and are what many programs print by default; in large samples the two agree closely. The P values in the table are Wald tests in both cases.",
+      "choices": {
+        "profile": "More accurate, especially with small samples or rare outcomes. Recommended; if it cannot be computed, Wald intervals are shown instead.",
+        "wald": "Estimate ± z × SE on the log scale. Matches the default output of many other programs; can be misleading in small samples."
+      }
+    },
+    "show_plot": {
+      "help": "Plots observed counts against the counts predicted by the model."
+    }
+  }
+}

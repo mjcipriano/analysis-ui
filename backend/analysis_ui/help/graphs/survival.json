@@ -1,0 +1,69 @@
+{
+  "summary": "Shows the estimated fraction of subjects who have not yet had the event at each time (Kaplan–Meier curve), correctly accounting for subjects whose follow-up ended early.",
+  "when": [
+    "The outcome is the time until an event — death, relapse, tumor reaching a size limit, device failure — and some subjects have not had the event when observation ends.",
+    "You compare time-to-event between groups, usually together with the log-rank test.",
+    "The event can be anything that happens at most once per subject, not only death."
+  ],
+  "data": "One row per subject with a time column (time to the event or to the last observation) and a status column that says whether the event occurred (for example 1) or the subject was censored (0). Optionally a column naming the group. All times are measured from the same starting point.",
+  "tips": [
+    "Each step down is one or more events; the curve stays flat between events. Tick marks show censored subjects.",
+    "Add the numbers-at-risk table: the right-hand end of a curve often rests on very few subjects, and big steps there mean little.",
+    "Report median survival only if the curve falls to 50%; otherwise give survival at a fixed time (for example at 12 months) with its confidence interval.",
+    "The log-rank P value tests whether the curves differ overall; report a hazard ratio with its confidence interval (Cox regression) to say by how much.",
+    "Use cumulative incidence (rising curves) when the event is not death or is rare."
+  ],
+  "avoid": [
+    "Do not analyze survival times with a t test or by comparing the percentage alive at the end; that ignores censoring and when events happened.",
+    "Censoring must be unrelated to prognosis. If animals are removed because they are sick, or patients drop out because the treatment fails, the curve is biased.",
+    "The log-rank test loses power when curves cross; a non-significant result then does not mean the curves are alike.",
+    "If subjects can be removed by a different kind of event (competing risks), one minus the Kaplan–Meier estimate overstates the cumulative incidence."
+  ],
+  "options": {
+    "time": {
+      "help": "The column with each subject's follow-up time: time to the event, or to the last observation.",
+      "info": "All times must start from the same defined origin (for example the day of randomization or of tumor injection) and use the same unit."
+    },
+    "event": {
+      "help": "The column that says whether the event occurred (for example 1 = died) or the subject was censored (0).",
+      "info": "A subject is censored when follow-up ended before the event happened: still alive at the end of the study, lost to follow-up, or removed for an unrelated reason. Censored subjects are not dropped — they count as being at risk until the time they were last seen."
+    },
+    "event_value": {
+      "help": "The value in the status column that means the event happened; every other value counts as censored.",
+      "info": "For example 1, or a word such as “dead”. Check the direction of the coding: if it is reversed, the curve is drawn for the wrong event."
+    },
+    "group": {
+      "help": "Optional column naming the group of each subject; each group gets its own curve."
+    },
+    "percent": {
+      "help": "Shows values as percentages (0–100%) instead of fractions (0–1)."
+    },
+    "cumulative": {
+      "help": "Plots the fraction that has had the event (rising from 0) instead of the fraction still event-free.",
+      "info": "The two displays contain the same information. Rising curves are often preferred when the event is rare or is not death — for example time to recovery or to tumor onset — because differences near zero are easier to see."
+    },
+    "line_width": {
+      "help": "Thickness of the survival curves, in points."
+    },
+    "show_ci": {
+      "help": "Shades the 95% confidence band around each curve.",
+      "info": "The band is computed point by point (log–log method) and widens toward the right as fewer subjects remain at risk. Overlapping bands do not show that curves are equal; use the log-rank test to compare curves."
+    },
+    "show_censors": {
+      "help": "Draws a small tick on the curve at each time a subject was censored.",
+      "info": "The ticks show how long subjects were followed. A curve with many ticks early on rests on little information at later times."
+    },
+    "median_line": {
+      "help": "Marks the median survival time: where each curve crosses 50%.",
+      "info": "Median survival is the time at which half of the subjects have had the event. If a curve never falls to 50%, its median is not reached and no line is drawn."
+    },
+    "show_p": {
+      "help": "Prints the P value of the log-rank test comparing all groups.",
+      "info": "The log-rank test asks whether the curves, taken as a whole, differ by more than chance would explain. With more than two groups it is a single overall test that does not say which groups differ. It is most powerful when one group consistently has the higher risk, and weak when the curves cross."
+    },
+    "risk_table": {
+      "help": "Adds a table under the graph with the number of subjects still being followed at each time tick.",
+      "info": "The number at risk is the number of subjects who have neither had the event nor been censored by that time. It shows the reader how much data each part of the curve rests on; many clinical journals require it."
+    }
+  }
+}

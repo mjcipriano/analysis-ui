@@ -1,0 +1,152 @@
+{
+  "summary": "Shows the distribution shape of every subgroup within each category as violins.",
+  "when": [
+    "The data are defined by two factors and each subgroup has many values (roughly 30 or more).",
+    "The shape of the distributions — skew, several peaks — differs between subgroups and matters for the conclusion."
+  ],
+  "data": "Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.",
+  "tips": [
+    "Keep the mini box or the quartile lines so that medians can be compared.",
+    "Check that the shapes are stable when you change the smoothing.",
+    "Give the number of values per subgroup in the legend; the violin width does not show it."
+  ],
+  "avoid": [
+    "With small subgroups the shapes are produced by the smoothing — use the grouped scatter.",
+    "Do not use it for discrete scores with few distinct values.",
+    "Many narrow violins side by side are hard to read; limit the subgroups or split into panels."
+  ],
+  "options": {
+    "layout": {
+      "help": "How the two grouping factors are arranged in the table.",
+      "info": "Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.",
+      "choices": {
+        "long": "One column of values, one column for the X axis categories and one for the subgroups (tidy data).",
+        "wide": "A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates."
+      }
+    },
+    "x": {
+      "help": "The column whose categories are spread along the X axis (for example time point or genotype)."
+    },
+    "group": {
+      "help": "The column that defines the subgroups shown in different colors within each X category.",
+      "info": "Leave it empty to draw a single series. Put the factor whose levels you most want to compare side by side here, and the other factor on the X axis."
+    },
+    "label": {
+      "help": "The column whose values name the categories along the X axis. Rows with the same label are replicates."
+    },
+    "columns": {
+      "help": "One numeric column per subgroup; each becomes a color in the legend."
+    },
+    "dodge": {
+      "help": "Total width used by the subgroups of one category; smaller values widen the gaps between categories."
+    },
+    "violin_inner": {
+      "help": "The summary drawn inside each violin.",
+      "choices": {
+        "box": "A slim box plot: a thick bar for the interquartile range, a thin line for the Tukey whiskers and a mark at the median.",
+        "quartiles": "Three lines across the violin: the median (solid) and the 25th and 75th percentiles (dashed).",
+        "none": "Only the outline of the distribution."
+      }
+    },
+    "bw_adjust": {
+      "help": "How strongly the distribution outline is smoothed: 1 is automatic, lower is bumpier, higher is smoother.",
+      "info": "A density curve is built by replacing each value with a small bell-shaped bump and adding the bumps up. The smoothing factor multiplies the automatic bump width (bandwidth; Scott's rule). Below 1 the curve follows the data more closely and shows more bumps, some of which are noise; above 1 it becomes smoother and may merge real peaks. With fewer than about 20–30 values the shape is largely a product of the smoothing — show the points as well."
+    },
+    "bar_width": {
+      "help": "Width of each bar or box, as a fraction of the space available to it (1 = touching)."
+    },
+    "fill_alpha": {
+      "help": "How opaque the fill color is: 1 is solid, 0 leaves only the outline.",
+      "info": "A lighter fill lets overlaid points, grid lines and overlapping shapes show through."
+    },
+    "outline": {
+      "help": "The color of the border drawn around each shape.",
+      "choices": {
+        "match": "The border has the same color as the fill.",
+        "black": "A black border (the theme's ink color) — a classic look that also separates light fills from the background.",
+        "none": "No border."
+      }
+    },
+    "outline_width": {
+      "help": "Thickness of the border, in points."
+    },
+    "show_points": {
+      "help": "Draws every individual value as a dot on top of the summary.",
+      "info": "Showing the raw values lets readers see the sample size, the spread, skew, clusters and outliers that a bar or box alone hides. Many journals now require individual points when n is small (roughly below 10 to 20 per group)."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "point_color": {
+      "help": "The color of the individual points.",
+      "choices": {
+        "group": "Each point takes the color of its group.",
+        "dark": "A darker shade of the group color, so points stand out against a bar or box of the same color.",
+        "black": "Black (the theme's ink color) for every group — a classic, print-safe look.",
+        "gray": "Neutral gray for every group, so the summary rather than the points draws the eye.",
+        "white": "White inside with an outline in the group color; stands out on filled bars."
+      }
+    },
+    "stat_test": {
+      "help": "Tests subgroups against each other within each X category and draws brackets.",
+      "info": "Each bracket is a separate two-group test between two subgroups in the same category (for example treated against control at each time point). The P values are corrected for all brackets drawn on the graph (within each panel, if the graph is split). These are simple pairwise tests: they do not use the two-way design, cannot test the interaction, and ignore repeated measures. For a proper analysis use Two-way ANOVA, Repeated-measures ANOVA or a mixed-effects model in the Analyze menu, with their multiple-comparison tests.",
+      "choices": {
+        "none": "No brackets.",
+        "welch": "Unpaired t test that does not assume equal SDs. The recommended t test for independent subgroups.",
+        "t": "Classic unpaired t test, which assumes the two subgroups have the same SD.",
+        "mannwhitney": "Nonparametric rank test for two independent subgroups; for skewed data, scores or data with outliers."
+      }
+    },
+    "stat_comparisons": {
+      "help": "Which subgroups are compared within each X category.",
+      "info": "The number of tests is the number of pairs times the number of X categories, and the correction grows with it. Comparing each subgroup with a control keeps the number small.",
+      "choices": {
+        "all": "Every subgroup with every other subgroup, within each category.",
+        "control": "Each subgroup with one control subgroup, within each category."
+      }
+    },
+    "stat_control": {
+      "help": "The subgroup every other subgroup is compared with. Leave empty to use the first one."
+    },
+    "stat_adjust": {
+      "help": "Makes the P values larger to account for the number of comparisons drawn.",
+      "info": "Every test has a chance of a false positive, and the chances add up: with 10 comparisons at P < 0.05 and no real differences, the chance of at least one “significant” result is about 40%. A correction makes each P value larger to compensate. Holm, Bonferroni and Šidák control the chance of any false positive among all the comparisons drawn (the family-wise error rate); Holm is never less powerful than Bonferroni and is valid in the same situations, so there is rarely a reason to prefer Bonferroni. The Benjamini–Hochberg method instead controls the expected share of false positives among the results called significant (the false discovery rate) — more powerful, and appropriate for screening many comparisons. The correction covers only the comparisons drawn on this graph, so decide which comparisons you want before looking at the results.",
+      "choices": {
+        "holm": "Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Simple and the most conservative.",
+        "sidak": "Very slightly less conservative than Bonferroni; exact when the comparisons are independent.",
+        "fdr_bh": "Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.",
+        "none": "Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "stat_label": {
+      "help": "Whether brackets carry stars or the P value itself.",
+      "info": "Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.",
+      "choices": {
+        "stars": "ns, *, **, *** or ****, by the thresholds 0.05, 0.01, 0.001 and 0.0001.",
+        "p": "The (adjusted) P value as a number, for example p = 0.013."
+      }
+    },
+    "stat_hide_ns": {
+      "help": "Leaves out the brackets of comparisons with P ≥ 0.05.",
+      "info": "This tidies the graph, but the hidden comparisons were still made and are still counted in the multiple-comparison correction. State in the legend which comparisons were tested. “Not significant” means the data give no clear evidence of a difference — not that the groups are the same."
+    }
+  }
+}

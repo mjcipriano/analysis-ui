@@ -1,0 +1,98 @@
+{
+  "summary": "Gives the confidence interval of a proportion, such as 12 responders out of 40, showing how precisely the true percentage is known.",
+  "when": [
+    "You observed a number of events among a number of subjects or trials and want to report the percentage with its uncertainty.",
+    "You want to know the plausible range for a response rate, prevalence, mortality, sensitivity or success rate.",
+    "No events (or only events) were observed and you need an upper (or lower) bound for the true rate.",
+    "You want to compare how the common interval methods behave for your numbers."
+  ],
+  "data": "Either type the numerator (number of events) and the denominator (total number of subjects or trials), or choose a categorical column with one row per subject and the category to count. The numbers must be actual counts: the numerator is a whole number between 0 and the denominator.",
+  "assumptions": [
+    {
+      "text": "Each subject or trial is counted once, and the outcome is yes/no.",
+      "check": "The denominator is the number of independent subjects, not the number of measurements. Several cells, lesions or visits per subject would overstate the precision."
+    },
+    {
+      "text": "The subjects are independent and each has the same underlying probability of the event (a binomial count).",
+      "check": "Clustering (litters, wells from one culture, patients within clinics) makes the true interval wider than any of these methods report."
+    },
+    {
+      "text": "The sample represents the population you want to describe.",
+      "check": "A confidence interval accounts for random sampling error only. It does not correct for biased selection of subjects."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "binomial",
+      "when": "you want to test whether the proportion differs from a specific expected value"
+    },
+    {
+      "analysis": "contingency",
+      "when": "you want to compare proportions between two or more independent groups (it gives intervals for the difference and the ratio)"
+    },
+    {
+      "analysis": "mcnemar",
+      "when": "you want to compare two proportions measured on the same subjects"
+    },
+    {
+      "analysis": "power_proportions",
+      "when": "you are planning the sample size for a study comparing proportions"
+    },
+    {
+      "analysis": "descriptives",
+      "when": "the data are measurements rather than counts and you want the confidence interval of a mean"
+    }
+  ],
+  "interpret": [
+    "The proportion is the numerator divided by the denominator. The lower and upper limits bracket the range of true proportions that are reasonably compatible with what you observed.",
+    "A 95% interval is constructed so that, over many studies, about 95% of such intervals contain the true proportion. Loosely, values outside the interval are implausible given your data.",
+    "The width tells you how informative the sample is. Small samples give wide intervals: 3 of 10 (30%) is compatible with true rates from about 11% to 60%.",
+    "Report the Wilson interval for general use. Clopper–Pearson (“exact”) is somewhat wider and guarantees at least the stated confidence; some regulatory settings require it. Agresti–Coull is close to Wilson. The Wald interval is shown only for comparison and should not be reported for small samples or proportions near 0 or 100%.",
+    "With zero events the interval still has a meaningful upper limit. As a rule of thumb, with 0 events in n subjects the upper 95% limit is roughly 3/n (the “rule of three”)."
+  ],
+  "report": "Twelve of 40 patients responded (30%; 95% CI 18% to 45%, Wilson score method).",
+  "pitfalls": [
+    "Reporting a percentage without its denominator or interval, especially from a small sample.",
+    "Using the textbook Wald formula (p ± 1.96 × SE) for small samples or extreme proportions; it can give limits below 0 or a zero-width interval.",
+    "Concluding that an event “does not occur” because none was seen. Zero of 20 is compatible with a true rate of up to about 16%.",
+    "Using the number of observations rather than the number of independent subjects as the denominator.",
+    "Comparing two groups by checking whether their separate intervals overlap. Use a test or interval for the difference instead."
+  ],
+  "details": "Four two-sided intervals for a binomial proportion p̂ = k/n at confidence 1 − α, z = z(1 − α/2). Wilson score: (p̂ + z²/2n ± z·sqrt(p̂(1 − p̂)/n + z²/4n²)) / (1 + z²/n), without continuity correction (R prop.test(correct = FALSE); binom::binom.wilson); the limits are set exactly to 0 or 1 when k = 0 or k = n. Clopper–Pearson: the “exact” interval from beta quantiles, lower = Beta(α/2; k, n − k + 1), upper = Beta(1 − α/2; k + 1, n − k) (R binom.test); conservative, with actual coverage above nominal. Agresti–Coull: Wald formula applied to the adjusted estimate (k + z²/2)/(n + z²), truncated to [0, 1]. Wald: p̂ ± z·sqrt(p̂(1 − p̂)/n), truncated to [0, 1]. The summary sentence quotes the Wilson interval. Not provided: Jeffreys and mid-P intervals, one-sided limits, continuity-corrected versions and adjustments for clustering or finite populations. With a categorical column, n is the number of non-empty cells. Prism's “fraction of total” analysis offers the same methods.",
+  "references": [
+    "Newcombe RG (1998). Two-sided confidence intervals for the single proportion: comparison of seven methods. Statistics in Medicine 17:857–872.",
+    "Brown LD, Cai TT, DasGupta A (2001). Interval estimation for a binomial proportion. Statistical Science 16:101–133.",
+    "Agresti A, Coull BA (1998). Approximate is better than “exact” for interval estimation of binomial proportions. The American Statistician 52:119–126.",
+    "Clopper CJ, Pearson ES (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. Biometrika 26:404–413."
+  ],
+  "options": {
+    "data_form": {
+      "help": "Whether you type the two numbers or count a category in a column of the table.",
+      "info": "Type the numbers when you already know how many events occurred among how many subjects. Use a categorical variable when your table has one row per subject.",
+      "choices": {
+        "counts": "You type the number of events and the total.",
+        "raw": "The app counts how many rows of a categorical column fall in the category you choose."
+      }
+    },
+    "numerator": {
+      "help": "The number of subjects or trials in which the event occurred (for example the responders).",
+      "info": "A whole number from 0 up to the denominator. Zero is allowed and still gives a useful upper limit."
+    },
+    "denominator": {
+      "help": "The total number of subjects or trials, including those with and without the event.",
+      "info": "Use the number of independent subjects. This is the number that determines how wide the interval is: quadrupling it roughly halves the width."
+    },
+    "variable": {
+      "help": "The categorical column to count (one row per subject). Empty cells are ignored.",
+      "info": "The denominator is the number of non-empty cells in this column."
+    },
+    "success": {
+      "help": "The category whose proportion you want. Leave empty to use the first category.",
+      "info": "The numerator is the number of rows in this category."
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals. 95% is the usual choice.",
+      "info": "A 95% interval is produced by a method that captures the true proportion in about 95% of repeated studies. A higher level (99%) gives a wider interval; a lower one (90%) a narrower one."
+    }
+  }
+}

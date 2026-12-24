@@ -1,0 +1,78 @@
+{
+  "summary": "Shows the correlation coefficient between every pair of variables as a color-coded grid.",
+  "when": [
+    "You have several numeric variables measured on the same subjects and want an overview of which ones go together.",
+    "You look for groups of related variables or for redundancy before a multiple regression, PCA or factor analysis.",
+    "You want to screen many relationships before examining the interesting ones in detail."
+  ],
+  "data": "Two or more numeric columns, one row per subject. Each correlation uses the rows in which both variables are present, so pairs can be based on different numbers of rows if values are missing.",
+  "tips": [
+    "Use a diverging color scale (the default red–blue): the color range is fixed from −1 to +1 with 0 in the middle.",
+    "Show only one triangle; the matrix is symmetric.",
+    "Order the variables by clustering to reveal blocks of related variables.",
+    "Use Spearman's coefficient when relationships may be curved but monotonic, or when there are outliers.",
+    "Look at the scatter plot of any pair you intend to interpret: a single outlier can create or hide a correlation."
+  ],
+  "avoid": [
+    "Stars are not corrected for the number of correlations; with many variables some are significant by chance.",
+    "With large samples trivially small correlations are statistically significant. Judge the size of r: r = 0.2 means only 4% shared variance.",
+    "A correlation near zero does not mean no relationship — only no straight-line (or monotonic) one.",
+    "Correlation does not show causation, and two variables can correlate because both depend on a third."
+  ],
+  "options": {
+    "columns": {
+      "help": "The numeric variables to correlate with each other. Pick at least two."
+    },
+    "method": {
+      "help": "Which correlation coefficient is computed for each pair of variables.",
+      "info": "All three run from −1 (perfect inverse relationship) through 0 (none) to +1. Each pair uses the rows where both variables are present. A correlation describes association, not causation, and Pearson's r only captures straight-line relationships — look at the scatter plots behind any coefficient that matters.",
+      "choices": {
+        "pearson": "Strength of the straight-line relationship between the values themselves. Sensitive to outliers; its P value assumes roughly normal data.",
+        "spearman": "Pearson correlation of the ranks. Captures any consistently increasing or decreasing relationship; robust to outliers and skew.",
+        "kendall": "Based on the proportion of pairs of rows that are ordered the same way by both variables. Like Spearman, but usually smaller in size and better behaved with small samples and ties."
+      }
+    },
+    "shape": {
+      "help": "Shows the whole matrix or only one triangle of it.",
+      "info": "A correlation matrix is symmetric — the value for A with B equals that for B with A — so one triangle contains everything.",
+      "choices": {
+        "full": "Every pair appears twice, mirrored across the diagonal.",
+        "lower": "Only the cells below and on the diagonal.",
+        "upper": "Only the cells above and on the diagonal."
+      }
+    },
+    "cluster": {
+      "help": "Reorders the variables so that strongly correlated ones sit next to each other.",
+      "info": "Uses average-linkage hierarchical clustering of the correlation patterns. Groups of related variables then appear as blocks along the diagonal."
+    },
+    "mark_sig": {
+      "help": "Adds stars to correlations with P < 0.05 (* < 0.05, ** < 0.01, *** < 0.001, **** < 0.0001).",
+      "info": "The P values test whether each correlation differs from zero and are not corrected for multiple comparisons. A matrix of 10 variables holds 45 correlations, so two or three stars are expected by chance alone. With large samples even trivially weak correlations earn stars: judge by the size of the coefficient. For adjusted P values and confidence intervals use Correlation in the Analyze menu."
+    },
+    "show_values": {
+      "help": "Prints the correlation coefficient in each cell."
+    },
+    "value_digits": {
+      "help": "Number of decimal places for the printed coefficients."
+    },
+    "value_size": {
+      "help": "Size of the numbers in the cells, in points. Leave empty to fit them to the cells automatically."
+    },
+    "cell_border": {
+      "help": "The color of the thin lines separating the cells.",
+      "choices": {
+        "white": "White lines — a light grid that keeps cells distinct.",
+        "gray": "Gray lines.",
+        "black": "Black lines; a strong grid for small tables.",
+        "none": "No lines; cells touch. Best for large heat maps."
+      }
+    },
+    "square": {
+      "help": "Makes every cell as wide as it is tall, instead of stretching cells to fill the figure."
+    },
+    "show_colorbar": {
+      "help": "Shows the key that relates colors to values.",
+      "info": "Without the key a heat map cannot be read quantitatively. Hide it only when the values are printed in the cells or when several panels share one key."
+    }
+  }
+}

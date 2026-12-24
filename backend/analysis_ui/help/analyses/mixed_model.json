@@ -1,0 +1,166 @@
+{
+  "summary": "Models a numeric outcome from factors and covariates when observations come in clusters, such as repeated measurements per subject or cells per animal.",
+  "when": [
+    "Several observations share a source — measurements from the same subject, cells from the same animal, wells on the same plate, patients at the same site — so they are not independent.",
+    "The data are unbalanced or have missing values, which rule out classic repeated-measures ANOVA.",
+    "You need covariates, or a continuous time variable, together with repeated measurements.",
+    "You want to know how much of the variation lies between clusters (for example between animals) and how much within them."
+  ],
+  "data": "Long (tidy) layout: one row per observation. One numeric column holds the outcome; further columns hold the fixed factors (for example Treatment), numeric covariates (for example Age or Time) and one or more grouping variables that say which cluster each row belongs to (for example Animal, Plate). A grouping variable must have several rows per level. Give every cluster a unique label across the whole table. Rows with a missing value in any selected column are left out, but a subject with some rows missing still contributes its remaining rows.",
+  "assumptions": [
+    {
+      "text": "After accounting for the grouping variables, the observations are independent: all relatedness in the data is captured by the random effects you specify.",
+      "check": "Include every level of the design at which values are clustered (subject, litter, plate, batch). Leaving one out gives P values that are too small."
+    },
+    {
+      "text": "The residuals are approximately normal with the same spread everywhere.",
+      "check": "Look at the residual diagnostic plots: an even band around zero in the residuals-vs-fitted plot and points near the line in the QQ plot. A funnel shape suggests a log transformation."
+    },
+    {
+      "text": "The random effects (the cluster-to-cluster deviations) are approximately normally distributed.",
+      "check": "A QQ plot of the estimated random intercepts is shown when there are at least five clusters. With few clusters this cannot be judged, and the between-cluster variance is poorly estimated."
+    },
+    {
+      "text": "The outcome is related to each covariate by a straight line.",
+      "check": "Plot the outcome against the covariate. For curved relationships transform the covariate, or treat a few time points as a factor."
+    },
+    {
+      "text": "Missing observations are missing at random: whether a value is missing does not depend on what it would have been.",
+      "check": "Consider why values are missing. Mixed models handle random gaps well, but not dropout caused by the outcome itself."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "anova_mixed",
+      "when": "the design is a balanced repeated-measures experiment with complete data; its output is simpler and offers sphericity corrections"
+    },
+    {
+      "analysis": "nested_anova",
+      "when": "the only structure is technical replicates nested in subgroups within treatment groups"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "every observation comes from a different, unrelated subject"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "there is no clustering and the predictors are mostly continuous"
+    },
+    {
+      "analysis": "anova_rm_oneway",
+      "when": "there is one repeated factor and nothing else"
+    }
+  ],
+  "interpret": [
+    "A mixed model has two kinds of terms. Fixed effects are the factors and covariates whose effects you want to estimate (treatment, time, dose). Random effects describe the clusters: each subject, animal or plate gets its own offset (a random intercept), assumed to be drawn from a normal distribution, and the model estimates how large the spread of those offsets is.",
+    "“Tests of fixed effects” is read like an ANOVA table: one F test per factor, covariate and interaction. The denominator df are estimated (Satterthwaite's method) and are usually not whole numbers; they reflect how many independent units actually inform each effect. An effect that varies between animals is tested against roughly the number of animals, not the number of cells.",
+    "As in any factorial analysis, read interactions first: if an interaction is present, the main effects involved are averages of differing effects.",
+    "“Fixed-effect coefficients” gives each effect as a number: for a covariate, the change in the outcome per one-unit increase; for a factor, the difference between a level and the reference level (the first level). When the model contains interactions, each of these applies at the reference level of the other factor.",
+    "“Random effects” shows the variance between clusters and the residual variance within them. The share of a grouping variable is its intraclass correlation (ICC): the proportion of the unexplained variation that is due to differences between clusters. An ICC of 0.4 for Animal means 40% of the remaining variation is between animals, and two cells from the same animal are correlated 0.4. A sizable ICC is exactly why ignoring the clustering would be wrong.",
+    "Marginal R² is the share of the variation explained by the fixed effects alone; conditional R² also counts the differences between clusters.",
+    "Estimated marginal means and multiple comparisons are read as in ANOVA: model-based means for each level and differences with adjusted P values.",
+    "A “singular fit” warning means a random-effect variance was estimated as zero; the data do not show the cluster-to-cluster variation the model allows for. The fixed-effect results usually remain usable, but simplify the random part if you can."
+  ],
+  "report": "Data were analyzed with a linear mixed-effects model (REML) with treatment and time as fixed effects and a random intercept for animal; F tests used Satterthwaite's degrees of freedom. Treatment increased the response (F(1, 14.0) = 9.2, P = 0.009; estimated difference 12.4, 95% CI 3.6 to 21.2). Differences between animals accounted for 38% of the residual variation (ICC = 0.38).",
+  "pitfalls": [
+    "Reusing cluster labels: if cages are numbered 1–5 within each treatment, the model treats cage 1 of both treatments as the same cage. Give each cluster a unique label (for example A1, B1).",
+    "Using a variable with only two to four levels as a grouping variable. A variance cannot be estimated reliably from so few clusters; enter it as a fixed factor instead.",
+    "Treating a grouping variable as random when its levels are the conditions of interest. Treatments are fixed effects; animals and batches are random.",
+    "Comparing AIC or BIC between models with different fixed effects fitted by REML. Refit with maximum likelihood for that comparison.",
+    "Adding random slopes the data cannot support and then ignoring convergence or singular-fit warnings.",
+    "Believing a mixed model rescues a design with too few independent units. With three animals per group there are three independent units per group, however many cells were measured."
+  ],
+  "details": "Fitted with lme4::lmer through lmerTest, by REML (default) or ML. Model: outcome ~ fixed part + (1 | g) for every grouping variable; grouping variables are entered as separate random intercepts, so crossed and (with unique labels) nested structures are both handled, and implicit nesting is not inferred. An optional random slope is added, correlated with the intercept, for the first grouping variable only: (1 + x | g1). The fixed part contains main effects, all two-way interactions or all interactions of the selected factors and covariates. F tests are Type III with Satterthwaite denominator df (lmerTest::anova, sum-to-zero contrasts); the coefficient table comes from the same model refitted with treatment (reference-level) contrasts, with Satterthwaite t tests and Wald confidence intervals based on those df. Variance components are from VarCorr; the share reported for each intercept variance is variance / (sum of intercept variances + residual variance), an adjusted ICC conditional on the fixed effects. R² follows Nakagawa & Schielzeth (2013), with the random-slope extension of Johnson (2014). Estimated marginal means and comparisons use emmeans with Satterthwaite df, averaging over other factors and evaluating covariates at their means: Tukey (studentized range), Dunnett (multivariate t), Bonferroni, Šidák or Holm (Bonferroni intervals). Only main-effect comparisons are offered here. No likelihood-ratio tests of random effects and no residual covariance structures other than those implied by the random effects (for example no AR(1)) are provided. Equivalent to lmer + lmerTest + emmeans in R, to SPSS MIXED and SAS PROC MIXED with ddfm = satterthwaite, and to GraphPad Prism's mixed-effects analysis for simple designs.",
+  "references": [
+    "Bates D, Mächler M, Bolker B, Walker S (2015). Fitting linear mixed-effects models using lme4. Journal of Statistical Software 67(1):1–48.",
+    "Kuznetsova A, Brockhoff PB, Christensen RHB (2017). lmerTest package: tests in linear mixed effects models. Journal of Statistical Software 82(13):1–26.",
+    "Nakagawa S, Schielzeth H (2013). A general and simple method for obtaining R² from generalized linear mixed-effects models. Methods in Ecology and Evolution 4:133–142.",
+    "Lazic SE (2010). The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neuroscience 11:5."
+  ],
+  "options": {
+    "dep": {
+      "help": "The numeric column holding the measured outcome."
+    },
+    "factors": {
+      "help": "Categorical variables whose effects you want to estimate and test (for example Treatment, Genotype).",
+      "info": "Fixed factors are the conditions you chose or are interested in for their own sake; you would use the same levels if you repeated the study. Each gets an F test, estimated means and, if requested, comparisons between its levels."
+    },
+    "covariates": {
+      "help": "Numeric predictors (for example time, dose, age). Each gets a slope: the change per one-unit increase.",
+      "info": "Entering time as a covariate fits a straight-line trend over time, which uses fewer parameters than treating each time point as a level of a factor but assumes the change is linear."
+    },
+    "random": {
+      "help": "The columns that identify clusters of related observations: subject, animal, plate, site.",
+      "info": "Each level of a grouping variable gets its own offset from the overall mean (a random intercept), and the model estimates how much these offsets vary. This is what accounts for observations from the same cluster being more alike. Levels of a grouping variable are a sample of a larger population (these particular animals), not conditions of interest. You need several clusters — ideally five or more — and several observations in most of them. Add one grouping variable for each level at which the data are clustered, each with labels that are unique across the whole table."
+    },
+    "slope": {
+      "help": "Lets the effect of one fixed predictor differ from cluster to cluster (first grouping variable only).",
+      "info": "With only random intercepts, clusters differ in their overall level but respond identically to the predictors. A random slope lets, for example, each subject have its own rate of change over time. Omitting a slope that really varies makes the test of that predictor too optimistic; including one needs several observations per cluster at different values of the predictor. The variable must also be among the fixed effects. If the model fails to converge or reports a singular fit, remove it."
+    },
+    "interactions": {
+      "help": "Whether the effect of one fixed predictor may depend on the level of another.",
+      "info": "An interaction between treatment and time, for example, asks whether the groups change differently over time. Interactions need more data and make main effects harder to interpret, so include those your question calls for.",
+      "choices": {
+        "none": "Each predictor has the same effect whatever the values of the others. The simplest model.",
+        "twoway": "Adds an interaction for every pair of fixed predictors — for example treatment × time.",
+        "full": "Adds interactions of every order among all fixed predictors. Rarely needed with more than two or three predictors."
+      }
+    },
+    "estimation": {
+      "help": "The method used to estimate the model.",
+      "info": "REML (restricted maximum likelihood) gives less biased estimates of the variances, particularly with few clusters, and is the standard for reporting results. Maximum likelihood (ML) slightly underestimates the variances, but it is required when you compare the AIC or BIC of models that differ in their fixed effects, because REML likelihoods of such models are not comparable.",
+      "choices": {
+        "reml": "Less biased variance estimates. Use for the results you report.",
+        "ml": "Use when comparing models with different fixed effects by AIC or BIC."
+      }
+    },
+    "posthoc": {
+      "help": "Compares the levels of each fixed factor with one another, on the estimated marginal means.",
+      "info": "The F test of a factor with three or more levels says only that some levels differ; these comparisons show which. They compare levels averaged over the other factors, so interpret them with care when that factor takes part in an interaction.",
+      "choices": {
+        "none": "Only the tests of fixed effects.",
+        "main": "A table of comparisons for every fixed factor."
+      }
+    },
+    "compare": {
+      "help": "Compare every pair of levels, or each level with one control level.",
+      "info": "All pairs answers “which levels differ from which”. Comparing with a control answers “which levels differ from the reference” and makes fewer comparisons, so each one has more power. Decide before looking at the results.",
+      "choices": {
+        "pairs": "Every level against every other level of the same factor.",
+        "control": "Every level against one reference level only (for example vehicle, baseline or wild type)."
+      }
+    },
+    "control": {
+      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level.",
+      "info": "The same name is looked up in every factor that is being compared; upper and lower case do not matter. In a factor that has no level with this name, the first level is used and a warning says so."
+    },
+    "posthoc_method": {
+      "help": "How P values and confidence intervals are adjusted for making several comparisons.",
+      "info": "When several comparisons are made, the chance that at least one is “significant” by luck alone grows with their number. A correction keeps that family-wise error rate at α; the price is wider confidence intervals and larger (adjusted) P values. Tukey is the usual choice for all pairs and Dunnett for comparisons with a control; Holm is a good general-purpose choice for any other set. If you pick Tukey while comparing with a control (or Dunnett while comparing all pairs), the matching method is used and a note says so.",
+      "choices": {
+        "tukey": "The standard method for comparing all pairs; controls the chance of any false positive and gives simultaneous confidence intervals.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Valid for any set of comparisons but conservative when there are many.",
+        "holm": "A step-down version of Bonferroni: same protection against any false positive, never less powerful. Its confidence intervals are the Bonferroni ones.",
+        "sidak": "Very similar to Bonferroni and slightly less conservative; exact when the comparisons are independent.",
+        "dunnett": "The standard method for comparing every level with one control; more powerful than Tukey for that purpose.",
+        "none": "No adjustment: ordinary t tests and ordinary confidence intervals. Appropriate only for a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "resid_plots": {
+      "help": "Plots residuals against fitted values, a QQ plot of residuals, and a QQ plot of the random intercepts.",
+      "info": "These are the main way to check a mixed model. Look for an even band of residuals around zero and points close to the line in the QQ plots. The random-intercept plot is shown only with five or more clusters."
+    },
+    "assumptions": {
+      "help": "Adds formal normality tests of the residuals.",
+      "info": "With many observations these tests flag departures that are too small to matter, so give more weight to the diagnostic plots."
+    },
+    "coefficients": {
+      "help": "Shows each fixed effect as an estimate with standard error, confidence interval and t test.",
+      "info": "Coefficients express effects in the units of the outcome: slopes for covariates and differences from the reference level (the first level) for factors. This is the table to use when you want to state how large an effect is."
+    },
+    "emm": {
+      "help": "Shows the model-based mean of each level of every fixed factor, with confidence intervals.",
+      "info": "Estimated marginal means average over the levels of the other factors and take covariates at their mean. With unbalanced or clustered data they are fairer to compare than raw means, which over-represent clusters with many observations."
+    }
+  }
+}

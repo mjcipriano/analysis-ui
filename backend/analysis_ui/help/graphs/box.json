@@ -1,0 +1,178 @@
+{
+  "summary": "Summarizes each group by its median, quartiles and whiskers, optionally with outliers or all individual values.",
+  "when": [
+    "Each group has roughly 10 or more values and you want a compact, robust summary of center and spread.",
+    "The data are skewed or contain outliers, so that the mean and SD would mislead.",
+    "You compare many groups and individual points would be too crowded."
+  ],
+  "data": "Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored.",
+  "tips": [
+    "State the whisker definition in the legend — there is no single standard. Tukey whiskers (1.5 × IQR) with outliers shown is the most common.",
+    "The box holds the middle half of the values and the line is the median; a median far from the middle of the box indicates skew.",
+    "Overlay the individual points when groups are small, so readers see how many values the box rests on.",
+    "Mark the mean (+) if the accompanying test compares means (t test, ANOVA); the box itself shows the median.",
+    "Significance brackets are a visual annotation from pairwise two-group tests; for three or more groups run the ANOVA or Kruskal–Wallis analysis and report its results."
+  ],
+  "avoid": [
+    "With fewer than about 5 values a box is five numbers computed from five numbers; plot the points.",
+    "A box plot cannot show two peaks: a bimodal group looks like a wide, ordinary box. Use a violin or raincloud plot when the shape matters.",
+    "Points beyond the whiskers are flagged by a plotting rule, not by a statistical test; they are not grounds for excluding data."
+  ],
+  "options": {
+    "sort_groups": {
+      "help": "The order in which the groups appear along the axis.",
+      "info": "Put the control first and keep related groups next to each other; readers compare neighbors most easily. Sorting by mean makes a ranking easy to read but should not be used when the groups have a natural order such as dose or time.",
+      "choices": {
+        "data": "Wide data: the order in which you picked the columns. Tidy data: the order of the levels of the grouping column.",
+        "alpha": "Alphabetical by group name.",
+        "asc": "From the smallest group mean to the largest.",
+        "desc": "From the largest group mean to the smallest."
+      }
+    },
+    "whiskers": {
+      "help": "What the lines extending from the box represent.",
+      "info": "The box always spans the 25th to the 75th percentile (the interquartile range, IQR — the middle half of the data) with a line at the median. The whiskers have no single standard definition, so state in the legend which one you used.",
+      "choices": {
+        "tukey": "Each whisker ends at the most extreme value lying within 1.5 × IQR of the box; values beyond are drawn as individual outlier points. The most common definition.",
+        "minmax": "Whiskers reach the smallest and the largest value, so no value is shown as an outlier.",
+        "p5_95": "Whiskers end at the 5th and 95th percentiles; values beyond can be shown as points. Needs about 20 or more values to be meaningful.",
+        "p10_90": "Whiskers end at the 10th and 90th percentiles; values beyond can be shown as points."
+      }
+    },
+    "show_outliers": {
+      "help": "Draws values beyond the whiskers as separate points. Not used when all individual points are shown.",
+      "info": "“Outlier” here is only a plotting convention: with Tukey whiskers about 0.7% of values from a perfectly normal population fall outside, and far more in skewed data. A point beyond the whisker is not a reason to exclude the value."
+    },
+    "show_mean": {
+      "help": "Adds a + at the mean of each group, in addition to the line at the median.",
+      "info": "A mean far from the median signals a skewed distribution or outliers."
+    },
+    "notch": {
+      "help": "Narrows each box around its median to show an approximate 95% confidence interval of the median.",
+      "info": "The notch spans median ± 1.57 × IQR / √n. If the notches of two boxes do not overlap, their medians differ at roughly the 5% level — an informal guide, not a substitute for a test. With small groups the notch can extend past the box and look odd."
+    },
+    "bar_width": {
+      "help": "Width of each bar or box, as a fraction of the space available to it (1 = touching)."
+    },
+    "fill_alpha": {
+      "help": "How opaque the fill color is: 1 is solid, 0 leaves only the outline.",
+      "info": "A lighter fill lets overlaid points, grid lines and overlapping shapes show through."
+    },
+    "outline": {
+      "help": "The color of the border drawn around each shape.",
+      "choices": {
+        "match": "The border has the same color as the fill.",
+        "black": "A black border (the theme's ink color) — a classic look that also separates light fills from the background.",
+        "none": "No border."
+      }
+    },
+    "outline_width": {
+      "help": "Thickness of the border, in points."
+    },
+    "show_points": {
+      "help": "Draws every individual value as a dot on top of the summary.",
+      "info": "Showing the raw values lets readers see the sample size, the spread, skew, clusters and outliers that a bar or box alone hides. Many journals now require individual points when n is small (roughly below 10 to 20 per group)."
+    },
+    "point_layout": {
+      "help": "How points with similar values are spread sideways so that they do not hide each other.",
+      "info": "The sideways position has no meaning — only the height of a point is data. Spreading the points is just a way to make every value visible.",
+      "choices": {
+        "jitter": "Each point is shifted sideways by a random amount. Fast and fine for large groups, but points can still overlap.",
+        "swarm": "Points are placed side by side so that none overlap, which also reveals the shape of the distribution. Best for small and medium groups; very large groups (over 1500 values) fall back to jitter.",
+        "aligned": "All points on one vertical line. Honest and compact when there are few values; identical or close values overlap."
+      }
+    },
+    "jitter": {
+      "help": "How far points may spread to each side, as a fraction of the space given to one group.",
+      "info": "0 puts all points on a line. Keep the spread narrow enough that neighboring groups stay clearly separate."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "point_color": {
+      "help": "The color of the individual points.",
+      "choices": {
+        "group": "Each point takes the color of its group.",
+        "dark": "A darker shade of the group color, so points stand out against a bar or box of the same color.",
+        "black": "Black (the theme's ink color) for every group — a classic, print-safe look.",
+        "gray": "Neutral gray for every group, so the summary rather than the points draws the eye.",
+        "white": "White inside with an outline in the group color; stands out on filled bars."
+      }
+    },
+    "stat_test": {
+      "help": "Runs this two-group test for each chosen pair and draws a bracket with the result.",
+      "info": "The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel.",
+      "choices": {
+        "none": "No brackets.",
+        "welch": "Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.",
+        "t": "Classic unpaired t test, which assumes the two groups have the same SD.",
+        "mannwhitney": "Nonparametric rank test for two independent groups; for skewed data, scores or data with outliers. It compares ranks, not means."
+      }
+    },
+    "stat_comparisons": {
+      "help": "Which pairs of groups are tested and bracketed.",
+      "info": "Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.",
+      "choices": {
+        "all": "Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.",
+        "control": "Each group with one control group only — the usual design for several treatments and one control.",
+        "adjacent": "Each group with its neighbor on the axis — useful for ordered groups such as doses or time points.",
+        "custom": "Only the pairs you type in the Pairs box."
+      }
+    },
+    "stat_control": {
+      "help": "The group every other group is compared with. Leave empty to use the first group."
+    },
+    "stat_custom": {
+      "help": "The pairs to compare, written as “A vs B”, separated by semicolons. Use the group names as they appear on the axis.",
+      "info": "Example: Control vs Low; Control vs High; Low vs High. Names are not case-sensitive. Pairs whose names do not match a group are ignored."
+    },
+    "stat_adjust": {
+      "help": "Makes the P values larger to account for the number of comparisons drawn.",
+      "info": "Every test has a chance of a false positive, and the chances add up: with 10 comparisons at P < 0.05 and no real differences, the chance of at least one “significant” result is about 40%. A correction makes each P value larger to compensate. Holm, Bonferroni and Šidák control the chance of any false positive among all the comparisons drawn (the family-wise error rate); Holm is never less powerful than Bonferroni and is valid in the same situations, so there is rarely a reason to prefer Bonferroni. The Benjamini–Hochberg method instead controls the expected share of false positives among the results called significant (the false discovery rate) — more powerful, and appropriate for screening many comparisons. The correction covers only the comparisons drawn on this graph, so decide which comparisons you want before looking at the results.",
+      "choices": {
+        "holm": "Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Simple and the most conservative.",
+        "sidak": "Very slightly less conservative than Bonferroni; exact when the comparisons are independent.",
+        "fdr_bh": "Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.",
+        "none": "Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "stat_label": {
+      "help": "Whether brackets carry stars or the P value itself.",
+      "info": "Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.",
+      "choices": {
+        "stars": "ns, *, **, *** or ****, by the thresholds 0.05, 0.01, 0.001 and 0.0001.",
+        "p": "The (adjusted) P value as a number, for example p = 0.013."
+      }
+    },
+    "stat_hide_ns": {
+      "help": "Leaves out the brackets of comparisons with P ≥ 0.05.",
+      "info": "This tidies the graph, but the hidden comparisons were still made and are still counted in the multiple-comparison correction. State in the legend which comparisons were tested. “Not significant” means the data give no clear evidence of a difference — not that the groups are the same."
+    },
+    "color_by": {
+      "help": "Whether every group gets its own color or all groups share one.",
+      "info": "The groups are already identified by their labels on the axis, so color is optional here. A single color is calmer and prints well; separate colors help when the same groups reappear in other panels of the figure.",
+      "choices": {
+        "group": "Each group takes the next color of the palette.",
+        "single": "All groups take the first color of the palette."
+      }
+    }
+  }
+}

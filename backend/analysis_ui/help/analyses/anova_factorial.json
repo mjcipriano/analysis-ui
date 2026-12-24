@@ -1,0 +1,169 @@
+{
+  "summary": "Tests how two or more grouping factors, separately and in combination, affect the mean of a numeric outcome measured in independent subjects.",
+  "when": [
+    "Each subject is classified by two or more factors at once (for example treatment and sex, or genotype and diet) and contributes one value.",
+    "You want to know whether each factor matters, and whether the effect of one factor depends on the level of another (an interaction).",
+    "You want to compare groups while adjusting for a numeric covariate such as baseline value, age or body weight (analysis of covariance, ANCOVA).",
+    "Different subjects are in every combination of factor levels. If the same subjects appear under several levels of a factor, that factor is a repeated measure and needs a different analysis."
+  ],
+  "data": "Long (tidy) layout: one row per subject, with one column holding the measured values, one column per factor naming the level that subject belongs to, and optionally one numeric column per covariate. For a two-way design that is three columns, for example Response | Treatment | Sex. Up to four factors are supported. Rows with a missing value in any selected column are left out. Every combination of factor levels should contain data, preferably two or more values.",
+  "assumptions": [
+    {
+      "text": "Independent observations: one value per subject, and each subject in exactly one combination of factor levels.",
+      "check": "A matter of design. If subjects are measured repeatedly, use the repeated-measures / mixed ANOVA; if values are replicates within animals or plates, use a mixed-effects model or average them first."
+    },
+    {
+      "text": "The residuals (each value minus what the model predicts for it) are approximately normal.",
+      "check": "Keep the normality tests on and turn on “Residual plots” for a QQ plot. ANOVA tolerates mild non-normality. For skewed data, a log transformation of the outcome often helps and also turns multiplicative effects into additive ones."
+    },
+    {
+      "text": "The scatter (SD) is the same in every cell, that is, every combination of factor levels.",
+      "check": "The Brown–Forsythe test under Assumption checks compares the spread across all cells, and the residuals-vs-fitted plot should show an even band. If the spread grows with the mean, analyze the logarithms. Unequal SDs matter most when the cell sizes are also unequal."
+    },
+    {
+      "text": "With a covariate (ANCOVA): the outcome is related to the covariate by a straight line whose slope is the same in every group, and the covariate is not itself affected by the treatment.",
+      "check": "This analysis fits one common slope and does not test whether slopes differ. Plot the outcome against the covariate with one color per group; to test for different slopes, fit a multiple regression with a covariate × factor interaction. Use covariates measured before treatment."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "anova_oneway",
+      "when": "there is only one factor and you want Welch's test, Games–Howell comparisons or a test for trend"
+    },
+    {
+      "analysis": "anova_mixed",
+      "when": "one or more factors are repeated measurements on the same subjects (for example time)"
+    },
+    {
+      "analysis": "mixed_model",
+      "when": "observations are clustered (cells within animals, patients within sites) or you need random effects"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "most predictors are continuous, or you want coefficients, custom interactions or different slopes per group"
+    },
+    {
+      "analysis": "kruskal_wallis",
+      "when": "there is a single factor and the data are far from normal; no general rank-based test for interactions is offered here"
+    }
+  ],
+  "interpret": [
+    "The ANOVA table has one row per effect. A main effect of a factor asks whether the outcome differs between the levels of that factor on average over the other factors. An interaction (written A × B) asks whether the effect of A is different at different levels of B. Each row's F is that effect's mean square divided by the residual mean square; its two df are the effect's df (for a main effect, levels minus 1; for an interaction, the product of the df of the factors involved) and the residual df.",
+    "Read the interaction first. If it is not significant and small, the factors act additively and each main effect can be read on its own: “treatment lowers the response by about the same amount in both sexes”.",
+    "If the interaction is significant or large, the effect of one factor is not the same at every level of the other, so a main effect is only an average of different effects and can mislead — a drug that helps males and harms females can show no main effect at all. Describe the result with simple effects (the effect of one factor within each level of the other) and with the interaction plot, where non-parallel lines are the picture of an interaction.",
+    "Each P value answers: if this effect were truly absent in the population, how often would sampling give an F at least this large? Small P values are evidence for the effect; large ones mean no evidence of it, not that it is absent — tests of interactions in particular have low power.",
+    "Partial eta squared (η²) is the share of variation attributable to an effect after setting aside the variation explained by the other effects; use it to judge which effects are large, not just significant.",
+    "Estimated marginal means are the model's means for each level, giving every level of the other factors equal weight and holding covariates at their average. With unequal cell sizes or a covariate they differ from the raw means and are the fair ones to compare. In ANCOVA they are often called adjusted means.",
+    "The multiple-comparison tables compare estimated marginal means. “Adjusted P” accounts for the number of comparisons within that table (for simple effects, within each level of the conditioning factor), and the confidence intervals are simultaneous for the same family.",
+    "A covariate's row tests whether its slope differs from zero. Including a covariate that is related to the outcome reduces the residual variation and so sharpens the tests of the factors."
+  ],
+  "report": "A two-way ANOVA (Type III sums of squares) showed a main effect of treatment (F(2, 54) = 12.6, P < 0.0001, partial η² = 0.32), no main effect of sex (F(1, 54) = 0.8, P = 0.37) and a treatment × sex interaction (F(2, 54) = 4.1, P = 0.022). In females, the high dose lowered the response relative to vehicle (difference −18.3, 95% CI −29.5 to −7.1; Tukey's test, adjusted P = 0.0007), whereas in males it did not (difference −3.2, 95% CI −14.4 to 8.0; adjusted P = 0.77).",
+  "pitfalls": [
+    "Interpreting main effects on their own when there is an interaction.",
+    "Concluding that an effect “is present in one group but not the other” because it is significant in one and not in the other. That claim is about the interaction; test the interaction.",
+    "Running separate one-way ANOVAs or t tests for each factor instead of one factorial model: this loses power and cannot test the interaction.",
+    "Entering repeated measurements (the same animals at several times) as if they were a between-subjects factor.",
+    "Empty cells: if some combination of levels has no data, interactions involving it cannot be estimated. Remove a factor or choose a model with fewer interactions.",
+    "Using a covariate that was measured after treatment and affected by it; adjusting for it removes part of the treatment effect.",
+    "Fitting four factors with all interactions to a small data set. High-order interactions are rarely interpretable and use up the degrees of freedom."
+  ],
+  "details": "Fixed-effects linear model fitted by ordinary least squares (R: lm) with sum-to-zero contrasts; tests from car::Anova with Type III (default) or Type II sums of squares, each effect tested against the residual mean square. Type III tests each term adjusted for all other terms including higher-order interactions, as in SPSS, SAS and GraphPad Prism; Type II tests each term adjusted for all terms that do not contain it. The two agree for balanced designs without covariates. “Full factorial” includes all interactions among the factors, “Main effects + two-way interactions” stops at second order, and “Main effects only” fits an additive model. Covariates enter as additive linear terms with a common slope; no factor × covariate terms are fitted. Partial η² = SS effect / (SS effect + SS residual). Estimated marginal means and their comparisons come from the emmeans package: equal weights over the levels of the other factors, covariates at their mean, residual df. Comparisons: all pairs, or each level against a control (trt.vs.ctrl); Tukey uses the studentized range distribution, Dunnett the multivariate t distribution (adjust = \"mvt\"), Bonferroni, Šidák and Holm adjust the t-test P values, with Holm's confidence intervals taken from Bonferroni. For simple effects each level of the conditioning factor is a separate family; with three or more factors the remaining factors are averaged over. Assumption checks: Brown–Forsythe (median-centered Levene) test across all cells, computed on the raw values or, when covariates are present, on the residuals; Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Lilliefors tests on the residuals. With one observation per cell the full model has no residual df; choose a model without the highest interaction.",
+  "references": [
+    "Fox J, Weisberg S (2019). An R Companion to Applied Regression, 3rd ed. Sage.",
+    "Lenth RV (2016). Least-squares means: the R package lsmeans. Journal of Statistical Software 69(1):1–33.",
+    "Langsrud Ø (2003). ANOVA for unbalanced data: use Type II instead of Type III sums of squares. Statistics and Computing 13:163–167.",
+    "Maxwell SE, Delaney HD (2004). Designing Experiments and Analyzing Data: A Model Comparison Perspective, 2nd ed. Lawrence Erlbaum Associates."
+  ],
+  "options": {
+    "dep": {
+      "help": "The numeric column holding the measured outcome."
+    },
+    "factors": {
+      "help": "One to four grouping columns (for example Treatment, Sex). Each row belongs to one level of each.",
+      "info": "A factor is a categorical variable that defines groups. The first factor goes on the horizontal axis of the interaction plot and the second defines the lines. Factors should have a few levels each; a numeric measurement such as age or baseline belongs under Covariates."
+    },
+    "covariates": {
+      "help": "Numeric variables to adjust for, such as baseline value, age or weight (ANCOVA).",
+      "info": "Adding a covariate that is related to the outcome removes that source of scatter, which makes the comparison between groups more precise and corrects for chance imbalance between groups. The groups are then compared as if all subjects had the average value of the covariate. Use only covariates that the treatment could not have influenced."
+    },
+    "model": {
+      "help": "Which interactions between the factors the model includes.",
+      "info": "An interaction lets the effect of one factor differ across the levels of another. The full factorial model is the standard analysis of a designed experiment and should be your default with two factors. With three or four factors, the highest-order interactions are hard to interpret and need a lot of data, so limiting the model to two-way interactions is often sensible. Dropping interactions is also the way out when some combinations of levels have no data or only one value.",
+      "choices": {
+        "full": "All main effects and every interaction among the factors. The standard choice for two factors.",
+        "twoway": "Main effects plus interactions between pairs of factors; three- and four-way interactions are assumed absent. Differs from the full model only with three or more factors.",
+        "main": "No interactions: each factor is assumed to have the same effect at every level of the others. Use when you have one value per cell, or good reason to assume additivity."
+      }
+    },
+    "ss_type": {
+      "help": "How each effect is adjusted for the others when group sizes are unequal.",
+      "info": "With equal numbers in every cell and no covariate, the types give identical results and the choice is irrelevant. They differ only for unbalanced data, where the effects overlap and there is more than one way to divide the variation. Type III is what GraphPad Prism, SPSS and SAS report, so use it to match those programs. Type II is more powerful for main effects when there is truly no interaction, and its main-effect tests are not meaningful when there is one.",
+      "choices": {
+        "3": "Each effect is tested after all the others, including interactions that contain it. The conventional default, and the right one when interactions are present.",
+        "2": "Each main effect is tested after the other main effects but ignoring interactions that contain it. Preferable for unbalanced data when interactions are absent."
+      }
+    },
+    "posthoc": {
+      "help": "Which follow-up comparisons to make on the estimated marginal means.",
+      "info": "Main-effect comparisons compare the levels of one factor after averaging over the other factors; they are meaningful when that factor is not involved in an important interaction. Simple-effect comparisons compare the levels of one factor separately within each level of another factor; they are the right follow-up when there is an interaction, because they show where the effect is present and where it is not.",
+      "choices": {
+        "none": "Only the ANOVA table and the estimated means.",
+        "main": "For each factor, compare its levels averaged over the other factors. Read these only when there is no important interaction.",
+        "simple": "Compare the levels of one factor within each level of a second factor. Use when the interaction matters.",
+        "both": "Show both sets of comparisons."
+      }
+    },
+    "simple_factor": {
+      "help": "The factor whose levels are compared in the simple-effects table. Empty = the first factor.",
+      "info": "Choose the factor you think of as the treatment. For “does the drug work in males, and does it work in females?”, the drug is this factor and sex goes in the next box."
+    },
+    "simple_by": {
+      "help": "The comparisons are made separately within each level of this factor. Empty = the second factor.",
+      "info": "Each level of this factor gives its own block of comparisons, and the multiple-comparison correction is applied within each block separately. With three or more factors, the remaining factors are averaged over."
+    },
+    "compare": {
+      "help": "Compare every pair of levels, or each level with one control level.",
+      "info": "All pairs answers “which levels differ from which”. Comparing with a control answers “which levels differ from the reference” and makes fewer comparisons, so each one has more power. Decide before looking at the results.",
+      "choices": {
+        "pairs": "Every level against every other level of the same factor.",
+        "control": "Every level against one reference level only (for example vehicle, baseline or wild type)."
+      }
+    },
+    "control": {
+      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level.",
+      "info": "The same name is looked up in every factor that is being compared; upper and lower case do not matter. In a factor that has no level with this name, the first level is used and a warning says so."
+    },
+    "posthoc_method": {
+      "help": "How P values and confidence intervals are adjusted for making several comparisons.",
+      "info": "When several comparisons are made, the chance that at least one is “significant” by luck alone grows with their number. A correction keeps that family-wise error rate at α; the price is wider confidence intervals and larger (adjusted) P values. Tukey is the usual choice for all pairs and Dunnett for comparisons with a control; Holm is a good general-purpose choice for any other set. If you pick Tukey while comparing with a control (or Dunnett while comparing all pairs), the matching method is used and a note says so.",
+      "choices": {
+        "tukey": "The standard method for comparing all pairs; controls the chance of any false positive and gives simultaneous confidence intervals.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Valid for any set of comparisons but conservative when there are many.",
+        "holm": "A step-down version of Bonferroni: same protection against any false positive, never less powerful. Its confidence intervals are the Bonferroni ones.",
+        "sidak": "Very similar to Bonferroni and slightly less conservative; exact when the comparisons are independent.",
+        "dunnett": "The standard method for comparing every level with one control; more powerful than Tukey for that purpose.",
+        "none": "No adjustment: ordinary t tests and ordinary confidence intervals. Appropriate only for a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "assumptions": {
+      "help": "Tests whether the spread is equal across all cells and whether the residuals look normal.",
+      "info": "A small P value is evidence that an assumption is violated. Treat these tests as a prompt to look at the residual plots, not as a pass/fail gate: they are weak with few values per cell and oversensitive with many."
+    },
+    "resid_plots": {
+      "help": "Plots residuals against fitted values, and a normal QQ plot of the residuals.",
+      "info": "In the first plot the points should form a band of even height around zero; a funnel that widens to the right means the scatter grows with the mean (try a log transformation). In the QQ plot, points near the line support normality."
+    },
+    "descriptives": {
+      "help": "Shows n, mean, SD and SEM for every combination of factor levels."
+    },
+    "emm": {
+      "help": "Shows model-based means for each factor and each combination of factors, with confidence intervals.",
+      "info": "An estimated marginal mean is the mean the model predicts for a level, giving equal weight to every level of the other factors (and holding covariates at their average). In a balanced design it equals the ordinary mean; in an unbalanced design, or with missing values or covariates, it is the fairer number to compare and report."
+    },
+    "show_plot": {
+      "help": "Plots the estimated means: first factor on the x axis, one line per level of the second factor.",
+      "info": "Roughly parallel lines mean the factors act independently. Lines that diverge, converge or cross are the visual signature of an interaction. A third factor, if present, is shown as separate panels."
+    }
+  },
+  "sample": "two_way"
+}

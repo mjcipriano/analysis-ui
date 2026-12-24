@@ -1,0 +1,136 @@
+{
+  "summary": "Tests whether the means of three or more independent groups differ by more than chance would explain, and then shows which groups differ.",
+  "when": [
+    "You measured one numeric outcome in three or more separate groups that differ in one respect (for example control and three doses).",
+    "Each subject contributes one value and belongs to only one group.",
+    "The values within each group are roughly bell-shaped, or the groups are large enough for their means to behave normally.",
+    "You want to know which specific groups differ, with P values that account for making several comparisons."
+  ],
+  "data": "Either one column per group (Control | Drug A | Drug B …), or one column of values plus a column that names the group of each row. Groups may have different numbers of values. With one column per group, the left-to-right order of the columns is the group order used for the control group and for the test for trend. If the same subjects were measured in every condition, use repeated-measures ANOVA instead.",
+  "assumptions": [
+    {
+      "text": "Independent observations: every value comes from a different subject, and subjects do not influence each other.",
+      "check": "This follows from the design, not from a test. Several wells, cells or sections from one animal are not independent values — average them per animal first, or use the nested analysis."
+    },
+    {
+      "text": "The residuals (each value minus its group mean) come from an approximately normal distribution.",
+      "check": "Keep “Equal variances and normality tests” on and look at the QQ plot of residuals: points close to the line are fine. ANOVA tolerates mild departures, especially with similar group sizes. For clearly skewed data, analyze the logarithms if the data are lognormal, or use the Kruskal–Wallis test."
+    },
+    {
+      "text": "Ordinary ANOVA assumes that all groups have the same standard deviation (homogeneity of variance).",
+      "check": "The Brown–Forsythe and Bartlett tests are shown under Assumption checks; also compare the SDs in the descriptive table. If the largest SD is more than about twice the smallest, or the group sizes differ a lot, choose Welch's ANOVA, which does not need this assumption. A log transformation often equalizes SDs that grow with the mean."
+    },
+    {
+      "text": "For the optional test for trend: the groups are in a meaningful order and equally spaced (for example successive doses or time points).",
+      "check": "Arrange the columns in that order. If the spacing is not equal, or you have the actual dose values, fit a regression of the outcome on dose instead."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_unpaired",
+      "when": "there are only two groups"
+    },
+    {
+      "analysis": "kruskal_wallis",
+      "when": "the data are clearly not normal, are scores or ranks, or contain outliers you cannot justify removing"
+    },
+    {
+      "analysis": "anova_rm_oneway",
+      "when": "every subject was measured in every condition (matched or repeated measurements)"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "the groups are defined by two or more factors (for example treatment and sex), or you need to adjust for a covariate"
+    },
+    {
+      "analysis": "nested_anova",
+      "when": "each group contains several animals, donors or experiments that each contribute several technical replicates"
+    }
+  ],
+  "interpret": [
+    "The ANOVA table splits the total variation into variation between the group means and variation within the groups. Each sum of squares (SS) divided by its degrees of freedom (df) gives a mean square (MS); F is the between-groups MS divided by the within-groups MS. If all population means were equal, F would be near 1; the larger F is, the more the group means spread apart relative to the scatter inside the groups.",
+    "F comes with two df: the first is the number of groups minus 1, the second is the total number of values minus the number of groups. Report both, as in F(3, 36) = 5.42.",
+    "The P value answers: if all the populations had the same mean, how often would random sampling produce an F at least this large? A small P value is evidence that at least one mean differs from the others. It does not say which group differs, how many differ, or how large the differences are. A large P value means no evidence of a difference, not proof that the means are equal.",
+    "R² (eta squared) is the fraction of all the variation in the data that is accounted for by which group a value belongs to. It measures how strong the group effect is; the P value does not.",
+    "The multiple-comparison table answers “which groups differ?”. Each row is the difference between two group means with a confidence interval and an adjusted P value. The adjusted P value already accounts for the number of comparisons, so compare it directly with α (0.05). The confidence intervals are simultaneous: you can be 95% confident that all of them contain their true differences at once (the footnote says when they are not adjusted).",
+    "The multiple comparisons do not depend on the overall F test being significant, and the two occasionally disagree. With Tukey, Dunnett, Bonferroni, Šidák or Holm–Šidák you may interpret the comparisons either way, because these methods control the false-positive rate by themselves.",
+    "With Welch's or Brown–Forsythe ANOVA the denominator df is usually not a whole number; that is expected. The sums-of-squares table is still shown for reference.",
+    "Test for trend, if requested: “Linear trend” asks whether the means rise or fall steadily across the groups in their order; “Departure from linear trend” asks whether there is variation among the means that a straight line does not capture."
+  ],
+  "report": "Mean response differed among the four groups (one-way ANOVA, F(3, 36) = 5.42, P = 0.0035, R² = 0.31). Drug B lowered the response relative to control (mean difference −24.1, 95% CI −41.0 to −7.2; Tukey's test, adjusted P = 0.003); no other pair differed significantly.",
+  "pitfalls": [
+    "Running a series of t tests instead of ANOVA with multiple comparisons: with four groups there are six pairs, and the chance of at least one false positive is far above 5%.",
+    "Concluding from a significant F that every group differs from every other. It says only that at least one mean differs; read the multiple comparisons.",
+    "Entering technical replicates (wells, cells, fields of view) as if they were independent subjects. This inflates the sample size and makes P values far too small.",
+    "Choosing the multiple-comparison method, or the set of comparisons, after seeing which one gives the most significant results.",
+    "Reading “not significant” as “the groups are the same”. Look at the confidence interval of the difference: a wide interval means the experiment could not tell.",
+    "Using one-way ANOVA when the groups are really combinations of two factors (for example drug × genotype). A two-way ANOVA answers the questions about each factor and their interaction directly."
+  ],
+  "details": "Ordinary ANOVA: fixed-effects one-way layout, F = MS between / MS within on k − 1 and N − k df (R: aov / oneway.test(var.equal = TRUE); GraphPad Prism: ordinary one-way ANOVA). Welch's ANOVA uses weights n_i/s_i², numerator df k − 1 and Welch's approximate denominator df (R: oneway.test(var.equal = FALSE)). Brown–Forsythe ANOVA uses F* = SS between / Σ(1 − n_i/N)s_i² with k − 1 numerator df and a Satterthwaite denominator df (Brown & Forsythe 1974). Effect sizes: eta² = SS between / SS total and omega² = (SS between − (k − 1)·MS within) / (SS total + MS within); the confidence interval of eta² inverts the noncentral F distribution and is always based on the ordinary F statistic, also when Welch or Brown–Forsythe is selected. Multiple comparisons with the equal-SD assumption use the pooled SE sqrt(MS within·(1/n_i + 1/n_j)) with N − k df: Tukey (Tukey–Kramer for unequal n) refers |t|·√2 to the studentized range distribution for k means; Dunnett computes two-sided P values and critical values from the multivariate t distribution with the correlation structure implied by the sample sizes (R package mvtnorm, as multcomp::glht does); Bonferroni, Šidák, Holm–Šidák and Benjamini–Hochberg adjust the P values of those pooled-SD t tests; Fisher's LSD leaves them unadjusted. Without the equal-SD assumption every comparison uses the unpooled SE sqrt(s_i²/n_i + s_j²/n_j) with Welch–Satterthwaite df: Games–Howell refers |t|·√2 to the studentized range for k means, Dunnett's T3 uses the studentized maximum modulus distribution for the number of comparisons made, and the other methods adjust Welch t tests. Confidence intervals: Tukey, Games–Howell, Dunnett and T3 use their own critical values; Bonferroni uses α/m; Šidák and Holm–Šidák use 1 − (1 − α)^(1/m) (the single-step interval, because step-down procedures do not define intervals); LSD and FDR intervals are unadjusted. The test for trend is the linear contrast of the group means with equally spaced scores, tested against the pooled within-groups mean square with N − k df (also when Welch or Brown–Forsythe is selected); the departure from linearity has k − 2 df. Assumption checks: Brown–Forsythe test (Levene's test on absolute deviations from the group medians) and Bartlett's test for equal variances; Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Kolmogorov–Smirnov (Lilliefors) tests on the pooled residuals.",
+  "references": [
+    "Tukey JW (1949). Comparing individual means in the analysis of variance. Biometrics 5:99–114.",
+    "Dunnett CW (1955). A multiple comparison procedure for comparing several treatments with a control. Journal of the American Statistical Association 50:1096–1121.",
+    "Welch BL (1951). On the comparison of several mean values: an alternative approach. Biometrika 38:330–336.",
+    "Games PA, Howell JF (1976). Pairwise multiple comparison procedures with unequal n's and/or variances: a Monte Carlo study. Journal of Educational Statistics 1:113–125."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to compare — one per group. Their order sets the group order (control, trend)."
+    },
+    "variant": {
+      "help": "Whether to assume that all groups have the same standard deviation.",
+      "info": "Ordinary ANOVA pools the scatter of all groups into one estimate, which is efficient when the SDs really are similar. When they are not — especially if the group sizes also differ — its P values can be too small or too large. Welch's ANOVA does not assume equal SDs and loses very little power when they are equal, so it is the safer choice whenever you are unsure. Your choice also changes the multiple comparisons: without the equal-SD assumption each comparison uses only the SDs of the two groups involved.",
+      "choices": {
+        "ordinary": "The classic test. Assumes equal SDs; fine when the group SDs are similar (largest less than about twice the smallest) and group sizes are comparable.",
+        "welch": "Does not assume equal SDs. The recommended alternative when SDs differ; needs at least two values per group.",
+        "brown_forsythe": "Another test that does not assume equal SDs. Welch's test usually has more power; Brown–Forsythe can do better when the group with the most extreme mean also has the largest SD."
+      }
+    },
+    "compare": {
+      "help": "Which follow-up comparisons between groups to make after the overall test.",
+      "info": "The overall test only says that at least one group differs from the others; multiple comparisons show which ones, and by how much. Choose the set of comparisons you planned before seeing the data. Comparing every group with one control makes fewer comparisons than comparing all pairs, so each comparison keeps more power.",
+      "choices": {
+        "none": "Only the overall test. Choose this when the overall question is all you need.",
+        "pairs": "Compares each group with every other group. Use it when no group has a special role.",
+        "control": "Compares each group with one reference group only (for example vehicle or untreated). Fewer comparisons, so more power for each."
+      }
+    },
+    "control": {
+      "help": "The group every other group is compared with. Leave empty to use the first group.",
+      "info": "Pick the group that serves as your reference, such as vehicle, untreated or wild type. Treated groups are then compared with it but not with each other."
+    },
+    "posthoc": {
+      "help": "The multiple-comparison procedure used for the comparisons chosen above.",
+      "info": "Tukey, Dunnett, Bonferroni, Šidák, Holm–Šidák and Games–Howell control the family-wise error rate: the chance of even one false-positive comparison in the whole set stays at α. Fisher's LSD makes no correction, and FDR controls a more lenient quantity. Use Tukey for all pairs and Dunnett for comparisons with a control; they are the most powerful methods for those sets. If you chose Welch's or Brown–Forsythe ANOVA above, the comparisons stop assuming equal SDs: Tukey becomes Games–Howell, Dunnett becomes Dunnett's T3, and the other methods are applied to Welch t tests. The footnote under the table states exactly what was done.",
+      "choices": {
+        "tukey": "The standard for comparing every pair when SDs are similar (Tukey–Kramer when group sizes differ). If you compare with a control instead, Dunnett's test is used.",
+        "dunnett": "The standard for comparing every group with one control; more powerful than Tukey for that purpose. If you compare all pairs instead, Tukey's test is used.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Simple and always valid, but conservative when there are many comparisons.",
+        "sidak": "Nearly identical to Bonferroni and very slightly more powerful.",
+        "holm_sidak": "A step-down method: the smallest P value gets the strictest correction, later ones progressively less. More powerful than Bonferroni or Šidák with the same protection. Its confidence intervals are the ordinary Šidák ones.",
+        "lsd": "Plain t tests using the pooled SD, with no correction. Each comparison has a 5% false-positive rate on its own, so the family-wise rate is higher. Defensible only for a few comparisons planned in advance.",
+        "games_howell": "Compares pairs without assuming equal SDs, whatever ANOVA variant is selected. Use when SDs or group sizes clearly differ.",
+        "fdr": "Benjamini–Hochberg: limits the expected proportion of false positives among the comparisons called significant, rather than the chance of any false positive. More power, weaker guarantee; its confidence intervals are not adjusted."
+      }
+    },
+    "trend": {
+      "help": "Tests whether the means rise or fall steadily across the groups in their order.",
+      "info": "Useful when the groups are ordered, such as increasing doses or successive time points in different animals. The test treats the groups as equally spaced and is more powerful than the overall ANOVA for detecting a steady increase or decrease. It is meaningless for groups without a natural order."
+    },
+    "assumptions": {
+      "help": "Tests whether the group SDs are equal and whether the residuals look normal.",
+      "info": "A small P value in these tests is evidence that an assumption is violated. Use them together with the plots rather than as a gate: with few values they miss real problems, and with many values they flag departures too small to matter. Choosing between ordinary and Welch's ANOVA purely from the outcome of the equal-variance test is discouraged; if in doubt, use Welch."
+    },
+    "qq_plot": {
+      "help": "Plots the residuals against what a normal distribution would give.",
+      "info": "Points close to the straight line mean the normality assumption is reasonable. A curve bending away at both ends suggests heavy tails or outliers; a consistent bow suggests skew, which a log transformation often fixes."
+    },
+    "descriptives": {
+      "help": "Shows n, mean, SD, SEM and the confidence interval of the mean for each group."
+    },
+    "show_plot": {
+      "help": "Draws each group's mean with its confidence interval over the individual values."
+    }
+  },
+  "sample": "treatment_groups"
+}

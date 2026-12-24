@@ -1,0 +1,110 @@
+{
+  "summary": "Tests whether the values in each group are consistent with a Gaussian (bell-shaped) distribution, or with a lognormal one.",
+  "when": [
+    "You plan to use a t test, ANOVA or Pearson correlation and want to check that the data do not clearly contradict the Gaussian assumption.",
+    "You are deciding between analyzing the raw values, analyzing their logarithms, or using a rank-based (nonparametric) test.",
+    "You want QQ plots to see how the data deviate from a Gaussian distribution, not only whether they do."
+  ],
+  "data": "One or more groups of numbers: one column per group, or one column of values plus a grouping column. Each group is tested separately. The tests need at least 3 values per group (Shapiro–Wilk), 5 (Kolmogorov–Smirnov) or 8 (D'Agostino–Pearson and Anderson–Darling). For models such as ANOVA or regression, the assumption concerns the residuals, so test the residuals rather than the raw values where you can.",
+  "assumptions": [
+    {
+      "text": "The values within a group are independent observations from one population.",
+      "check": "Do not pool groups that have different means into one column: a mixture of two Gaussian groups is not Gaussian and will fail the test for an uninteresting reason."
+    },
+    {
+      "text": "The values are measured on a continuous scale with enough resolution.",
+      "check": "Heavily rounded values, counts with few distinct values and scores (1–5) create ties and will often fail a normality test whatever the underlying shape. For such data a rank-based test or a model for counts is usually the better choice anyway."
+    },
+    {
+      "text": "The sample is neither tiny nor huge, so that the verdict is informative.",
+      "check": "With fewer than about 10 values the tests rarely detect even clear non-normality; with hundreds of values they flag deviations far too small to matter for a t test or ANOVA. Always look at the QQ plot and judge the size of the deviation, not just the P value."
+    },
+    {
+      "text": "For the lognormality tests, every value must be greater than zero.",
+      "check": "Groups with zero or negative values cannot be log-transformed; they are skipped with a warning."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "descriptives",
+      "when": "you want skewness, kurtosis and a comparison of mean and median rather than a formal test"
+    },
+    {
+      "analysis": "frequency",
+      "when": "you want to see the shape of the distribution as a histogram"
+    },
+    {
+      "analysis": "outliers",
+      "when": "the departure from normality seems to be caused by one or two extreme values"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "two independent groups clearly fail normality and a transformation does not help"
+    },
+    {
+      "analysis": "kruskal_wallis",
+      "when": "three or more independent groups clearly fail normality and a transformation does not help"
+    }
+  ],
+  "interpret": [
+    "Each row is one test on one group. The null hypothesis is that the values were sampled from a Gaussian distribution. “Passed = Yes” means P ≥ α: the test found no evidence against normality.",
+    "A small P value (below α) is evidence that the population is not Gaussian. Look at the QQ plot to see why: a curve suggests skew, an S shape suggests heavy or light tails, one or two stray points suggest outliers.",
+    "A large P value does not prove the data are Gaussian. With small samples the tests have little power, so “passed” mostly means “too few data to tell”.",
+    "The statistic column measures the size of the deviation. Shapiro–Wilk W is close to 1 for Gaussian data and falls as the data deviate; for K², A²* and D larger values mean larger deviations.",
+    "The tests look at different features and can disagree. If you must pick one, Shapiro–Wilk is the usual choice for small and medium samples.",
+    "If the lognormality tests pass while the normality tests fail, the data are probably lognormal: analyze the logarithms of the values, or use tests designed for ratios (for example the ratio paired t test).",
+    "QQ plot: each point is one value plotted against the value expected for a Gaussian sample of that size. Points close to the straight line indicate a Gaussian distribution."
+  ],
+  "report": "Normality was assessed with the Shapiro–Wilk test and QQ plots; no group deviated significantly from a Gaussian distribution (all P > 0.20). [Or:] Concentrations were right-skewed (Shapiro–Wilk P = 0.003) but consistent with a lognormal distribution (P = 0.41), and were log-transformed before analysis.",
+  "pitfalls": [
+    "Treating “passed” as proof of normality. Absence of evidence against normality is not evidence for it, especially with small n.",
+    "Choosing between a t test and a nonparametric test solely from the outcome of a normality test on the same data. This two-step procedure distorts the error rates of the final test. Decide from what is known about the kind of measurement, the QQ plot and the sample size.",
+    "Testing the raw values of all groups together. The assumption is about the scatter within each group (the residuals).",
+    "Worrying about a significant normality test in a large sample. t tests and ANOVA tolerate moderate non-normality well when groups are large; strong skew and outliers matter more than the P value of this test.",
+    "Running the test on percentages, counts or scores and concluding that a nonparametric test is “required”; consider what model suits such data instead."
+  ],
+  "details": "Shapiro–Wilk: Royston's algorithm (scipy.stats.shapiro; R shapiro.test), 3 ≤ n ≤ 5000. D'Agostino–Pearson omnibus: K² = Z(skewness)² + Z(kurtosis)², chi-square with 2 df (scipy.stats.normaltest; Prism's recommended test), n ≥ 8. Anderson–Darling with mean and SD estimated from the sample: the statistic shown is Stephens' adjusted A²* = A²(1 + 0.75/n + 2.25/n²) and the P value uses the D'Agostino & Stephens (1986) formulas (identical to R nortest::ad.test), n ≥ 8. Kolmogorov–Smirnov with the Lilliefors correction for estimated parameters (statsmodels lilliefors, P interpolated from simulated tables and limited to 0.001–0.99; R nortest::lillie.test), n ≥ 5; the uncorrected KS test against a fully specified Gaussian is not offered because it is invalid when the mean and SD come from the data. Lognormality: the same tests applied to the natural logarithms. “Passed” means P ≥ α; no correction is made for testing several groups or running several tests. QQ plots (raw values only) use Filliben's order-statistic medians (scipy.stats.probplot) with a least-squares reference line.",
+  "references": [
+    "Shapiro SS, Wilk MB (1965). An analysis of variance test for normality (complete samples). Biometrika 52:591–611.",
+    "D'Agostino RB, Belanger A, D'Agostino RB Jr (1990). A suggestion for using powerful and informative tests of normality. The American Statistician 44:316–321.",
+    "Lilliefors HW (1967). On the Kolmogorov–Smirnov test for normality with mean and variance unknown. Journal of the American Statistical Association 62:399–402.",
+    "Stephens MA (1974). EDF statistics for goodness of fit and some comparisons. Journal of the American Statistical Association 69:730–737."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to test, one per group. Each column is tested separately."
+    },
+    "group": {
+      "help": "The column that names the group of each row. Each group is tested separately."
+    },
+    "shapiro": {
+      "help": "Shapiro–Wilk test: the usual first choice, with good power in small and medium samples.",
+      "info": "It measures how closely the ordered values follow the pattern expected from a Gaussian sample (W near 1 = close). It works from 3 to 5000 values and is generally the most powerful of the four tests, though many tied values can make it reject."
+    },
+    "dagostino": {
+      "help": "D'Agostino–Pearson test: combines skewness and kurtosis into one test. Needs at least 8 values.",
+      "info": "It asks whether the asymmetry (skewness) and the tail weight (kurtosis) differ from those of a Gaussian distribution. It is the test GraphPad Prism recommends and it copes well with tied values, but it is not informative with very small samples."
+    },
+    "ad": {
+      "help": "Anderson–Darling test: compares the whole distribution, with extra weight on the tails. Needs at least 8 values.",
+      "info": "It compares the cumulative distribution of your data with a Gaussian one and is especially sensitive to deviations in the tails, where outliers and heavy tails show up."
+    },
+    "ks": {
+      "help": "Kolmogorov–Smirnov test with the Lilliefors correction. Offered for completeness; it has the least power.",
+      "info": "It uses the largest gap between the cumulative distribution of your data and a Gaussian one. It is widely known but detects non-normality less often than the other three tests, so do not rely on it alone. Its P value is reported only within the range 0.001 to 0.99."
+    },
+    "lognormal": {
+      "help": "Also runs the same tests on the logarithms of the values, to check for a lognormal distribution.",
+      "info": "Many biological quantities (concentrations, titers, expression levels) are lognormal: skewed on the original scale but Gaussian after taking logarithms. If the data pass here but fail the normality tests, analyze the log-transformed values. All values must be greater than zero."
+    },
+    "alpha": {
+      "help": "P values below this threshold are labeled as failing the normality test.",
+      "info": "0.05 is conventional. It affects only the Yes/No column and the summary sentence, not the P values. No adjustment is made for the number of groups and tests, so with many groups an occasional failure is expected by chance."
+    },
+    "show_plot": {
+      "help": "Draws a normal QQ plot for each group: points on the straight line indicate a Gaussian distribution.",
+      "info": "The plot shows how the data deviate, which the P value cannot: a bend means skew, an S shape means unusual tails, isolated points far from the line are possible outliers. It is often more useful than the tests, especially for small and for very large samples."
+    }
+  },
+  "sample": "treatment_groups"
+}

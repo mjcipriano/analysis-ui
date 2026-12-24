@@ -1,0 +1,120 @@
+{
+  "summary": "Shows how well a measured marker separates two groups (for example diseased from healthy) across every possible cut-off, and helps choose a cut-off.",
+  "when": [
+    "You have a numeric measurement (a biomarker, a score, a model's predicted probability) and know for each subject which of two groups it truly belongs to.",
+    "You want one number for how well the measurement discriminates between the groups, regardless of where the cut-off is placed.",
+    "You want to see the sensitivity and specificity of each possible cut-off in order to choose one.",
+    "You want to compare two or more markers measured on the same subjects."
+  ],
+  "data": "One row per subject: a column that holds the true status and has exactly two values (for example Diseased / Healthy, established by a reference method independent of the marker), and one or more numeric columns with the markers. Each marker needs at least two subjects in each group. Subjects with a missing marker value are left out of that marker's analysis.",
+  "assumptions": [
+    {
+      "text": "The true status of every subject is known from a reference (“gold”) standard that does not depend on the marker being evaluated.",
+      "check": "A matter of design. If the marker helped decide who is called diseased, its performance is overestimated."
+    },
+    {
+      "text": "The subjects are representative of those in whom the test will be used.",
+      "check": "Comparing clearly ill patients with healthy volunteers makes any marker look good. Performance in the intended population — people in whom the diagnosis is uncertain — is usually lower."
+    },
+    {
+      "text": "Subjects are independent: one measurement per subject.",
+      "check": "Do not enter repeated samples from the same person as separate rows; the confidence intervals would be too narrow."
+    },
+    {
+      "text": "The marker relates to the condition in one direction: higher (or lower) values always make the condition more likely.",
+      "check": "If both very low and very high values indicate disease, a ROC curve is not the right tool. Check the “Positive when” column to see which direction was used."
+    },
+    {
+      "text": "A cut-off chosen from these data is evaluated in new data.",
+      "check": "The sensitivity and specificity of the “best” cut-off are optimistic for the same subjects that were used to choose it. Confirm in an independent set."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "logistic_regression",
+      "when": "you want to combine several markers or adjust for other variables to predict the outcome"
+    },
+    {
+      "analysis": "contingency",
+      "when": "the test result is already positive / negative and you want sensitivity, specificity and predictive values from a 2 × 2 table"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "you only want to test whether the marker differs between the two groups (the AUC is that test's statistic rescaled)"
+    },
+    {
+      "analysis": "cohen_kappa",
+      "when": "you compare two categorical ratings with each other and neither is a gold standard"
+    }
+  ],
+  "interpret": [
+    "The ROC curve plots sensitivity (the fraction of positive subjects correctly detected) against 100% − specificity (the fraction of negative subjects wrongly flagged) for every possible cut-off. A curve that hugs the top-left corner separates the groups well; the diagonal is what a useless marker would give.",
+    "The area under the curve (AUC) summarizes the whole curve. It equals the probability that a randomly chosen positive subject has a more abnormal value than a randomly chosen negative subject. 0.5 is no better than tossing a coin; 1.0 is perfect separation. As a rough guide, 0.7–0.8 is often called acceptable, 0.8–0.9 good and above 0.9 excellent, but what is useful depends on the clinical setting.",
+    "The 95% confidence interval of the AUC shows how precisely it is known. The P value tests only whether the AUC differs from 0.5 — whether the marker discriminates at all — which is a low bar. A marker can be “highly significant” and still far too inaccurate to use.",
+    "The cut-off table lists, for each threshold, the sensitivity and specificity with their confidence intervals. Lowering the threshold catches more true cases (higher sensitivity) at the price of more false alarms (lower specificity); no cut-off improves both. The likelihood ratio tells how much more often a result beyond the cut-off occurs in positive than in negative subjects.",
+    "The marked row has the highest Youden index (sensitivity + specificity − 1), which treats a missed case and a false alarm as equally bad. Choose a different cut-off when that is not true: a screening test usually favors sensitivity, a confirmatory test specificity.",
+    "The comparison table (DeLong's test) asks whether two markers measured on the same subjects have different AUCs. The confidence interval of the difference shows how much better one could plausibly be."
+  ],
+  "report": "Marker A discriminated patients from controls with an area under the ROC curve of 0.87 (95% CI 0.80 to 0.94; DeLong). At a cut-off of > 12.4 ng/mL (highest Youden index), sensitivity was 82% (95% CI 69 to 90%) and specificity 79% (95% CI 66 to 88%). The AUC of marker A exceeded that of marker B (difference 0.11, 95% CI 0.02 to 0.20; DeLong's test, P = 0.018).",
+  "pitfalls": [
+    "Reporting the sensitivity and specificity of a cut-off chosen from the same data as if they would hold in new patients.",
+    "Treating a significant P value (AUC ≠ 0.5) as proof of a clinically useful test.",
+    "Forgetting prevalence. Sensitivity and specificity do not tell a patient the chance of having the disease after a positive result; that (the predictive value) depends strongly on how common the disease is.",
+    "Evaluating a marker in a case–control sample of extreme cases and healthy volunteers and expecting the same AUC in routine use.",
+    "Letting the software pick the direction and then testing against 0.5: with “decide automatically” the AUC can never be below 0.5, which flatters a marker with no real signal. Specify the expected direction in advance.",
+    "Comparing AUCs of markers measured on different sets of subjects with the paired comparison here; it uses only subjects with every marker."
+  ],
+  "details": "The empirical (nonparametric) ROC curve; AUC by the trapezoid rule, identical to the Mann–Whitney statistic U/(n₊n₋) with ties counted ½. With direction “auto” the orientation giving AUC ≥ 0.5 is used for each marker separately. Standard error by DeLong, DeLong & Clarke-Pearson (1988) from the structural components (placement values), computed with the mid-rank algorithm of Sun & Xu (2014), or by the Hanley & McNeil (1982) formula with Q₁ = AUC/(2 − AUC), Q₂ = 2AUC²/(1 + AUC). The 95% CI is the Wald interval AUC ± 1.96 SE truncated to [0, 1] (no logit transform or bootstrap, so coverage is poor for AUCs near 1 or with small groups); z = (AUC − 0.5)/SE, two-sided. Cut-offs are the midpoints between adjacent distinct observed values; a subject is positive when its value is strictly beyond the cut-off. Sensitivity and specificity CIs are Wilson score intervals; likelihood ratio (positive) = sensitivity/(1 − specificity); Youden J = sensitivity + specificity − 1, first maximum reported. Comparison of correlated curves: DeLong's test on the subjects with complete data for all markers, z = (AUC₁ − AUC₂)/√(v₁ + v₂ − 2cov), two-sided, always with the DeLong covariance regardless of the SE option; with more than two markers an overall chi-square test of equal AUCs (contrast LθLᵀ form, K − 1 df) is added and pairwise P values are unadjusted. No partial AUC, smoothed (binormal) curves or predictive values. Equivalent to pROC::roc, ci.auc(method = \"delong\") and roc.test(paired = TRUE) in R.",
+  "references": [
+    "Hanley JA, McNeil BJ (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. Radiology 143:29–36.",
+    "DeLong ER, DeLong DM, Clarke-Pearson DL (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. Biometrics 44:837–845.",
+    "Youden WJ (1950). Index for rating diagnostic tests. Cancer 3:32–35."
+  ],
+  "options": {
+    "outcome": {
+      "help": "The column with each subject's true status. It must have exactly two values.",
+      "info": "This is the truth the marker is judged against — for example diseased / healthy by biopsy. It should be established independently of the marker."
+    },
+    "positive": {
+      "help": "Which of the two outcome values is the condition you want to detect.",
+      "info": "Sensitivity is calculated in this group and specificity in the other. Choosing the wrong one swaps sensitivity and specificity. If left empty, the second value of the outcome column is used."
+    },
+    "predictors": {
+      "help": "One or more numeric columns to evaluate as diagnostic markers. Each gets its own ROC curve.",
+      "info": "Pick several markers measured on the same subjects to compare their curves. A marker can also be a score or a predicted probability from a model."
+    },
+    "direction": {
+      "help": "Whether high or low values of the marker point to the positive group.",
+      "info": "Most markers rise in disease, but some fall (for example hemoglobin in anemia). If you know the direction from biology, set it; the result is then an honest test of that expectation and the AUC may come out below 0.5.",
+      "choices": {
+        "auto": "Uses whichever direction gives an AUC of at least 0.5, separately for each marker. Convenient for exploration, slightly optimistic for weak markers.",
+        "higher": "Higher values indicate the positive group. A subject tests positive when above the cut-off.",
+        "lower": "Lower values indicate the positive group. A subject tests positive when below the cut-off."
+      }
+    },
+    "se_method": {
+      "help": "The formula used for the standard error and confidence interval of the AUC.",
+      "info": "Both give similar answers with reasonable sample sizes. The choice affects only the AUC table; comparisons between markers always use DeLong's method.",
+      "choices": {
+        "delong": "Makes no assumption about how the marker is distributed. The modern standard and the default of the R package pROC. Recommended.",
+        "hanley": "A classic approximation used by some older software, including GraphPad Prism. Choose it to reproduce results obtained there."
+      }
+    },
+    "show_cutoffs": {
+      "help": "Lists sensitivity and specificity, with 95% CIs, for the possible cut-off values of each marker.",
+      "info": "Use this table to choose a threshold. The row with the highest Youden index is marked, but the best cut-off for your purpose depends on the relative cost of missed cases and false alarms."
+    },
+    "max_rows": {
+      "help": "The largest number of cut-offs listed per marker; longer lists are thinned evenly.",
+      "info": "With many subjects there are hundreds of possible cut-offs. The table then shows an evenly spaced selection, always including the one with the highest Youden index. Increase the limit to see every cut-off."
+    },
+    "compare": {
+      "help": "With two or more markers, tests whether their AUCs differ (DeLong's test).",
+      "info": "Because the markers were measured on the same subjects, their AUCs are correlated; DeLong's test takes this into account. Only subjects with a value for every marker are used. Pairwise P values are not corrected for multiple comparisons."
+    },
+    "show_plot": {
+      "help": "Draws the ROC curve of each marker, with the highest-Youden cut-off marked."
+    }
+  },
+  "sample": "diagnostic"
+}

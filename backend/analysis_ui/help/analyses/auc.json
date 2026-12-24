@@ -1,0 +1,116 @@
+{
+  "summary": "Measures the area between a curve and a baseline — a single number that summarizes a whole time course or dose series without assuming any model.",
+  "when": [
+    "You followed a response over time (glucose tolerance test, drug concentration in plasma, tumor volume, a calcium transient) and want one number for the overall response or exposure.",
+    "You want to compare whole curves between treatments without choosing an equation to fit.",
+    "You want the area, height and position of peaks above (or below) a baseline, as in a chromatogram or a recorded trace."
+  ],
+  "data": "One numeric X column (usually time) and one or more numeric Y columns; each Y column is one curve. Alternatively use a single Y column with a grouping column that names the curve of each row. If several rows share the same X within a curve they are treated as replicates and averaged before the area is computed. To get one area per animal or patient — which is what you need for a later statistical comparison — put each subject in its own Y column (or use a subject identifier as the grouping column). At least two different X values are needed.",
+  "assumptions": [
+    {
+      "text": "Straight lines between neighboring points are a fair description of the curve (the trapezoid rule).",
+      "check": "Look at the plot. If a peak could have occurred between two widely spaced time points, the area is underestimated; the remedy is denser sampling, not a different calculation."
+    },
+    {
+      "text": "The curve was followed over the relevant range. The area covers only the interval from the first to the last X; nothing is extrapolated.",
+      "check": "If the curve has not returned to baseline at the last point, the area is a partial area. Say so (for example “AUC from 0 to 120 min”) and use the same interval for every subject."
+    },
+    {
+      "text": "The baseline is appropriate and was chosen in advance.",
+      "check": "Zero suits concentrations; the first value or the mean of the first points suits responses measured as a change from the resting level. Different baselines can change the conclusion, so decide before looking at the results."
+    },
+    {
+      "text": "For the standard error: replicates at each X are independent and come from different subjects at each time (as when each animal is sampled once).",
+      "check": "If the same subjects were measured at every time point, the standard error shown is not valid for your design. Compute one area per subject instead and compare those areas with a t test or ANOVA."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "nonlinear_regression",
+      "when": "a model describes the curve and you want its parameters (rate constant, half-life, plateau) rather than an area"
+    },
+    {
+      "analysis": "ttest_unpaired",
+      "when": "you have computed one area per subject and want to compare two groups of subjects"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "you have one area per subject and three or more groups"
+    },
+    {
+      "analysis": "anova_mixed",
+      "when": "you want to test how the time course differs between groups (a group × time interaction) instead of collapsing each curve to one number"
+    }
+  ],
+  "interpret": [
+    "Total area is the area between the curve and the baseline, in units of X multiplied by units of Y (for example mmol/L × min). By default only regions above the baseline count; regions below it are ignored. With “Also count peaks below the baseline” turned on, areas below the baseline are subtracted, giving the net area.",
+    "The Baseline column shows the Y value actually used, so you can verify it.",
+    "Standard error and 95% CI appear only when every X has at least two replicate Y values. They express how precisely the area of the mean curve is known, assuming independent subjects at each X. Two curves whose intervals do not overlap clearly differ; overlapping intervals do not prove equality.",
+    "A “peak” here is a stretch where the curve stays on one side of the baseline, from one baseline crossing to the next — not every local bump. Two humps that do not return to the baseline in between count as one peak. The Peaks table gives each peak's area, its share of the total peak area, and the X and Y of its highest point.",
+    "Total peak area is the sum of the peaks that pass the height and width filters, so it can be smaller than the total area when small fluctuations around the baseline have been filtered out."
+  ],
+  "report": "The glucose response was summarized as the area under the curve above the fasting value from 0 to 120 min, calculated by the trapezoid rule for each animal; areas were compared between groups with an unpaired t test.",
+  "pitfalls": [
+    "Comparing areas of two mean curves by eye, or by the standard error shown here, when the same animals were measured at every time point. Compute one area per animal and test those.",
+    "Changing the baseline after seeing the result.",
+    "Comparing areas computed over different X ranges, or from curves sampled at very different densities.",
+    "Forgetting that X spacing matters: the area has units of X × Y, so changing time from minutes to hours changes the number 60-fold.",
+    "Using the area alone when curves differ in shape: an early sharp peak and a late broad one can have the same area. Report peak height and time to peak as well when shape matters.",
+    "Leaving the minimum peak height at 10% when you are interested in small peaks; they are omitted from the peak table (but not from the total area)."
+  ],
+  "details": "Replicate Y values at the same X are averaged, then the linear trapezoid rule is applied to the means in order of X: Σ (xᵢ₊₁ − xᵢ)(dᵢ + dᵢ₊₁)/2 with d = Y − baseline. Where the connecting line crosses the baseline, the crossing point is found by linear interpolation and the curve is split there, so positive and negative regions are integrated separately. Total area = sum of positive regions, plus the (negative) sum of regions below the baseline when negative peaks are counted. A region is reported as a peak when its largest distance from the baseline is at least the chosen percentage of (max − min of the mean Y) and it contains at least the chosen number of data points on its side of the baseline. Standard error after Gagnon & Peterson (1998): the area is a linear combination Σ wᵢ ȳᵢ with w₁ = (x₂ − x₁)/2, wₖ = (xₖ₊₁ − xₖ₋₁)/2, w_m = (x_m − x_m₋₁)/2, so SE = √(Σ wᵢ² sᵢ²/nᵢ); 95% CI = area ± 1.96 SE (normal quantile; no Satterthwaite degrees of freedom). The baseline is treated as a known constant even when it is estimated from the data, and the SE describes the net area, so it is shown only when the curve stays on or above the baseline or when negative regions are counted. No log-linear trapezoids, no extrapolation to infinity and no other pharmacokinetic parameters are computed. Equivalent to Prism “Area under curve” and to trapezoid functions such as DescTools::AUC or pracma::trapz in R.",
+  "references": [
+    "Gagnon RC, Peterson JJ (1998). Estimation of confidence intervals for area under the curve from destructively obtained pharmacokinetic data. Journal of Pharmacokinetics and Biopharmaceutics 26:87–102.",
+    "Matthews JNS, Altman DG, Campbell MJ, Royston P (1990). Analysis of serial measurements in medical research. BMJ 300:230–235."
+  ],
+  "options": {
+    "x": {
+      "help": "The column that runs along the horizontal axis, usually time.",
+      "info": "The area is computed between the smallest and the largest X of each curve. Points need not be evenly spaced."
+    },
+    "y": {
+      "help": "The measured values. Each Y column you pick is treated as one curve.",
+      "info": "Rows that share an X value within one curve are averaged first. For one area per subject, give each subject its own column."
+    },
+    "group": {
+      "help": "Optional: a column that names the curve (subject or treatment) of each row.",
+      "info": "Use it only with a single Y column. Using a subject identifier gives one area per subject; using the treatment gives the area of each treatment's mean curve."
+    },
+    "baseline": {
+      "help": "The horizontal line from which the area is measured.",
+      "info": "The area is the space between the curve and this line. Use zero when zero is a true “nothing” (a concentration). Use a starting value when the interesting quantity is the change from the resting level, as in a glucose tolerance test. Averaging several points gives a baseline that is less sensitive to one noisy reading.",
+      "choices": {
+        "zero": "Area down to Y = 0. Standard for drug concentrations and other quantities where zero means none.",
+        "first": "The Y value (mean of replicates) at the smallest X. Gives the incremental area above the starting level.",
+        "first_k": "The mean of the first few points; more robust than a single starting value when the resting level was recorded several times.",
+        "last_k": "The mean of the last few points; use when the signal settles to its resting level at the end of the recording.",
+        "value": "A number you type, for example a known resting level or a threshold."
+      }
+    },
+    "baseline_k": {
+      "help": "How many points at the start (or end) of the curve are averaged to give the baseline.",
+      "info": "Count only points recorded before the response began (or after it ended). Points are counted as distinct X values, after replicates have been averaged."
+    },
+    "baseline_value": {
+      "help": "The Y value to use as the baseline."
+    },
+    "min_height_pct": {
+      "help": "Peaks lower than this percentage of the curve's Y range are left out of the peak table.",
+      "info": "Filters out small wiggles around the baseline that are noise rather than peaks. Height is measured from the baseline and compared with the distance from the lowest to the highest Y of the curve. Set it to 0 to list every region. The total area is not affected."
+    },
+    "min_points": {
+      "help": "Peaks made up of fewer data points than this are left out of the peak table.",
+      "info": "A “peak” defined by a single point may be a blip. Raise this to require peaks that are several points wide. The total area is not affected."
+    },
+    "negative_peaks": {
+      "help": "Counts regions below the baseline too, as negative areas.",
+      "info": "Off: dips below the baseline are ignored and the total is the area above the baseline only. On: dips are listed as peaks with negative area and subtracted from the total, giving the net area. Turn it on when a fall below baseline is a real response (for example an inhibitory current)."
+    },
+    "show_peaks": {
+      "help": "Lists each peak with its area, its highest point and where it starts and ends."
+    },
+    "show_plot": {
+      "help": "Draws each curve with the area that was counted shaded."
+    }
+  }
+}

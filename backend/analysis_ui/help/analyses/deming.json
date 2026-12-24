@@ -1,0 +1,92 @@
+{
+  "summary": "Fits a straight line when both X and Y are measured with error, mainly to check whether two measurement methods give the same results.",
+  "when": [
+    "You measured the same samples with two methods, instruments or laboratories and want to know whether they agree.",
+    "You want to detect a constant bias (one method reads higher by a fixed amount) and a proportional bias (the difference grows with the level).",
+    "Both variables carry measurement error, so ordinary regression, which assumes X is exact, would underestimate the slope.",
+    "You know, or can reasonably assume, how the precision of the two methods compares."
+  ],
+  "data": "Tidy layout: each row is one sample measured by both methods, with method 1 in the X column and method 2 in the Y column, in the same units. Rows missing either value are ignored; at least 4 complete pairs are needed, and method-comparison guidelines recommend 40 or more, spread over the whole measuring range. If you have replicates, enter their mean per sample and adjust the error-variance ratio accordingly.",
+  "assumptions": [
+    {
+      "text": "The true relationship between the two methods is a straight line.",
+      "check": "Inspect the graph. Curvature means the methods are related nonlinearly and a single slope and intercept do not describe the disagreement."
+    },
+    {
+      "text": "The ratio of the two methods' error variances is known and is the same over the whole range.",
+      "check": "Estimate each method's measurement SD from replicate measurements and enter (SD of Y)² / (SD of X)². If you cannot, 1 (equal precision) is the usual assumption for two similar methods; try a few plausible values to see how sensitive the slope is."
+    },
+    {
+      "text": "The measurement error of each method is constant across the range (constant SD, not constant CV).",
+      "check": "If the scatter around the line grows with the level, as is typical when the measuring range spans orders of magnitude, a weighted Deming or Passing–Bablok regression would be needed; neither is available here. Analyzing log-transformed values is a practical alternative."
+    },
+    {
+      "text": "Samples are independent, and span the range over which the methods will be used.",
+      "check": "One pair of values per sample or subject. A narrow range of values makes the slope and intercept very imprecise, whatever the method."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "bland_altman",
+      "when": "you want to see the size of the differences between methods directly, with limits of agreement; ideally report both analyses"
+    },
+    {
+      "analysis": "linear_regression",
+      "when": "X is set by you or known essentially without error, such as a nominal concentration or time"
+    },
+    {
+      "analysis": "icc_agreement",
+      "when": "you want one number for the agreement or reliability of raters or repeated measurements"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you only want the strength of association; note that a high correlation does not show agreement"
+    }
+  ],
+  "interpret": [
+    "Slope: how the reading of method 2 (Y) changes per unit of method 1 (X). A slope of 1 means no proportional difference. If its confidence interval excludes 1, the methods differ by an amount that grows with the level (a slope of 1.08 means method 2 reads 8% more per unit).",
+    "Y-intercept: the reading of method 2 when method 1 reads 0. An intercept of 0 means no constant difference. If its confidence interval excludes 0, one method reads higher by a roughly fixed amount.",
+    "The P values test slope = 1 and intercept = 0, the values expected when the methods are interchangeable. A small P value is evidence of a systematic difference.",
+    "Failing to find a significant difference does not establish agreement. Look at the confidence intervals: if they are wide, the data are compatible with biases that could matter. Decide in advance how large a bias would be acceptable.",
+    "“Ordinary least-squares slope” is shown for comparison. It is closer to zero than the Deming slope because it ignores the error in X; the gap shows how much the choice of method matters for your data.",
+    "On the graph, compare the fitted line with the dashed identity line (Y = X). Even with slope 1 and intercept 0, individual samples may differ considerably between methods; a Bland–Altman plot shows that scatter."
+  ],
+  "report": "Deming regression (error-variance ratio 1; jackknife standard errors) of assay B on assay A gave a slope of 1.03 (95% CI 0.97 to 1.09) and an intercept of −1.8 (95% CI −6.4 to 2.8), n = 45 samples, providing no evidence of proportional or constant bias.",
+  "pitfalls": [
+    "Using ordinary linear regression or a correlation coefficient to assess agreement between two methods.",
+    "Concluding that the methods agree because slope and intercept are “not significantly different” from 1 and 0 in a small study.",
+    "Leaving the variance ratio at 1 when one method is clearly much noisier than the other.",
+    "Entering the ratio the wrong way round, or entering a ratio of SDs. The value wanted is the error variance of Y divided by the error variance of X.",
+    "Comparing methods over a narrow range of values, or with a few extreme samples that dominate the fit.",
+    "Ignoring error that increases with concentration."
+  ],
+  "details": "Deming (errors-in-variables) regression with a fixed ratio δ = error variance of Y / error variance of X: slope = [Syy − δ·Sxx + sqrt((Syy − δ·Sxx)² + 4δ·Sxy²)] / (2·Sxy), intercept = ȳ − slope·x̄. δ = 1 is orthogonal regression (minimizing perpendicular distances). Note the convention: Prism asks for the SDs of the two errors and some packages (for example R mcr) define the ratio as X over Y. Standard errors of slope and intercept come from the leave-one-out jackknife (Linnet 1990); CIs and P values use the t distribution with n − 2 df; the tests are of slope = 1 and intercept = 0 (identity), not of slope = 0. The verbal conclusion (“differs significantly”) is based on whether the CI at the chosen confidence level contains 1 or 0, so it corresponds to P < 0.05 only at the 95% level. Unweighted (constant error SD) only; weighted Deming for constant CV and Passing–Bablok regression are not implemented, and no joint confidence region for slope and intercept is given. Comparable to R mcr::mcreg(method.reg = “Deming”, method.ci = “jackknife”) and deming::deming; programs that use other standard-error formulas give slightly different intervals.",
+  "references": [
+    "Linnet K (1990). Estimation of the linear relationship between the measurements of two methods with proportional errors. Statistics in Medicine 9:1463–1473.",
+    "Linnet K (1993). Evaluation of regression procedures for methods comparison studies. Clinical Chemistry 39:424–432.",
+    "Cornbleet PJ, Gochman N (1979). Incorrect least-squares regression coefficients in method-comparison analysis. Clinical Chemistry 25:432–438.",
+    "Bland JM, Altman DG (1986). Statistical methods for assessing agreement between two methods of clinical measurement. Lancet 327:307–310."
+  ],
+  "options": {
+    "x": {
+      "help": "The measurements from the first method (often the reference or established method)."
+    },
+    "y": {
+      "help": "The measurements of the same samples from the second method (often the new method).",
+      "info": "Both columns must be in the same units and each row must be the same sample. Slope and intercept describe how method 2 reads relative to method 1."
+    },
+    "ratio": {
+      "help": "Error variance of method Y divided by that of method X. 1 means both methods are equally precise.",
+      "info": "This tells the fit how to split the scatter between the two methods. Estimate each method's measurement SD from replicates, square them and divide: (SD of Y)² / (SD of X)². If you analyze means of replicates, divide each variance by its number of replicates first. A very large ratio means X is nearly exact and reproduces ordinary regression of Y on X; a very small ratio corresponds to regressing X on Y."
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals for slope and intercept. 95% is usual.",
+      "info": "A higher level gives wider intervals. The written conclusion about whether slope and intercept differ from 1 and 0 is based on these intervals, so it changes with the level; the P values do not."
+    },
+    "show_plot": {
+      "help": "Draws the data with the Deming line and the dashed identity line (Y = X).",
+      "info": "If the methods agree, the fitted line lies on the identity line. A line that is parallel but shifted indicates a constant bias; a line with a different tilt indicates a proportional bias."
+    }
+  },
+  "sample": "method_comparison"
+}

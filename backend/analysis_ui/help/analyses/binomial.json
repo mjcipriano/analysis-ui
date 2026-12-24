@@ -1,0 +1,120 @@
+{
+  "summary": "Tests whether observed counts in two or more categories match the proportions predicted by a hypothesis, such as 50:50 or a 9:3:3:1 genetic ratio.",
+  "when": [
+    "You counted how many subjects fall into each category of one variable and a theory, or a known population figure, predicts what the proportions should be.",
+    "Two categories: you ask whether a proportion differs from an expected value (is the sex ratio 50:50? is the response rate above the historical 20%?). An exact binomial test is used.",
+    "Three or more categories: you ask whether the whole set of counts fits the expected proportions (Mendelian ratios, equal use of several options). A chi-square goodness-of-fit test is used.",
+    "The expected proportions come from outside the data, not from another sample measured in the same study."
+  ],
+  "data": "Either one categorical column with one row per subject (the app counts each category), or the counts typed directly into the options (for example 18, 32). Expected proportions are typed in the same order as the categories, as proportions, percentages or ratios; leave them empty for equal proportions. If a category could have occurred but was never observed, type the counts including the 0, because a category absent from the column cannot be detected.",
+  "assumptions": [
+    {
+      "text": "Each subject is counted once and falls into exactly one category; subjects are independent.",
+      "check": "A matter of design. Offspring from one litter, cells from one animal or repeated choices by one animal are not independent trials; the test will then be too optimistic."
+    },
+    {
+      "text": "The expected proportions are specified in advance from theory or external knowledge.",
+      "check": "If the comparison proportions come from another group in your study, they have their own sampling error: use a contingency table instead."
+    },
+    {
+      "text": "Chi-square goodness of fit (three or more categories): the expected counts are large enough, conventionally at least 5 in every category.",
+      "check": "The app warns when expected counts are below 5. Combine sparse categories where that is scientifically sensible, or collect more data. The two-category binomial test is exact and has no such requirement."
+    },
+    {
+      "text": "The data are counts of subjects, not percentages or measurements.",
+      "check": "Type the actual numbers observed. The same percentages give very different P values with 20 or 2000 subjects."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "contingency",
+      "when": "you compare the distribution of categories between two or more groups that you observed, rather than with fixed expected proportions"
+    },
+    {
+      "analysis": "proportions_ci",
+      "when": "you only want the confidence interval of an observed proportion, without testing a hypothesis"
+    },
+    {
+      "analysis": "mcnemar",
+      "when": "the two categories are paired yes/no results on the same subjects"
+    },
+    {
+      "analysis": "one_sample",
+      "when": "the outcome is a measurement and you compare its mean or median with a hypothetical value"
+    },
+    {
+      "analysis": "power_proportions",
+      "when": "you are planning how many subjects are needed to detect a difference in proportions"
+    }
+  ],
+  "interpret": [
+    "The first table compares observed with expected counts for each category. The expected count is the total multiplied by the expected proportion.",
+    "Standardized residual = (observed − expected) / √expected. It shows which categories deviate most; values beyond about ±2 mark categories that contribute strongly to a poor fit.",
+    "Two categories: the exact binomial P value answers: if the true proportion were the expected one, how often would a sample of this size give a count at least as extreme as the one observed? A small P value is evidence that the true proportion differs from the expected value.",
+    "The confidence interval of the observed proportion shows the range of true proportions compatible with the data. If the expected proportion lies inside it, the data are compatible with the hypothesis. Because the test and the intervals are computed by different methods, they can disagree slightly in borderline cases.",
+    "Three or more categories: the chi-square statistic sums the squared standardized residuals; its degrees of freedom are the number of categories minus 1. A small P value means the counts as a whole do not fit the expected proportions; inspect the residuals to see where.",
+    "A large P value means the data are compatible with the expected proportions. It does not prove the hypothesis: with small totals, quite different proportions would also fit."
+  ],
+  "report": "Of 50 offspring, 32 (64%; 95% CI 50% to 76%) were female, which did not differ significantly from the expected 50% (exact binomial test, P = 0.065). [Goodness of fit:] Phenotype counts (315, 108, 101, 32) were consistent with a 9:3:3:1 ratio (χ² = 0.47, df = 3, P = 0.93).",
+  "pitfalls": [
+    "Typing percentages instead of counts as the observed data.",
+    "Listing the expected proportions in a different order from the categories.",
+    "Deriving the expected proportions from the same data, or from another sample in the study.",
+    "Treating a nonsignificant goodness-of-fit test as proof that the genetic or theoretical model is correct.",
+    "Omitting a category that had zero observations.",
+    "Counting non-independent events, such as several offspring per litter, as independent subjects."
+  ],
+  "details": "Expected proportions are rescaled to sum to 1, so ratios (9, 3, 3, 1) and percentages are accepted; a footnote says when rescaling occurred. Two categories: exact binomial test (scipy.stats.binomtest; R binom.test). The two-sided P value is the sum of the probabilities of all outcomes no more likely than the observed one (method of small P values), which is not twice the one-sided P when the expected proportion differs from 0.5. One-tailed alternatives test whether the tested category occurs more (or less) often than expected. With a categorical column the tested category can be chosen; with typed counts it is always the first one. Wilson score and Clopper–Pearson intervals are given for the observed proportion; neither is the exact inversion of the two-sided test. The chi-square statistic is not shown for two categories. Three or more categories: Pearson chi-square goodness of fit with k − 1 df (categories with expected proportion 0 are excluded and must have observed count 0), without continuity correction (R chisq.test(x, p = …)); the tail option does not apply. No exact multinomial test and no G test are provided. No df adjustment is made for parameters estimated from the data, so the test is not appropriate for expected proportions fitted to the same data (for example Hardy–Weinberg proportions computed from the observed allele frequencies, which need one df fewer).",
+  "references": [
+    "Clopper CJ, Pearson ES (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. Biometrika 26:404–413.",
+    "Wilson EB (1927). Probable inference, the law of succession, and statistical inference. Journal of the American Statistical Association 22:209–212.",
+    "Agresti A (2013). Categorical Data Analysis, 3rd ed. Wiley, Hoboken, NJ."
+  ],
+  "options": {
+    "data_form": {
+      "help": "Whether the counts come from a column of the table or are typed here.",
+      "info": "Use a categorical variable when your table has one row per subject. Type the counts when you already know them, or when a category that could occur was not observed at all.",
+      "choices": {
+        "raw": "One row per subject in a categorical column; the app counts how many fall in each category.",
+        "counts": "You type the number observed in each category, separated by commas."
+      }
+    },
+    "variable": {
+      "help": "The categorical column whose categories are counted (one row per subject).",
+      "info": "Empty cells are ignored. Categories are taken in the order of the column's levels; the expected proportions must be typed in that same order, which the results table shows."
+    },
+    "observed": {
+      "help": "The number of subjects observed in each category, separated by commas (for example 18, 32).",
+      "info": "Type whole numbers, one per category, including 0 for a category that was possible but not seen. Two numbers lead to the binomial test (applied to the first one); three or more to the chi-square goodness-of-fit test."
+    },
+    "names": {
+      "help": "Optional names for the categories, in the same order as the counts, separated by commas.",
+      "info": "They only label the tables and the plot. Without them the categories are called Category 1, Category 2, …."
+    },
+    "expected": {
+      "help": "Expected proportions, one per category in order, separated by commas. Empty means all equal.",
+      "info": "Enter the proportions the hypothesis predicts, as fractions (0.75, 0.25), percentages (75, 25) or a ratio (3, 1); they are rescaled to add up to 100%. They must come from theory or prior knowledge, not from the data being tested."
+    },
+    "success": {
+      "help": "For two categories: the category whose proportion is tested and gets the confidence interval.",
+      "info": "The choice does not change a two-tailed P value; it decides which proportion is reported and what “more” or “fewer than expected” refers to in a one-tailed test. Leave empty to use the first category."
+    },
+    "tails": {
+      "help": "For the two-category binomial test. Two-tailed tests for a deviation in either direction.",
+      "info": "Choose a one-tailed test only if the direction was predicted before the data were collected and a deviation in the other direction would be treated like no deviation. This setting has no effect on the chi-square test used for three or more categories.",
+      "choices": {
+        "two-sided": "Tests whether the proportion differs from the expected value in either direction. The standard choice.",
+        "greater": "Tests only whether the tested category occurs more often than expected. Use only if predicted in advance.",
+        "less": "Tests only whether the tested category occurs less often than expected. Use only if predicted in advance."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval for the observed proportion (two categories). 95% is usual.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "show_plot": {
+      "help": "Draws observed and expected counts side by side for each category."
+    }
+  },
+  "sample": "contingency"
+}

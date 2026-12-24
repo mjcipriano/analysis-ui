@@ -1,0 +1,176 @@
+{
+  "summary": "A scatter plot in which a third numeric variable sets the size of each point.",
+  "when": [
+    "You want to show three numeric variables at once, and the third is a magnitude such as a count, population or weight.",
+    "The points are few enough (up to a few dozen) to be seen individually.",
+    "Typical uses: enrichment results (effect, significance, gene count) or study estimates sized by sample size."
+  ],
+  "data": "A numeric X column, a numeric Y column and a numeric column for the bubble size (positive values). Optionally a grouping column for color and a label column to name the points.",
+  "tips": [
+    "Bubble area, not diameter, is proportional to the value.",
+    "Keep the points translucent so that overlapping bubbles remain visible; small bubbles are drawn on top of large ones.",
+    "Label the points that matter, and state in the legend what size represents.",
+    "Use color for a category and size for a magnitude; do not encode the same variable twice."
+  ],
+  "avoid": [
+    "Size is judged far less accurately than position. Put the two variables that matter most on the axes.",
+    "Do not use size for a variable that can be zero or negative.",
+    "With many overlapping bubbles the chart turns into clutter; use a plain scatter with color, or panels."
+  ],
+  "options": {
+    "x": {
+      "help": "The column with the X values (the quantity you set or the predictor), numeric.",
+      "info": "By convention X is the variable you controlled or that comes first in time (dose, time, concentration) and Y is the measured response. Rows with the same X value are treated as replicates."
+    },
+    "y": {
+      "help": "One or more columns of Y values. Each column becomes its own series (color).",
+      "info": "To plot several series, either pick several Y columns that share the X column, or pick one Y column and name a grouping column below. Rows with the same X value are treated as replicates."
+    },
+    "group": {
+      "help": "Optional column that splits the rows into separate series, each with its own color and fit.",
+      "info": "Use it with a single Y column. Without it, every Y column you picked is a series."
+    },
+    "size": {
+      "help": "The column that sets the size of each bubble. Use a magnitude with positive values.",
+      "info": "The area of each bubble, not its diameter, is proportional to the value, because the eye judges area. Values of zero or below are drawn as tiny dots. Size is read much less accurately than position, so use it for a rough impression only."
+    },
+    "label": {
+      "help": "Optional column whose text is written next to each point (for example sample or gene names).",
+      "info": "With many points the labels crowd each other; label only the points that matter by leaving the other cells of the label column empty."
+    },
+    "xy_mode": {
+      "help": "What to draw when several Y values share the same X: each value, their mean with error bars, or both.",
+      "info": "Averaging replicates makes a curve easier to read, and plotting every value shows how consistent they are. Replicates are recognized by having exactly the same X value within a series. Whether replicates are independent matters for analysis: triplicate wells from one culture measure pipetting precision, not biological variability.",
+      "choices": {
+        "points": "Every row is drawn as its own point.",
+        "summary": "One point per X value at the mean (or median) of the replicates, with error bars.",
+        "both": "The mean with error bars, and the individual replicates as smaller, fainter points behind it."
+      }
+    },
+    "center": {
+      "help": "Which summary of the replicates at each X is plotted.",
+      "info": "The mean suits roughly symmetric replicates. Use the median when single replicates can be far off, and the geometric mean for lognormal quantities such as concentrations or titers (it uses only positive values).",
+      "choices": {
+        "mean": "The arithmetic average of the replicates.",
+        "median": "The middle replicate; robust to an outlying replicate.",
+        "geomean": "The antilog of the mean of the logarithms. For lognormal data; only positive values are used."
+      }
+    },
+    "error": {
+      "help": "What the error bars show: the scatter of the values, or the precision of the mean.",
+      "info": "Error bars answer two different questions, so always say in the legend which one you used. SD, the interquartile range and the range describe the scatter of the individual values: how variable are the subjects? They do not shrink as you collect more data. SEM and the 95% CI describe how precisely the mean is known; they shrink as n grows, so a tiny SEM may only mean a large sample. Use SD (or show every point) to describe the data, and the 95% CI to support a comparison of means. SEM bars are roughly half as long as 95% CI bars (less than half when n is small), which makes data look tidier than they are; overlapping SEM bars do not show that a difference is non-significant, and non-overlapping SEM bars do not show that it is significant. With fewer than about 5 values per group, plot the values themselves instead of any error bar. With the geometric mean, SD, SEM and 95% CI are computed on the logarithms and transformed back, so the bars are asymmetric on a linear axis (center ×/÷ a factor). With the median, the 95% CI is a distribution-free interval for the median; the interquartile range or the range are its usual companions.",
+      "choices": {
+        "sd": "Standard deviation: the typical distance of a value from the mean. Describes the scatter of the data; about two thirds of values from a normal distribution lie within mean ± 1 SD.",
+        "sem": "Standard error of the mean = SD / √n. Describes how precisely the mean is known, not how variable the subjects are. Shrinks as n grows.",
+        "ci95": "95% confidence interval of the center: the range that would contain the true population mean in 95% of repeated experiments. The best choice for showing precision.",
+        "iqr": "From the 25th to the 75th percentile: the middle half of the values. Describes scatter; the natural partner of the median.",
+        "range": "From the smallest to the largest value. Describes scatter, but depends strongly on single values and widens as n grows.",
+        "none": "No error bars."
+      }
+    },
+    "error_style": {
+      "help": "Draws the error as a bar at each point or as a shaded band along the line.",
+      "choices": {
+        "bars": "A vertical bar with caps at every X value. Precise; best when the points are few or unevenly spaced.",
+        "band": "A translucent ribbon joining the upper and lower limits. Cleaner for dense time courses, but it suggests knowledge between the measured X values that you do not have."
+      }
+    },
+    "error_cap": {
+      "help": "Width of the small crossbars at the ends of the error bars, in points; 0 for none."
+    },
+    "show_points": {
+      "help": "Draws the symbols. Turn off to show only the connecting lines or the fitted curve."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle.",
+        "auto": "Gives each series its own shape, so series can be told apart without color (in grayscale print or by colorblind readers)."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "connect": {
+      "help": "Joins the points of each series in order of X.",
+      "info": "A connecting line implies that the points belong to one sequence — the same samples or the same process followed over X — and invites the reader to interpolate between them. Do not connect unrelated samples. When replicates are averaged, the line goes through the means.",
+      "choices": {
+        "none": "Points only. Right for scatter plots of independent observations.",
+        "line": "Straight segments from point to point. For time courses and other ordered series.",
+        "step": "The value is held constant until the next X, then jumps. For quantities that change at discrete moments, such as a dose schedule or a count."
+      }
+    },
+    "line_width": {
+      "help": "Thickness of the lines, in points.",
+      "info": "About 1–1.5 pt at final print size reads well; lines thinner than 0.5 pt may disappear in print."
+    },
+    "line_style": {
+      "help": "Solid, dashed or dotted lines.",
+      "choices": {
+        "solid": "Continuous lines for all series.",
+        "dashed": "Dashed lines for all series.",
+        "dotted": "Dotted lines for all series.",
+        "auto": "A different pattern for each series, so that series can be told apart without color."
+      }
+    },
+    "size_max": {
+      "help": "Diameter in points of the bubble for the largest value; the others scale down from it by area."
+    },
+    "fit": {
+      "help": "Fits this model to each series and draws the curve.",
+      "info": "Each series is fitted separately by least squares and the curve is drawn over the range of its X values. A fitted curve is a model, not a fact: choose the model from the biology or chemistry of the experiment, not because it gives the highest R². The legend shows the key result (for example the slope and intercept, the EC50, or Vmax and Km) and R². The graph gives a quick fit only; for parameter confidence intervals, constraints, weighting, comparison of models or of curves between groups, use Nonlinear regression or Simple linear regression in the Analyze menu. The smoothers (LOWESS, spline) and the point-to-point line describe the trend without any model and give no parameters.",
+      "choices": {
+        "none": "No fitted curve.",
+        "linear": "Y = intercept + slope·X. Linear regression; the slope is the change in Y per unit of X.",
+        "quadratic": "Y = B0 + B1·X + B2·X². A curve with a single bend; descriptive, the coefficients rarely have a physical meaning.",
+        "cubic": "Y = B0 + B1·X + B2·X² + B3·X³. Allows an S-shape; descriptive only and unreliable outside the data range.",
+        "4pl": "Sigmoidal dose–response with Bottom, Top, EC50 and Hill slope; X is the concentration itself (use a log X axis). The standard model for agonist and inhibitor curves.",
+        "3pl": "As the 4-parameter curve but with the Hill slope fixed at 1 (−1 for inhibition). Use it when there are too few points to estimate the steepness.",
+        "5pl": "Adds an asymmetry parameter to the 4-parameter curve, for curves that are steeper on one side of the midpoint. Needs many points; common for immunoassay standard curves.",
+        "4pl_log": "The 4-parameter curve for X values that are already log10 of the concentration; the midpoint is reported as LogEC50.",
+        "michaelis_menten": "Y = Vmax·X / (Km + X). Enzyme velocity against substrate concentration; Km is the concentration giving half of Vmax.",
+        "hill": "Y = Bmax·Xʰ / (Kdʰ + Xʰ). Saturable binding with a Hill slope h, for cooperative binding (h ≠ 1).",
+        "one_site_total": "Specific binding to one site (Bmax, Kd) plus nonspecific binding that rises linearly with concentration.",
+        "exp_decay": "Y falls from Y0 to a plateau at a rate proportional to its distance from the plateau; half-life = ln 2 / K. For dissociation, clearance and decay.",
+        "exp_decay2": "The sum of a fast and a slow exponential decay. Needs many points over a wide time range to separate the two phases.",
+        "exp_assoc": "Y rises from Y0 and levels off at a plateau with rate constant K. For association kinetics and saturating time courses.",
+        "exp_growth": "Y = Y0·exp(K·X): growth without limit; doubling time = ln 2 / K. A straight line on a log Y axis.",
+        "logistic_growth": "Growth that starts exponentially and levels off at a maximum (carrying capacity) — a symmetric S-shaped curve.",
+        "gompertz": "An asymmetric S-shaped growth curve that approaches its maximum more slowly than the logistic; often used for tumor and bacterial growth.",
+        "gaussian": "A bell-shaped peak described by its amplitude, center (mean) and width (SD).",
+        "power": "Y = A·X^B. A straight line when both axes are logarithmic; for allometric scaling and similar relationships.",
+        "log_line": "Y = intercept + slope·ln(X). A straight line when X is on a log axis.",
+        "loess": "LOWESS: a smooth trend made from many local straight-line fits. No equation or parameters; shows the shape without assuming a model.",
+        "spline": "A smooth cubic curve that follows the means at each X without passing exactly through them. No model or parameters.",
+        "connect_means": "Straight segments joining the mean Y at each X. No smoothing and no model."
+      }
+    },
+    "fit_band": {
+      "help": "Shades the 95% confidence band of the fitted curve.",
+      "info": "The band shows the uncertainty of the curve itself: if the model is right, you can be 95% confident that the true curve lies inside it. It is not a prediction band — it is not expected to contain 95% of the data points, and most points may lie outside a narrow band. Smoothers and the point-to-point line have no band."
+    },
+    "fit_legend": {
+      "help": "Adds the fitted equation or key parameter and R² to the legend.",
+      "info": "R² is the fraction of the variation in Y that the curve accounts for. A high R² does not show that the model is correct, and R² values of different models should not be compared to choose between them."
+    },
+    "loess_span": {
+      "help": "Fraction of the points used for each local fit: small values follow the data closely, large values smooth more.",
+      "info": "At 0.75 each part of the curve is based on the nearest three quarters of the points. Values near 0.2–0.3 reveal local wiggles (and noise); a value of 1 approaches a single straight line."
+    },
+    "marginal_rug": {
+      "help": "Adds small tick marks along the axes at the X and Y position of every point.",
+      "info": "The marks show how the values of each variable are distributed on their own, which helps spot gaps, clusters and skew."
+    }
+  }
+}

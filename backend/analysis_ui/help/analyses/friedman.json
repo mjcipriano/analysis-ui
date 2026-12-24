@@ -1,0 +1,97 @@
+{
+  "summary": "Tests whether three or more matched conditions differ, by ranking the values within each subject instead of assuming a normal distribution.",
+  "when": [
+    "Every subject (or matched set) was measured under three or more conditions or time points.",
+    "The outcome is a score, a rank or a measurement whose differences between conditions are clearly not normal.",
+    "There are outliers you cannot justify removing; ranking within each subject limits their influence."
+  ],
+  "data": "Wide layout: one row per subject and one column per condition. Long layout: a values column, a column naming the condition and a Subject / ID column that matches the rows of the same subject. Only subjects with a value in every condition are used; the others are excluded and counted in a footnote.",
+  "assumptions": [
+    {
+      "text": "Subjects (rows) are independent of one another.",
+      "check": "A matter of design: each row must be a different subject or matched set."
+    },
+    {
+      "text": "Within each subject, the values can be ordered from smallest to largest.",
+      "check": "Numeric measurements and ordered scores qualify. Many ties within a subject (for example a 3-point score across three conditions) reduce the power of the test."
+    },
+    {
+      "text": "The conditions do not carry over into one another.",
+      "check": "Randomize or counterbalance the order of the treatments where possible."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "anova_rm_oneway",
+      "when": "the residuals are roughly normal (possibly after a log transformation); it has more power, uses the size of the differences and can keep subjects with missing values"
+    },
+    {
+      "analysis": "wilcoxon_paired",
+      "when": "there are only two matched conditions"
+    },
+    {
+      "analysis": "kruskal_wallis",
+      "when": "the groups contain different, unmatched subjects"
+    }
+  ],
+  "interpret": [
+    "For each subject separately, the conditions are ranked (1 = that subject's lowest value). The Friedman statistic measures how different the rank sums of the conditions are; if the conditions did not differ, every condition would get about the same rank sum. Its df is the number of conditions minus 1.",
+    "The P value answers: if the conditions were interchangeable within each subject, how often would the rank sums differ at least this much? A small P value is evidence that at least one condition tends to give higher or lower values than another; it does not say which. A large P value is not evidence that the conditions are equivalent.",
+    "Kendall's W measures how consistently the subjects order the conditions: 0 means no agreement at all, 1 means every subject has exactly the same ordering. It serves as the effect size.",
+    "The table of medians and rank sums describes each condition. Dunn's multiple comparisons then show which conditions differ, comparing rank sums pair by pair; “Adjusted P” accounts for the number of comparisons and is the one to compare with α.",
+    "Because only the order within each subject is used, the test ignores how large the differences are. This makes it robust, but less powerful than repeated-measures ANOVA when that test's assumptions hold. With few subjects the P value is approximate; a footnote warns when there are fewer than six."
+  ],
+  "report": "Scores differed among the three time points (Friedman test, χ² = 12.9, df = 2, P = 0.0016, Kendall's W = 0.43, n = 15). By Dunn's test with Bonferroni correction, week 8 differed from baseline (adjusted P = 0.001).",
+  "pitfalls": [
+    "Using it for unmatched groups; the rows must be subjects measured in every condition.",
+    "Forgetting that subjects with any missing value are dropped entirely.",
+    "Expecting high power with three conditions and few subjects: ranks within a subject can only be 1, 2 or 3, so little information is used.",
+    "Following up with several Wilcoxon tests without correcting for multiple comparisons.",
+    "Reporting means and SDs alongside a rank-based test; medians and quartiles describe the data more consistently."
+  ],
+  "details": "Friedman chi-square statistic with correction for ties within subjects, referred to the chi-square distribution with k − 1 df (R: friedman.test); no exact P value is computed, so results with few subjects are approximate. Kendall's coefficient of concordance W = χ² / (n(k − 1)). Dunn's multiple comparisons use the within-subject rank sums: z = (R_i − R_j) / sqrt(n·k·(k + 1)/6), two-sided P from the standard normal distribution; this standard error is not corrected for ties. The family is all pairs or all comparisons with the control, adjusted by Bonferroni (as in GraphPad Prism), Holm, Šidák, Benjamini–Hochberg or not at all. Equivalent to Prism's Friedman test with Dunn's multiple comparisons.",
+  "references": [
+    "Friedman M (1937). The use of ranks to avoid the assumption of normality implicit in the analysis of variance. Journal of the American Statistical Association 32:675–701.",
+    "Dunn OJ (1964). Multiple comparisons using rank sums. Technometrics 6:241–252.",
+    "Conover WJ (1999). Practical Nonparametric Statistics, 3rd ed. Wiley."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to compare — one per condition or time point. Each row must be one subject."
+    },
+    "group": {
+      "help": "The column that names the condition or time point of each row."
+    },
+    "compare": {
+      "help": "Which follow-up comparisons between conditions to make after the overall test.",
+      "info": "The overall test only says that at least one condition differs; multiple comparisons show which. Comparing every condition with one control (for example baseline) makes fewer comparisons than all pairs, so each keeps more power.",
+      "choices": {
+        "none": "Only the overall test.",
+        "pairs": "Compares each condition with every other condition.",
+        "control": "Compares each condition with one reference condition only, such as baseline."
+      }
+    },
+    "control": {
+      "help": "The condition every other condition is compared with. Leave empty to use the first one.",
+      "info": "Typically baseline or the untreated condition."
+    },
+    "adjust": {
+      "help": "How the P values of Dunn's comparisons are adjusted for making several comparisons.",
+      "info": "Each comparison is a z test on ranks (Dunn's test); this setting decides how the resulting P values are adjusted for the number of comparisons. Bonferroni, Holm and Šidák control the chance of even one false positive among all comparisons (the family-wise error rate); Holm does so with the most power. FDR instead limits the expected proportion of false positives among the comparisons called significant, which is more lenient and suits exploratory work with many groups.",
+      "choices": {
+        "bonferroni": "Multiplies each P value by the number of comparisons. This is the classic Dunn's test (as in GraphPad Prism); conservative with many groups.",
+        "holm": "Step-down Bonferroni: the same protection against any false positive with more power. A good default if you do not need to match Prism.",
+        "sidak": "Almost the same as Bonferroni, very slightly less conservative.",
+        "fdr": "Benjamini–Hochberg: controls the false discovery rate rather than the chance of any false positive. More power, weaker guarantee.",
+        "none": "Unadjusted P values. Use only for a few comparisons planned in advance, and report that no correction was made."
+      }
+    },
+    "descriptives": {
+      "help": "Shows the median, quartiles, rank sum and mean rank of each condition."
+    },
+    "show_plot": {
+      "help": "Draws one line per subject across the conditions, with the medians highlighted."
+    }
+  },
+  "sample": "repeated_measures"
+}

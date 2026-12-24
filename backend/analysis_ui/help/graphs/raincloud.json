@@ -1,0 +1,131 @@
+{
+  "summary": "Combines a half violin, a slim box plot and the raw points for each group, so shape, summary and data are all visible.",
+  "when": [
+    "You want one graph that shows the distribution, its robust summary and every value, without the layers covering each other.",
+    "Groups have roughly 15 to a few hundred values.",
+    "You present data to readers who distrust summaries without raw data."
+  ],
+  "data": "Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored.",
+  "tips": [
+    "A horizontal layout (Axes ▸ Horizontal) gives the classic raincloud look and room for long group names.",
+    "Reduce point size and opacity when groups are large so the “rain” stays readable.",
+    "The box uses Tukey whiskers; say so in the legend.",
+    "Check the cloud's shape against the points: a bump in the cloud should correspond to a visible cluster of points."
+  ],
+  "avoid": [
+    "It needs more room per group than other column graphs; with more than about six groups use box or violin plots.",
+    "With very small groups the cloud is not meaningful; a scatter dot plot is enough.",
+    "It is denser than most readers expect; for a talk a simpler graph may communicate faster."
+  ],
+  "options": {
+    "sort_groups": {
+      "help": "The order in which the groups appear along the axis.",
+      "info": "Put the control first and keep related groups next to each other; readers compare neighbors most easily. Sorting by mean makes a ranking easy to read but should not be used when the groups have a natural order such as dose or time.",
+      "choices": {
+        "data": "Wide data: the order in which you picked the columns. Tidy data: the order of the levels of the grouping column.",
+        "alpha": "Alphabetical by group name.",
+        "asc": "From the smallest group mean to the largest.",
+        "desc": "From the largest group mean to the smallest."
+      }
+    },
+    "bw_adjust": {
+      "help": "How strongly the distribution outline is smoothed: 1 is automatic, lower is bumpier, higher is smoother.",
+      "info": "A density curve is built by replacing each value with a small bell-shaped bump and adding the bumps up. The smoothing factor multiplies the automatic bump width (bandwidth; Scott's rule). Below 1 the curve follows the data more closely and shows more bumps, some of which are noise; above 1 it becomes smoother and may merge real peaks. With fewer than about 20–30 values the shape is largely a product of the smoothing — show the points as well."
+    },
+    "fill_alpha": {
+      "help": "How opaque the fill color is: 1 is solid, 0 leaves only the outline.",
+      "info": "A lighter fill lets overlaid points, grid lines and overlapping shapes show through."
+    },
+    "show_box": {
+      "help": "Draws a slim box plot (median, quartiles, Tukey whiskers) between the cloud and the points."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "point_color": {
+      "help": "The color of the individual points.",
+      "choices": {
+        "group": "Each point takes the color of its group.",
+        "dark": "A darker shade of the group color, so points stand out against a bar or box of the same color.",
+        "black": "Black (the theme's ink color) for every group — a classic, print-safe look.",
+        "gray": "Neutral gray for every group, so the summary rather than the points draws the eye.",
+        "white": "White inside with an outline in the group color; stands out on filled bars."
+      }
+    },
+    "stat_test": {
+      "help": "Runs this two-group test for each chosen pair and draws a bracket with the result.",
+      "info": "The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel.",
+      "choices": {
+        "none": "No brackets.",
+        "welch": "Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.",
+        "t": "Classic unpaired t test, which assumes the two groups have the same SD.",
+        "mannwhitney": "Nonparametric rank test for two independent groups; for skewed data, scores or data with outliers. It compares ranks, not means."
+      }
+    },
+    "stat_comparisons": {
+      "help": "Which pairs of groups are tested and bracketed.",
+      "info": "Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.",
+      "choices": {
+        "all": "Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.",
+        "control": "Each group with one control group only — the usual design for several treatments and one control.",
+        "adjacent": "Each group with its neighbor on the axis — useful for ordered groups such as doses or time points.",
+        "custom": "Only the pairs you type in the Pairs box."
+      }
+    },
+    "stat_control": {
+      "help": "The group every other group is compared with. Leave empty to use the first group."
+    },
+    "stat_custom": {
+      "help": "The pairs to compare, written as “A vs B”, separated by semicolons. Use the group names as they appear on the axis.",
+      "info": "Example: Control vs Low; Control vs High; Low vs High. Names are not case-sensitive. Pairs whose names do not match a group are ignored."
+    },
+    "stat_adjust": {
+      "help": "Makes the P values larger to account for the number of comparisons drawn.",
+      "info": "Every test has a chance of a false positive, and the chances add up: with 10 comparisons at P < 0.05 and no real differences, the chance of at least one “significant” result is about 40%. A correction makes each P value larger to compensate. Holm, Bonferroni and Šidák control the chance of any false positive among all the comparisons drawn (the family-wise error rate); Holm is never less powerful than Bonferroni and is valid in the same situations, so there is rarely a reason to prefer Bonferroni. The Benjamini–Hochberg method instead controls the expected share of false positives among the results called significant (the false discovery rate) — more powerful, and appropriate for screening many comparisons. The correction covers only the comparisons drawn on this graph, so decide which comparisons you want before looking at the results.",
+      "choices": {
+        "holm": "Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Simple and the most conservative.",
+        "sidak": "Very slightly less conservative than Bonferroni; exact when the comparisons are independent.",
+        "fdr_bh": "Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.",
+        "none": "Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them."
+      }
+    },
+    "stat_label": {
+      "help": "Whether brackets carry stars or the P value itself.",
+      "info": "Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.",
+      "choices": {
+        "stars": "ns, *, **, *** or ****, by the thresholds 0.05, 0.01, 0.001 and 0.0001.",
+        "p": "The (adjusted) P value as a number, for example p = 0.013."
+      }
+    },
+    "stat_hide_ns": {
+      "help": "Leaves out the brackets of comparisons with P ≥ 0.05.",
+      "info": "This tidies the graph, but the hidden comparisons were still made and are still counted in the multiple-comparison correction. State in the legend which comparisons were tested. “Not significant” means the data give no clear evidence of a difference — not that the groups are the same."
+    },
+    "color_by": {
+      "help": "Whether every group gets its own color or all groups share one.",
+      "info": "The groups are already identified by their labels on the axis, so color is optional here. A single color is calmer and prints well; separate colors help when the same groups reappear in other panels of the figure.",
+      "choices": {
+        "group": "Each group takes the next color of the palette.",
+        "single": "All groups take the first color of the palette."
+      }
+    }
+  }
+}

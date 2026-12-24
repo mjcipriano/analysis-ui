@@ -1,0 +1,62 @@
+{
+  "summary": "Plots, for many features at once, the size of an effect against its statistical significance, highlighting those that are both large and significant.",
+  "when": [
+    "You compared two conditions for many features — genes, proteins, metabolites — and have an effect size and a P value for each.",
+    "You want an overview of how many features changed, in which direction and how strongly.",
+    "You want to pick out candidates for follow-up."
+  ],
+  "data": "One row per feature with a numeric column for the effect (usually log2 fold change) and a column of P values (or of −log10 P); optionally a column with the feature names. The table holds results of an analysis, not raw measurements.",
+  "tips": [
+    "Points far to the left or right changed strongly; points high up have small P values. Candidates sit in the upper corners.",
+    "Use adjusted P values (false discovery rate) for the P column when many features were tested.",
+    "Choose the effect cut-off for biological relevance; a tiny fold change can be highly significant with enough replicates.",
+    "Label only the top hits, and name the cut-offs in the legend.",
+    "Blue, gray and red are the defaults for down, not significant and up; change individual colors under Colors & theme."
+  ],
+  "avoid": [
+    "The cut-offs are conventions, not boundaries in nature: a gene just inside the lines is not meaningfully different from one just outside.",
+    "With raw P values and thousands of features, many highlighted points are false positives.",
+    "A P value of exactly 0 has no logarithm; such points are drawn one unit above the most significant of the other points.",
+    "The plot shows nothing about expression level or data quality; a large fold change from a barely detected feature is unreliable."
+  ],
+  "options": {
+    "effect": {
+      "help": "The column with the size and direction of each effect, usually log2 fold change.",
+      "info": "Use a scale on which “no change” is 0 and increases and decreases are symmetric. Log2 fold change does this: +1 is a doubling and −1 a halving. Raw ratios (2 and 0.5) are not symmetric and should be log-transformed first."
+    },
+    "p": {
+      "help": "The column with the P value of each comparison (raw or adjusted).",
+      "info": "The plot shows whatever you supply. When thousands of features are tested, use adjusted P values (for example Benjamini–Hochberg q values) so that the cut-off controls the false discovery rate; with raw P values and a cut-off of 0.05, 5% of all unchanged features would be flagged."
+    },
+    "p_is_log": {
+      "help": "Turn on if the column already holds −log10(P) rather than P values."
+    },
+    "label": {
+      "help": "Optional column with the name of each feature (for example the gene symbol), used to label top hits."
+    },
+    "fc_threshold": {
+      "help": "Points must lie at least this far from zero on the X axis, in either direction, to be highlighted.",
+      "info": "In the units of the effect column: with log2 fold change, 1 means at least a two-fold change and 0.585 a 1.5-fold change. Set it to 0 to highlight by P value alone. An effect cut-off keeps statistically significant but biologically trivial changes from being flagged."
+    },
+    "p_threshold": {
+      "help": "Points must have a P value at or below this cut-off to be highlighted.",
+      "info": "Entered as a P value (for example 0.05), also when the column holds −log10(P). It is applied to the column as supplied: with adjusted P values it is a false-discovery-rate cut-off."
+    },
+    "show_thresholds": {
+      "help": "Draws lines at the effect and P value cut-offs."
+    },
+    "label_top": {
+      "help": "Writes the names of this many of the strongest highlighted points. Needs a label column; 0 for none.",
+      "info": "Hits are ranked by a combination of significance and effect size, and only points that pass both cut-offs are labeled."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points. Small points suit plots with thousands of features."
+    },
+    "point_alpha": {
+      "help": "How opaque the points are; lower values show where thousands of points pile up."
+    },
+    "label_size": {
+      "help": "Size of the point labels, in points. Leave empty for automatic."
+    }
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "summary": "Tests, using ranks instead of the values themselves, whether one of two independent groups tends to have higher values than the other.",
+  "when": [
+    "You measured one outcome in two separate groups and the data are clearly not Gaussian: skewed, with outliers, or with values recorded as “above/below the detection limit”.",
+    "The outcome is an ordered score (pain scale, histology grade) rather than a true measurement.",
+    "The groups are small and you have no basis for assuming a Gaussian distribution.",
+    "Each subject contributes one value and belongs to one group only."
+  ],
+  "data": "Either one column per group (Control | Treated), or one column of values plus a column that names the group of each row. Exactly two groups; they may differ in size, and at least 4 values in total are needed. If the same subjects were measured twice, use the Wilcoxon matched-pairs test instead.",
+  "assumptions": [
+    {
+      "text": "Independent observations: every value comes from a different subject, and subjects do not influence each other.",
+      "check": "This is a matter of design. Replicate measurements of one subject are not independent; average them per subject first. A rank test does not rescue a design with pseudo-replication."
+    },
+    {
+      "text": "The values can be ranked: the outcome is at least ordinal.",
+      "check": "Numbers and ordered scores qualify; unordered categories do not. Many tied values (few distinct scores) are allowed but reduce power and prevent an exact P value."
+    },
+    {
+      "text": "To interpret the result as a difference in medians, the two distributions must have the same shape and spread, differing only by a shift.",
+      "check": "Compare the plots and the quartiles of the two groups. If the spreads or shapes clearly differ, the test is still valid as a test of whether values in one group tend to be larger, but do not describe it as a comparison of medians."
+    },
+    {
+      "text": "No assumption of a Gaussian distribution is made.",
+      "check": "Nothing to check. If the data are in fact close to Gaussian, a t test has slightly more power and gives a confidence interval for the difference between means."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_unpaired",
+      "when": "the data are roughly Gaussian (possibly after a log transformation) or the groups are large; you gain power and a confidence interval for the mean difference"
+    },
+    {
+      "analysis": "wilcoxon_paired",
+      "when": "the two sets of values are matched (before/after, littermates)"
+    },
+    {
+      "analysis": "kruskal_wallis",
+      "when": "there are three or more independent groups"
+    },
+    {
+      "analysis": "ks_two_sample",
+      "when": "you want to detect any difference between the two distributions, including spread and shape, not only a tendency toward larger values"
+    },
+    {
+      "analysis": "contingency",
+      "when": "the outcome has only two or three categories; a table of counts is then more informative than ranks"
+    }
+  ],
+  "interpret": [
+    "The P value answers: if both groups came from the same distribution, how often would random sampling separate the ranks at least this much? A small P value is evidence that values in one group tend to be higher. It is not the probability that the groups are the same.",
+    "P(second > first) is the most intuitive effect size: the chance that a randomly chosen value from the second group is larger than a randomly chosen value from the first (ties count half). 0.5 means no tendency either way; values near 0 or 1 mean nearly complete separation.",
+    "Rank-biserial r re-expresses the same thing on a −1 to +1 scale (r = 2 × P − 1): 0 for no tendency, positive when the second group tends to be higher.",
+    "The Hodges–Lehmann estimate is the typical difference between a value of the second group and a value of the first (the median of all pairwise differences), with a confidence interval. It is the rank-based counterpart of the difference between means and is usually not equal to the difference between the two medians, which is shown alongside.",
+    "U is the test statistic: the number of pairs (one value from each group) in which the value of one group exceeds the other, taking the smaller of the two possible counts. A U of 0 means no overlap. On its own it is hard to interpret; report it with the group sizes.",
+    "“Exact” or “Normal approximation” tells you how the P value was computed. An exact P value is given only when no two values are equal and both groups have at most 50 values.",
+    "A large P value is not evidence that the groups are alike, particularly with small groups: with 3 values per group the smallest possible two-tailed P value is 0.10, whatever the data."
+  ],
+  "report": "Scores were higher in the treated group than in controls (median 7.5 vs. 4.0; Hodges–Lehmann difference 3.0, 95% CI 1.0 to 5.0; Mann–Whitney U = 18, n1 = n2 = 12, P = 0.001).",
+  "pitfalls": [
+    "Describing it as a “test of medians”. It can be significant when the medians are equal and the distributions differ in spread or shape.",
+    "Using it on paired data, which discards the pairing and usually loses a great deal of power.",
+    "Choosing it only because a normality test failed, or switching between t test and Mann–Whitney after seeing which gives the smaller P value.",
+    "Assuming it is immune to unequal variances. When the groups differ in spread and in size, its false-positive rate for a difference in location is not controlled.",
+    "Using it with tiny groups (3 vs. 3) and reading a nonsignificant result as “no difference”.",
+    "Reporting only the P value. Give the medians, and an effect size such as the Hodges–Lehmann difference with its interval."
+  ],
+  "details": "Ranks of the pooled values with average ranks for ties; U1 = R1 − n1(n1 + 1)/2, U2 = n1·n2 − U1; the reported U is min(U1, U2) (Prism's convention; R wilcox.test reports W for its first sample). The P value is exact (full permutation distribution of U) when there are no ties and both n ≤ 50; otherwise the normal approximation with tie-corrected variance and continuity correction is used (scipy.stats.mannwhitneyu). One-tailed alternatives refer to the second group being stochastically greater or smaller. Rank-biserial r = (U2 − U1)/(n1·n2); P(second > first) = U2/(n1·n2), the common-language effect size, equal to the area under the ROC curve. Hodges–Lehmann estimate: median of all n1·n2 differences (second − first); its CI is taken from the ordered differences using quantiles of the exact null distribution of U when the P value is exact (the achieved confidence level, at least the nominal one, is reported), otherwise from the normal approximation without tie correction, as in R wilcox.test(conf.int = TRUE). Percentiles in the descriptive table use the (n + 1)p rule. Equivalent to the Wilcoxon rank-sum test.",
+  "references": [
+    "Mann HB, Whitney DR (1947). On a test of whether one of two random variables is stochastically larger than the other. Annals of Mathematical Statistics 18:50–60.",
+    "Hodges JL, Lehmann EL (1963). Estimates of location based on rank tests. Annals of Mathematical Statistics 34:598–611.",
+    "Hart A (2001). Mann-Whitney test is not just a test of medians: differences in spread can be important. BMJ 323:391–393.",
+    "Fay MP, Proschan MA (2010). Wilcoxon-Mann-Whitney or t-test? On assumptions for hypothesis tests and multiple interpretations of decision rules. Statistics Surveys 4:1–39."
+  ],
+  "options": {
+    "columns": {
+      "help": "Pick exactly two columns: one per group. The second column is compared with the first."
+    },
+    "group": {
+      "help": "The column that names the group of each row. It must have exactly two different values."
+    },
+    "tails": {
+      "help": "Two-tailed tests for a difference in either direction. Keep it unless you fixed the direction in advance.",
+      "info": "A one-tailed P value is half the two-tailed one when the data go in the predicted direction, and close to 1 when they go the other way. It is only legitimate if you predicted the direction before seeing the data and a difference in the opposite direction would be treated exactly like no difference. Differences are always computed as second group − first group.",
+      "choices": {
+        "two-sided": "Tests for a difference in either direction. The standard choice, and the one journals expect.",
+        "greater": "Tests only whether the second group is higher than the first group. Use only if this direction was predicted before the experiment.",
+        "less": "Tests only whether the second group is lower than the first group. Use only if this direction was predicted before the experiment."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval for the Hodges–Lehmann difference. 95% is usual.",
+      "info": "A higher level gives a wider interval. With small groups an exact interval cannot hit the requested level precisely; the table shows the actual level achieved, which is at least what you asked for. It does not affect the P value."
+    },
+    "show_descriptives": {
+      "help": "Adds a table with n, median, quartiles, sum of ranks, mean rank and U for each group.",
+      "info": "The mean rank shows which group tends to have the higher values: all values are ranked together from smallest to largest, and the group with the larger mean rank sits higher."
+    },
+    "show_plot": {
+      "help": "Plots every value of both groups with a line at each median."
+    }
+  },
+  "sample": "treatment_groups"
+}

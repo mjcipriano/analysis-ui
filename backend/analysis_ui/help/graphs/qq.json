@@ -1,0 +1,50 @@
+{
+  "summary": "Plots the sorted data against the values expected from a normal distribution; points on a straight line mean the data are approximately normal.",
+  "when": [
+    "You want to check the normality assumption behind a t test, ANOVA or regression (ideally on the residuals).",
+    "You want to see how the data depart from normality — skew, heavy tails, outliers — which a normality test does not tell you.",
+    "Sample sizes are small to moderate, where histograms are uninformative."
+  ],
+  "data": "One or more numeric columns (each column is a group), or one column of values plus a column naming the group of each row. A single column is enough. At least 3 values per group are needed.",
+  "tips": [
+    "Points close to the line: consistent with a normal distribution. Some wobble at the ends is normal, especially in small samples.",
+    "A curve bending upward at the right (a smile shape): right-skewed data, often lognormal — try a log transformation or a log axis.",
+    "An S-shape with both ends away from the line: tails heavier (or lighter) than normal. One or two isolated points at an end: possible outliers.",
+    "Steps in the plot mean rounded or discrete data.",
+    "Judge by eye rather than by a normality test alone: with small samples tests miss real departures, and with large samples they flag harmless ones."
+  ],
+  "avoid": [
+    "It does not prove normality; with fewer than about 10 values almost any pattern is compatible with a normal population.",
+    "For ANOVA and regression, what should be normal are the residuals, not the raw values of all groups pooled. Check each group separately or use the residual plots of the analysis.",
+    "Do not use it to describe data to a general audience; it is a diagnostic graph."
+  ],
+  "options": {
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "show_line": {
+      "help": "Draws the line on which the points would fall if the data were exactly normal.",
+      "info": "The line passes through the first and third quartiles of the data, so a few extreme values do not tilt it."
+    },
+    "line_width": {
+      "help": "Thickness of the reference line, in points."
+    }
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "summary": "Fits a curve with a known shape (dose–response, enzyme kinetics, exponential, growth …) to XY data and estimates its parameters, such as an EC50 or a half-life.",
+  "when": [
+    "You measured a response (Y) at several values of a controlled quantity (X) such as concentration, dose or time, and Y is not a straight-line function of X.",
+    "You have a model in mind — a sigmoidal dose–response curve, Michaelis–Menten kinetics, exponential decay — and want its parameters with confidence intervals.",
+    "You want to compare curves (do two treatments share one curve?) or compare two candidate models for the same data.",
+    "You want to read values off the fitted curve, for example the concentration that gives a 50% response."
+  ],
+  "data": "One numeric X column (concentration, dose, time) and one or more numeric Y columns. Each Y column is fitted as a separate data set; alternatively use a single Y column and a grouping column that names the data set of each row. Replicates are entered as several rows with the same X. For the dose–response models with “X = concentration” enter concentrations, not logarithms, and note that a zero concentration cannot be used (rows with X ≤ 0 are left out with a warning). Rows with a missing X or Y are ignored.",
+  "assumptions": [
+    {
+      "text": "The chosen model is a reasonable description of the process. The fit always returns numbers, even for the wrong model.",
+      "check": "Look at the graph first: the curve should run through the middle of the points along its whole length. In the residual plot the points should scatter randomly around zero with no waves; the runs test and the replicates test flag systematic deviations. If they do, try another model rather than trusting the parameters."
+    },
+    {
+      "text": "The scatter of the points around the curve is random, roughly bell-shaped, and of similar size along the whole curve.",
+      "check": "In the residual plot, a funnel that widens as Y grows means the scatter is not uniform: choose 1/Y² (or 1/Y) weighting. Turn on “Normality tests of residuals” if you want a formal check; one or two wild points suggest an outlier rather than non-normal scatter."
+    },
+    {
+      "text": "Each point is an independent observation.",
+      "check": "A matter of design. Triplicate wells from one preparation are not independent experiments. Fitting them gives confidence intervals that describe only that one experiment; for a result that generalizes, fit each independent experiment separately and summarize the resulting EC50 values (as logarithms)."
+    },
+    {
+      "text": "X is known precisely; all the error is in Y.",
+      "check": "Usually fine for concentrations and times that you set yourself. If X is also a noisy measurement, the fitted parameters are biased; for a straight line use Deming regression instead."
+    },
+    {
+      "text": "The data cover enough of the curve to define every parameter.",
+      "check": "An EC50 needs points on both plateaus and several on the steep part; a half-life needs data well into the plateau. A warning that the fit is “ambiguous”, a standard error larger than the parameter, or a confidence limit that is empty all mean the data do not define that parameter. Fix a parameter to a value known from controls (for example Bottom=0) or use a simpler model."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "linear_regression",
+      "when": "the relationship is a straight line; you get the same fit plus tests of the slope and prediction bands"
+    },
+    {
+      "analysis": "interpolate_standard_curve",
+      "when": "the curve is a calibration (standard) curve and the goal is to convert signals of unknown samples into concentrations"
+    },
+    {
+      "analysis": "auc",
+      "when": "you want a model-free summary of a curve (total exposure, total response) instead of fitted parameters"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "the outcome of each subject is yes/no (responded or not) rather than a measured quantity"
+    },
+    {
+      "analysis": "deming",
+      "when": "both X and Y are measured with error and the relationship is linear"
+    }
+  ],
+  "interpret": [
+    "Start with the graph, not the numbers. If the curve does not follow the points, nothing else in the results is meaningful.",
+    "Best-fit values are the parameter estimates. For a dose–response curve, the EC50 (called IC50 for an inhibitor) is the concentration that produces a response half-way between the Bottom and Top plateaus — half-way between the fitted plateaus, not necessarily “50%” on your Y axis. The Hill slope describes steepness: 1 (or −1 for a falling curve) is the standard slope of one-to-one binding; larger magnitudes mean a steeper, more switch-like curve.",
+    "The 95% confidence interval tells you how precisely each parameter is known. By default the intervals are asymmetric (profile likelihood): the limits are not the same distance from the best-fit value, which is realistic for parameters such as EC50 whose uncertainty is roughly symmetric on a log scale. An empty limit means the data cannot put a boundary on that side — the parameter is not defined by these data.",
+    "R² is the fraction of the variation in Y that the curve accounts for. It is weak evidence that the model is right: a clearly wrong model can give R² above 0.95, and R² says nothing about whether the parameters are well determined. Use it only as a rough descriptive number. Sy.x is more useful: it is the typical distance of a point from the curve, in the units of Y.",
+    "The runs test asks whether points sit above and below the curve in a random order. A small P value means too many neighboring points lie on the same side — the curve systematically misses the data. The replicates test (shown when you have replicate Y values) asks whether the points stray further from the curve than the replicates stray from each other; a small P value again suggests the wrong model. Large P values are no proof the model is right, only no evidence against it.",
+    "Derived values translate parameters into familiar quantities: LogEC50, half-life (ln 2 / K), doubling time, span (Top − Bottom).",
+    "Comparison, if requested. “Do the data sets share one curve?” gives an F test: a small P value means separate curves fit better than one curve for all data sets. The AICc comparison reports which of two models is better supported; the percentages say how strongly the data favor each of the two candidates relative to the other — neither may be correct."
+  ],
+  "report": "Concentration–response data were fitted with a four-parameter logistic equation by unweighted least squares (Analysis UI). The EC50 was 2.4 µM (95% profile-likelihood CI 1.8 to 3.3 µM) with a Hill slope of 1.1 (95% CI 0.8 to 1.5); n = 30 points from one experiment in triplicate.",
+  "pitfalls": [
+    "Judging the fit by R² alone. Look at the curve, the residuals and the width of the confidence intervals.",
+    "Fitting a four-parameter curve to data that never reach a plateau. The missing plateau is then guessed by the fit and the EC50 is unreliable; fix Top or Bottom from your controls if that is scientifically justified.",
+    "Entering log concentrations but choosing a model for “X = concentration” (or the reverse). Check which the model expects.",
+    "Including a zero-concentration control in a dose–response fit. Zero has no logarithm, so the row is dropped; use the control to define (fix) the Bottom or Top instead.",
+    "Averaging EC50 values arithmetically. EC50s are approximately lognormal: average the LogEC50 values from independent experiments and convert back.",
+    "Treating replicates within one experiment as the sample size. The confidence interval then reflects pipetting error, not the experiment-to-experiment variation.",
+    "Choosing the model, weighting or constraints after trying several and keeping the one that gives the preferred result.",
+    "Reading the AICc percentages as the probability that a model is true. They only rank the two models you supplied.",
+    "Extrapolating: interpolated values flagged “extrapolated” lie outside the range of the data, where the curve is a guess."
+  ],
+  "details": "Least squares via scipy.optimize.curve_fit: Levenberg–Marquardt (MINPACK) for unbounded models, trust-region reflective for models with built-in bounds (EC50, Kd > 0; Hill coefficient and asymmetry > 0.001; Gompertz YM, Y0 > 0). Initial values are computed from the data; if the first fit does not give a finite covariance matrix, six randomly perturbed starts are tried and the lowest SS is kept. Standard errors are the square roots of the diagonal of s²(JᵀWJ)⁻¹ with s² = SS/(N − P). Symmetric (asymptotic) CI: estimate ± t(0.975, N − P) × SE. Asymmetric CI: profile likelihood — each limit is the parameter value at which SS, re-minimized over the other parameters, equals SS_min × (1 + F(0.95; 1, N − P)/(N − P)); this is Prism's default and close to R's confint() for nls. With weighting the weights from the best fit are held fixed during profiling; each limit is allowed 70 refits and is left empty if not found. Weighting 1/Y and 1/Y² use the predicted Y with iteratively reweighted least squares (Prism's definition); the “observed Y” variants use fixed weights as R's nls(weights =). R², SS and Sy.x are weighted; R² = 1 − SS_res/SS_tot about the (weighted) mean, adjusted R² uses N − P df. AICc = N·ln(SS/N) + 2K + 2K(K + 1)/(N − K − 1), K = P + 1; fixed parameters do not count. Model probabilities are Akaike weights for the two candidates, which must be fitted to the same points and with the same weighting. Runs test: Wald–Wolfowitz on the signs of the (weighted) residuals averaged at each X, exact one-tailed P for that few runs or fewer. Replicates test: lack-of-fit F test, (SS_lof/(n_X − P)) / (SS_pure error/(N − n_X)). Shared-curve test: extra-sum-of-squares F with all parameters shared (one fit to the pooled data) against all parameters separate, df = (df_shared − Σdf_separate, Σdf_separate). CIs of monotone transforms (LogEC50, half-life, 1/slope) transform the CI limits; combinations (span, Vmax/Km, X intercept, percent fast) use the delta method with the asymptotic covariance. Confidence band and CI of predicted Y: delta method, ± t × √(g ᵀ Cov g). Residual normality: Shapiro–Wilk and D'Agostino–Pearson on weighted residuals. Limitations: no user-defined equations; constraints can only fix a parameter to a constant (no inequality constraints and no sharing of selected parameters between data sets, so there is no direct test that only the EC50s differ); no robust fitting or automatic outlier removal; no confidence interval for interpolated X values. Equivalents: Prism “Nonlinear regression”; R nls(), or drc::drm(fct = LL.4()) whose slope parameter has the opposite sign to HillSlope.",
+  "references": [
+    "Motulsky HJ, Christopoulos A (2004). Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. Oxford University Press.",
+    "Motulsky HJ, Ransnas LA (1987). Fitting curves to data using nonlinear regression: a practical and nonmathematical review. FASEB Journal 1:365–374.",
+    "Bates DM, Watts DG (1988). Nonlinear Regression Analysis and Its Applications. Wiley.",
+    "Burnham KP, Anderson DR (2002). Model Selection and Multimodel Inference: A Practical Information-Theoretic Approach, 2nd ed. Springer."
+  ],
+  "options": {
+    "x": {
+      "help": "The column you controlled or set: concentration, dose, time.",
+      "info": "For the dose–response models labeled “X = concentration”, enter the concentration itself (rows with X ≤ 0 are left out). If your column already holds log10 concentrations, choose the model labeled “X = log10 concentration”."
+    },
+    "y": {
+      "help": "The measured response. Each Y column you pick is fitted as its own curve.",
+      "info": "Put replicate measurements on separate rows with the same X value. If your data are in tidy form (one Y column for all treatments), pick that single column here and name the treatment column under “Split Y into data sets by”."
+    },
+    "group": {
+      "help": "Optional: a column that names the data set (treatment, compound) of each row.",
+      "info": "Use it only with a single Y column. Each distinct value becomes a separate curve with its own parameters, exactly as if the data sets were in separate Y columns."
+    },
+    "model": {
+      "help": "The equation to fit. Choose it from what you know about the biology or chemistry, not by trial.",
+      "info": "A model is a mathematical description of the process that generated the data; its parameters are the quantities you want (EC50, Km, half-life). Prefer the simplest model that is scientifically sensible and that your data can support: every extra parameter needs data in the part of the curve that defines it. Polynomials describe a shape without explaining it and should not be used when a mechanistic model exists.",
+      "choices": {
+        "linear": "A straight line. Intercept is Y when X is 0; Slope is how much Y changes for each one-unit increase in X.",
+        "quadratic": "A smooth curve with one bend (a parabola). B0 is Y at X = 0; B1 and B2 set the tilt and the curvature. The parameters have no biological meaning: use it to describe a gently curved trend, not a mechanism.",
+        "cubic": "A smooth curve with up to two bends. B0 is Y at X = 0; B1–B3 shape the curve and have no biological meaning. Flexible, but it can swing wildly between and beyond the data points.",
+        "4pl": "S-shaped dose–response curve; X must be the concentration itself (not its logarithm). Bottom and Top are the two plateaus, EC50 (or IC50) is the concentration that gives a response half-way between them, and HillSlope is the steepness (negative when the response falls as the dose rises).",
+        "3pl": "The same S-shaped curve with the Hill slope fixed at 1, the steepness expected when one molecule binds one site. Bottom is the response at zero dose, Top the response at saturating dose (so for an inhibition curve Bottom is the larger number), and EC50 is the half-way concentration. Use it when you have too few points to estimate the steepness.",
+        "5pl": "An S-shaped curve whose two bends need not be mirror images. Bottom, Top and HillSlope are as in the 4-parameter curve and S is the asymmetry factor (S = 1 gives the 4-parameter curve). When S differs from 1 the EC50 parameter is no longer the concentration giving the half-way response. Needs many points on both plateaus.",
+        "4pl_log": "The 4-parameter S-shaped curve for data where X is already log10 of the concentration (for example −9 for 1 nM). Bottom and Top are the plateaus, LogEC50 is the log10 concentration giving the half-way response (EC50 is reported as a derived value), and HillSlope is the steepness.",
+        "michaelis_menten": "Enzyme velocity that rises with substrate concentration and levels off. Vmax is the maximal velocity at saturating substrate; Km is the substrate concentration that gives half of Vmax.",
+        "hill": "Saturable binding or response that may be steeper or shallower than simple one-site binding. Bmax is the maximal binding, Kd the concentration giving half-maximal binding, and h the Hill coefficient (1 = simple binding, above 1 = positive cooperativity).",
+        "one_site_total": "Total radioligand binding: saturable binding to one site plus nonspecific binding that keeps rising in a straight line. Bmax is the maximal specific binding, Kd the concentration that occupies half the sites, NS the slope of nonspecific binding, and Background the signal with no ligand.",
+        "exp_decay": "A quantity that falls by a constant fraction per unit time and levels off. Y0 is the value at X = 0, Plateau the value it settles at, and K the rate constant (half-life = ln 2 / K).",
+        "exp_decay2": "The sum of a fast and a slow exponential decay, for example distribution and elimination of a drug. Plateau is the final value, SpanFast and SpanSlow are the amounts that decay in each phase, and KFast and KSlow are the two rate constants.",
+        "exp_assoc": "A quantity that rises quickly at first and then levels off, for example binding over time. Y0 is the starting value, Plateau the value approached, and K the rate constant (time to get half-way = ln 2 / K).",
+        "exp_growth": "Unlimited growth by a constant fraction per unit time, such as cells in log phase. Y0 is the value at X = 0 and k the growth rate constant (doubling time = ln 2 / k).",
+        "logistic_growth": "Growth that starts exponentially and then slows to a ceiling, giving a symmetric S shape. YM is the maximal population, Y0 the starting population, and k the initial growth rate constant.",
+        "gompertz": "S-shaped growth to a ceiling in which the slowing-down phase is longer than the take-off phase; often used for tumor volume. YM is the maximal size, Y0 the starting size, and K sets how fast growth slows.",
+        "gaussian": "A symmetric bell-shaped peak. Amplitude is the height of the peak, Mean is the X value at its center, and SD is its width (about 68% of the area lies within Mean ± SD).",
+        "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase."
+      }
+    },
+    "constraints": {
+      "help": "Hold parameters at known values, written as Name=value, e.g. Bottom=0, Top=100.",
+      "info": "Fixing a parameter tells the fit that you already know its value — for example that the response is 0 without drug because the data were normalized to controls. This makes the remaining parameters much more precise when the data do not define the fixed one well, but it gives wrong answers if the fixed value is wrong. Use the parameter names shown in the equation; separate several constraints with commas. Only fixed constants are supported, not ranges."
+    },
+    "ci_method": {
+      "help": "How the 95% confidence intervals of the parameters are computed.",
+      "info": "A confidence interval shows how precisely the data pin down a parameter. In nonlinear models the uncertainty is often lopsided — an EC50 might plausibly be twice as large but not half as large — and the profile-likelihood method captures this. The symmetric method is a quicker approximation that can be badly wrong (even giving a negative lower limit for an EC50) when data are sparse.",
+      "choices": {
+        "profile": "Finds each limit by asking how far the parameter can move before the fit becomes significantly worse. More accurate, may be lopsided, and a limit can be empty when the data do not constrain it. Recommended; the default in GraphPad Prism.",
+        "asymptotic": "Best-fit value ± t × standard error. Fast and what most older software reports, but assumes the uncertainty is symmetric, which is often untrue for small or incomplete data sets."
+      }
+    },
+    "weighting": {
+      "help": "Whether points with large Y values are allowed to count for more than points with small Y.",
+      "info": "Ordinary least squares treats every point as equally reliable, which is right when the scatter is about the same size all along the curve. If the scatter grows with Y (common for counts, ELISA signals and anything that spans several orders of magnitude), the large values dominate the fit and the low end of the curve is fitted badly; weighting corrects this. Decide from the residual plot (a funnel shape means weighting is needed) or from what you know about the assay, not from which choice gives the answer you prefer.",
+      "choices": {
+        "none": "Every point counts equally. Correct when the scatter (in Y units) is similar at low and high Y. The default.",
+        "1/y": "For data where the variance is proportional to Y, such as radioactive or cell counts (Poisson scatter). Weights use the fitted curve and are recomputed until stable, as in GraphPad Prism.",
+        "1/y2": "For data where the scatter is a constant percentage of Y (constant coefficient of variation); minimizes relative distances. The usual choice for immunoassay standard curves and data spanning orders of magnitude. Weights use the fitted curve, as in Prism.",
+        "1/y_obs": "Poisson weighting with weights computed once from the measured Y values. Matches nls(weights = 1/y) in R; slightly less stable than using the fitted Y because noisy low values get too much weight.",
+        "1/y2_obs": "Relative weighting with weights computed once from the measured Y values. Matches nls(weights = 1/y^2) in R; an unusually low reading receives a very large weight.",
+        "1/sd2": "Weights each point by the scatter actually observed among the replicates at its X. Needs at least two replicates at every X, and is only trustworthy with many replicates (about 6 or more) because an SD from two or three values is itself very uncertain."
+      }
+    },
+    "replicates": {
+      "help": "Whether replicate Y values at the same X are fitted individually or first averaged.",
+      "info": "Fitting every point is right when each replicate is an independent measurement, and it lets the replicates test check the model. Fit the means when the replicates are not independent — for example several readings of one tube — because otherwise the confidence intervals are too narrow.",
+      "choices": {
+        "individual": "Each replicate is a data point. Use when replicates are independent (separate wells, animals, preparations). Required for the replicates test and for 1/SD² weighting.",
+        "means": "The mean Y at each X is fitted as a single point. Use when replicates are repeated readings of the same sample. Confidence intervals are then based on fewer points and are wider."
+      }
+    },
+    "compare": {
+      "help": "Optionally test whether data sets share one curve, or which of two models fits better.",
+      "info": "Both comparisons guard against over-interpreting a better-looking fit: a more flexible description always fits at least a little better, so the question is whether the improvement is larger than chance would produce.",
+      "choices": {
+        "none": "No comparison; just fit the chosen model to each data set.",
+        "shared": "Asks whether one curve fits all data sets as well as a separate curve for each (extra sum-of-squares F test). A small P value is evidence that the curves differ in at least one parameter; it does not say which one. Needs two or more data sets.",
+        "aicc": "Fits a second model to the same data and uses the corrected Akaike information criterion (AICc), which rewards a close fit and penalizes extra parameters, to say which model the data support better. The models need not be nested."
+      }
+    },
+    "model2": {
+      "help": "The competing model for the AICc comparison.",
+      "info": "A typical use is a simpler against a more complex version of the same idea: 3- versus 4-parameter dose–response (is the slope really different from 1?), or one- versus two-phase decay. Both models are fitted to exactly the same points.",
+      "choices": {
+        "linear": "A straight line. Intercept is Y when X is 0; Slope is how much Y changes for each one-unit increase in X.",
+        "quadratic": "A smooth curve with one bend (a parabola). B0 is Y at X = 0; B1 and B2 set the tilt and the curvature. The parameters have no biological meaning: use it to describe a gently curved trend, not a mechanism.",
+        "cubic": "A smooth curve with up to two bends. B0 is Y at X = 0; B1–B3 shape the curve and have no biological meaning. Flexible, but it can swing wildly between and beyond the data points.",
+        "4pl": "S-shaped dose–response curve; X must be the concentration itself (not its logarithm). Bottom and Top are the two plateaus, EC50 (or IC50) is the concentration that gives a response half-way between them, and HillSlope is the steepness (negative when the response falls as the dose rises).",
+        "3pl": "The same S-shaped curve with the Hill slope fixed at 1, the steepness expected when one molecule binds one site. Bottom is the response at zero dose, Top the response at saturating dose (so for an inhibition curve Bottom is the larger number), and EC50 is the half-way concentration. Use it when you have too few points to estimate the steepness.",
+        "5pl": "An S-shaped curve whose two bends need not be mirror images. Bottom, Top and HillSlope are as in the 4-parameter curve and S is the asymmetry factor (S = 1 gives the 4-parameter curve). When S differs from 1 the EC50 parameter is no longer the concentration giving the half-way response. Needs many points on both plateaus.",
+        "4pl_log": "The 4-parameter S-shaped curve for data where X is already log10 of the concentration (for example −9 for 1 nM). Bottom and Top are the plateaus, LogEC50 is the log10 concentration giving the half-way response (EC50 is reported as a derived value), and HillSlope is the steepness.",
+        "michaelis_menten": "Enzyme velocity that rises with substrate concentration and levels off. Vmax is the maximal velocity at saturating substrate; Km is the substrate concentration that gives half of Vmax.",
+        "hill": "Saturable binding or response that may be steeper or shallower than simple one-site binding. Bmax is the maximal binding, Kd the concentration giving half-maximal binding, and h the Hill coefficient (1 = simple binding, above 1 = positive cooperativity).",
+        "one_site_total": "Total radioligand binding: saturable binding to one site plus nonspecific binding that keeps rising in a straight line. Bmax is the maximal specific binding, Kd the concentration that occupies half the sites, NS the slope of nonspecific binding, and Background the signal with no ligand.",
+        "exp_decay": "A quantity that falls by a constant fraction per unit time and levels off. Y0 is the value at X = 0, Plateau the value it settles at, and K the rate constant (half-life = ln 2 / K).",
+        "exp_decay2": "The sum of a fast and a slow exponential decay, for example distribution and elimination of a drug. Plateau is the final value, SpanFast and SpanSlow are the amounts that decay in each phase, and KFast and KSlow are the two rate constants.",
+        "exp_assoc": "A quantity that rises quickly at first and then levels off, for example binding over time. Y0 is the starting value, Plateau the value approached, and K the rate constant (time to get half-way = ln 2 / K).",
+        "exp_growth": "Unlimited growth by a constant fraction per unit time, such as cells in log phase. Y0 is the value at X = 0 and k the growth rate constant (doubling time = ln 2 / k).",
+        "logistic_growth": "Growth that starts exponentially and then slows to a ceiling, giving a symmetric S shape. YM is the maximal population, Y0 the starting population, and k the initial growth rate constant.",
+        "gompertz": "S-shaped growth to a ceiling in which the slowing-down phase is longer than the take-off phase; often used for tumor volume. YM is the maximal size, Y0 the starting size, and K sets how fast growth slows.",
+        "gaussian": "A symmetric bell-shaped peak. Amplitude is the height of the peak, Mean is the X value at its center, and SD is its width (about 68% of the area lies within Mean ± SD).",
+        "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase."
+      }
+    },
+    "constraints2": {
+      "help": "Parameters of the second model to hold constant, e.g. Bottom=0.",
+      "info": "Written like the constraints of the first model. Comparing a model with itself is not possible here, so to test one constraint choose a pair of models that differ in that parameter (for example 4- versus 3-parameter dose–response for the Hill slope)."
+    },
+    "interp_y": {
+      "help": "Y values for which to find X on the fitted curve, e.g. 50, 90 (comma separated).",
+      "info": "The result is the X at which the curve reaches each Y — for example the concentration giving a response of 90. Values are searched within and a little beyond the range of the data and flagged when extrapolated or when the curve never reaches that Y. No confidence interval is given; for calibration work use “Interpolate a standard curve”."
+    },
+    "interp_x": {
+      "help": "X values at which to read Y off the fitted curve, with a 95% confidence interval.",
+      "info": "The interval describes the uncertainty of the curve at that X (where the true average response lies), not the range in which a single new measurement would fall, which is wider."
+    },
+    "show_derived": {
+      "help": "Adds quantities calculated from the parameters, such as LogEC50, half-life or span.",
+      "info": "These are the same fit expressed in more familiar terms: a rate constant K as a half-life (ln 2 / K), EC50 as its logarithm, the two plateaus as their difference. Their confidence intervals are derived from those of the parameters."
+    },
+    "runs_test": {
+      "help": "Tests whether points fall above and below the curve in random order.",
+      "info": "A “run” is a series of consecutive points on the same side of the curve. If the model is right, points should switch sides often. Too few runs (small P value) means the curve systematically deviates from the data and another model should be considered. With few points the test has little power, so a large P value is not proof of a good model."
+    },
+    "replicates_test": {
+      "help": "Tests whether the curve misses the data by more than the replicates scatter.",
+      "info": "Replicates at the same X show how much pure experimental scatter there is. If the means stray from the curve by clearly more than that (small P value), the model is inadequate. Shown only when there are replicate Y values and every point is fitted individually."
+    },
+    "normality": {
+      "help": "Tests whether the distances of the points from the curve follow a bell-shaped distribution.",
+      "info": "Least squares is most trustworthy when the residuals are roughly Gaussian. A failed test usually points to an outlier, to scatter that grows with Y (try weighting), or to the wrong model, rather than to something that needs a different statistical method."
+    },
+    "show_plot": {
+      "help": "Draws the data points with the fitted curve."
+    },
+    "show_band": {
+      "help": "Shades the 95% confidence band: the region likely to contain the true curve.",
+      "info": "The band shows the uncertainty of the curve itself. It is not a prediction band, so do not expect 95% of the data points to fall inside it."
+    },
+    "show_residuals": {
+      "help": "Plots the distance of every point from the curve against X.",
+      "info": "The most informative diagnostic. Points should scatter evenly around zero. A wave or U shape means the wrong model; a funnel means the scatter changes with Y and weighting is needed; a lone distant point is a possible outlier."
+    },
+    "x_axis": {
+      "help": "Scale of the X axis in the plots. It does not change the fit.",
+      "choices": {
+        "auto": "Logarithmic for concentration-based dose–response models and for positive X values spanning more than 100-fold; linear otherwise.",
+        "linear": "Evenly spaced X axis. Best when X is time, or already a logarithm.",
+        "log": "Logarithmic X axis, so 0.1, 1 and 10 are equally spaced. Points with X ≤ 0 cannot be drawn."
+      }
+    }
+  },
+  "sample": "dose_response"
+}

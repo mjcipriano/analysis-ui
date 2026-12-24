@@ -1,0 +1,84 @@
+{
+  "summary": "Displays a table of numbers as a grid of colored cells, so that patterns across many rows and columns can be seen at once.",
+  "when": [
+    "You have many variables measured on many samples (expression of genes, analyte panels, plate readouts) and look for overall patterns rather than exact values.",
+    "You want to see which samples or variables behave alike, optionally ordered by clustering.",
+    "The table is too large for a bar graph but each cell matters."
+  ],
+  "data": "One row per sample (or gene, or well row) and two or more numeric columns; optionally a column of row labels. Up to 400 rows. Empty cells are left blank. Every selected numeric column becomes one column of the heat map.",
+  "tips": [
+    "If the columns have different units or ranges, standardize them (z-score within columns); otherwise the column with the largest numbers dominates the colors.",
+    "Use a sequential color scale for values that run from low to high and a diverging scale, centered on zero, for z-scores, differences and log fold changes.",
+    "Always show the color scale, and say in the legend whether the values were standardized.",
+    "Clustering puts similar rows and columns next to each other and makes patterns visible; keep a meaningful order (time, dose) instead when there is one.",
+    "Fix the color limits if one extreme cell washes out the rest, and say that the scale is clipped."
+  ],
+  "avoid": [
+    "Color is read imprecisely: small differences cannot be judged, and the same cell looks different next to different neighbors. Print the values or use another graph when exact numbers matter.",
+    "Clustering finds blocks even in random data; blocks are a hypothesis, not a result.",
+    "A heat map shows no uncertainty and no replicates; averaged cells hide the variability behind them.",
+    "Red–green scales are unreadable for many colorblind readers."
+  ],
+  "options": {
+    "columns": {
+      "help": "The numeric columns to show; each becomes one column of the heat map. Pick at least two."
+    },
+    "label": {
+      "help": "Optional column whose text names the rows. Without it, rows are numbered."
+    },
+    "scale": {
+      "help": "Converts values to z-scores so that rows or columns on different scales can share one color scale.",
+      "info": "A z-score is (value − mean) / SD, computed here within each row or within each column. After standardizing, color shows how far a value lies above or below the average of its own row (or column), in SD units, and no longer the absolute level. The color scale is then centered on zero, where a diverging color scale works best. Typical use: rows are samples and columns are genes or analytes with very different ranges — standardize within columns so that every analyte contributes equally.",
+      "choices": {
+        "none": "Colors show the values as entered. Right when all cells share one unit and scale.",
+        "row": "Each row is rescaled to mean 0 and SD 1. Shows the pattern across columns within each row.",
+        "column": "Each column is rescaled to mean 0 and SD 1. Shows which rows are high or low for each column."
+      }
+    },
+    "cluster_rows": {
+      "help": "Reorders the rows so that rows with similar patterns sit next to each other.",
+      "info": "Uses hierarchical clustering (average linkage on Euclidean distances, computed after any standardization; missing cells are filled with the overall mean for this purpose). Clustering always produces an order, even from pure noise, so blocks of color are a pattern to investigate, not proof of distinct groups. Standardize first if the columns are on different scales, otherwise the column with the largest numbers dominates. The tree itself is not drawn; use Hierarchical clustering in the Analyze menu for a dendrogram."
+    },
+    "cluster_cols": {
+      "help": "Reorders the columns so that columns with similar patterns sit next to each other.",
+      "info": "The same method as for rows (average-linkage hierarchical clustering on Euclidean distances). Do not cluster columns that have a meaningful order, such as time points or doses."
+    },
+    "center_zero": {
+      "help": "Makes the color scale symmetric around 0, so the middle color always means zero.",
+      "info": "Use it with a diverging color scale for data where zero is a meaningful midpoint: differences, log fold changes, z-scores. Without it, the middle color sits at the midpoint of the data range, and positive and negative values of equal size get different intensities. Standardized data are always centered."
+    },
+    "color_min": {
+      "help": "The value mapped to the low end of the color scale. Leave empty for automatic.",
+      "info": "Values below the minimum take the end color. Fixing the limits lets several heat maps share one color scale, and stops a single extreme cell from washing out all the others — but then say in the legend that the scale is clipped."
+    },
+    "color_max": {
+      "help": "The value mapped to the high end of the color scale. Leave empty for automatic."
+    },
+    "show_values": {
+      "help": "Prints the number in each cell.",
+      "info": "Color gives the pattern, numbers give the precision. Printing values works for small tables; with many cells the text becomes unreadable."
+    },
+    "value_digits": {
+      "help": "Number of decimal places for the printed values."
+    },
+    "value_size": {
+      "help": "Size of the numbers in the cells, in points. Leave empty to fit them to the cells automatically."
+    },
+    "cell_border": {
+      "help": "The color of the thin lines separating the cells.",
+      "choices": {
+        "white": "White lines — a light grid that keeps cells distinct.",
+        "gray": "Gray lines.",
+        "black": "Black lines; a strong grid for small tables.",
+        "none": "No lines; cells touch. Best for large heat maps."
+      }
+    },
+    "square": {
+      "help": "Makes every cell as wide as it is tall, instead of stretching cells to fill the figure."
+    },
+    "show_colorbar": {
+      "help": "Shows the key that relates colors to values.",
+      "info": "Without the key a heat map cannot be read quantitatively. Hide it only when the values are printed in the cells or when several panels share one key."
+    }
+  }
+}

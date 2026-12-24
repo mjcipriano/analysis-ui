@@ -1,0 +1,116 @@
+{
+  "summary": "Calculates how many subjects per group are needed for a one-way ANOVA to detect differences among three or more group means, or the power of a planned study.",
+  "when": [
+    "You are planning an experiment with three or more independent groups (for example several doses or genotypes) to be compared by one-way ANOVA.",
+    "You can state the group means you expect, or a standardized effect size, and the variability within groups.",
+    "Your group size is fixed and you want to know the power it gives, or the smallest effect it could detect."
+  ],
+  "data": "No data table is needed — this is a calculation for planning. You type in: the number of groups; the effect, either as the group means you expect together with the common within-group standard deviation, or as Cohen's effect size f; the significance level; and either the power you want or the number of subjects per group you can afford.",
+  "assumptions": [
+    {
+      "text": "The analysis will be a one-way ANOVA with the same number of subjects in every group, independent subjects, roughly normal data and equal standard deviations in all groups.",
+      "check": "Plan equal group sizes; they give the most power. If a Kruskal–Wallis test is likely, add about 15% to the sample size."
+    },
+    {
+      "text": "The expected means and standard deviation are realistic.",
+      "check": "Take the SD from earlier data with the same measurement and repeat the calculation with a larger SD. Enter the pattern of means you would regard as the minimum worth detecting."
+    },
+    {
+      "text": "The calculation concerns the overall F test — “the means are not all equal” — not comparisons between particular groups.",
+      "check": "If your real question is a specific comparison (for example each dose against control), a multiple-comparison test of that pair needs more subjects than the overall test suggests. Size the study for the smallest pairwise difference of interest using the t test calculation with a corrected α (for example 0.05 divided by the number of comparisons)."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "power_ttest",
+      "when": "there are only two groups, or the key question is one pairwise comparison"
+    },
+    {
+      "analysis": "power_proportions",
+      "when": "the outcome is a percentage (yes/no) rather than a measurement"
+    },
+    {
+      "analysis": "power_survival",
+      "when": "the outcome is time to an event"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "you already have the data and want to run the analysis itself"
+    }
+  ],
+  "interpret": [
+    "Power is the probability that the study will give a statistically significant result (P < α) if the true effect is as large as you assumed. A power of 0.8 means that, out of many such studies of a real effect of that size, about 80% would detect it and 20% would miss it. It is not the probability that the hypothesis is true.",
+    "The required sample size is per group; the total is that number times the number of groups. It is rounded up, and “actual power” is the power achieved with the rounded number.",
+    "Effect size f measures how far apart the group means are relative to the scatter within groups: the standard deviation of the group means divided by the within-group SD. Cohen's conventions call 0.10 small, 0.25 medium and 0.40 large. The note also gives η² (eta squared), the share of the total variance attributable to the groups.",
+    "The same f can arise from different patterns of means — one group standing apart or a steady trend across all groups. The overall test is equally powerful for both, but specific comparisons between pairs are not.",
+    "The answer is only as good as the assumptions. Repeat the calculation with a somewhat smaller effect or a larger variability: halving the effect size roughly quadruples the sample size needed.",
+    "The power curve shows how power changes with sample size. Use it to see the cost of recruiting fewer subjects than planned and the diminishing return from recruiting more."
+  ],
+  "report": "With expected group means of 10, 12 and 15 and a common standard deviation of 5 (Cohen's f = 0.41), 20 animals per group (60 in total) give at least 80% power for a one-way ANOVA at α = 0.05.",
+  "pitfalls": [
+    "Choosing the effect size to get an affordable sample size, rather than the smallest effect that would matter scientifically or clinically.",
+    "Taking the effect size from a small pilot study or a published first report. Such estimates are imprecise and usually too large, so the calculated sample size is too small.",
+    "Calculating “observed power” after the study from the effect that was found. It is just a restatement of the P value and adds no information; report the confidence interval instead.",
+    "Forgetting dropouts and unusable samples. The calculated number is the number that must be analyzed; recruit more to allow for losses.",
+    "Assuming that adequate power for the overall ANOVA means adequate power for every pairwise comparison afterward. It does not.",
+    "Using Cohen's “medium” effect (f = 0.25) for lack of anything better. It has no particular relevance to your experiment; derive the effect from the means that would matter.",
+    "Using this calculation for repeated-measures or factorial designs, which have different error terms and need different calculations."
+  ],
+  "details": "Power of the fixed-effects one-way ANOVA F test with equal group sizes from the noncentral F distribution: df₁ = k − 1, df₂ = k(n − 1), noncentrality λ = f²·k·n; power = P(F′ > F₁₋α). When means are entered, f = σ_m/σ with σ_m the standard deviation of the k means computed with divisor k (population form), and k is taken from the number of means typed; η² = f²/(1 + f²). The sample size per group is found by root-finding on continuous n and rounded up; the detectable effect is the f at which power equals the target. Unequal group sizes, Welch's ANOVA, contrasts, repeated-measures and factorial designs, and multiple-comparison procedures are not covered. Agrees with pwr::pwr.anova.test in R (and power.anova.test with between.var = f²σ²·k/(k − 1)) and with G*Power “ANOVA: fixed effects, omnibus, one-way”.",
+  "references": [
+    "Cohen J (1988). Statistical Power Analysis for the Behavioral Sciences, 2nd ed. Lawrence Erlbaum Associates.",
+    "Button KS, Ioannidis JPA, Mokrysz C, Nosek BA, Flint J, Robinson ESJ, Munafò MR (2013). Power failure: why small sample size undermines the reliability of neuroscience. Nature Reviews Neuroscience 14:365–376.",
+    "Hoenig JM, Heisey DM (2001). The abuse of power: the pervasive fallacy of power calculations for data analysis. The American Statistician 55:19–24."
+  ],
+  "options": {
+    "solve_for": {
+      "help": "Which quantity to calculate from the others.",
+      "info": "Sample size, power, effect size and significance level are linked: fix three and the fourth follows. Before a study you normally fix the effect, α and power and ask for the sample size. If the sample size is limited by budget or availability, ask instead what power it gives, or what effect it could detect.",
+      "choices": {
+        "n": "How many subjects per group are needed for the chosen power. The usual question when planning.",
+        "power": "The chance of a significant overall F test with a given number per group.",
+        "effect": "The smallest effect size f that a given number per group would detect with the chosen power."
+      }
+    },
+    "effect_mode": {
+      "help": "Enter the effect as a standardized effect size f, or as the group means and SD you expect.",
+      "info": "Typing the expected means and SD is preferable: it makes you state concretely what pattern of results you are trying to detect, and the app converts it to f. Use f directly when you have only a standardized estimate.",
+      "choices": {
+        "f": "Type Cohen's f: the SD of the group means divided by the within-group SD (0.10 small, 0.25 medium, 0.40 large by convention).",
+        "means": "Type the mean you expect in each group and the common within-group SD, in measurement units. Recommended."
+      }
+    },
+    "k": {
+      "help": "How many groups will be compared. Ignored when you type the expected group means.",
+      "info": "With expected means entered, the number of groups is simply the number of means you typed. For a fixed effect size f, more groups need fewer subjects per group but more in total."
+    },
+    "f": {
+      "help": "Cohen's f: spread of the group means relative to the within-group SD. 0.10 small, 0.25 medium, 0.40 large.",
+      "info": "f = 0.25 means the group means have a standard deviation one quarter the size of the scatter within groups. For two groups f is half of Cohen's d. If you know η² (the share of variance explained by group), f = √(η²/(1 − η²))."
+    },
+    "means": {
+      "help": "The mean you expect in each group, separated by commas — for example 10, 12, 15.",
+      "info": "Enter the smallest pattern of differences that would matter, not the most optimistic one. Only the differences among the means count; adding a constant to all of them changes nothing. One mean per group."
+    },
+    "sd": {
+      "help": "The standard deviation expected within each group (assumed the same in all groups).",
+      "info": "The scatter of individual values around their group mean. Take it from earlier experiments or the literature (SD = SEM × √n). Doubling the SD quadruples the sample size needed."
+    },
+    "power": {
+      "help": "The chance of obtaining a significant result if the true effect is as large as you assume. Usually 0.8 or 0.9.",
+      "info": "Power is the probability that the study detects (reaches P < α for) an effect of the assumed size. With 0.8, one in five such studies would miss a real effect of that size; with 0.9, one in ten. Higher power needs more subjects — going from 0.8 to 0.9 costs roughly a third more. Use 0.9 when missing a real effect would be costly."
+    },
+    "n": {
+      "help": "The planned number of subjects in each group.",
+      "info": "Count independent experimental units (animals, patients, independent cultures), not replicate measurements. All groups are assumed to have this size."
+    },
+    "alpha": {
+      "help": "The P value threshold the planned test will use — the false-positive rate you accept. Usually 0.05.",
+      "info": "In a power calculation α changes the answer: a stricter threshold (for example 0.01, or 0.05 divided by the number of primary comparisons) makes a real effect harder to declare significant, so more subjects are needed. Use the threshold you will actually apply in the final analysis."
+    },
+    "show_plot": {
+      "help": "Plots power against sample size, so you can see what a few more or fewer subjects would buy.",
+      "info": "The curve rises steeply at first and then flattens: beyond a certain point extra subjects add little power. It also shows how sensitive the plan is to recruiting fewer subjects than intended."
+    }
+  }
+}

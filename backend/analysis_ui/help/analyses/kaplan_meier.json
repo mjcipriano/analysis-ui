@@ -1,0 +1,151 @@
+{
+  "summary": "Estimates how the fraction of subjects still free of an event (death, relapse, failure) falls over time, and tests whether groups differ, even when some subjects were not followed to the event.",
+  "when": [
+    "The outcome is the time until an event happens: death, relapse, onset of disease, failure of a device.",
+    "Some subjects had not had the event when observation ended, dropped out, or were removed for other reasons. These are “censored” observations: you know only that their event time is longer than their follow-up.",
+    "You want survival curves, median survival times, or a comparison of two or more groups (for example treatment arms)."
+  ],
+  "data": "One row per subject with three pieces of information: a numeric column with the time each subject was followed (from a defined start, such as randomization, to the event or to the last contact); a status column saying whether follow-up ended with the event or was censored (for example 1 = event, 0 = censored, or Dead/Alive); and optionally a column naming the group. Times must not be negative and should all be in the same unit. Rows with a missing time, status or group are ignored.",
+  "assumptions": [
+    {
+      "text": "Censoring is unrelated to prognosis: subjects whose follow-up ended early would have had the same outlook as those who stayed.",
+      "check": "A matter of design and conduct. Censoring because the study ended is harmless. Censoring because patients became too ill to attend, or switched treatment, biases the curves. Report how many were censored and why."
+    },
+    {
+      "text": "Subjects are independent, and each contributes one time.",
+      "check": "Several tumors in one animal, or both eyes of one patient, are not independent. Analyze one time per subject."
+    },
+    {
+      "text": "Survival prospects do not depend on when a subject entered the study, and the start and the event are defined identically for everyone.",
+      "check": "If diagnosis or treatment changed during recruitment, early and late entrants are not comparable. Define time zero by a clear rule (randomization, surgery) rather than by something that depends on the outcome."
+    },
+    {
+      "text": "For the log-rank test and the hazard ratio: proportional hazards — the ratio of the event rates in the groups is roughly constant over time.",
+      "check": "Look at the curves. Curves that cross, or that separate early and then come together, violate this. The log-rank test then loses power and a single hazard ratio is misleading; compare the Gehan–Breslow–Wilcoxon result, report survival at fixed times, or use the restricted mean survival time."
+    },
+    {
+      "text": "Enough events. Precision depends on the number of events, not the number of subjects.",
+      "check": "See the Events column of the summary. With fewer than about 10 events per group, confidence intervals are very wide and the chi-square approximation of the tests is rough."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "cox_regression",
+      "when": "you want to adjust the comparison for other variables (age, stage), or the predictor is a continuous measurement"
+    },
+    {
+      "analysis": "power_survival",
+      "when": "you are planning a study and need the number of events and subjects"
+    },
+    {
+      "analysis": "contingency",
+      "when": "every subject was followed for the same fixed period with no censoring and only the proportion with the event matters"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "there is no censoring at all (every subject had the event) and you simply compare the times of two groups"
+    }
+  ],
+  "interpret": [
+    "The survival curve is a staircase: it starts at 100% and steps down at each time an event occurs. The height at any time is the estimated probability of remaining event-free beyond that time. Tick marks show censored subjects; they do not move the curve but reduce the number at risk, so later steps are larger. The right-hand end of a curve rests on few subjects (see the numbers at risk) and is the least reliable part.",
+    "Median survival is the time at which the curve first reaches 50% or less — the time by which half of the subjects are expected to have had the event. If the curve never falls to 50% the median is “not reached” (an empty cell); this is a result, not an error. An empty upper confidence limit means the data are compatible with an arbitrarily long median.",
+    "The log-rank test compares the whole curves. Its P value answers: if the groups truly had identical survival, how often would curves differ at least this much by chance? A large P value is no evidence of a difference; it does not show that survival is the same.",
+    "The Gehan–Breslow–Wilcoxon test gives more weight to early events. If it and the log-rank test disagree, the groups probably differ mainly early (Gehan smaller) or mainly late (log-rank smaller) — a sign that hazards are not proportional. Decide which test is primary before seeing the data.",
+    "The hazard ratio (two groups) compares the event rates: 0.5 means that at any moment, subjects in the first group are having the event at half the rate of those in the second; 1 means no difference. It is not a ratio of survival times and not a ratio of the proportions surviving. The table gives it both ways round (A / B and B / A) with 95% confidence intervals; an interval that excludes 1 corresponds to P < 0.05.",
+    "With three or more groups, the overall test says only that not all curves are alike; the pairwise table shows which pairs differ, with P values adjusted for the number of comparisons. The trend test is meaningful only when the groups have a natural order (dose levels, stages)."
+  ],
+  "report": "Survival was estimated by the Kaplan–Meier method and compared with the log-rank test. Median survival was 14.2 months (95% CI 10.1 to 19.8) in the control arm and 22.5 months (95% CI 16.0 to not reached) in the treated arm (hazard ratio 0.58, 95% CI 0.37 to 0.91; log-rank P = 0.017); 61 of 100 patients had died and 39 were censored.",
+  "pitfalls": [
+    "Coding the status column the wrong way round. Check that the Events count in the summary matches what you expect.",
+    "Dropping censored subjects, or treating their follow-up time as an event time. Both bias survival downward; censored subjects must stay in with their censoring status.",
+    "Comparing mean or median follow-up times with a t test or Mann–Whitney test, which ignore censoring.",
+    "Reading much into the tail of the curve, where a single event among the last few subjects causes a large drop.",
+    "Quoting a hazard ratio when the curves cross. It averages opposite effects and describes no time point well.",
+    "Grouping subjects by something that happens after time zero (for example “responders” versus “non-responders”). Responders must survive long enough to respond, which guarantees a spurious advantage (immortal time bias).",
+    "Running both tests and reporting the smaller P value.",
+    "Interpreting “median survival not reached” as “no deaths”. It means fewer than half had the event during follow-up."
+  ],
+  "details": "Product-limit estimator S(t) = Π(1 − dᵢ/nᵢ) over distinct event times, with censored observations at an event time counted as at risk at that time. Standard error by Greenwood's formula; 95% confidence limits from the complementary log–log transform, S^exp(±1.96·√(Σ d/(n(n − d))) / |ln S|) (R survfit conf.type = \"log-log\"; Prism's “asymmetrical” intervals). Median: the first event time with S ≤ 0.5; if S equals 0.5 exactly over an interval, the midpoint of that interval. Its CI is the Brookmeyer–Crowley interval obtained from the times at which the lower and upper confidence bands cross 0.5. K-sample tests use U = Σ w(O − E) with hypergeometric variance (tie-corrected) and the quadratic form UᵀV⁻¹U on K − 1 df: w = 1 for the log-rank (Mantel–Cox) test (R survdiff, rho = 0), w = number at risk for Gehan–Breslow–Wilcoxon, w = √(number at risk) for Tarone–Ware. Note that R's survdiff(rho = 1) is the Peto–Peto test, not Gehan's. The trend test is (sᵀU)²/(sᵀVs) with scores s = 1, 2, …, K in the order of the group levels, 1 df. Hazard ratio (first / second group level): Mantel–Haenszel estimate exp(U/V) with CI exp(U/V ± 1.96/√V), and the log-rank estimate (O₁/E₁)/(O₂/E₂) with SE(ln HR) = √(1/E₁ + 1/E₂), as in Prism; neither is the Cox partial-likelihood estimate, though they are usually close. Ratio of medians: CI from SE(ln ratio) = √(1/d₁ + 1/d₂), which assumes exponential survival. Pairwise comparisons are log-rank tests restricted to the two groups, with Holm, Bonferroni, Šidák or Benjamini–Hochberg adjustment. Restricted mean survival time: area under the KM curve up to τ = the smallest of the groups' largest observed times, with the Greenwood-type standard error; no test of the difference is given. Not handled: left truncation (delayed entry), interval censoring, competing risks, stratified tests.",
+  "references": [
+    "Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete observations. Journal of the American Statistical Association 53:457–481.",
+    "Mantel N (1966). Evaluation of survival data and two new rank order statistics arising in its consideration. Cancer Chemotherapy Reports 50:163–170.",
+    "Brookmeyer R, Crowley J (1982). A confidence interval for the median survival time. Biometrics 38:29–41.",
+    "Bland JM, Altman DG (1998). Survival probabilities (the Kaplan–Meier method). BMJ 317:1572."
+  ],
+  "options": {
+    "time": {
+      "help": "The column with each subject's follow-up time, to the event or to the last contact.",
+      "info": "Measure every subject from the same kind of starting point (randomization, diagnosis, start of treatment) and in the same unit. For a subject who had the event, this is the time of the event; for everyone else, the time they were last known to be event-free."
+    },
+    "event": {
+      "help": "The column saying whether follow-up ended with the event or was censored.",
+      "info": "Any coding works — 1/0, Dead/Alive, Yes/No — as long as you tell the app which value means the event happened (next box). All other values are treated as censored: the subject was event-free when last seen."
+    },
+    "event_value": {
+      "help": "The value in the status column that means the event happened; all other values count as censored.",
+      "info": "Type it exactly as it appears in the column, for example 1 or Dead. If this is set the wrong way round, events and censored subjects are swapped and every result is wrong, so check the Events count in the summary table."
+    },
+    "group": {
+      "help": "Optional: the column that names each subject's group. One curve is drawn per group.",
+      "info": "Leave it empty for a single curve of all subjects. With two groups you also get a hazard ratio; with three or more, pairwise comparisons. The group must be known at time zero — never a characteristic that develops during follow-up."
+    },
+    "show_tests": {
+      "help": "Tests whether the survival curves of the groups differ (log-rank and Gehan–Breslow–Wilcoxon).",
+      "info": "The log-rank test weights all events equally and is the most powerful when one group's event rate is a constant multiple of the other's. The Gehan–Breslow–Wilcoxon test weights early events more heavily, so it is more sensitive to early differences but can be swayed by early censoring. Both are shown; choose your primary test in advance."
+    },
+    "tarone_ware": {
+      "help": "Adds the Tarone–Ware test, a compromise between the log-rank and Gehan tests.",
+      "info": "It weights each event time by the square root of the number still at risk — less emphasis on early events than Gehan–Breslow–Wilcoxon, more than log-rank. Rarely needed unless a protocol asks for it."
+    },
+    "trend": {
+      "help": "With 3+ groups in a natural order, tests whether survival steadily improves or worsens across them.",
+      "info": "More powerful than the overall test when the groups are ordered (increasing dose, disease stage) because it looks for a consistent direction. The groups are scored 1, 2, 3 … in the order they are listed, so make sure that order is the meaningful one. Ignore the result when the groups have no order."
+    },
+    "show_hr": {
+      "help": "With two groups, reports the hazard ratio — how the event rates compare — with a 95% CI.",
+      "info": "A hazard ratio of 0.5 means the first group experiences the event at half the rate of the second throughout follow-up; 2 means twice the rate. It is a single summary that assumes this ratio is constant over time, so it should not be quoted when the curves cross. The ratio of median survival times is shown as well."
+    },
+    "pairwise": {
+      "help": "With 3+ groups, compares every pair of groups with a log-rank test.",
+      "info": "The overall test tells you only that the groups are not all alike. Pairwise tests show which differ; because several tests are run, their P values are adjusted (next option) to keep the chance of a false positive under control."
+    },
+    "p_adjust": {
+      "help": "How pairwise P values are corrected for the number of comparisons made.",
+      "info": "Each extra comparison is another chance of a false positive. The first three methods control the chance of even one false positive among all comparisons; FDR controls the expected proportion of false positives among the comparisons called significant, which is more permissive.",
+      "choices": {
+        "holm": "Controls the chance of any false positive, with more power than Bonferroni and no extra assumptions. Recommended.",
+        "bonferroni": "Multiplies each P value by the number of comparisons. Simplest and most conservative.",
+        "sidak": "Very slightly less conservative than Bonferroni; assumes the comparisons are independent.",
+        "fdr_bh": "Benjamini–Hochberg false discovery rate. Use when you accept that a small fraction of the significant comparisons may be false positives.",
+        "none": "No correction. Appropriate only for a few comparisons planned in advance; say so when reporting."
+      }
+    },
+    "times": {
+      "help": "Reports the survival percentage, with 95% CI, at times you type (e.g. 12, 24, 36).",
+      "info": "Useful for statements such as “2-year survival was 64%”. Choose clinically conventional times before looking at the curves. A time beyond a group's last follow-up gives an empty row."
+    },
+    "full_table": {
+      "help": "Lists the survival estimate at every observed time: at risk, events, censored, survival, CI.",
+      "info": "The complete life table behind the curve. Long for large studies (the first 300 rows are shown)."
+    },
+    "show_rmst": {
+      "help": "Adds the restricted mean survival time: the average event-free time up to a cut-off.",
+      "info": "The restricted mean is the area under the survival curve up to a time limit (here the shortest of the groups' longest follow-up times). It reads as “the average event-free time during the first τ months” and remains meaningful when the median is not reached or the curves cross, when a hazard ratio is not."
+    },
+    "show_plot": {
+      "help": "Draws the Kaplan–Meier curves, with tick marks at censored observations."
+    },
+    "show_ci": {
+      "help": "Shades the 95% confidence band around each survival curve.",
+      "info": "The band shows how uncertain the survival estimate is at each time; it widens to the right as fewer subjects remain. With several groups the plot can become crowded."
+    },
+    "show_risk": {
+      "help": "Prints, under the plot, how many subjects in each group are still being followed at each time.",
+      "info": "The number at risk shows how much data supports each part of the curve. Many journals require it. Where the numbers are small, treat the curve with caution."
+    },
+    "percent": {
+      "help": "Shows survival on the Y axis as 0–100% rather than as a proportion from 0 to 1."
+    }
+  },
+  "sample": "survival"
+}

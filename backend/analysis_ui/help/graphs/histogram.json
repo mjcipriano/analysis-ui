@@ -1,0 +1,77 @@
+{
+  "summary": "Shows how the values of a variable are distributed by counting how many fall into each of a series of intervals (bins).",
+  "when": [
+    "You want to see the shape of a distribution: symmetric or skewed, one peak or several, outliers, gaps.",
+    "You are checking data before analysis — for example whether they look roughly normal or need a log transformation.",
+    "You have at least about 30 values; more is better."
+  ],
+  "data": "One or more numeric columns (each column is a group), or one column of values plus a column naming the group of each row. A single column is enough.",
+  "tips": [
+    "Try several bin numbers; trust only features that persist.",
+    "Overlay the normal curve to compare with a Gaussian of the same mean and SD; a long right tail suggests trying a log scale.",
+    "To compare groups of different size, show percent or density instead of counts.",
+    "For more than two groups use separate panels; overlaid histograms hide each other.",
+    "Add rug marks to show the individual values."
+  ],
+  "avoid": [
+    "With small samples (fewer than about 20 values) a histogram is mostly noise; show the individual values in a scatter dot plot.",
+    "A histogram is a weak tool for judging normality in small samples — use a QQ plot.",
+    "Do not use a histogram for categories; use a frequency bar chart, where the bars do not touch.",
+    "Stacked histograms are easily misread: only the bottom group and the total can be judged."
+  ],
+  "options": {
+    "bins": {
+      "help": "How many intervals the value range is divided into. Leave empty for an automatic choice.",
+      "info": "The number of bins changes the impression a histogram gives. Too few bins hide the shape (a two-peaked distribution can look like one hump); too many turn it into noise with gaps. The automatic choice takes the larger of Sturges' rule and the Freedman–Diaconis rule. Try a few values: features that appear only at one particular setting are probably not real. All groups share the same bins."
+    },
+    "stat": {
+      "help": "What the height of a bar means.",
+      "choices": {
+        "count": "The number of values in the bin. The most direct choice for one group.",
+        "percent": "The percentage of the group's values that fall in the bin. Use it to compare groups of different size.",
+        "density": "Scaled so that the total area of the bars is 1, which makes the histogram comparable with a density or normal curve and independent of bin width."
+      }
+    },
+    "hist_style": {
+      "help": "How the histograms of several groups are arranged.",
+      "choices": {
+        "overlay": "Drawn on top of each other with translucent fills. Good for two, perhaps three groups.",
+        "stack": "Bars piled on top of each other, showing the overall distribution and each group's share. The upper groups are hard to read on their own.",
+        "dodge": "Each bin is split into narrow bars, one per group. Exact but busy; for few bins and few groups.",
+        "facet": "One panel per group, with common axes. The clearest choice for three or more groups."
+      }
+    },
+    "fill_alpha": {
+      "help": "How opaque the fill color is: 1 is solid, 0 leaves only the outline.",
+      "info": "A lighter fill lets overlaid points, grid lines and overlapping shapes show through."
+    },
+    "outline": {
+      "help": "The color of the border drawn around each shape.",
+      "choices": {
+        "white": "A white border, which separates neighboring bars without adding dark lines.",
+        "match": "The border has the same color as the fill.",
+        "black": "A black border (the theme's ink color) — a classic look that also separates light fills from the background.",
+        "none": "No border."
+      }
+    },
+    "kde": {
+      "help": "Draws a smooth density curve (kernel density estimate) over the bars.",
+      "info": "The curve is a smoothed version of the histogram that does not depend on where the bin edges fall. It is scaled to match whatever the Y axis shows."
+    },
+    "normal_curve": {
+      "help": "Draws the normal (Gaussian) curve that has the same mean and SD as the data.",
+      "info": "If the bars follow the curve, the data are roughly normal. Systematic departures — a long tail on one side, two humps — suggest they are not. With small samples a histogram is a poor judge of normality; a QQ plot is more sensitive."
+    },
+    "bw_adjust": {
+      "help": "How strongly the density curve is smoothed: 1 is automatic, lower is bumpier, higher is smoother.",
+      "info": "A density curve is built by replacing each value with a small bell-shaped bump and adding the bumps up. The smoothing factor multiplies the automatic bump width (bandwidth; Scott's rule). Below 1 the curve follows the data more closely and shows more bumps, some of which are noise; above 1 it becomes smoother and may merge real peaks."
+    },
+    "line_width": {
+      "help": "Thickness of the density and normal curves, in points."
+    },
+    "show_rug": {
+      "help": "Adds a small tick mark on the axis for every individual value.",
+      "info": "The marks show the raw data behind the bars or curve, so the reader can see the sample size and exact positions."
+    }
+  }
+}

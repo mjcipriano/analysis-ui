@@ -1,0 +1,191 @@
+{
+  "summary": "Tests whether two categorical variables are associated, for example whether the proportion of responders differs between treatment groups.",
+  "when": [
+    "Every subject is classified in two ways (treatment and outcome, genotype and phenotype, exposure and disease) and you have, or can count, the number of subjects in each combination.",
+    "You want to compare a proportion between two or more independent groups.",
+    "For a 2×2 table you also want the size of the effect: relative risk, odds ratio, risk difference, number needed to treat.",
+    "You are evaluating a diagnostic test against a reference standard (sensitivity, specificity, predictive values)."
+  ],
+  "data": "Either raw data, with one row per subject and two categorical columns (for example Treatment and Outcome); the app counts the combinations. Or a ready-made table of counts: one row per group, an optional column of row labels, and two or more numeric columns holding the number of subjects in each outcome category. The cells must be counts of different subjects: whole numbers, never percentages, means or normalized values, and each subject counted once.",
+  "assumptions": [
+    {
+      "text": "Independent observations: each subject contributes to exactly one cell of the table.",
+      "check": "A matter of design. If the same subjects were classified twice (before and after, two raters), the observations are paired: use McNemar's test or Cohen's kappa. Counting cells, events or visits instead of subjects also breaks this assumption."
+    },
+    {
+      "text": "The table contains actual counts, with the total fixed by the number of subjects studied.",
+      "check": "Enter the numbers of subjects, not percentages or rates. The app refuses non-integer values. Converting percentages back to counts is only valid with the true sample sizes."
+    },
+    {
+      "text": "Chi-square and G tests: the expected counts are large enough for the approximation to hold (a common rule: all expected counts at least 1 and no more than 20% below 5).",
+      "check": "The app warns when expected counts are small; turn on “Expected counts” to see them. Use Fisher's exact test in that case, or combine sparse categories if that makes scientific sense."
+    },
+    {
+      "text": "The categories are mutually exclusive and were defined before looking at the data.",
+      "check": "Merging or dropping categories after seeing which grouping gives the smallest P value invalidates the test."
+    },
+    {
+      "text": "Test for trend: the categories of the multi-level variable have a natural order and are listed in that order.",
+      "check": "The trend test scores the categories 1, 2, 3, … in the order they appear in the table; the footnote lists that order. Reorder the categories or rows if it is wrong."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "mcnemar",
+      "when": "the two classifications are paired: the same subjects before and after, or matched pairs"
+    },
+    {
+      "analysis": "binomial",
+      "when": "there is only one categorical variable and you compare its counts with theoretically expected proportions"
+    },
+    {
+      "analysis": "cohen_kappa",
+      "when": "two raters classified the same subjects and you want to measure their agreement"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "the outcome is yes/no and you want to adjust for other variables or include a numeric predictor"
+    },
+    {
+      "analysis": "proportions_ci",
+      "when": "you only need the confidence interval of a single proportion"
+    },
+    {
+      "analysis": "roc",
+      "when": "the diagnostic marker is a numeric value and you want to evaluate all possible cut-offs"
+    }
+  ],
+  "interpret": [
+    "Start with the observed counts and the row percentages: they show what proportion of each group falls in each outcome category, which is the comparison of interest.",
+    "The tests of association share one null hypothesis: the proportions are the same in every group (rows and columns are independent). A small P value is evidence that the distribution of one variable differs across the levels of the other. It says nothing about how large the difference is.",
+    "For a 2×2 table, Fisher's exact test is the result quoted in the summary when it is turned on; otherwise the chi-square test (with Yates' correction if selected) is used. For larger tables the chi-square test is the usual choice when expected counts are adequate.",
+    "Relative risk: the risk (proportion with the event) in the row of interest divided by the risk in the other row. 1 means equal risks; 2 means twice the risk. Odds ratio: the same comparison using odds; it is close to the relative risk only when the event is rare, and it is the only valid ratio for case–control studies.",
+    "Risk difference: the absolute difference between the two proportions, the most direct measure of impact. The number needed to treat (or harm) is its reciprocal: how many subjects must be treated for one additional event to occur or be prevented.",
+    "Each effect size has a confidence interval. An interval for a ratio that includes 1, or for a difference that includes 0, means the data are compatible with no effect; a wide interval means the study is too small to pin the effect down.",
+    "Phi and Cramér's V summarize the strength of association on a 0 to 1 scale (phi can be negative in a 2×2 table); they are useful for comparing tables but harder to interpret than the proportions themselves.",
+    "Diagnostic table: sensitivity is the proportion of subjects with the condition who test positive; specificity the proportion without it who test negative. Predictive values give the probability of having (or not having) the condition given the test result, and depend on how common the condition is in the sample."
+  ],
+  "report": "Response was more frequent with treatment than with placebo (38/60, 63% vs. 22/60, 37%; relative risk 1.73, 95% CI 1.19 to 2.57; Fisher's exact test, P = 0.006).",
+  "pitfalls": [
+    "Entering percentages, means or normalized values instead of counts.",
+    "Analyzing paired or repeated classifications as if they were independent groups.",
+    "Counting several observations per subject (cells, lesions, visits) as independent.",
+    "Interpreting an odds ratio as a relative risk when the outcome is common; the odds ratio is then much further from 1.",
+    "Reporting relative risk from a case–control study, where the proportions of cases and controls were fixed by design.",
+    "Reading the row and column of interest the wrong way round. Check the title of the effect-size table: it states which risk is compared between which rows.",
+    "Applying predictive values from a study sample to a population where the condition has a different prevalence.",
+    "Collapsing an ordered or multi-category variable to two categories at a cut-off chosen after seeing the data."
+  ],
+  "details": "Pearson chi-square with (r − 1)(c − 1) df; for 2×2 tables optionally with Yates' continuity correction; likelihood-ratio G test on the same df. Fisher's exact test, two-sided by summing the probabilities of all tables with the observed margins that are no more likely than the observed one (as in R fisher.test and Prism); for larger tables the Freeman–Halton extension by complete enumeration (up to 150,000 tables), otherwise a Monte Carlo estimate from 19,999 simulated tables with a fixed seed, labeled as such. The summary sentence quotes Fisher's test when it is enabled and exact, else the Yates-corrected chi-square for 2×2 tables when selected, else the Pearson chi-square. Trend: Cochran–Armitage chi-square with 1 df for 2×k tables, equally spaced scores 1…k. Association: phi (signed, 2×2), Cramér's V = sqrt(χ²/(N·min(r − 1, c − 1))) and the contingency coefficient sqrt(χ²/(χ² + N)), all from the uncorrected chi-square. 2×2 effect sizes compare the row of interest with the other row for the column of interest: risks with Wilson intervals; relative risk with the Koopman asymptotic score interval or the Katz log interval; odds ratio (sample cross-product ratio) with the Baptista–Pike exact conditional interval, its mid-P variant, or the Woolf logit interval; risk difference with the Newcombe hybrid score interval (method 10 of Newcombe 1998) or the Wald interval; NNT = 1/|risk difference| with limits from the risk-difference interval, left empty when that interval includes 0. With a zero cell, 0.5 is added to all four cells for the Katz and Woolf formulas only (Haldane–Anscombe), which also changes those point estimates. Diagnostic measures use Wilson intervals; likelihood ratios use the log method. Empty rows and columns are dropped; duplicate row labels in a table of counts are summed. Equivalent to R chisq.test, fisher.test and Prism's contingency-table analysis; no exact unconditional tests (Barnard, Boschloo) are provided.",
+  "references": [
+    "Campbell I (2007). Chi-squared and Fisher–Irwin tests of two-by-two tables with small sample recommendations. Statistics in Medicine 26:3661–3675.",
+    "Newcombe RG (1998). Interval estimation for the difference between independent proportions: comparison of eleven methods. Statistics in Medicine 17:873–890.",
+    "Koopman PAR (1984). Confidence intervals for the ratio of two binomial proportions. Biometrics 40:513–517.",
+    "Baptista J, Pike MC (1977). Exact two-sided confidence limits for the odds ratio in a 2 × 2 table. Applied Statistics 26:214–220."
+  ],
+  "options": {
+    "data_form": {
+      "help": "Whether the table lists individual subjects or already contains the counts.",
+      "info": "Choose raw data when each row of your table is one subject with two category columns; the app builds the table of counts for you. Choose table of counts when you already have the numbers, as in a published 2×2 table. Both give the same results.",
+      "choices": {
+        "raw": "One row per subject, with one column for each of the two classifications. The app counts the combinations.",
+        "counts": "Each row is a group and each selected column holds the number of subjects in one outcome category."
+      }
+    },
+    "rows": {
+      "help": "The variable that defines the groups being compared (treatment, exposure, genotype, test result).",
+      "info": "By convention the rows are the groups or the suspected cause, and the columns the outcome. The tests of association give the same P value either way, but relative risk and the percentages of row totals are computed within rows."
+    },
+    "cols": {
+      "help": "The variable that records the outcome of each subject (responder / non-responder, disease / healthy)."
+    },
+    "labels": {
+      "help": "Optional. A column with a name for each row of the table of counts (for example the group names).",
+      "info": "Without it the rows are called Row 1, Row 2, …. Rows that share the same label are added together."
+    },
+    "count_cols": {
+      "help": "The numeric columns holding the counts, one column per outcome category. Choose at least two.",
+      "info": "Every cell must be a whole number of subjects; enter 0 where nothing was observed. Do not include a column of totals."
+    },
+    "yates": {
+      "help": "Adds the chi-square test with Yates' continuity correction for 2×2 tables.",
+      "info": "The correction makes the chi-square P value larger, so that it approximates Fisher's exact test more closely. It is conservative: many statisticians consider it over-cautious and prefer the uncorrected test for adequate samples and Fisher's test for small ones. Both versions are shown so you can report the one your field expects; it has no effect on larger tables."
+    },
+    "fisher": {
+      "help": "Adds Fisher's exact test, which stays valid when counts are small.",
+      "info": "Fisher's test computes the P value exactly instead of relying on the chi-square approximation, so it is the safe choice whenever expected counts are small. It is somewhat conservative. For tables larger than 2×2 it can take longer; very large tables use a simulation-based estimate, which is labeled as such."
+    },
+    "gtest": {
+      "help": "Adds the likelihood-ratio (G) test, an alternative to the Pearson chi-square test.",
+      "info": "The G test answers the same question and usually gives a very similar P value. It is customary in some fields, such as genetics and ecology. It has the same requirement for adequate expected counts."
+    },
+    "trend": {
+      "help": "For 2×k tables with ordered categories: tests whether the proportion rises or falls steadily.",
+      "info": "When the categories have a natural order (dose levels, disease stage, age band), the Cochran–Armitage trend test is more powerful than the general chi-square test because it looks specifically for a steady increase or decrease. The categories are scored 1, 2, 3, … in the order shown in the table, so make sure that order is correct. It needs one variable with exactly two categories."
+    },
+    "effects": {
+      "help": "For 2×2 tables: shows the risks in both rows, relative risk, odds ratio, risk difference and NNT.",
+      "info": "These tell you how large the difference is, which the P value does not. Use the relative risk and risk difference for cohort studies and trials; use the odds ratio for case–control studies. Set the row and column of interest so that the comparison reads the way you want."
+    },
+    "diagnostic": {
+      "help": "For 2×2 tables: sensitivity, specificity, predictive values, accuracy and likelihood ratios.",
+      "info": "Use this when the rows are the result of a test (positive / negative) and the columns the true condition (present / absent). Set the row of interest to the positive test result and the column of interest to the condition being present. Predictive values are valid only if the sample has the same prevalence as the population in which the test will be used."
+    },
+    "rr_method": {
+      "help": "The method used for the confidence interval of the relative risk.",
+      "info": "Both give similar intervals with large counts. The Koopman score interval keeps its stated coverage better with small counts and handles zero cells without an arbitrary correction.",
+      "choices": {
+        "koopman": "Asymptotic score interval. Recommended; reliable with small counts and zero cells.",
+        "katz": "The textbook log method, found in most introductory formulas. Adds 0.5 to every cell if any cell is zero."
+      }
+    },
+    "or_method": {
+      "help": "The method used for the confidence interval of the odds ratio.",
+      "info": "The Baptista–Pike interval is exact, so it never covers the true value less often than stated, at the cost of being somewhat wide. Its mid-P variant is narrower and closer to the nominal level on average. The Woolf interval is the simple textbook approximation, adequate for large counts.",
+      "choices": {
+        "baptista_pike": "Exact interval, guaranteed coverage. Recommended, especially for small counts.",
+        "baptista_pike_midp": "Mid-P version of the exact interval: slightly narrower, close to the nominal level on average rather than guaranteed.",
+        "woolf": "The textbook logit method; fine for large counts. Adds 0.5 to every cell if any cell is zero."
+      }
+    },
+    "rd_method": {
+      "help": "The method used for the confidence interval of the risk difference.",
+      "info": "The Newcombe interval combines the Wilson intervals of the two proportions and behaves well with small samples and proportions near 0 or 1. The Wald interval is the textbook formula and can be too narrow in those situations.",
+      "choices": {
+        "newcombe": "Hybrid score interval based on Wilson intervals. Recommended.",
+        "wald": "The simple textbook formula (difference ± z × SE). Acceptable only for large samples and proportions away from 0 and 1."
+      }
+    },
+    "ref_row": {
+      "help": "The row whose risk is the numerator: the exposed or treated group, or the positive test result.",
+      "info": "Relative risk, odds ratio and risk difference compare this row with the other row. For diagnostic statistics this row is taken as “test positive”. Leave empty to use the first row."
+    },
+    "event_col": {
+      "help": "The column counted as the event: the outcome of interest, or the condition being present.",
+      "info": "Risk is the proportion of each row that falls in this column. Choosing the other column inverts the comparison (the risk of responding versus the risk of not responding). Leave empty to use the first column."
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals for risks, ratios, differences and diagnostic measures.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "show_expected": {
+      "help": "Shows the counts expected in each cell if the two variables were unrelated.",
+      "info": "Expected count = row total × column total / grand total. Comparing observed with expected counts shows which cells drive the association, and small expected counts (below 5) tell you to rely on Fisher's exact test."
+    },
+    "show_row_pct": {
+      "help": "Shows each cell as a percentage of its row total.",
+      "info": "This is usually the most informative view when rows are the groups: it gives the proportion of each group with each outcome."
+    },
+    "show_col_pct": {
+      "help": "Shows each cell as a percentage of its column total.",
+      "info": "Useful when the columns are the groups, or in case–control data, where it gives the proportion exposed among cases and among controls."
+    },
+    "show_total_pct": {
+      "help": "Shows each cell as a percentage of all subjects in the table."
+    },
+    "show_plot": {
+      "help": "Draws a stacked bar per row showing the percentage in each column category, labeled with the counts."
+    }
+  },
+  "sample": "contingency"
+}

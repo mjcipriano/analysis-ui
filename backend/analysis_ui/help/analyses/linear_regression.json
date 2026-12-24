@@ -1,0 +1,126 @@
+{
+  "summary": "Fits the best straight line for predicting Y from X, tells you its slope and intercept, and can compare the lines of several groups.",
+  "when": [
+    "You want to describe how a measured outcome (Y) changes with a predictor (X) that you set or know precisely: dose, time, concentration, age.",
+    "You need the slope (change in Y per unit of X) with its confidence interval, or a test of whether Y depends on X at all.",
+    "You want to read unknown values off a linear standard curve (interpolation).",
+    "You have two or more groups and want to know whether their lines have different slopes or different elevations."
+  ],
+  "data": "Tidy layout: each row is one observation with a numeric X column and a numeric Y column. Replicate Y values at the same X are entered as separate rows with the same X. An optional grouping column fits one line per group. Rows missing X or Y are ignored. Each line needs at least 3 points that are not all at the same X (2 points when forced through the origin).",
+  "assumptions": [
+    {
+      "text": "The relationship between X and Y is a straight line over the range studied.",
+      "check": "Look at the residual plot: the points should scatter randomly around zero with no curve. The runs test flags systematic curvature. If the relationship is curved, transform a variable or use nonlinear regression."
+    },
+    {
+      "text": "The observations are independent of each other.",
+      "check": "A matter of design. Repeated measurements of the same subject over time, or several points from one animal, are not independent; use a repeated-measures or mixed model, or fit each subject separately and analyze the slopes."
+    },
+    {
+      "text": "The scatter of the points around the line is roughly Gaussian.",
+      "check": "This matters mostly for confidence intervals and P values in small data sets. Inspect the residual plot for outliers and strong asymmetry."
+    },
+    {
+      "text": "The scatter around the line is the same at all values of X (homoscedasticity).",
+      "check": "In the residual plot, a funnel shape (scatter growing with X) means this fails. Analyzing log Y, or weighted regression (available under nonlinear regression), usually helps."
+    },
+    {
+      "text": "X is known precisely; all the random error is in Y.",
+      "check": "If both X and Y are measured with comparable error (two assays compared with each other), ordinary regression underestimates the slope. Use Deming regression."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "correlation",
+      "when": "you only want to quantify how strongly two observed variables are associated, without a predictor/outcome distinction"
+    },
+    {
+      "analysis": "deming",
+      "when": "both X and Y are measured with error, as when comparing two measurement methods"
+    },
+    {
+      "analysis": "nonlinear_regression",
+      "when": "the relationship is curved (dose–response, saturation, exponential) or you need weighting"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "there are several predictors, or you want to adjust for covariates"
+    },
+    {
+      "analysis": "interpolate_standard_curve",
+      "when": "the main purpose is to read unknowns off a standard curve, especially a curved one"
+    }
+  ],
+  "interpret": [
+    "Slope: the average change in Y for a one-unit increase in X, in units of Y per unit of X. Its confidence interval tells you how precisely it is known; if the interval excludes 0, the slope differs significantly from zero.",
+    "Y-intercept: the predicted Y when X = 0. It is meaningful only if X = 0 lies within or near the range of your data; otherwise it is an extrapolation. X-intercept: the X at which the line crosses Y = 0.",
+    "R squared: the fraction of the variation in Y that the line accounts for, from 0 to 1. It describes how tightly the points cluster around the line, not whether a straight line is the right model, and not how steep the line is.",
+    "Sy.x: the standard deviation of the residuals, in units of Y; the typical vertical distance of a point from the line.",
+    "“Is the slope significantly non-zero?” tests the null hypothesis that Y does not change with X. A small P value is evidence of a linear trend; a large one does not prove there is no relationship (it may be curved, or the data too few).",
+    "Runs test: a small P value means the points lie above and below the line in long stretches rather than randomly, which suggests the relationship is curved.",
+    "With groups, “Are the lines different?” first tests whether the slopes differ. If they do, the groups respond differently to X and elevations are not compared. If they do not, a second test asks whether the lines, assumed parallel, are at different heights.",
+    "The shaded band around the line is the confidence band: the region that plausibly contains the true line. It is not where individual data points are expected to fall; the wider prediction interval, shown for interpolated values, is."
+  ],
+  "report": "Systolic pressure increased with age (slope 0.62 mmHg per year, 95% CI 0.41 to 0.83; R² = 0.38; F(1, 58) = 34.9, P < 0.001; simple linear regression).",
+  "pitfalls": [
+    "Extrapolating the line beyond the range of the data, including to X = 0.",
+    "Fitting a straight line to data that are visibly curved because R squared is high. Always look at the residual plot.",
+    "Forcing the line through the origin because “zero in gives zero out”. Unless theory demands it and the data support it, this biases the slope.",
+    "Swapping X and Y. The regression of Y on X is not the same line as the regression of X on Y.",
+    "Treating repeated measurements on the same subjects as independent points.",
+    "Interpreting the slope as a causal effect in observational data.",
+    "Comparing elevations of lines whose slopes differ."
+  ],
+  "details": "Ordinary least squares minimizing squared vertical distances. SE of slope = Sy.x/sqrt(Sxx); SE of intercept = Sy.x·sqrt(1/n + x̄²/Sxx); CIs from t with n − 2 df (n − 1 through the origin). The test of the slope is F(1, df) = (slope/SE)², identical to the two-tailed t test. The X-intercept CI uses Fieller's theorem and is left empty when the slope is not significantly non-zero. Through the origin, R² is the uncentered version (1 − RSS/ΣY²), as in R lm(y ~ 0 + x), and is not comparable with the ordinary R². Runs test: exact one-tailed Wald–Wolfowitz probability of observing this few runs or fewer among the signs of the residuals ordered by X; it is not computed for fits through the origin. Replicate Y values at one X are treated as individual points; no replicates (lack-of-fit) test is performed and there is no weighting. Comparison of lines (ANCOVA, as in Prism and Zar): slopes are compared by the F test of separate lines versus parallel lines (X × group interaction; df k − 1 and N − 2k); elevations by the F test of parallel lines versus one common line (df k − 1 and N − k − 1), reported only when the slopes do not differ at α; the “pooled intercept” shown is that of the single line through all data. Lines are not compared when forced through the origin. Interpolation: Y from X is given with the confidence interval of the mean and the prediction interval for a single new observation; X from Y is the inverse of the fitted line without an interval. Equivalent to R lm(y ~ x) and anova(lm(y ~ x + g), lm(y ~ x * g)).",
+  "references": [
+    "Zar JH (2010). Biostatistical Analysis, 5th ed. Pearson Prentice Hall, Upper Saddle River, NJ.",
+    "Draper NR, Smith H (1998). Applied Regression Analysis, 3rd ed. Wiley, New York.",
+    "Anscombe FJ (1973). Graphs in statistical analysis. The American Statistician 27:17–21."
+  ],
+  "options": {
+    "x": {
+      "help": "The predictor: the variable you set or know precisely (dose, time, concentration).",
+      "info": "Regression treats X as known without error and predicts Y from it. Choosing which variable is X matters: swapping the two gives a different line."
+    },
+    "y": {
+      "help": "The outcome: the measured variable you want to explain or predict from X."
+    },
+    "group": {
+      "help": "Optional. Fits a separate line to each group and tests whether slopes and elevations differ.",
+      "info": "Use a categorical column such as treatment or genotype. The comparison (analysis of covariance) first asks whether the slopes differ; if not, it asks whether one line lies higher than the other. Leave empty to fit a single line to all rows."
+    },
+    "origin": {
+      "help": "Forces the fitted line to pass through X = 0, Y = 0 instead of estimating the intercept.",
+      "info": "Turn this on only when Y must be exactly zero at X = 0 for a physical reason and the measurements have no background or blank offset. If in doubt leave it off: fitting the intercept costs little, whereas wrongly forcing it biases the slope. With this option the runs test and the comparison of groups are not available, and R squared is defined differently."
+    },
+    "conf_level": {
+      "help": "Confidence level for the intervals of slope and intercepts, the band on the graph and interpolated values.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "alpha": {
+      "help": "P values below this threshold are called statistically significant.",
+      "info": "It affects only the wording of the conclusions, and whether elevations are compared: they are tested only if the slopes do not differ at this level. The P values themselves do not change."
+    },
+    "interp_x": {
+      "help": "Type X values, separated by commas, to get the Y predicted by the line at each of them.",
+      "info": "Each prediction comes with a confidence interval (for the average Y at that X) and a wider prediction interval (for a single new measurement at that X). Values outside the range of your data are flagged as extrapolations."
+    },
+    "interp_y": {
+      "help": "Type Y values, separated by commas, to read the corresponding X off the line (standard curve).",
+      "info": "This is how unknowns are read from a linear standard curve: enter the measured signals and get the concentrations. No confidence interval is given for these values. For curved standard curves use the dedicated interpolation analysis."
+    },
+    "runs": {
+      "help": "Tests whether the points deviate systematically from a straight line.",
+      "info": "A run is a series of consecutive points, ordered by X, on the same side of the line. Too few runs means the data curve away from the line. A small P value suggests a straight line is not an adequate model; a large one does not prove linearity, especially with few points."
+    },
+    "show_resid": {
+      "help": "Plots the residuals (vertical distance of each point from the line) against X.",
+      "info": "This is the most useful check of the assumptions. Random scatter around zero is good. A curve means the relationship is not linear; a funnel shape means the scatter changes with X; an isolated point is a possible outlier."
+    },
+    "show_plot": {
+      "help": "Draws the data with the fitted line and its confidence band.",
+      "info": "The shaded band shows the uncertainty of the line itself. It is narrowest near the middle of the X values and widens toward the ends; most data points are expected to lie outside it."
+    }
+  },
+  "sample": "regression"
+}

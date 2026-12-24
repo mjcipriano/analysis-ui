@@ -1,0 +1,122 @@
+{
+  "summary": "Divides the rows of a table into a chosen number of groups (clusters) so that rows in the same group have similar values across the selected variables.",
+  "when": [
+    "You have several numeric measurements per sample and want to find groups of similar samples without knowing the groups in advance.",
+    "You expect a small number of fairly compact, roughly equal-sized groups.",
+    "You want every sample assigned to exactly one group, for example to define phenotypes for further study."
+  ],
+  "data": "One row per sample and one numeric column per variable; choose at least two variables. An optional column can provide row labels for the membership table. Only rows with a value for every chosen variable are used, and at least three such rows are needed.",
+  "assumptions": [
+    {
+      "text": "Clusters are compact, roughly round clouds of similar size and spread. K-means assigns each row to the nearest cluster center, so it cannot follow elongated, curved or nested groups.",
+      "check": "Look at the cluster plot. Clusters that cut straight through one continuous cloud, or a small tight group split off a broad one, suggest the method does not suit the data; try hierarchical clustering with another linkage."
+    },
+    {
+      "text": "All variables are on comparable scales, because similarity is measured as straight-line (Euclidean) distance.",
+      "check": "Keep “Standardize variables” on unless the variables share the same units. Strongly skewed variables are best log-transformed first."
+    },
+    {
+      "text": "The number of clusters is meaningful. The algorithm delivers k clusters for any k, including when the data form no groups at all.",
+      "check": "Look at the average silhouette width: values below about 0.25 indicate no substantial cluster structure. Compare the silhouette across k, and ask whether the clusters make scientific sense."
+    },
+    {
+      "text": "No extreme outliers, which pull a cluster center toward themselves or become one-member clusters.",
+      "check": "Look for clusters with one or two rows in the Clusters table, and verify those rows."
+    },
+    {
+      "text": "The solution is stable.",
+      "check": "Rerun with a different random seed, or after removing a few rows. If memberships change substantially, the clusters are not well defined."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "hclust",
+      "when": "you do not want to fix the number of clusters in advance, want to see how groups nest in a tree, or expect clusters that are not round"
+    },
+    {
+      "analysis": "pca",
+      "when": "you want to view the samples in two dimensions and judge by eye whether groups exist before forcing a partition"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "the groups are already known and you want to test whether a measurement differs between them"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "group membership is known for some samples and you want to predict it from the measurements"
+    }
+  ],
+  "interpret": [
+    "The Clusters table gives the size of each cluster (numbered from largest to smallest), how tightly its members sit around its center (within-cluster sum of squares; smaller is tighter), and its mean silhouette.",
+    "The silhouette of a row compares its distance to members of its own cluster with its distance to the nearest other cluster. It runs from −1 to 1: near 1 the row sits firmly inside its cluster, near 0 it lies between two clusters, and negative values suggest it may belong elsewhere. The average over all rows summarizes the solution: as a rough guide, above 0.5 indicates reasonable structure, 0.25–0.5 weak structure, and below 0.25 none worth interpreting.",
+    "“Sums of squares” shows what share of the total variation lies between clusters. A high percentage means the clusters account for much of the differences among rows — but this share always rises as k increases, so it cannot be used by itself to choose k.",
+    "When k is chosen automatically, the table and plot of silhouette against k show how clearly the best value stands out. A flat curve means no number of clusters is distinctly better, which is itself evidence against real groups.",
+    "Cluster centers are the mean of each variable within each cluster, in the original units. Use them to characterize the clusters (for example “high IL-6, low IL-10”).",
+    "The cluster plot shows the rows on the first two principal components, colored by cluster. It is a flattened view: clusters that overlap in the plot may be separate in the full set of variables."
+  ],
+  "report": "Samples were grouped by k-means clustering of the six standardized biomarkers (k-means++ initialization, 25 random starts). Three clusters (n = 34, 31 and 25) gave the highest average silhouette width (0.46) among k = 2 to 10 and accounted for 58% of the total variance.",
+  "pitfalls": [
+    "Taking the existence of clusters as a finding. Cluster analysis always returns clusters, even from pure noise.",
+    "Testing the variables that were used for clustering for differences between the resulting clusters. The clusters were constructed to differ on those variables, so such P values are meaningless.",
+    "Leaving variables unstandardized, so that the one with the largest numbers determines the clusters.",
+    "Reading meaning into cluster numbers; they are labels ordered by size and can change between runs.",
+    "Choosing k after inspecting which solution separates the outcome you care about.",
+    "Using k-means for clusters of very different sizes or densities, or for categorical data."
+  ],
+  "details": "Lloyd's algorithm as implemented in scikit-learn KMeans, minimizing the total within-cluster sum of squared Euclidean distances, with k-means++ seeding, the stated number of independent starts (the solution with the lowest within-cluster SS is kept) and a fixed random seed. Data are centered and, if requested, divided by the sample SD; a constant variable is an error when standardizing. Automatic choice of k: the k from 2 to min(10, number of distinct rows − 1) with the largest mean silhouette width (Rousseeuw 1987), s(i) = (b − a)/max(a, b) with a the mean distance to the own cluster and b the mean distance to the nearest other cluster; k = 1 is never considered, and no gap statistic or information criterion is offered. Total SS = Σ‖x − x̄‖², between-cluster SS = total − within. Clusters are renumbered by decreasing size. The cluster plot uses the scores of a PCA of the same (scaled) data. Cluster memberships are listed in the results (first 300 rows). Equivalent to kmeans(scale(x), centers = k, nstart = 25) in R and cluster::silhouette.",
+  "references": [
+    "Lloyd SP (1982). Least squares quantization in PCM. IEEE Transactions on Information Theory 28:129–137.",
+    "Arthur D, Vassilvitskii S (2007). k-means++: the advantages of careful seeding. Proceedings of the 18th Annual ACM-SIAM Symposium on Discrete Algorithms, 1027–1035.",
+    "Rousseeuw PJ (1987). Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. Journal of Computational and Applied Mathematics 20:53–65."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric columns that define similarity between rows. Pick at least two.",
+      "info": "Rows are grouped by how close they are across all chosen variables together. Include only variables relevant to the grouping you are looking for; irrelevant or redundant variables blur or distort the clusters."
+    },
+    "label": {
+      "help": "Optional: a column with row names, used in the cluster membership table."
+    },
+    "k_mode": {
+      "help": "Whether the app chooses the number of clusters or you set it.",
+      "info": "K-means needs the number of clusters up front. If you have no scientific reason for a particular number, let the silhouette criterion suggest one, then check that the suggestion is clear-cut and sensible.",
+      "choices": {
+        "auto": "Tries every k from 2 to 10 and keeps the one whose clusters are most compact and best separated (highest average silhouette). It always proposes at least two clusters, even when there are none.",
+        "fixed": "You type the number of clusters, from prior knowledge or after examining the silhouette table or a dendrogram."
+      }
+    },
+    "k": {
+      "help": "The number of clusters to form.",
+      "info": "More clusters always fit the data more closely but become harder to interpret and less reproducible. Try neighboring values and compare the average silhouette."
+    },
+    "standardize": {
+      "help": "Rescales every variable to mean 0 and SD 1 so that all count equally.",
+      "info": "Standardizing rescales every variable to mean 0 and SD 1 so that each counts equally. Without it, a variable measured in large numbers (say 0–5000) outweighs one measured in small numbers (0–1) simply because of its units. Keep it on unless all variables are in the same units and their differences in spread are meaningful."
+    },
+    "seed": {
+      "help": "Starting value of the random-number generator; the same seed reproduces the same clusters.",
+      "info": "K-means starts from randomly chosen centers. Fixing the seed makes the result repeatable. Changing it is a quick stability check: a well-defined solution barely changes."
+    },
+    "n_init": {
+      "help": "How many times the algorithm is restarted from different random centers; the best run is kept.",
+      "info": "A single run can settle on a poor solution. Restarting many times and keeping the tightest result makes this unlikely. Increase it for large or complicated data; the only cost is time."
+    },
+    "show_centroids": {
+      "help": "Shows the mean of every variable in each cluster, in the original units.",
+      "info": "The centers describe what a typical member of each cluster looks like and are the basis for naming the clusters."
+    },
+    "show_members": {
+      "help": "Lists the cluster and silhouette of each row (first 300 rows).",
+      "info": "Rows with a silhouette near zero or negative lie between clusters; their assignment is uncertain."
+    },
+    "show_plot": {
+      "help": "Plots the rows on the first two principal components, colored by cluster.",
+      "info": "A two-dimensional summary of all variables that lets you see how distinct the clusters are."
+    },
+    "show_silhouette_plot": {
+      "help": "Plots the average silhouette for each number of clusters tried.",
+      "info": "A clear peak supports that number of clusters. A flat or steadily falling line means the data do not favor any particular number."
+    }
+  },
+  "sample": "biomarker_panel"
+}

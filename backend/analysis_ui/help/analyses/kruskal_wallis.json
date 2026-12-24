@@ -1,0 +1,93 @@
+{
+  "summary": "Tests whether three or more independent groups differ, using the ranks of the values instead of assuming a normal distribution.",
+  "when": [
+    "You have three or more separate groups and one outcome per subject.",
+    "The values are clearly not normally distributed and a transformation does not help, or they are scores, grades or ranks.",
+    "There are outliers that you have no reason to remove; ranks limit their influence.",
+    "Some values are only known as “above” or “below” a limit and can be entered as the highest or lowest value, which ranks handle correctly."
+  ],
+  "data": "Either one column per group, or one column of values plus a column naming the group of each row. Groups may have different sizes. Each row (or each value) must come from a different subject; for matched measurements use the Friedman test.",
+  "assumptions": [
+    {
+      "text": "Independent observations: one value per subject, and each subject in one group only.",
+      "check": "A matter of design. For repeated measurements on the same subjects use the Friedman test; average technical replicates per subject first."
+    },
+    {
+      "text": "The outcome can at least be ordered (larger means more).",
+      "check": "Numeric measurements and ordered scores qualify. Unordered categories do not — use a contingency table for those."
+    },
+    {
+      "text": "To read the result as a difference in medians, the group distributions must have the same shape and spread and differ only in location.",
+      "check": "Look at the box plot. If the groups differ in spread or skewness, a significant result still shows that the groups differ, but describe it as “values tend to be higher in some groups” rather than as a difference in medians."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "anova_oneway",
+      "when": "the residuals are roughly normal (possibly after a log transformation); ANOVA then has more power and gives confidence intervals for the differences. With unequal SDs, use its Welch option"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "there are only two groups"
+    },
+    {
+      "analysis": "friedman",
+      "when": "the same subjects were measured in every condition"
+    }
+  ],
+  "interpret": [
+    "All values are ranked together from smallest to largest, ignoring the groups. H measures how far the mean ranks of the groups are from one another; it is 0 when all groups have the same mean rank. Its df is the number of groups minus 1.",
+    "The P value answers: if all groups were sampled from the same distribution, how often would the mean ranks differ at least this much? A small P value is evidence that at least one group tends to have larger or smaller values than another. It does not say which group. A large P value is not evidence that the groups are alike.",
+    "Epsilon² and eta²(H) are effect sizes on a 0-to-1 scale: 0 means the groups overlap completely, 1 means they are completely separated.",
+    "The table of medians and mean ranks describes each group. A higher mean rank means the group's values tend to be larger.",
+    "Dunn's multiple comparisons show which groups differ: each row compares the mean ranks of two groups. “P (unadjusted)” is the P value of that comparison on its own; “Adjusted P” accounts for the number of comparisons and is the one to compare with α. The test does not give a confidence interval for a difference in medians.",
+    "With very small groups (fewer than five values) the P value is approximate, because it relies on a chi-square approximation; a footnote warns when this applies."
+  ],
+  "report": "Response differed among the four groups (Kruskal–Wallis test, H = 11.8, df = 3, P = 0.008). By Dunn's test with Bonferroni correction, Drug B differed from control (adjusted P = 0.006); medians (interquartile range) were 98 (85–110) and 71 (64–80).",
+  "pitfalls": [
+    "Describing the result as a difference in medians when the groups differ in spread or shape; the test compares mean ranks.",
+    "Switching to a nonparametric test only because a normality test gave P < 0.05 in a large sample, or keeping ANOVA only because it gave P > 0.05 in a tiny sample. Decide from the nature of the data and the plots.",
+    "Expecting a significant result from very small groups: with three groups of three, even complete separation gives only a modest P value, and Dunn's comparisons will rarely be significant.",
+    "Following up with several Mann–Whitney tests without correcting for multiple comparisons.",
+    "Using it for matched or repeated measurements; ignoring the matching wastes power and violates independence."
+  ],
+  "details": "Kruskal–Wallis H with the standard correction for ties, referred to the chi-square distribution with k − 1 df (R: kruskal.test); no exact or Monte Carlo P value is computed, so small samples are approximate. Effect sizes: epsilon² = H / (N − 1) and eta²(H) = (H − k + 1) / (N − k). Dunn's test uses the mean ranks from the joint ranking of all groups: z = (R̄_i − R̄_j) / sqrt[(N(N + 1)/12 − Σ(t³ − t)/(12(N − 1)))·(1/n_i + 1/n_j)], where t are the sizes of the groups of tied values; two-sided P from the standard normal distribution. The family is all pairs or all comparisons with the control; adjustments available are Bonferroni (as in GraphPad Prism), Holm, Šidák, Benjamini–Hochberg or none. Equivalent to dunn.test / FSA::dunnTest in R and to Prism's Kruskal–Wallis test with Dunn's multiple comparisons.",
+  "references": [
+    "Kruskal WH, Wallis WA (1952). Use of ranks in one-criterion variance analysis. Journal of the American Statistical Association 47:583–621.",
+    "Dunn OJ (1964). Multiple comparisons using rank sums. Technometrics 6:241–252.",
+    "Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. Journal of the Royal Statistical Society B 57:289–300."
+  ],
+  "options": {
+    "compare": {
+      "help": "Which follow-up comparisons between groups to make after the overall test.",
+      "info": "The overall test only says that at least one group differs from the others; multiple comparisons show which ones, and by how much. Choose the set of comparisons you planned before seeing the data. Comparing every group with one control makes fewer comparisons than comparing all pairs, so each comparison keeps more power.",
+      "choices": {
+        "none": "Only the overall test. Choose this when the overall question is all you need.",
+        "pairs": "Compares each group with every other group. Use it when no group has a special role.",
+        "control": "Compares each group with one reference group only (for example vehicle or untreated). Fewer comparisons, so more power for each."
+      }
+    },
+    "control": {
+      "help": "The group every other group is compared with. Leave empty to use the first group.",
+      "info": "Pick the group that serves as your reference, such as vehicle, untreated or wild type. Treated groups are then compared with it but not with each other."
+    },
+    "adjust": {
+      "help": "How the P values of Dunn's comparisons are adjusted for making several comparisons.",
+      "info": "Each comparison is a z test on ranks (Dunn's test); this setting decides how the resulting P values are adjusted for the number of comparisons. Bonferroni, Holm and Šidák control the chance of even one false positive among all comparisons (the family-wise error rate); Holm does so with the most power. FDR instead limits the expected proportion of false positives among the comparisons called significant, which is more lenient and suits exploratory work with many groups.",
+      "choices": {
+        "bonferroni": "Multiplies each P value by the number of comparisons. This is the classic Dunn's test (as in GraphPad Prism); conservative with many groups.",
+        "holm": "Step-down Bonferroni: the same protection against any false positive with more power. A good default if you do not need to match Prism.",
+        "sidak": "Almost the same as Bonferroni, very slightly less conservative.",
+        "fdr": "Benjamini–Hochberg: controls the false discovery rate rather than the chance of any false positive. More power, weaker guarantee.",
+        "none": "Unadjusted P values. Use only for a few comparisons planned in advance, and report that no correction was made."
+      }
+    },
+    "descriptives": {
+      "help": "Shows n, median, quartiles, mean rank and rank sum for each group."
+    },
+    "show_plot": {
+      "help": "Draws a box plot (median and quartiles) with the individual values for each group."
+    }
+  },
+  "sample": "treatment_groups"
+}

@@ -1,0 +1,107 @@
+{
+  "summary": "Flags values that lie too far from the rest of their group to be plausible members of the same Gaussian population.",
+  "when": [
+    "One or a few values look suspiciously far from the others and you want an objective, pre-specified rule instead of a judgment by eye.",
+    "You want to screen data for typing errors, failed assays or mixed-up samples before the main analysis.",
+    "You want to see how much the mean and SD of a group depend on its most extreme values."
+  ],
+  "data": "One or more groups of numbers: one column per group, or a values column plus a grouping column. Each group is examined separately and needs at least 3 values (4 for the generalized ESD test). The analysis only identifies outliers; it does not delete them from your data table.",
+  "assumptions": [
+    {
+      "text": "Apart from the outliers, the values in a group come from a Gaussian distribution (ROUT, Grubbs and generalized ESD).",
+      "check": "This is essential. In right-skewed (for example lognormal) data the largest values are a normal part of the distribution and will be flagged wrongly. Check with the Normality analysis; if the data are lognormal, look for outliers in the logarithms instead."
+    },
+    {
+      "text": "Each group is a single population with one center.",
+      "check": "Do not combine groups with different means into one column: the values of the smaller group may look like outliers. Analyze every group separately, as this analysis does."
+    },
+    {
+      "text": "Values are independent observations.",
+      "check": "Replicates of the same subject are not independent; an unusual subject then contributes several “outliers”. Average per subject first."
+    },
+    {
+      "text": "The group is large enough for an outlier to be recognizable.",
+      "check": "With 3–5 values no method can reliably tell an outlier from ordinary scatter, and tests on such small groups have very little power. Treat results from very small groups with caution."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "normality",
+      "when": "you first need to know whether the data are Gaussian, lognormal or neither"
+    },
+    {
+      "analysis": "descriptives",
+      "when": "you want robust summaries (median, quartiles) that are not distorted by extreme values, without excluding anything"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "you would rather keep all values and compare two groups with a test that extreme values barely influence"
+    },
+    {
+      "analysis": "kruskal_wallis",
+      "when": "you would rather keep all values and compare three or more groups with a rank-based test"
+    }
+  ],
+  "interpret": [
+    "The outlier summary lists, for each group, how many values were flagged, which ones, and the mean and SD with and without them. A large change tells you the conclusions of later analyses depend on these few values.",
+    "The “Outliers found” table gives the data-table row of each flagged value, so you can find it and check the lab record.",
+    "The statistic column says how extreme the value is: for Grubbs and generalized ESD it is the distance from the group mean in SDs; for ROUT the distance from the robust center in robust SDs; for the modified Z score the distance from the median in robust SD units. The neighboring column gives the cut-off it had to exceed.",
+    "A flagged value is a value that is unlikely under the assumption that all data are Gaussian. It may be an error, but it may equally be real biology or a sign that the distribution is not Gaussian. The test cannot tell you which.",
+    "“No outliers” does not certify the data as clean. In small groups, or when two outliers hide each other (masking), real outliers can go undetected."
+  ],
+  "report": "Outliers were identified with the ROUT method (Q = 1%), specified before data collection; one value in the treated group (row 7, 212.4) was excluded. Results with and without this value are reported.",
+  "pitfalls": [
+    "Removing outliers because the result becomes significant. Decide on the method and its settings before seeing the data, report every exclusion, and ideally show the analysis both ways.",
+    "Applying a Gaussian-based outlier test to lognormal or otherwise skewed data.",
+    "Deleting a value only because a test flagged it. First look for a cause (pipetting error, sick animal, instrument fault). A value that is surprising but correct is information.",
+    "Running an outlier test again on the cleaned data, and again, until nothing is flagged. Use a method designed for several outliers (ROUT or generalized ESD) once.",
+    "Using Grubbs' single-outlier test when two or more outliers may be present: they inflate the SD and mask each other."
+  ],
+  "details": "ROUT (Motulsky & Brown 2006) applied to a one-parameter model (the mean of each group): the center minimizes Σ ln(1 + (residual/RSDR)²) (Lorentzian scatter); RSDR is the 68.27th percentile of the absolute residuals × N/(N − 1); center and RSDR are iterated to convergence. Each |residual|/RSDR is converted to a two-tailed P value from t with N − 1 df; residuals are ranked and, starting from the 70th percentile, the first rank i with P < Q(N − (i − 1))/N and all larger residuals are declared outliers (a Benjamini–Hochberg-type false discovery rate rule). This reproduces the logic of Prism's “Identify outliers”; small numerical differences from Prism are possible. Grubbs (extreme studentized deviate): G = max|x − mean|/SD, two-sided P = min(1, 2n·P(t(n − 2) > t)) with t = sqrt(n(n − 2)G²/((n − 1)² − nG²)); the iterative version removes the flagged value and repeats. Generalized ESD (Rosner 1983): R_i computed after successively removing the most extreme value, critical λ_i from t with n − i − 1 df at 1 − α/(2(n − i + 1)); the number of outliers is the largest i with R_i > λ_i; upper bound r = n/5 (at most 10) unless set. Tukey: values outside Q1 − k·IQR or Q3 + k·IQR, quartiles by the (n + 1)p rule. Modified Z score (Iglewicz & Hoaglin 1993): 0.6745(x − median)/MAD, flagged when |Z| > 3.5; not computed when MAD = 0. R equivalents: outliers::grubbs.test, EnvStats::rosnerTest.",
+  "references": [
+    "Motulsky HJ, Brown RE (2006). Detecting outliers when fitting data with nonlinear regression – a new method based on robust nonlinear regression and the false discovery rate. BMC Bioinformatics 7:123.",
+    "Grubbs FE (1969). Procedures for detecting outlying observations in samples. Technometrics 11:1–21.",
+    "Rosner B (1983). Percentage points for a generalized ESD many-outlier procedure. Technometrics 25:165–172.",
+    "Iglewicz B, Hoaglin DC (1993). How to Detect and Handle Outliers. ASQC Quality Press, Milwaukee."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to screen, one per group. Each column is examined separately."
+    },
+    "group": {
+      "help": "The column that names the group of each row. Outliers are sought within each group separately."
+    },
+    "method": {
+      "help": "The rule used to decide whether a value is an outlier.",
+      "info": "ROUT and generalized ESD can find several outliers at once and are the best general choices for roughly Gaussian data. Grubbs' test is the classic test for a single outlier. Tukey fences and the modified Z score are simple descriptive rules without a P value; they depend less on the Gaussian assumption but are still unsuitable for strongly skewed data.",
+      "choices": {
+        "rout": "Robust fit followed by a false-discovery-rate rule; finds any number of outliers. The GraphPad Prism default and a good general choice.",
+        "grubbs": "Classic test of whether the single most extreme value is an outlier. Use only when at most one outlier is plausible.",
+        "grubbs_iter": "Repeats Grubbs' test after removing each outlier found. Simple, but two similar outliers can hide each other.",
+        "gesd": "Rosner's test for up to a stated number of outliers; avoids masking and keeps the overall error rate at α. Best with about 15 or more values.",
+        "tukey": "The box-plot rule: flags values more than 1.5 × IQR beyond the quartiles. Descriptive, no P value; flags about 0.7% of perfectly Gaussian values.",
+        "mad": "Flags values more than 3.5 robust SDs from the median, using the median absolute deviation, which outliers cannot inflate. Descriptive, no P value."
+      }
+    },
+    "rout_q": {
+      "help": "ROUT's strictness: the largest share of flagged values you accept to be false alarms. Default 1%.",
+      "info": "Q is a false discovery rate. With Q = 1%, no more than about 1% of the identified outliers are expected to be ordinary values flagged by mistake. A smaller Q (0.1%) is stricter and flags only very clear outliers; a larger Q (5%) finds more outliers but more false ones. Choose Q before looking at the data."
+    },
+    "alpha": {
+      "help": "Significance level for Grubbs' and the generalized ESD tests. Not used by ROUT, Tukey or the modified Z score.",
+      "info": "It is the chance of flagging at least one value in a group that actually contains no outliers. 0.05 is conventional; use 0.01 to be more cautious about excluding data. ROUT uses Q instead, and the Tukey and modified Z rules use fixed cut-offs."
+    },
+    "max_outliers": {
+      "help": "The largest number of outliers the generalized ESD test should look for in each group.",
+      "info": "The test needs an upper limit and works well as long as the limit is at least the true number of outliers. Leave it empty for an automatic limit of one fifth of the group size (at most 10). Setting it far too high wastes little; setting it too low can hide outliers."
+    },
+    "iqr_k": {
+      "help": "How many interquartile ranges beyond the quartiles a value must lie to be flagged. 1.5 is standard.",
+      "info": "1.5 is the conventional box-plot rule and flags “possible” outliers; 3 flags only “far out” values. A larger multiplier is more conservative."
+    },
+    "show_plot": {
+      "help": "Plots every value of each group and marks the flagged outliers with a diamond."
+    }
+  },
+  "sample": "treatment_groups"
+}

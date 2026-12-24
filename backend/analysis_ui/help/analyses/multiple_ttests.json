@@ -1,0 +1,111 @@
+{
+  "summary": "Compares two groups on many variables at once, one test per variable, and corrects the results for the number of tests performed.",
+  "when": [
+    "You measured many outcomes (genes, proteins, metabolites, cytokines, time points) in the same two groups and want to know which ones differ.",
+    "You want to screen for candidates while keeping the expected share of false positives under control (false discovery rate).",
+    "You need a strict guarantee against even one false positive across a small, pre-planned set of outcomes (family-wise error control)."
+  ],
+  "data": "Tidy layout: each row is one subject; one column names the subject's group (exactly two different values) and each further numeric column is one measured variable. Select the variables to test and the grouping column. Missing values are excluded variable by variable; a variable needs at least 2 values per group. This analysis does not take a table of precomputed P values.",
+  "assumptions": [
+    {
+      "text": "Subjects are independent, and each row is a different subject.",
+      "check": "A matter of design. Technical replicates must be averaged per subject first."
+    },
+    {
+      "text": "For the t tests: within each group, each variable is approximately Gaussian (Student's test additionally assumes equal SDs in the two groups).",
+      "check": "Welch's test (the default) does not need equal SDs. Skewed variables such as concentrations or expression values are usually analyzed after a log transformation. For clearly non-Gaussian variables choose the Mann–Whitney test, bearing in mind that with small groups it cannot produce small P values."
+    },
+    {
+      "text": "The Benjamini–Hochberg false discovery rate procedure assumes the tests are independent or positively correlated.",
+      "check": "This is usually reasonable for biological measurements. If variables may be strongly negatively correlated, or you want a guarantee under any dependence, choose Benjamini–Yekutieli, which is more conservative."
+    },
+    {
+      "text": "The set of variables tested is the complete, pre-defined family.",
+      "check": "Include every variable you looked at. Testing 50 variables and entering only the 8 most promising ones makes the correction meaningless."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_unpaired",
+      "when": "there is only one outcome variable; it gives effect sizes, confidence intervals and assumption checks"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "there is one outcome variable and it is not Gaussian"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "the “variables” are really one outcome measured at the levels of a second factor (for example dose) in different subjects"
+    },
+    {
+      "analysis": "anova_mixed",
+      "when": "the columns are repeated measurements of one outcome over time in the same subjects"
+    },
+    {
+      "analysis": "pca",
+      "when": "you want to see the overall pattern across many correlated variables rather than test them one at a time"
+    }
+  ],
+  "interpret": [
+    "Each row is one variable, with the two group means (medians for Mann–Whitney), their difference (second level − first level of the grouping column) and the unadjusted P value of that single test.",
+    "With a false discovery rate (FDR) method, the q value of a variable is the smallest FDR at which it would be called a discovery. Variables with q below your threshold Q are “discoveries”; among all discoveries, about a fraction Q are expected to be false positives. With Q = 0.05 and 40 discoveries, expect about 2 to be false.",
+    "With Holm–Šidák or Bonferroni, the adjusted P value is compared with α. This keeps the chance of even one false positive among all tests below α; it is stricter, so real differences are missed more often.",
+    "A q value or adjusted P value is not the probability that this particular variable is a false positive, and it changes when variables are added to or removed from the family.",
+    "Volcano plot: each point is a variable; further left or right means a larger difference between the groups, higher means a smaller P value. Interesting variables are high and far from the center. The horizontal axis is the raw difference in the units of each variable, so variables on different scales are not comparable along it unless you analyze log-transformed data.",
+    "Variables that are not discoveries have not been shown to be equal between the groups; the study may simply lack power for them."
+  ],
+  "report": "Cytokine concentrations (log-transformed) were compared between groups with Welch's t tests, one per cytokine; P values were adjusted by the Benjamini–Hochberg procedure and cytokines with q < 0.05 were considered discoveries (5 of 24).",
+  "pitfalls": [
+    "Reporting unadjusted P values from many tests as if each were the only test. With 100 variables and no real differences, about 5 will have P < 0.05.",
+    "Interpreting an FDR of 5% as “each discovery has a 5% chance of being false”. It is the expected proportion across the whole list.",
+    "Selecting variables after looking at the data and then correcting only for those selected.",
+    "Using this analysis for repeated measurements of one outcome over time. The time points are not separate outcomes; use a repeated-measures or mixed model.",
+    "Using the Mann–Whitney test with very small groups: with 3 vs. 3 the smallest possible two-tailed P is 0.10, so nothing can survive correction.",
+    "Reading the volcano plot of untransformed data as fold changes."
+  ],
+  "details": "Each variable is tested separately with its own variance estimate (Welch: Welch–Satterthwaite df; Student: pooled within that variable, n1 + n2 − 2 df); there is no option to pool the variance across variables as Prism offers. Mann–Whitney: exact P without ties and n ≤ 50 per group, otherwise normal approximation with tie and continuity correction; its “difference” is the Hodges–Lehmann estimate. All tests are two-tailed. Variables that cannot be tested (fewer than 2 values in a group, no variability) are listed but excluded from the family of m tests. Adjustments (statsmodels multipletests; R p.adjust): Benjamini–Hochberg step-up q values (“BH”), Benjamini–Yekutieli (“BY”, valid under arbitrary dependence), Holm–Šidák step-down adjusted P values (1 − (1 − p)^(m − i + 1) with enforced monotonicity; slightly more powerful than Holm and exact under independence), Bonferroni (min(1, m·p)), or none. A variable is flagged when its adjusted value is strictly below the threshold. Prism's default two-stage step-up method of Benjamini, Krieger and Yekutieli is not implemented; BH is slightly more conservative. Volcano plot: x = difference between group means (or the Hodges–Lehmann difference), y = −log10 of the unadjusted P value; the eight smallest P values are labeled.",
+  "references": [
+    "Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. Journal of the Royal Statistical Society, Series B 57:289–300.",
+    "Benjamini Y, Yekutieli D (2001). The control of the false discovery rate in multiple testing under dependency. Annals of Statistics 29:1165–1188.",
+    "Holm S (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6:65–70."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric columns to compare between the two groups. Each one gets its own test.",
+      "info": "Select every variable that belongs to the question, not only the promising ones: the correction for multiple comparisons is valid only if it counts all the tests you would have been willing to report."
+    },
+    "group": {
+      "help": "The column that says which of the two groups each row (subject) belongs to. Exactly two values.",
+      "info": "Differences are computed as second level − first level of this column; the table headings and the footnote name the two levels so you can see the direction."
+    },
+    "test": {
+      "help": "The test applied to each variable. Welch's t test is the safer default.",
+      "info": "The t tests compare means and work well for roughly Gaussian data, including log-transformed concentrations. The Mann–Whitney test compares ranks and suits skewed data or scores, but with small groups its P values cannot become small enough to survive a correction for many tests.",
+      "choices": {
+        "welch": "t test that does not assume equal SDs in the two groups. Recommended.",
+        "student": "Classic t test assuming equal SDs in the two groups, estimated separately for each variable.",
+        "mann_whitney": "Rank-based test for non-Gaussian data. Needs larger groups (roughly 8 or more each) to be useful with many variables."
+      }
+    },
+    "correction": {
+      "help": "How the results are adjusted for the number of tests performed.",
+      "info": "False discovery rate (FDR) methods limit the expected share of false positives among the variables you call discoveries; they suit exploratory screens with many variables. Holm–Šidák and Bonferroni limit the chance of even one false positive; they suit a small set of pre-planned, confirmatory comparisons and become very strict with many tests.",
+      "choices": {
+        "fdr_bh": "Benjamini–Hochberg FDR. The standard choice for screening many variables; reports q values.",
+        "fdr_by": "Benjamini–Yekutieli FDR. Valid whatever the correlations between variables, but more conservative.",
+        "holm-sidak": "Controls the chance of any false positive. More powerful than Bonferroni; a good choice for a few planned tests.",
+        "bonferroni": "Multiplies each P value by the number of tests. Simplest and most conservative.",
+        "none": "Reports unadjusted P values. Only defensible for a single pre-specified variable or purely descriptive use."
+      }
+    },
+    "alpha": {
+      "help": "The cut-off: FDR level Q for the FDR methods, significance level α for the others.",
+      "info": "For FDR methods this is the share of false positives you accept among the discoveries: 0.05 is common, and 0.10 is often used for exploratory screens where follow-up experiments will confirm the hits. For Holm–Šidák, Bonferroni and “none” it is the usual significance level. It changes which rows are flagged, not the P or q values."
+    },
+    "show_plot": {
+      "help": "Draws a volcano plot: difference between groups (horizontal) against −log10 P value (vertical).",
+      "info": "Variables high up have small P values; variables far from the center line have large differences. Flagged variables are colored, and the eight with the smallest P values are labeled."
+    }
+  },
+  "sample": "diagnostic"
+}

@@ -1,0 +1,111 @@
+{
+  "summary": "Plots the mean of every subgroup across the categories and joins them with lines, to show whether the effect of one factor depends on the other.",
+  "when": [
+    "You have a two-factor design and want to see the interaction that a two-way ANOVA tests.",
+    "The categories on the X axis have a natural order (time points, doses) or you want to compare profiles across conditions.",
+    "It is the standard companion graph to two-way and repeated-measures ANOVA."
+  ],
+  "data": "Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.",
+  "tips": [
+    "Roughly parallel lines mean the effect of one factor is the same at every level of the other (no interaction). Lines that diverge, converge or cross indicate an interaction.",
+    "When there is a clear interaction, a main effect (“treatment works on average”) is not a useful summary; describe the effect separately for each level.",
+    "Use 95% CI error bars to judge whether non-parallel lines could be noise; confirm with the interaction term of the ANOVA.",
+    "A small horizontal offset keeps overlapping error bars apart.",
+    "Try swapping the two factors; one arrangement is usually much easier to read."
+  ],
+  "avoid": [
+    "The lines join means of categories; they do not imply that values in between exist. For unordered categories, read only the pattern, not the slopes.",
+    "Means hide the spread and the number of replicates — show the points or pair the graph with a grouped scatter.",
+    "The plot does not show whether the same subjects were measured repeatedly; that matters for the choice of analysis."
+  ],
+  "options": {
+    "layout": {
+      "help": "How the two grouping factors are arranged in the table.",
+      "info": "Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.",
+      "choices": {
+        "long": "One column of values, one column for the X axis categories and one for the subgroups (tidy data).",
+        "wide": "A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates."
+      }
+    },
+    "x": {
+      "help": "The column whose categories are spread along the X axis (for example time point or genotype)."
+    },
+    "group": {
+      "help": "The column that defines the subgroups shown in different colors within each X category.",
+      "info": "Leave it empty to draw a single series. Put the factor whose levels you most want to compare side by side here, and the other factor on the X axis."
+    },
+    "label": {
+      "help": "The column whose values name the categories along the X axis. Rows with the same label are replicates."
+    },
+    "columns": {
+      "help": "One numeric column per subgroup; each becomes a color in the legend."
+    },
+    "dodge": {
+      "help": "Shifts the lines sideways relative to each other so that points and error bars do not overlap; 0 for none."
+    },
+    "line_width": {
+      "help": "Thickness of the lines, in points.",
+      "info": "About 1–1.5 pt at final print size reads well; lines thinner than 0.5 pt may disappear in print."
+    },
+    "center": {
+      "help": "Which summary value is drawn for each group.",
+      "info": "The mean is the natural summary for roughly symmetric data. The median — the middle value — is not pulled by outliers or a long tail and suits skewed data and scores. The geometric mean is the right center for lognormal data, such as concentrations, titers and fold changes, whose scatter is multiplicative; it is always smaller than the ordinary mean of the same values.",
+      "choices": {
+        "mean": "The arithmetic average. Sensitive to outliers and long tails.",
+        "median": "The middle value: half the values lie above it and half below. Robust to outliers.",
+        "geomean": "The antilog of the mean of the logarithms. For lognormal data and ratios; only positive values are used."
+      }
+    },
+    "error": {
+      "help": "What the error bars show: the scatter of the values, or the precision of the mean.",
+      "info": "Error bars answer two different questions, so always say in the legend which one you used. SD, the interquartile range and the range describe the scatter of the individual values: how variable are the subjects? They do not shrink as you collect more data. SEM and the 95% CI describe how precisely the mean is known; they shrink as n grows, so a tiny SEM may only mean a large sample. Use SD (or show every point) to describe the data, and the 95% CI to support a comparison of means. SEM bars are roughly half as long as 95% CI bars (less than half when n is small), which makes data look tidier than they are; overlapping SEM bars do not show that a difference is non-significant, and non-overlapping SEM bars do not show that it is significant. With fewer than about 5 values per group, plot the values themselves instead of any error bar. With the geometric mean, SD, SEM and 95% CI are computed on the logarithms and transformed back, so the bars are asymmetric on a linear axis (center ×/÷ a factor). With the median, the 95% CI is a distribution-free interval for the median; the interquartile range or the range are its usual companions.",
+      "choices": {
+        "sd": "Standard deviation: the typical distance of a value from the mean. Describes the scatter of the data; about two thirds of values from a normal distribution lie within mean ± 1 SD.",
+        "sem": "Standard error of the mean = SD / √n. Describes how precisely the mean is known, not how variable the subjects are. Shrinks as n grows.",
+        "ci95": "95% confidence interval of the center: the range that would contain the true population mean in 95% of repeated experiments. The best choice for showing precision.",
+        "iqr": "From the 25th to the 75th percentile: the middle half of the values. Describes scatter; the natural partner of the median.",
+        "range": "From the smallest to the largest value. Describes scatter, but depends strongly on single values and widens as n grows.",
+        "none": "No error bars."
+      }
+    },
+    "error_cap": {
+      "help": "Width of the small crossbars at the ends of the error bars, as a fraction of the group width; 0 for none."
+    },
+    "error_width": {
+      "help": "Thickness of the error-bar lines, in points."
+    },
+    "show_points": {
+      "help": "Draws the individual values behind the means."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "point_color": {
+      "help": "The color of the individual points.",
+      "choices": {
+        "group": "Each point takes the color of its group.",
+        "dark": "A darker shade of the group color, so points stand out against a bar or box of the same color.",
+        "black": "Black (the theme's ink color) for every group — a classic, print-safe look.",
+        "gray": "Neutral gray for every group, so the summary rather than the points draws the eye.",
+        "white": "White inside with an outline in the group color; stands out on filled bars."
+      }
+    }
+  }
+}

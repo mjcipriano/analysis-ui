@@ -1,0 +1,94 @@
+{
+  "summary": "Measures how well two raters agree when they sort the same subjects into categories, after allowing for the agreement that would occur by chance alone.",
+  "when": [
+    "Two raters, or two diagnostic methods, or one rater on two occasions, each assigned the same subjects to one of a few categories (positive / negative; benign / borderline / malignant; grade 1–4).",
+    "You want a measure of agreement that is not flattered by agreement expected from guessing.",
+    "The categories are ordered and you want near-misses to count as partial agreement (weighted kappa)."
+  ],
+  "data": "One row per subject with two columns, one for each rater's category. Both columns must use the same category labels, spelled identically. Numbers used as category codes are fine. Rows where either rating is missing are ignored. If you only have a table of counts, expand it to one row per subject first.",
+  "assumptions": [
+    {
+      "text": "Both raters classified the same subjects, independently and without knowing the other's rating.",
+      "check": "A matter of design. Ratings made after discussion, or with knowledge of the other result, overstate agreement."
+    },
+    {
+      "text": "Subjects are independent of one another.",
+      "check": "Several lesions from one patient are not independent; the confidence interval would be too narrow."
+    },
+    {
+      "text": "The categories are mutually exclusive and are the same set for both raters.",
+      "check": "Check the agreement table: every category should appear as both a row and a column with the intended label. A typing variant (“Pos” and “pos”) creates a spurious extra category."
+    },
+    {
+      "text": "For weighted kappa: the categories have a meaningful order, and that order is the one used.",
+      "check": "The order used is printed below the results table. Numeric codes are sorted numerically; text labels follow the order of the levels in the data, which may not be the natural one (for example Mild, Severe, Moderate). Recode to numbers if needed."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "icc_agreement",
+      "when": "the ratings are numeric measurements, or there are more than two raters with numeric scores"
+    },
+    {
+      "analysis": "mcnemar",
+      "when": "you want to test whether one rater says “positive” more often than the other (a systematic difference), rather than measure agreement"
+    },
+    {
+      "analysis": "bland_altman",
+      "when": "two methods give numeric results in the same units"
+    },
+    {
+      "analysis": "contingency",
+      "when": "the two columns are different characteristics and you ask whether they are associated, not whether raters agree"
+    },
+    {
+      "analysis": "roc",
+      "when": "one of the two classifications is a gold standard and the other is a numeric marker"
+    }
+  ],
+  "interpret": [
+    "Start with the agreement table. The diagonal holds the subjects on whom the raters agreed; cells far from the diagonal are serious disagreements. The pattern often shows where the disagreement lies — for example one rater using the middle category more often.",
+    "Observed agreement is the percentage of subjects given the same category by both raters. Some of that would happen even if both guessed, especially when one category is very common; the note gives this expected chance agreement.",
+    "Kappa is the agreement achieved beyond chance, as a fraction of the maximum possible beyond chance: 0 means no better than chance, 1 means perfect agreement, and negative values mean less agreement than chance. A widely used guide (Landis & Koch) calls 0.21–0.40 fair, 0.41–0.60 moderate, 0.61–0.80 substantial and above 0.80 almost perfect; these labels are conventions, and what is adequate depends on the consequences of a misclassification.",
+    "The 95% confidence interval shows how precisely kappa is known; with fewer than about 50 subjects it is usually wide. The P value tests only whether agreement is better than chance, which is almost always true for trained raters and says nothing about whether agreement is good enough.",
+    "Weighted kappa (for ordered categories) gives partial credit when the raters differ by one category and less for larger gaps. Report it together with the type of weights; quadratic weights give higher values than linear weights for the same data."
+  ],
+  "report": "Agreement between the two pathologists was substantial: they assigned the same grade to 78% of 120 biopsies (Cohen's kappa = 0.67, 95% CI 0.56 to 0.78; linearly weighted kappa = 0.74, 95% CI 0.65 to 0.83).",
+  "pitfalls": [
+    "Reporting percent agreement alone. With a rare condition, two raters who both say “negative” for almost everyone agree 95% of the time without any skill.",
+    "Comparing kappas between studies with different prevalence. When one category dominates, kappa can be low despite high observed agreement (the “kappa paradox”); report the table and the percent agreement alongside it.",
+    "Using unweighted kappa for ordered grades, which treats a one-grade and a three-grade disagreement as equally bad — or using weighted kappa for unordered categories, where it is meaningless.",
+    "Treating the Landis–Koch adjectives as standards of acceptability.",
+    "Presenting the P value as evidence of good agreement.",
+    "Using kappa to judge a test against a gold standard; sensitivity and specificity are the appropriate measures there."
+  ],
+  "details": "κ = (pₒ − pₑ)/(1 − pₑ) from the square cross-tabulation of the two raters over the union of categories used by either, with pₑ computed from the two raters' marginal proportions (Cohen 1960). Weighted kappa uses agreement weights wᵢⱼ = 1 − |i − j|/(q − 1) (linear) or 1 − (i − j)²/(q − 1)² (quadratic) (Cohen 1968); quadratic-weighted kappa is asymptotically equivalent to an intraclass correlation. The standard error for the confidence interval is the large-sample formula of Fleiss, Cohen & Everitt (1969) for κ ≠ 0, CI = κ ± 1.96 SE truncated to [−1, 1]; the z test of κ = 0 uses their standard error under the null hypothesis. Computed with statsmodels.stats.inter_rater.cohens_kappa. Category order for the weights: numeric if all labels are numbers, otherwise the level order of rater A's column followed by labels that occur only for rater B. When weights are requested the unweighted kappa is shown too and the summary refers to the weighted value. Not implemented: more than two raters (Fleiss' kappa), prevalence- and bias-adjusted kappa (PABAK), Gwet's AC1, exact or bootstrap intervals, input as a table of counts. Equivalent to psych::cohen.kappa and irr::kappa2(weight = \"unweighted\" | \"equal\" | \"squared\") in R.",
+  "references": [
+    "Cohen J (1960). A coefficient of agreement for nominal scales. Educational and Psychological Measurement 20:37–46.",
+    "Cohen J (1968). Weighted kappa: nominal scale agreement with provision for scaled disagreement or partial credit. Psychological Bulletin 70:213–220.",
+    "Fleiss JL, Cohen J, Everitt BS (1969). Large sample standard errors of kappa and weighted kappa. Psychological Bulletin 72:323–327.",
+    "Landis JR, Koch GG (1977). The measurement of observer agreement for categorical data. Biometrics 33:159–174."
+  ],
+  "options": {
+    "rater_a": {
+      "help": "The column with the first rater's category for each subject (rows of the agreement table).",
+      "info": "Which rater is A and which is B does not change kappa. Both columns must use identical labels for the same category."
+    },
+    "rater_b": {
+      "help": "The column with the second rater's category for each subject (columns of the agreement table)."
+    },
+    "weights": {
+      "help": "Whether near-misses between ordered categories earn partial credit.",
+      "info": "Unweighted kappa counts only exact matches. If the categories are ordered (grades, severity scores), a disagreement by one step is less serious than one by three steps; weighted kappa reflects that. Use weights only for ordered categories, check the category order printed with the results, and state which weights you used.",
+      "choices": {
+        "none": "Only identical ratings count as agreement. The correct choice for categories with no order (tissue types, diagnoses) and for two categories.",
+        "linear": "Credit falls in equal steps with the distance between the two ratings: on a 4-point scale a one-step miss earns 2/3, a two-step miss 1/3. A good default for ordered categories.",
+        "quadratic": "Small disagreements are penalized very little and large ones heavily (credit falls with the squared distance). Gives higher values than linear weights and behaves like an intraclass correlation; common for rating scales."
+      }
+    },
+    "show_table": {
+      "help": "Shows the cross-tabulation of the two raters; agreements lie on the diagonal.",
+      "info": "Always worth reading: it shows which categories are confused with which, something the single kappa value cannot tell you."
+    }
+  }
+}

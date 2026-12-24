@@ -1,0 +1,106 @@
+{
+  "summary": "Measures how consistently a set of items — such as questionnaire questions — measure the same underlying quantity, so that they can be combined into one score.",
+  "when": [
+    "You have several items (questions, sub-scores, repeated readouts) intended to measure one construct, and you plan to add or average them into a single scale score.",
+    "You are developing or validating a questionnaire or rating scale and want to find items that do not fit with the rest.",
+    "You need to report the internal consistency of an established scale in your own sample.",
+    "All items are scored numerically, ideally on the same response scale."
+  ],
+  "data": "One row per respondent or subject and one numeric column per item. Select at least two items; three or more are needed for McDonald's omega and for “alpha if item dropped”. Rows with a missing value in any selected item are left out. Items worded in the opposite direction should be reverse-scored first, or with the option provided.",
+  "assumptions": [
+    {
+      "text": "The items measure a single underlying construct (the scale is unidimensional).",
+      "check": "Alpha does not test this — a scale made of two unrelated clusters of items can still have a high alpha. Look at the inter-item correlation heat map for blocks, or run an exploratory factor analysis."
+    },
+    {
+      "text": "All items point in the same direction: a higher score on every item means more of the construct.",
+      "check": "A warning lists items that correlate negatively with the rest of the scale. Reverse-score them if they are worded in the opposite direction; if not, they may not belong to the scale."
+    },
+    {
+      "text": "For Cronbach's alpha to equal the reliability: every item reflects the construct equally strongly (tau-equivalence). When items differ in how well they measure it, alpha underestimates reliability.",
+      "check": "Compare alpha with McDonald's omega, which does not need this assumption. If they are close, the assumption is unproblematic; if omega is clearly higher, report omega."
+    },
+    {
+      "text": "The measurement errors of different items are unrelated.",
+      "check": "Items that are near-duplicates in wording, or that share a common stem, have correlated errors and inflate alpha. Very high alpha (above about 0.95) often signals redundancy."
+    },
+    {
+      "text": "Respondents are independent, and the items are roughly continuous.",
+      "check": "Items with five or more ordered response categories are generally acceptable. For yes/no items alpha is still computable (it then equals KR-20) but tends to run low."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "factor_analysis",
+      "when": "you want to find out how many constructs the items measure and which items belong together"
+    },
+    {
+      "analysis": "icc_agreement",
+      "when": "the columns are raters or repeated measurement sessions and you want to know how well they agree on each subject"
+    },
+    {
+      "analysis": "cohen_kappa",
+      "when": "two raters assign categories and you want chance-corrected agreement"
+    },
+    {
+      "analysis": "bland_altman",
+      "when": "you are comparing two measurement methods on a continuous scale"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you only want the correlations among the items"
+    }
+  ],
+  "interpret": [
+    "Cronbach's alpha ranges up to 1 and estimates the proportion of the variation in the total score that reflects real differences between respondents rather than item-specific noise. Common rules of thumb call 0.7 acceptable, 0.8 good and 0.9 excellent for research on groups; decisions about individuals need higher values. These are conventions; what is adequate depends on the use.",
+    "The confidence interval shows how precisely alpha is estimated in a sample of this size. With small samples it is wide, and a point estimate of 0.75 may be compatible with values from poor to good.",
+    "Alpha rises with the number of items even when the items are no more closely related, so compare it with the average inter-item correlation, which does not depend on scale length. Values of about 0.15 to 0.5 are typical of a coherent scale; much higher suggests redundant items.",
+    "Standardized alpha is what alpha would be if all items were first given the same variance. Use it if you will combine standardized items; a large difference from raw alpha means the items have very different spreads.",
+    "McDonald's omega is a reliability estimate from a one-factor model that lets items differ in how strongly they reflect the construct. It is often preferred over alpha in current methodological guidance.",
+    "Item statistics: the item–rest correlation is the correlation between an item and the sum of all the other items; values below about 0.3 mark items that do not fit the scale well. “Alpha if item dropped” shows what alpha would become without that item; an item whose removal raises alpha is weakening the scale. Remove items for substantive reasons as well, not for the statistics alone.",
+    "A negative alpha means items are negatively related on average — usually because some items need reverse scoring."
+  ],
+  "report": "Internal consistency of the 8-item scale was good (Cronbach's α = 0.84, 95% CI 0.80 to 0.88; McDonald's ω = 0.85; n = 212). Item–rest correlations ranged from 0.41 to 0.68.",
+  "pitfalls": [
+    "Treating a high alpha as proof that the scale measures one thing. Alpha measures consistency, not dimensionality or validity.",
+    "Forgetting to reverse-score negatively worded items, which drags alpha down.",
+    "Maximizing alpha by deleting items until it stops rising. This capitalizes on chance and can narrow what the scale measures.",
+    "Regarding a very high alpha as ideal. It may mean that items repeat the same question in different words.",
+    "Computing a single alpha across subscales that measure different things. Report it per subscale.",
+    "Using alpha to assess agreement between raters or between test and retest; those questions call for the intraclass correlation.",
+    "Assuming the reliability published for a scale applies to your sample. Reliability is a property of scores in a particular population."
+  ],
+  "details": "Cronbach's alpha from the item covariance matrix: α = k/(k − 1) × (1 − Σ item variances / variance of the total score), using complete cases. The confidence interval is Feldt's, based on the F distribution with n − 1 and (n − 1)(k − 1) df; it assumes approximately normal items and compound symmetry. Standardized alpha is k·r̄ / (1 + (k − 1)·r̄) with r̄ the mean inter-item correlation. McDonald's omega (total) is computed from a one-factor maximum-likelihood model (stats::factanal on the correlation matrix), rescaling loadings and uniquenesses to the covariance metric: ω = (Σλ)² / ((Σλ)² + Σψ); it needs at least three items, no confidence interval is given, and omega hierarchical is not computed. Item–rest correlations are Pearson correlations of each item with the sum of the remaining items; alpha-if-dropped recomputes alpha without the item. Item direction is judged from the sign of each item's loading on the first principal component of the correlation matrix; automatic reverse-scoring replaces the item by (observed minimum + observed maximum − value), which uses the range seen in the data rather than the theoretical range of the response scale, so reverse-score in advance if not all response categories were used. The qualitative label in the summary follows the conventional thresholds 0.5, 0.6, 0.7, 0.8 and 0.9. Polychoric (ordinal) alpha, split-half coefficients and the greatest lower bound are not provided. Comparable to psych::alpha and SPSS RELIABILITY.",
+  "references": [
+    "Cronbach LJ (1951). Coefficient alpha and the internal structure of tests. Psychometrika 16:297–334.",
+    "Feldt LS (1965). The approximate sampling distribution of Kuder–Richardson reliability coefficient twenty. Psychometrika 30:357–370.",
+    "McNeish D (2018). Thanks coefficient alpha, we'll take it from here. Psychological Methods 23:412–433.",
+    "Tavakol M, Dennick R (2011). Making sense of Cronbach's alpha. International Journal of Medical Education 2:53–55."
+  ],
+  "options": {
+    "variables": {
+      "help": "The items that make up the scale — one numeric column per item, one row per respondent.",
+      "info": "Select only the items that are meant to be combined into one score. For an instrument with several subscales, run the analysis once for each subscale."
+    },
+    "reverse": {
+      "help": "Flips items that run opposite to the rest of the scale before computing reliability.",
+      "info": "Scales often mix positively and negatively worded items (“I feel calm” and “I feel tense”). Unless the negative ones are flipped, they cancel the others and alpha is misleadingly low. This option detects items that correlate negatively with the rest and replaces each value by (lowest observed + highest observed − value). If you know which items are reversed, recoding them yourself beforehand is more transparent, and safer when not all response options were used."
+    },
+    "omega": {
+      "help": "Adds McDonald's omega, a reliability estimate that does not assume all items are equally good.",
+      "info": "Cronbach's alpha equals the reliability only if every item reflects the construct equally strongly; otherwise it is an underestimate. Omega relaxes that assumption by fitting a one-factor model. When alpha and omega are close, either can be reported; when they differ, omega is the better estimate. Needs at least three items."
+    },
+    "item_stats": {
+      "help": "Shows each item's mean, SD, correlation with the rest of the scale, and alpha without that item.",
+      "info": "Use this table to find weak items: a low item–rest correlation (below about 0.3) or an “alpha if item dropped” above the overall alpha suggests the item does not measure the same thing as the others."
+    },
+    "show_plot": {
+      "help": "Draws a color-coded matrix of the correlations between every pair of items.",
+      "info": "In a coherent scale all cells have a similar, moderately positive color. Blocks of items that correlate strongly with each other but weakly with the rest suggest more than one underlying construct; negative cells point to items that need reverse scoring."
+    },
+    "alpha": {
+      "help": "Sets the confidence level of the interval for Cronbach's alpha: 0.05 gives a 95% interval.",
+      "info": "This is the significance level α used for confidence intervals throughout the app, not Cronbach's alpha. It does not change the reliability estimates themselves."
+    }
+  }
+}

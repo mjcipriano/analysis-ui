@@ -1,0 +1,122 @@
+{
+  "summary": "Tests whether the average change between two matched measurements (such as before and after in the same subjects) differs from zero.",
+  "when": [
+    "Each subject was measured twice: before and after a treatment, or under two conditions.",
+    "Subjects were matched in pairs (littermates, twins, age-matched case and control, left and right side) and one member of each pair received each treatment.",
+    "An experiment was repeated on several days with a control and a treated preparation run side by side each day.",
+    "The differences between the paired values are roughly Gaussian. If the treatment multiplies rather than adds (the change is proportional to the starting value), use the ratio paired t test offered here."
+  ],
+  "data": "Two columns in which each row is one subject or matched pair (Before | After). Alternatively, tidy data: one column of values, one column naming the condition, and a subject column that links the two rows of each subject. Pairs with a missing value in either condition are dropped. At least 2 complete pairs are needed. The pairing must come from the design, decided before the data were collected.",
+  "assumptions": [
+    {
+      "text": "The pairs are independent of each other, and the two values within a pair belong together by design.",
+      "check": "A matter of design. Never pair values after the fact (for example by sorting each column). In tidy data, supply the subject column; pairing by row order is safe only if both conditions list the subjects in the same order."
+    },
+    {
+      "text": "The differences (second − first) come from an approximately Gaussian distribution. The two columns themselves need not be Gaussian.",
+      "check": "Turn on the normality test of the differences, or look at them in the descriptive table and the before–after plot. For small samples with clearly non-Gaussian differences or outliers, use the Wilcoxon matched-pairs test."
+    },
+    {
+      "text": "The effect is additive: the size of the difference does not depend on the level of the first measurement.",
+      "check": "In the before–after plot, check whether subjects with higher starting values show larger changes. If so, the treatment probably acts as a multiplier: choose the ratio paired t test, which requires all values to be greater than zero."
+    },
+    {
+      "text": "Pairing is effective: the two measurements of a pair are positively correlated.",
+      "check": "See “How effective was the pairing?”. A clear positive correlation confirms that pairing removed between-subject variability. If the correlation is near zero or negative, pairing gained nothing; keep the paired analysis anyway if the design was paired, and reconsider the design for the next experiment."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "wilcoxon_paired",
+      "when": "the differences are clearly not Gaussian, contain outliers, or the outcome is an ordered score"
+    },
+    {
+      "analysis": "ttest_unpaired",
+      "when": "the two groups consist of different, unmatched subjects"
+    },
+    {
+      "analysis": "anova_rm_oneway",
+      "when": "each subject was measured under three or more conditions or time points"
+    },
+    {
+      "analysis": "mcnemar",
+      "when": "the paired outcome is yes/no rather than a measurement"
+    },
+    {
+      "analysis": "bland_altman",
+      "when": "the goal is to see how well two measurement methods agree, not whether their means differ"
+    }
+  ],
+  "interpret": [
+    "Start with the mean of the differences (second − first) and its confidence interval: the average change per subject and how precisely it is known. An interval that excludes 0 corresponds to a significant two-tailed test at the matching level.",
+    "The P value answers: if the treatment had no effect on average, how often would random sampling give a mean difference at least this far from zero? It is not the probability that there is no effect, and it does not measure how large the effect is.",
+    "Ratio paired t test: read the geometric mean of the ratios (second / first) and its interval instead. A ratio of 1.25 means the second measurement is on average 25% higher; an interval that excludes 1 corresponds to a significant test.",
+    "Cohen's dz is the mean difference divided by the SD of the differences: how consistent the change is across subjects. It is not comparable with Cohen's d from an unpaired test.",
+    "“How effective was the pairing?” shows the correlation between the two measurements. A high positive r means subjects kept their relative position, so pairing removed much variability and the paired test is far more powerful than an unpaired one.",
+    "A large P value does not show that the treatment has no effect. If the confidence interval is wide, the experiment was too small to tell."
+  ],
+  "report": "Systolic pressure fell after treatment (mean change −8.4 mmHg, 95% CI −12.1 to −4.7; paired t test, t(14) = 4.87, P < 0.001, n = 15 patients).",
+  "pitfalls": [
+    "Analyzing paired data with an unpaired test (loses power), or unpaired data with a paired test (invalid).",
+    "Judging the result from the overlap of the two groups' error bars. The paired test depends on the scatter of the differences, which the group SDs do not show; plot the differences or a before–after graph.",
+    "Testing normality of the two columns instead of the differences.",
+    "Forgetting that a before/after change without a control group may reflect time, placebo effects or regression to the mean rather than the treatment.",
+    "Using differences when the effect is proportional. Large baseline values then dominate; use the ratio paired t test.",
+    "Choosing a one-tailed test, or between differences and ratios, after seeing the results."
+  ],
+  "details": "Paired test: a one-sample t test of the differences d = second − first against 0; t = mean(d)/(SD(d)/√n) with n − 1 df; CI = mean(d) ± t(1 − α/2, n − 1)·SEM. Ratio paired test: the same computed on log10(second/first); the geometric mean ratio and its CI are the back-transformed mean and limits; requires all values > 0. Cohen's dz = mean(d)/SD(d), with a CI from the noncentral t distribution (differences only); R² = t²/(t² + df) (partial eta squared). Effectiveness of pairing: Pearson r between the two columns (log values for the ratio test) with a one-tailed P value for r > 0, as in Prism. Only complete pairs are used; the number excluded is reported. In the long layout pairs are matched by the subject column, or by row order within each condition when none is given. The normality check is a Shapiro–Wilk test of the differences (or log ratios). Equivalent to R t.test(paired = TRUE) and Prism's paired and ratio paired t tests.",
+  "references": [
+    "Student (1908). The probable error of a mean. Biometrika 6:1–25.",
+    "Lakens D (2013). Calculating and reporting effect sizes to facilitate cumulative science: a practical primer for t-tests and ANOVAs. Frontiers in Psychology 4:863.",
+    "Motulsky H (2018). Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking, 4th ed. Oxford University Press, New York."
+  ],
+  "options": {
+    "layout": {
+      "help": "How the two matched measurements are arranged in the table.",
+      "info": "Both arrangements give identical results. In “each column is a group” every row is one subject, with the two measurements side by side. In “values + grouping column” each measurement is its own row, and a subject column says which rows belong together.",
+      "choices": {
+        "wide": "Each row is one subject; the two measurements sit side by side in two columns.",
+        "long": "One column of values, one column naming the condition, and ideally a column identifying the subject."
+      }
+    },
+    "columns": {
+      "help": "Pick exactly two columns (for example Before and After). Each row must be one subject."
+    },
+    "group": {
+      "help": "The column naming the condition (for example Before / After). It must have exactly two values."
+    },
+    "test": {
+      "help": "Analyze differences (second − first) or ratios (second / first) between the paired values.",
+      "info": "Use the ordinary paired t test when the treatment adds or subtracts a roughly constant amount. Use the ratio paired t test when it multiplies: the change is proportional to the starting value, as is common for concentrations, enzyme activities and expression levels. The ratio test works on logarithms and needs all values to be greater than zero.",
+      "choices": {
+        "paired": "Tests whether the mean difference is zero. Choose when the size of the change does not depend on the starting value.",
+        "ratio": "Tests whether the mean ratio is 1, using logarithms. Choose when changes are proportional (fold changes); all values must be positive."
+      }
+    },
+    "tails": {
+      "help": "Two-tailed tests for a difference in either direction. Keep it unless you fixed the direction in advance.",
+      "info": "A one-tailed P value is half the two-tailed one when the data go in the predicted direction, and close to 1 when they go the other way. It is only legitimate if you predicted the direction before seeing the data and a difference in the opposite direction would be treated exactly like no difference. Differences are always computed as second group − first group.",
+      "choices": {
+        "two-sided": "Tests for a difference in either direction. The standard choice, and the one journals expect.",
+        "greater": "Tests only whether the second measurement is higher than the first measurement. Use only if this direction was predicted before the experiment.",
+        "less": "Tests only whether the second measurement is lower than the first measurement. Use only if this direction was predicted before the experiment."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval for the mean difference (or mean ratio). 95% is usual.",
+      "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
+    },
+    "normality": {
+      "help": "Runs a Shapiro–Wilk normality test on the differences (or log ratios).",
+      "info": "The paired t test assumes the differences are Gaussian, not the two columns. A small P value suggests using the Wilcoxon matched-pairs test, or the ratio test if the differences grow with the size of the values. With few pairs the test has little power, so also look at the plot."
+    },
+    "show_descriptives": {
+      "help": "Adds a table with n, mean, SD, SEM, CI and median for both conditions and for the differences."
+    },
+    "show_plot": {
+      "help": "Draws a before–after plot: one line per subject joining its two values.",
+      "info": "Lines that mostly run in the same direction show a consistent change. Roughly parallel lines suggest an additive effect; lines that fan out suggest a proportional effect, for which the ratio test (plotted on a log axis) is the better choice."
+    }
+  },
+  "sample": "paired_bp"
+}

@@ -1,0 +1,52 @@
+{
+  "summary": "Shows how well a numeric marker separates two groups, by plotting sensitivity against 1 − specificity for every possible cut-off.",
+  "when": [
+    "You evaluate a diagnostic test, biomarker or score against a known two-group outcome (disease or no disease).",
+    "You want to choose a cut-off and see the trade-off between missing cases and raising false alarms.",
+    "You compare the discriminating ability of several markers on the same subjects."
+  ],
+  "data": "One row per subject with a column holding the true outcome (exactly two values) and one or more numeric columns with the marker values.",
+  "tips": [
+    "Each point on the curve is one cut-off. Moving up and to the right, more true cases are detected (higher sensitivity) at the price of more false positives (lower specificity).",
+    "The AUC summarizes the whole curve: 0.5 is chance, 1.0 is perfect. It is the probability that a random case has a higher marker value than a random non-case.",
+    "The best cut-off depends on the cost of each kind of error; the ROC analysis in the Analyze menu lists sensitivity and specificity at every cut-off.",
+    "Report the AUC with its confidence interval; with few subjects in either group it is very uncertain.",
+    "Keep the plot square so that the diagonal runs at 45°."
+  ],
+  "avoid": [
+    "The AUC is not the accuracy of the test, and a high AUC does not mean a useful test at any particular cut-off.",
+    "Sensitivity and specificity do not tell you the probability that a positive subject has the disease; that also depends on how common the disease is.",
+    "A cut-off chosen on these data will perform worse on new subjects; validate it on an independent sample.",
+    "If the subjects are extreme cases and healthy volunteers, the curve overstates performance in real patients."
+  ],
+  "options": {
+    "outcome": {
+      "help": "The column with the true status of each subject. It must have exactly two values (for example disease / healthy).",
+      "info": "This is the reference (“gold standard”) classification against which the marker is judged. The ROC curve cannot be better than the reference is accurate."
+    },
+    "positive": {
+      "help": "Which of the two outcome values counts as “positive” (the condition the marker should detect).",
+      "info": "Sensitivity is the fraction of this group that the marker correctly flags. If you leave it empty, the second of the two values is used."
+    },
+    "predictors": {
+      "help": "One or more numeric columns to evaluate. Each one gets its own curve.",
+      "info": "Higher values are assumed to point to the positive group. If a marker runs the other way (AUC below 0.5), its direction is reversed automatically so that the curve lies above the diagonal."
+    },
+    "percent": {
+      "help": "Labels both axes from 0 to 100% instead of 0 to 1."
+    },
+    "show_auc": {
+      "help": "Adds the area under the curve of each marker to the legend.",
+      "info": "The AUC is the probability that a randomly chosen positive subject has a higher marker value than a randomly chosen negative one: 0.5 is no better than a coin toss, 1.0 is perfect separation."
+    },
+    "show_diagonal": {
+      "help": "Draws the diagonal on which a marker with no diagnostic value would fall."
+    },
+    "fill_area": {
+      "help": "Shades the region under each curve, the area that the AUC measures."
+    },
+    "line_width": {
+      "help": "Thickness of the ROC curves, in points."
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "summary": "Condenses many correlated measurements into a few new variables (principal components) that capture most of the variation, so that patterns among samples and among variables become visible.",
+  "when": [
+    "You measured many numeric variables on each sample (a panel of biomarkers, gene expression, metabolites, morphological measurements) and many of them are correlated.",
+    "You want an overview: do samples form groups, are there outliers or batch effects, which variables rise and fall together?",
+    "You want to replace a large set of correlated variables by a few uncorrelated scores for plotting or for a later analysis."
+  ],
+  "data": "One row per sample (subject, well, specimen) and one numeric column per variable; choose at least two variables. Optionally a categorical column to color the points (for example subtype or batch) and a column of labels. Only rows with a value for every chosen variable are used. PCA works best with clearly more rows than variables; with fewer rows than variables the results are shown with a warning.",
+  "assumptions": [
+    {
+      "text": "The variables are related to each other roughly linearly. PCA summarizes correlations, which measure straight-line relationships.",
+      "check": "Look at a scatter-plot or correlation matrix of the variables. Strongly skewed variables (concentrations spanning orders of magnitude, counts) are usually better analyzed after a log transformation."
+    },
+    {
+      "text": "There is correlation to summarize. If the variables are unrelated, every component is as important as every other and PCA achieves nothing.",
+      "check": "In the eigenvalue table, the first components should be clearly larger than the parallel-analysis thresholds. If no component is retained, the data show no more structure than random numbers."
+    },
+    {
+      "text": "Large variance means interesting variance. PCA finds directions of greatest spread, whatever causes it.",
+      "check": "Decide on scaling deliberately: standardize when variables have different units. Check that a leading component is not driven by a batch or technical variable by coloring the score plot by it."
+    },
+    {
+      "text": "No extreme outliers. A single aberrant sample can define a component by itself.",
+      "check": "Look for isolated points in the score plot. Verify them, and see whether the picture changes when they are left out."
+    },
+    {
+      "text": "Enough samples for stable results.",
+      "check": "A common guide is at least 5–10 rows per variable. With few rows, loadings change substantially from sample to sample; do not over-interpret small loadings."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "factor_analysis",
+      "when": "you believe a few unobserved traits cause the correlations and want to model them (with rotation), rather than just summarize variance"
+    },
+    {
+      "analysis": "hclust",
+      "when": "you want a tree showing which samples or variables are most alike"
+    },
+    {
+      "analysis": "kmeans",
+      "when": "you want to assign samples to a set number of groups"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you have only a few variables and want their pairwise correlations with confidence intervals"
+    },
+    {
+      "analysis": "multiple_regression",
+      "when": "you want to predict one outcome from the other variables; PCA has no outcome variable"
+    }
+  ],
+  "interpret": [
+    "Each principal component (PC) is a weighted sum of your variables. PC1 is the direction along which the samples differ most; PC2 is the direction of greatest remaining variation that is uncorrelated with PC1, and so on.",
+    "The eigenvalue of a component is the amount of variance it captures. With standardized data each original variable contributes a variance of 1, so a component with an eigenvalue of 3 carries as much information as three original variables, and one below 1 carries less than a single variable. “% of variance” expresses the same thing as a share of the total.",
+    "The scree plot shows the eigenvalues in order. Look for the “elbow” where the steep drop levels off into a flat tail of noise components. With parallel analysis, a line shows the eigenvalues that random, uncorrelated data of the same size would produce; components above the line are retained. This is the most defensible rule for deciding how many components are real.",
+    "Loadings show how each variable relates to each component (with standardized data, the correlation between the two, from −1 to 1). Variables with large loadings of the same sign on a component rise and fall together; opposite signs mean one rises as the other falls. Use the loadings to give a component a meaning (for example “overall inflammation”). The sign of a whole component is arbitrary: flipping every loading and score of a component changes nothing.",
+    "The score plot shows each sample's position on PC1 and PC2. Samples close together have similar profiles across all variables. Look for clusters, gradients and outliers, and color by a known grouping to see whether it explains the pattern. Distances along PC1 matter more than the same distance along PC2 when PC1 explains much more variance — check the percentages on the axes.",
+    "In the loading plot, arrows pointing the same way mark positively correlated variables, opposite arrows negatively correlated ones, and arrows at right angles unrelated ones; with standardized data, an arrow reaching the circle is fully described by the two components shown. The biplot overlays arrows and samples: samples lying in the direction of an arrow tend to have high values of that variable."
+  ],
+  "report": "Principal component analysis was performed on the six standardized biomarkers (n = 90). Parallel analysis (1000 simulations, 95th percentile) retained two components, which explained 48% and 21% of the total variance. PC1 loaded most strongly on IL-6, TNF-α and CRP (loadings 0.81 to 0.88).",
+  "pitfalls": [
+    "Not standardizing variables with different units, so that the variable with the largest numbers dominates PC1.",
+    "Interpreting components that explain little more variance than noise; decide the number of components by parallel analysis or the scree plot, not by what tells a good story.",
+    "Treating separation of groups in a score plot as a statistical test. PCA is descriptive and does not use group labels; also, absence of separation on PC1–PC2 does not mean the groups do not differ.",
+    "Reading meaning into the sign of a component, or comparing signs between analyses.",
+    "Assuming the first component is biology. Batch, plate or processing-day effects are often the largest source of variance.",
+    "Selecting variables because they differ between groups and then showing that PCA separates those groups; that is circular.",
+    "Forgetting that rows with any missing value are dropped, which can remove a large part of the data."
+  ],
+  "details": "The complete-case data matrix is centered (and divided by the sample SD when standardizing, giving PCA of the correlation matrix; otherwise of the covariance matrix) and decomposed by singular value decomposition, X = UDVᵀ. Eigenvalues λ = d²/(n − 1); eigenvectors are the columns of V (unit length, sign fixed so that the largest coefficient of each is positive); scores = UD (variance λ); loadings = eigenvector × √λ, i.e. correlations with the component for standardized data and covariances with the standardized component otherwise. Component selection: Horn's parallel analysis by Monte Carlo — eigenvalues of n × p matrices of independent normal deviates (standardized, or scaled to the observed SDs for covariance PCA), retaining components sequentially while the observed eigenvalue exceeds the chosen percentile of the simulated eigenvalue of the same rank; Kaiser rule λ > 1 (λ > mean eigenvalue for covariance PCA); smallest number reaching a cumulative percentage; or a fixed number. Tables of loadings, eigenvectors and scores show the retained components (at least PC1). The biplot draws the eigenvectors rescaled to the range of the scores. No rotation, no missing-value imputation, no robust or sparse variants, and no inference on loadings. Equivalent to prcomp(x, scale. = TRUE) in R (loadings = rotation × sdev) and to Prism's PCA with parallel analysis; psych::fa.parallel gives comparable thresholds.",
+  "references": [
+    "Jolliffe IT, Cadima J (2016). Principal component analysis: a review and recent developments. Philosophical Transactions of the Royal Society A 374:20150202.",
+    "Ringnér M (2008). What is principal component analysis? Nature Biotechnology 26:303–304.",
+    "Horn JL (1965). A rationale and test for the number of factors in factor analysis. Psychometrika 30:179–185."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric columns to summarize. Pick at least two; usually all measurements of one kind.",
+      "info": "Include variables that you expect to carry related information. Do not include identifiers, or the grouping you hope to explain. Rows with a missing value in any chosen variable are left out."
+    },
+    "color": {
+      "help": "Optional: a categorical column used to color the points in the score plot.",
+      "info": "The grouping is not used in the calculation; it only helps you see whether known groups (subtype, treatment, batch) line up with the components. Columns with more than 12 groups are not colored."
+    },
+    "label": {
+      "help": "Optional: a column with sample names, shown in the scores table and (up to 40 rows) in the score plot."
+    },
+    "scaling": {
+      "help": "Whether variables are rescaled to equal spread before the analysis.",
+      "info": "Standardizing rescales every variable to mean 0 and SD 1 so that each counts equally. Without it, a variable measured in large numbers (say 0–5000) outweighs one measured in small numbers (0–1) simply because of its units. Keep it on unless all variables are in the same units and their differences in spread are meaningful.",
+      "choices": {
+        "standardize": "Each variable is scaled to SD 1, so all count equally whatever their units. Use for variables in different units or with very different ranges. Recommended in most cases.",
+        "center": "Variables keep their original spread, so those with larger variance weigh more. Use only when all variables are in the same units and a larger spread should count for more (for example log expression values)."
+      }
+    },
+    "select": {
+      "help": "The rule that decides how many components are kept as meaningful.",
+      "info": "PCA always produces as many components as there are variables, but only the first few usually reflect real structure; the rest are noise. The rule affects which components are marked as retained and shown in the tables; the eigenvalues themselves do not change.",
+      "choices": {
+        "parallel": "Keeps components whose eigenvalue is larger than expected from random, uncorrelated data of the same size. The best-supported method. Recommended.",
+        "kaiser": "Keeps components that carry more variance than one original variable (eigenvalue above 1). Simple and traditional, but tends to keep too many.",
+        "variance": "Keeps as many components as needed to reach a chosen share of the total variance (for example 80%). Useful for data reduction; says nothing about which components are real.",
+        "fixed": "Keeps the number you specify, for example 2 for a plot or a number given by theory."
+      }
+    },
+    "n_sims": {
+      "help": "How many random data sets parallel analysis simulates to set its thresholds.",
+      "info": "More simulations give more stable thresholds and take a little longer. 1000 is ample for most purposes."
+    },
+    "percentile": {
+      "help": "How far a component's eigenvalue must exceed those of random data to be kept.",
+      "info": "With 95, a component is kept only if its eigenvalue is larger than 95% of those obtained from random data — analogous to a 5% significance level. Lower values (for example 50, the median) keep more components."
+    },
+    "seed": {
+      "help": "Starting value of the random-number generator; the same seed reproduces the same thresholds.",
+      "info": "Parallel analysis uses random numbers, so its thresholds vary very slightly between runs unless the seed is fixed. Report the seed if a component lies close to its threshold."
+    },
+    "variance_pct": {
+      "help": "The share of total variance the retained components must explain together.",
+      "info": "There is no correct value; 70–90% is commonly used. A higher target keeps more components, including some that are mostly noise."
+    },
+    "n_components": {
+      "help": "How many components to keep.",
+      "info": "If you ask for more components than exist (the number of variables, or one fewer than the number of rows), all are kept."
+    },
+    "show_loadings": {
+      "help": "Shows how strongly each variable is related to each retained component.",
+      "info": "Loadings are what you use to interpret a component. With standardized data they are correlations: values beyond about ±0.5 mark the variables that define the component."
+    },
+    "show_vectors": {
+      "help": "Shows the weights that convert the (standardized) variables into component scores.",
+      "info": "Eigenvectors are the loadings rescaled to unit length. You need them to compute scores for new samples; for interpretation the loadings are easier to read."
+    },
+    "show_scores": {
+      "help": "Lists each sample's coordinates on the retained components (first 200 rows).",
+      "info": "Scores are the values of the new variables for every sample — the numbers plotted in the score plot. They can be used as inputs for further analyses."
+    },
+    "show_scree": {
+      "help": "Plots the eigenvalues in order, to judge how many components matter.",
+      "info": "Look for the point where the curve bends from steep to flat (the “elbow”); components before the bend carry structure, those after it mostly noise. The selection threshold is drawn for comparison."
+    },
+    "show_score_plot": {
+      "help": "Plots the samples on the first two components.",
+      "info": "The main picture of the samples: nearby points have similar profiles. Check the axis labels for how much variance each component explains."
+    },
+    "show_loading_plot": {
+      "help": "Plots the variables as arrows on the first two components.",
+      "info": "Shows which variables go together (arrows in the same direction), which oppose each other (opposite directions), and which are unrelated (right angles)."
+    },
+    "show_biplot": {
+      "help": "Overlays samples and variable arrows in one plot.",
+      "info": "Helps relate groups of samples to the variables that characterize them. The arrows are rescaled to fit, so compare their directions and relative lengths, not their absolute length."
+    }
+  },
+  "sample": "biomarker_panel"
+}

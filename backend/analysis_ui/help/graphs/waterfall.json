@@ -1,0 +1,62 @@
+{
+  "summary": "Shows one bar per subject, sorted by size, so the full range of individual responses can be seen at a glance.",
+  "when": [
+    "Each subject has one summary value — typically the best percent change in tumor size from baseline — and you want to show every subject.",
+    "You want to show what fraction of subjects responded and by how much, rather than an average.",
+    "Subjects belong to categories (dose, mutation status, response class) that you want to mark by color."
+  ],
+  "data": "One row per subject with a numeric column (for example percent change from baseline); optionally a column of subject labels and a categorical column for the bar colors.",
+  "tips": [
+    "Add reference lines at the thresholds that define response, for example −30 and +20 for partial response and progression by RECIST.",
+    "Sort from largest to smallest so that increases are at the left and the deepest responses at the right.",
+    "Color the bars by a category to show whether responders share a characteristic.",
+    "State how the value was defined (best response, or change at a fixed time) and how subjects without a follow-up measurement were handled."
+  ],
+  "avoid": [
+    "It shows the magnitude of response but not its timing or duration; a deep but brief response looks the same as a lasting one.",
+    "Best-response values are selected maxima and flatter the treatment; without a control arm the plot cannot show that the treatment caused the changes.",
+    "Subjects who left before the first assessment are missing from the plot, which biases the picture toward responders.",
+    "With more than about 100 bars, individual subjects are no longer visible; a histogram or cumulative distribution may serve better."
+  ],
+  "options": {
+    "value": {
+      "help": "The numeric column that sets the height of each bar, one row per subject."
+    },
+    "label": {
+      "help": "Optional column with the name or ID of each subject, printed under its bar."
+    },
+    "group": {
+      "help": "Optional categorical column; bars are colored by its categories and a legend is added."
+    },
+    "sort_bars": {
+      "help": "The order of the bars from left to right.",
+      "choices": {
+        "desc": "From the largest value to the smallest — the conventional waterfall, with the best responses (largest decreases) at the right.",
+        "asc": "From the smallest value to the largest.",
+        "data": "The order of the rows in the table."
+      }
+    },
+    "show_labels": {
+      "help": "Prints each bar's label under it. Needs a label column.",
+      "info": "With more than about 30 bars the labels become unreadable; turn them off or use a horizontal layout."
+    },
+    "bar_width": {
+      "help": "Width of each bar or box, as a fraction of the space available to it (1 = touching)."
+    },
+    "fill_alpha": {
+      "help": "How opaque the fill color is: 1 is solid, 0 leaves only the outline.",
+      "info": "A lighter fill lets overlaid points, grid lines and overlapping shapes show through."
+    },
+    "outline": {
+      "help": "The color of the border drawn around each shape.",
+      "choices": {
+        "match": "The border has the same color as the fill.",
+        "black": "A black border (the theme's ink color) — a classic look that also separates light fills from the background.",
+        "none": "No border."
+      }
+    },
+    "outline_width": {
+      "help": "Thickness of the border, in points."
+    }
+  }
+}

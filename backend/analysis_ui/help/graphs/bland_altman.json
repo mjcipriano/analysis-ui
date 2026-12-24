@@ -1,0 +1,68 @@
+{
+  "summary": "Plots the difference between two measurement methods against their average for each sample, with the mean difference (bias) and the 95% limits of agreement.",
+  "when": [
+    "Two methods, instruments or observers measured the same quantity on the same samples, and you ask whether one can replace the other.",
+    "You validate a new assay against an established one.",
+    "You assess repeatability: the same method applied twice to each sample."
+  ],
+  "data": "Two numeric columns, one per method, with one row per sample: both values in a row are measurements of the same sample. At least 3 complete pairs are needed; many more (50 or so) for stable limits.",
+  "tips": [
+    "The bias line shows the average disagreement: method A reads this much higher (or lower) than B. If the confidence interval of the bias excludes zero, there is a systematic difference.",
+    "About 95% of differences are expected to lie between the limits of agreement (bias ± 1.96 SD). Whether that range is acceptable is a scientific or clinical judgment you should define beforehand — it is not a statistical test.",
+    "Look for patterns: a trend means the bias changes with the size of the measurement; a fan shape means the disagreement grows with it — switch to percent differences or ratios.",
+    "Cover the whole range of values over which the methods will be used.",
+    "The shaded bands show how uncertain the bias and the limits are; with few samples they are wide."
+  ],
+  "avoid": [
+    "Do not judge agreement by a correlation coefficient: two methods can correlate almost perfectly while one reads twice as high as the other.",
+    "The limits assume roughly normally distributed differences with constant scatter. Check the plot, and transform (percent or ratio) if they fan out.",
+    "With several measurements per subject, the standard limits are too narrow; that design needs a repeated-measures version."
+  ],
+  "options": {
+    "method_a": {
+      "help": "The column with the measurements of the first method."
+    },
+    "method_b": {
+      "help": "The column with the second method's measurements of the same samples, row by row."
+    },
+    "diff_type": {
+      "help": "How the disagreement between the two methods is expressed.",
+      "info": "Look at the plot first. If the scatter of the differences is about the same across the whole range, absolute differences are right. If the scatter fans out as the values get larger — common for assays covering a wide concentration range — the disagreement is proportional, and percent differences or ratios give limits of agreement that hold over the whole range.",
+      "choices": {
+        "absolute": "A − B in the units of measurement. Use when the size of the disagreement does not depend on the size of the value.",
+        "percent": "100 × (A − B) / mean of A and B. Use when the disagreement grows in proportion to the value.",
+        "ratio": "A / B, analyzed on a log scale and shown as ratios; 1 means perfect agreement. Also for proportional disagreement; needs positive values."
+      }
+    },
+    "show_ci": {
+      "help": "Shades the 95% confidence intervals of the bias and of both limits of agreement.",
+      "info": "The bias and the limits are estimates from your sample. Their confidence intervals show how far the true values could plausibly be from the lines; with small samples they are wide, and the true limits of agreement may be considerably wider than drawn."
+    },
+    "show_line_labels": {
+      "help": "Prints the values of the bias and of the two limits of agreement next to their lines."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points (1 pt = 1/72 inch).",
+      "info": "Use smaller points when there are many values so that they do not merge into a blob; 3–6 pt suits most printed figures."
+    },
+    "point_shape": {
+      "help": "The symbol used for the points.",
+      "choices": {
+        "circle": "Filled circle — the default; the easiest shape to judge by position.",
+        "square": "Filled square.",
+        "triangle": "Filled triangle.",
+        "diamond": "Filled diamond.",
+        "circle_open": "Open circle; overlapping points stay visible, which helps when many points crowd together.",
+        "square_open": "Open square.",
+        "triangle_open": "Open triangle."
+      }
+    },
+    "point_alpha": {
+      "help": "How opaque the points are: 1 is solid, lower values let overlapping points show through.",
+      "info": "With many overlapping points, lowering the opacity turns dense regions darker, so you can see where the data concentrate."
+    },
+    "line_width": {
+      "help": "Thickness of the bias and limit lines, in points."
+    }
+  }
+}

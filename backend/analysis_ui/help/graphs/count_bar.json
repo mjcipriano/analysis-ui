@@ -1,0 +1,72 @@
+{
+  "summary": "Shows how many observations fall into each category as bars, optionally split or stacked by a second categorical variable.",
+  "when": [
+    "The variable is categorical (genotype, response class, diagnosis) and you want counts or percentages per category.",
+    "You want to show how two categorical variables are related — the picture behind a chi-square or Fisher's exact test.",
+    "There are more categories than a pie chart can handle, or you compare compositions between groups."
+  ],
+  "data": "One row per observation, with a column holding the category of each row and optionally a second categorical column to split the bars. The app does the counting; do not enter a table of counts.",
+  "tips": [
+    "To compare compositions between groups of different size, use “Stacked to 100%” or percent: raw counts mostly show which group is bigger.",
+    "Print the counts on the bars when percentages are shown, so the reader knows how many observations stand behind them.",
+    "Bars start at zero, which makes their lengths honest; do not change the axis minimum.",
+    "Put the outcome in “Split by” and the groups being compared on the X axis; each bar then shows the outcome distribution within one group.",
+    "Use a horizontal layout for long category names."
+  ],
+  "avoid": [
+    "Do not use it for the mean of a numeric variable per group; that is the bar graph in the Column family.",
+    "Percentages from small groups are unstable: 2 of 4 is “50%”. Show counts, or give a confidence interval of the proportion.",
+    "With stacked bars only the bottom segment and the total are easy to compare; put the category of interest at the bottom."
+  ],
+  "options": {
+    "x": {
+      "help": "The categorical column to count; each of its categories becomes a bar (or a stack of bars)."
+    },
+    "group": {
+      "help": "Optional second categorical column; each bar is split into one colored part per category of it."
+    },
+    "position": {
+      "help": "How the parts of a split bar are arranged. Used only with a “Split by” column.",
+      "info": "Side-by-side bars compare the counts of every combination against a common baseline. Stacked bars show the total per category and its composition. Stacking to 100% removes the totals and shows only the proportions, which is the fair way to compare the composition of groups of different size — but add the counts so that small groups are recognizable.",
+      "choices": {
+        "dodge": "One bar per subcategory, next to each other.",
+        "stack": "Subcategories piled up; the bar height is the total count of the category.",
+        "fill": "Stacked and rescaled so every bar reaches 100%; shows proportions within each category."
+      }
+    },
+    "count_unit": {
+      "help": "Whether bar heights are numbers of rows or percentages.",
+      "info": "Without a “Split by” column, percentages are of all rows. With one, they are computed within each category on the X axis, so the bars of one category add up to 100%.",
+      "choices": {
+        "count": "The number of rows in each category.",
+        "percent": "The percentage of rows (within each X category when the bars are split)."
+      }
+    },
+    "bar_labels": {
+      "help": "Prints the count or the percentage on each bar.",
+      "choices": {
+        "none": "No labels.",
+        "count": "The number of rows the bar represents.",
+        "percent": "The percentage the bar represents."
+      }
+    },
+    "bar_width": {
+      "help": "Width of each bar or box, as a fraction of the space available to it (1 = touching)."
+    },
+    "fill_alpha": {
+      "help": "How opaque the fill color is: 1 is solid, 0 leaves only the outline.",
+      "info": "A lighter fill lets overlaid points, grid lines and overlapping shapes show through."
+    },
+    "outline": {
+      "help": "The color of the border drawn around each shape.",
+      "choices": {
+        "match": "The border has the same color as the fill.",
+        "black": "A black border (the theme's ink color) — a classic look that also separates light fills from the background.",
+        "none": "No border."
+      }
+    },
+    "outline_width": {
+      "help": "Thickness of the border, in points."
+    }
+  }
+}

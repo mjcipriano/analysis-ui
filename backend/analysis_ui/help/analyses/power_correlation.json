@@ -1,0 +1,101 @@
+{
+  "summary": "Calculates how many subjects are needed to show that a correlation between two measured variables differs from zero, or the power of a planned study.",
+  "when": [
+    "You are planning a study in which two numeric variables will be measured on each subject and their Pearson correlation tested.",
+    "You can state the size of the correlation you expect, or the smallest one that would be of interest.",
+    "Your sample size is fixed and you want to know the power it gives."
+  ],
+  "data": "No data table is needed — this is a calculation for planning. You type in: the correlation coefficient r you want to be able to detect (between −1 and 1, not 0); the significance level; and either the power you want or the number of subjects you can study.",
+  "assumptions": [
+    {
+      "text": "The analysis will be a test of the Pearson correlation against zero, on independent subjects, with a roughly linear relationship and approximately normal variables.",
+      "check": "For a Spearman rank correlation the required sample size is similar or slightly larger; adding about 10% is a reasonable allowance."
+    },
+    {
+      "text": "The expected correlation is realistic for the population that will be sampled.",
+      "check": "Correlations depend on the range of the subjects: a narrower range of values than in the source study gives a smaller r. Published correlations from small studies are usually overestimates."
+    },
+    {
+      "text": "Showing that the correlation is not zero is the real goal.",
+      "check": "Often the aim is to estimate the correlation with useful precision, which takes many more subjects than detecting that it is non-zero. A sample that can just detect r = 0.3 yields a 95% confidence interval roughly from 0.1 to 0.5."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "power_ttest",
+      "when": "the study compares the means of two groups rather than relating two measurements"
+    },
+    {
+      "analysis": "power_anova",
+      "when": "the study compares the means of three or more groups"
+    },
+    {
+      "analysis": "correlation",
+      "when": "you already have the data and want the correlation with its confidence interval"
+    },
+    {
+      "analysis": "linear_regression",
+      "when": "you already have the data and want to describe how one variable changes with the other"
+    }
+  ],
+  "interpret": [
+    "Power is the probability that the study will give a statistically significant result (P < α) if the true effect is as large as you assumed. A power of 0.8 means that, out of many such studies of a real effect of that size, about 80% would detect it and 20% would miss it. It is not the probability that the hypothesis is true.",
+    "The required sample size is the number of subjects, each providing both measurements. It grows quickly as the correlation gets weaker: about 29 subjects for r = 0.5, about 85 for r = 0.3 and about 782 for r = 0.1 (80% power, two-tailed α = 0.05).",
+    "Remember what the correlation means in practice: r² is the share of the variation in one variable that is linearly associated with the other. A correlation of 0.3 corresponds to 9%. A large study can make a very weak correlation statistically significant without making it important.",
+    "The answer is only as good as the assumptions. Repeat the calculation with a somewhat smaller effect or a larger variability: halving the effect size roughly quadruples the sample size needed.",
+    "The power curve shows how power changes with sample size. Use it to see the cost of recruiting fewer subjects than planned and the diminishing return from recruiting more."
+  ],
+  "report": "A sample of 85 subjects provides 80% power to detect a correlation of r = 0.30 at a two-sided significance level of 0.05.",
+  "pitfalls": [
+    "Choosing the effect size to get an affordable sample size, rather than the smallest effect that would matter scientifically or clinically.",
+    "Taking the effect size from a small pilot study or a published first report. Such estimates are imprecise and usually too large, so the calculated sample size is too small.",
+    "Calculating “observed power” after the study from the effect that was found. It is just a restatement of the P value and adds no information; report the confidence interval instead.",
+    "Forgetting dropouts and unusable samples. The calculated number is the number that must be analyzed; recruit more to allow for losses.",
+    "Planning to detect a correlation that would be too weak to matter, or planning for a strong one because it needs few subjects.",
+    "Expecting the correlation seen across a wide range of subjects (patients plus healthy controls) to hold within a narrower group.",
+    "Using this calculation for agreement between two methods. Agreement is not correlation; plan such studies around the precision of the limits of agreement or of an intraclass correlation."
+  ],
+  "details": "The algorithm of R's pwr::pwr.r.test (Cohen 1988, chapter 3). The critical correlation is r_c = √(t²/(t² + n − 2)) with t the critical value of the t distribution on n − 2 df (α/2 for two-tailed, α for one-tailed). Power is evaluated on Fisher's z scale: Φ((z_r − z_c)·√(n − 3)) with z_r = atanh(|r|) + |r|/(2(n − 1)) (bias correction) and z_c = atanh(r_c), plus Φ((−z_r − z_c)·√(n − 3)) for two-tailed tests. The sample size is found by root-finding on continuous n (minimum 4) and rounded up. The sign of r is irrelevant; a one-tailed calculation assumes the correlation is in the predicted direction. Tests against a non-zero null value, comparisons of two correlations, partial correlations and precision-based (confidence-interval width) planning are not covered. G*Power's “Correlation: bivariate normal model” uses the exact distribution of r and can differ by a subject or two.",
+  "references": [
+    "Cohen J (1988). Statistical Power Analysis for the Behavioral Sciences, 2nd ed. Lawrence Erlbaum Associates.",
+    "Hoenig JM, Heisey DM (2001). The abuse of power: the pervasive fallacy of power calculations for data analysis. The American Statistician 55:19–24.",
+    "Button KS, Ioannidis JPA, Mokrysz C, Nosek BA, Flint J, Robinson ESJ, Munafò MR (2013). Power failure: why small sample size undermines the reliability of neuroscience. Nature Reviews Neuroscience 14:365–376."
+  ],
+  "options": {
+    "solve_for": {
+      "help": "Which quantity to calculate from the others.",
+      "info": "Sample size, power, effect size and significance level are linked: fix three and the fourth follows. Before a study you normally fix the effect, α and power and ask for the sample size. If the sample size is limited by budget or availability, ask instead what power it gives, or what effect it could detect.",
+      "choices": {
+        "n": "How many subjects are needed for the chosen power. The usual question when planning.",
+        "power": "The chance of detecting the stated correlation with a given number of subjects."
+      }
+    },
+    "r": {
+      "help": "The correlation coefficient you want to be able to detect, between −1 and 1 (not 0).",
+      "info": "Enter the smallest correlation that would be of scientific interest, or a cautious estimate from earlier work. The sign does not affect the result. By Cohen's conventions 0.1 is small, 0.3 medium and 0.5 large; weak correlations need very large samples."
+    },
+    "power": {
+      "help": "The chance of obtaining a significant result if the true effect is as large as you assume. Usually 0.8 or 0.9.",
+      "info": "Power is the probability that the study detects (reaches P < α for) an effect of the assumed size. With 0.8, one in five such studies would miss a real effect of that size; with 0.9, one in ten. Higher power needs more subjects — going from 0.8 to 0.9 costs roughly a third more. Use 0.9 when missing a real effect would be costly."
+    },
+    "n": {
+      "help": "The planned number of subjects, each measured on both variables."
+    },
+    "alpha": {
+      "help": "The P value threshold the planned test will use — the false-positive rate you accept. Usually 0.05.",
+      "info": "In a power calculation α changes the answer: a stricter threshold (for example 0.01, or 0.05 divided by the number of primary comparisons) makes a real effect harder to declare significant, so more subjects are needed. Use the threshold you will actually apply in the final analysis."
+    },
+    "tails": {
+      "help": "Whether the planned test looks for a difference in either direction or in one direction only.",
+      "info": "A two-tailed test counts a difference in either direction as a finding and is what readers and journals expect. A one-tailed test needs fewer subjects, but is justified only if a difference in the opposite direction would be treated exactly like no difference at all — and that must be decided before the data exist.",
+      "choices": {
+        "two": "Detects a difference in either direction. The standard choice.",
+        "one": "Detects a difference only in the direction you predict. Needs about 20% fewer subjects; use only with a strong prior justification."
+      }
+    },
+    "show_plot": {
+      "help": "Plots power against sample size, so you can see what a few more or fewer subjects would buy.",
+      "info": "The curve rises steeply at first and then flattens: beyond a certain point extra subjects add little power. It also shows how sensitive the plan is to recruiting fewer subjects than intended."
+    }
+  }
+}

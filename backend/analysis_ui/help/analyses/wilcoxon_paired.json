@@ -1,0 +1,101 @@
+{
+  "summary": "Tests, using ranks, whether two matched measurements (such as before and after in the same subjects) differ consistently in one direction.",
+  "when": [
+    "Each subject was measured twice, or subjects were matched in pairs, and the differences are clearly not Gaussian or contain outliers.",
+    "The outcome is an ordered score for which differences can still be ranked by size.",
+    "The sample is small and you have no basis for assuming Gaussian differences."
+  ],
+  "data": "Two columns in which each row is one subject or matched pair (Before | After). Alternatively, tidy data: one column of values, one column naming the condition, and a subject column linking the rows of each subject. Pairs with a missing value are dropped; at least 2 complete pairs are needed, and realistically 6 or more.",
+  "assumptions": [
+    {
+      "text": "The pairs are independent of each other, and the pairing comes from the design.",
+      "check": "A matter of design. In tidy data, supply the subject column; pairing by row order is safe only if both conditions list the subjects in the same order."
+    },
+    {
+      "text": "The differences are distributed symmetrically around their median. A Gaussian shape is not required.",
+      "check": "Look at the differences in the descriptive table (mean close to median) and the before–after plot. With markedly skewed differences the test can reject even when the median difference is zero; a log transformation of the values often restores symmetry."
+    },
+    {
+      "text": "The differences can be meaningfully ranked by size, so the outcome must be more than a simple better/worse rating.",
+      "check": "For coarse scores many differences are tied or zero. Zero differences are dropped and ties prevent an exact P value; with many of them the test has little power."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_paired",
+      "when": "the differences (or log ratios) are roughly Gaussian; you gain power and a confidence interval for the mean change"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "the two groups are independent rather than matched"
+    },
+    {
+      "analysis": "friedman",
+      "when": "each subject was measured under three or more conditions"
+    },
+    {
+      "analysis": "mcnemar",
+      "when": "the paired outcome is yes/no"
+    }
+  ],
+  "interpret": [
+    "The P value answers: if the treatment made no difference, so that positive and negative changes of any size were equally likely, how often would the ranks be this unbalanced? A small P value is evidence of a consistent shift in one direction.",
+    "Median of differences (second − first): the typical change per subject, with a distribution-free confidence interval. With few pairs this interval is wide, its actual confidence level exceeds the requested one, and it can be empty.",
+    "The Hodges–Lehmann estimate (pseudo-median) is the estimate of the typical change that corresponds to this test, and its interval is derived from the same rank calculation. For symmetric differences it estimates the same quantity as the median.",
+    "W is the sum of the signed ranks: the sum of the ranks of the positive differences plus the (negative) sum for the negative differences. W near 0 means increases and decreases balance; a large positive W means the second measurement is mostly higher.",
+    "Rank-biserial r scales W to the range −1 to +1: +1 if every subject increased, −1 if every subject decreased, 0 if increases and decreases balance.",
+    "“How effective was the pairing?” gives the Spearman correlation between the two measurements. A clearly positive value shows that pairing removed between-subject variability.",
+    "Pairs with a difference of exactly zero are ignored by the test; the table says how many. With 5 or fewer non-zero differences a two-tailed P below 0.05 is impossible."
+  ],
+  "report": "Pain scores decreased after treatment (median change −2.0, 95% CI −3.0 to −1.0; Wilcoxon matched-pairs signed rank test, W = −88, n = 15, P = 0.010).",
+  "pitfalls": [
+    "Confusing it with the Mann–Whitney (Wilcoxon rank-sum) test, which is for unpaired groups.",
+    "Believing the test makes no assumptions. It assumes symmetric differences; the sign test is the only paired test that does not, and it is not offered here.",
+    "Using it with very few pairs and reading a nonsignificant result as “no change”.",
+    "Reporting only the P value without the median change and its interval.",
+    "Switching between the paired t test and the Wilcoxon test after seeing which gives the smaller P value."
+  ],
+  "details": "Differences d = second − first; zero differences are discarded (Wilcoxon's method, not Pratt's); |d| ranked with average ranks for ties; T+ and T− are the rank sums of positive and negative differences and W = T+ − T− (Prism's convention; R reports V = T+). The table shows the sum of negative ranks with a negative sign. P is exact when there are no tied ranks and at most 50 non-zero differences, otherwise from the normal approximation with tie and continuity correction (scipy.stats.wilcoxon; R wilcox.test(paired = TRUE)). One-tailed alternatives refer to the second measurement being greater or smaller. Rank-biserial r = W/(T+ + T−). Median CI: distribution-free order-statistic interval with reported actual coverage. Hodges–Lehmann estimate: median of the Walsh averages (d_i + d_j)/2, i ≤ j, computed on all differences including zeros; CI from quantiles of the exact signed-rank distribution for n ≤ 50 (achieved level reported) or the normal approximation, as in R wilcox.test(conf.int = TRUE). Pairing effectiveness: Spearman correlation between the two columns with a one-tailed P value (t approximation).",
+  "references": [
+    "Wilcoxon F (1945). Individual comparisons by ranking methods. Biometrics Bulletin 1:80–83.",
+    "Hodges JL, Lehmann EL (1963). Estimates of location based on rank tests. Annals of Mathematical Statistics 34:598–611.",
+    "Hollander M, Wolfe DA, Chicken E (2014). Nonparametric Statistical Methods, 3rd ed. Wiley, Hoboken, NJ."
+  ],
+  "options": {
+    "layout": {
+      "help": "How the two matched measurements are arranged in the table.",
+      "info": "Both arrangements give identical results. In “each column is a group” every row is one subject, with the two measurements side by side. In “values + grouping column” each measurement is its own row, and a subject column says which rows belong together.",
+      "choices": {
+        "wide": "Each row is one subject; the two measurements sit side by side in two columns.",
+        "long": "One column of values, one column naming the condition, and ideally a column identifying the subject."
+      }
+    },
+    "columns": {
+      "help": "Pick exactly two columns (for example Before and After). Each row must be one subject."
+    },
+    "group": {
+      "help": "The column naming the condition (for example Before / After). It must have exactly two values."
+    },
+    "tails": {
+      "help": "Two-tailed tests for a difference in either direction. Keep it unless you fixed the direction in advance.",
+      "info": "A one-tailed P value is half the two-tailed one when the data go in the predicted direction, and close to 1 when they go the other way. It is only legitimate if you predicted the direction before seeing the data and a difference in the opposite direction would be treated exactly like no difference. Differences are always computed as second group − first group.",
+      "choices": {
+        "two-sided": "Tests for a difference in either direction. The standard choice, and the one journals expect.",
+        "greater": "Tests only whether the second measurement is higher than the first measurement. Use only if this direction was predicted before the experiment.",
+        "less": "Tests only whether the second measurement is lower than the first measurement. Use only if this direction was predicted before the experiment."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals for the median difference and the Hodges–Lehmann estimate.",
+      "info": "A higher level gives wider intervals. Because these intervals are built from the ordered data, they cannot hit the requested level exactly with small samples; the table shows the actual level achieved, which is at least what you asked for. It does not affect the P value."
+    },
+    "show_descriptives": {
+      "help": "Adds a table with n, mean, SD, median, minimum and maximum for both conditions and for the differences."
+    },
+    "show_plot": {
+      "help": "Draws a before–after plot: one line per subject joining its two values.",
+      "info": "Lines that mostly run in the same direction show a consistent change, which is what this test detects."
+    }
+  },
+  "sample": "paired_bp"
+}

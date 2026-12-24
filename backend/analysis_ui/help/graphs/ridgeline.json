@@ -1,0 +1,46 @@
+{
+  "summary": "Stacks one density curve per group in partly overlapping rows, to compare the distributions of many groups.",
+  "when": [
+    "You compare the distribution of one variable across many groups (roughly 5 to 30), especially ordered ones such as time points or doses.",
+    "The message is how the distribution shifts or changes shape from group to group.",
+    "Each group has enough values (roughly 30 or more) for a smooth shape."
+  ],
+  "data": "One column of values plus a column naming the group of each row, or one numeric column per group. The first group is drawn in the top row.",
+  "tips": [
+    "Order the groups meaningfully (by time, dose or median); the eye follows the shift down the rows.",
+    "Increase the overlap for a compact figure, reduce it if curves hide the ones behind.",
+    "All rows share the X axis, so positions are comparable; heights are not labeled and should be read only as shape.",
+    "Check that features persist when the smoothing is changed."
+  ],
+  "avoid": [
+    "Exact values cannot be read from it; pair it with a table of medians if numbers matter.",
+    "With small groups the curves are produced by the smoothing — use a scatter dot plot or box plot.",
+    "Strong overlap can hide low parts of the curves behind their neighbors."
+  ],
+  "options": {
+    "density_style": {
+      "help": "Whether the curves of the groups share one axis or are stacked in rows.",
+      "choices": {
+        "overlay": "All curves on one axis, with translucent fills. Best for two to four groups.",
+        "ridgeline": "One row per group, partly overlapping. Stays readable with many groups; the Y axis then carries no scale."
+      }
+    },
+    "bw_adjust": {
+      "help": "How strongly the curves are smoothed: 1 is automatic, lower is bumpier, higher is smoother.",
+      "info": "A density curve is built by replacing each value with a small bell-shaped bump and adding the bumps up. The smoothing factor multiplies the automatic bump width (bandwidth; Scott's rule). Below 1 the curve follows the data more closely and shows more bumps, some of which are noise; above 1 it becomes smoother and may merge real peaks. With fewer than about 20–30 values the shape is largely a product of the smoothing — add rug marks so the data stay visible."
+    },
+    "fill_alpha": {
+      "help": "How opaque the area under each curve is: 0 leaves only the line, 1 is solid."
+    },
+    "line_width": {
+      "help": "Thickness of the density curves, in points."
+    },
+    "ridge_overlap": {
+      "help": "How far each curve may rise into the row above: 1 just touches, larger values overlap more."
+    },
+    "show_rug": {
+      "help": "Adds a small tick mark on the axis for every individual value.",
+      "info": "The marks show the raw data behind the bars or curve, so the reader can see the sample size and exact positions."
+    }
+  }
+}
