@@ -63,7 +63,7 @@
   ],
   "report": "Data were analyzed with a linear mixed-effects model (REML) with treatment and time as fixed effects and a random intercept for animal; F tests used Satterthwaite's degrees of freedom. Treatment increased the response (F(1, 14.0) = 9.2, P = 0.009; estimated difference 12.4, 95% CI 3.6 to 21.2). Differences between animals accounted for 38% of the residual variation (ICC = 0.38).",
   "pitfalls": [
-    "Reusing cluster labels: if cages are numbered 1–5 within each treatment, the model treats cage 1 of both treatments as the same cage. Give each cluster a unique label (for example A1, B1).",
+    "Reusing cluster labels: if cages are numbered 1–5 within each treatment, the model would treat cage 1 of both treatments as the same cage. Either give each cluster a unique label (A1, B1 …) or choose the treatment under “Grouping variables are nested within”. The results show a note whenever every cluster label occurs under several levels of a fixed factor, so you can check which case applies.",
     "Using a variable with only two to four levels as a grouping variable. A variance cannot be estimated reliably from so few clusters; enter it as a fixed factor instead.",
     "Treating a grouping variable as random when its levels are the conditions of interest. Treatments are fixed effects; animals and batches are random.",
     "Comparing AIC or BIC between models with different fixed effects fitted by REML. Refit with maximum likelihood for that comparison.",
@@ -161,6 +161,10 @@
     "emm": {
       "help": "Shows the model-based mean of each level of every fixed factor, with confidence intervals.",
       "info": "Estimated marginal means average over the levels of the other factors and take covariates at their mean. With unbalanced or clustered data they are fairer to compare than raw means, which over-represent clusters with many observations."
+    },
+    "nested_in": {
+      "help": "Pick a fixed factor if cluster labels (cage 1, 2, 3 …) are reused for different units in each of its levels.",
+      "info": "A random effect assumes each label is one unit. If the control group has cages 1–5 and the treated group has its own, different cages also numbered 1–5, the model would wrongly treat them as five cages measured under both treatments. Choosing the treatment factor here makes “control / cage 1” and “treated / cage 1” separate units. Leave it empty when the same units really were measured under several levels (for example each subject under every condition), or when every unit already has a unique label."
     }
   }
 }

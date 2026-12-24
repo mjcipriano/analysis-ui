@@ -129,10 +129,6 @@
     "show_plot": {
       "help": "Plots the eigenvalues in decreasing order, together with the parallel-analysis threshold.",
       "info": "Look for the “elbow” where the curve levels off — the factors before it are the substantial ones — and for where the data line drops below the dashed random-data line. Both are aids to choosing the number of factors."
-    },
-    "alpha": {
-      "help": "Not used in this analysis: no result here depends on the significance level.",
-      "info": "The tests in the output (Bartlett's test, the χ² test of the number of factors) are reported as P values for you to judge, and the parallel analysis always uses the 95th percentile of random-data eigenvalues."
     }
   },
   "sample": "biomarker_panel"

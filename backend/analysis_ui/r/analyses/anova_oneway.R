@@ -87,13 +87,15 @@ run <- function(data, options) {
       SS = c(s$ssb, s$ssw, s$sst), df = c(s$dfb, s$dfw, s$N - 1), MS = c(msb, msw, NA), stringsAsFactors = FALSE),
       formats = c(df = "int"))
   }
-  ci <- st_eta2_ci(f_ord, s$dfb, s$dfw, 1 - alpha)
+  # the noncentral-F interval assumes equal variances, so it is given only for the ordinary ANOVA
+  ci <- if (variant == "ordinary") st_eta2_ci(f_ord, s$dfb, s$dfw, 1 - alpha) else c(NA, NA)
   aui_table("Effect size", data.frame(
     Measure = c("R\u00b2 (eta squared)", "Omega squared"), value = c(eta2, omega2),
     lower = c(ci[1], NA), upper = c(ci[2], NA), stringsAsFactors = FALSE),
     labels = c(value = "Value", lower = paste(st_pct(alpha), "CI lower"), upper = paste(st_pct(alpha), "CI upper")),
     footnotes = c("R\u00b2 = SS between / SS total: the fraction of the total variation explained by group membership. Omega squared is a less biased estimate of the same quantity.",
-                  "Confidence interval from the noncentral F distribution."))
+                  if (variant == "ordinary") "Confidence interval from the noncentral F distribution."
+                  else "No confidence interval is given: the usual interval assumes equal SDs in all groups, which this analysis does not."))
 
   if (aui_flag(options, "descriptives", TRUE)) {
     aui_table("Descriptive statistics", st_describe_groups(value, group, alpha),
@@ -123,20 +125,33 @@ run <- function(data, options) {
     } else {
       cc <- seq_len(s$k) - mean(seq_len(s$k))
       l <- sum(cc * s$mean)
-      ss_lin <- l^2 / sum(cc^2 / s$n)
-      f_lin <- ss_lin / msw
-      ss_dev <- max(0, s$ssb - ss_lin)
-      f_dev <- (ss_dev / (s$k - 2)) / msw
       slope <- sum(s$n * (seq_len(s$k) - sum(s$n * seq_len(s$k)) / s$N) * s$mean) /
         sum(s$n * (seq_len(s$k) - sum(s$n * seq_len(s$k)) / s$N)^2)
-      aui_table("Test for linear trend", data.frame(
-        Source = c("Linear trend", "Departure from linear trend"),
-        SS = c(ss_lin, ss_dev), df = c(1, s$k - 2), MS = c(ss_lin, ss_dev / (s$k - 2)),
-        F = c(f_lin, f_dev),
-        p = stats::pf(c(f_lin, f_dev), c(1, s$k - 2), s$dfw, lower.tail = FALSE), stringsAsFactors = FALSE),
-        formats = c(df = "int", p = "p"), labels = c(p = "P value"),
-        footnotes = c(sprintf("Slope = %s per step from one group to the next (groups in the order shown, treated as equally spaced).", st_fmt(slope)),
-                      "Linear contrast of the group means, tested against the within-group mean square of the ordinary ANOVA."))
+      slope_note <- sprintf("Slope = %s per step from one group to the next (groups in the order shown, treated as equally spaced).", st_fmt(slope))
+      if (variant == "ordinary") {
+        ss_lin <- l^2 / sum(cc^2 / s$n)
+        f_lin <- ss_lin / msw
+        ss_dev <- max(0, s$ssb - ss_lin)
+        f_dev <- (ss_dev / (s$k - 2)) / msw
+        aui_table("Test for linear trend", data.frame(
+          Source = c("Linear trend", "Departure from linear trend"),
+          SS = c(ss_lin, ss_dev), df = c(1, s$k - 2), MS = c(ss_lin, ss_dev / (s$k - 2)),
+          F = c(f_lin, f_dev),
+          p = stats::pf(c(f_lin, f_dev), c(1, s$k - 2), s$dfw, lower.tail = FALSE), stringsAsFactors = FALSE),
+          formats = c(df = "int", p = "p"), labels = c(p = "P value"),
+          footnotes = c(slope_note, "Linear contrast of the group means, tested against the within-group mean square of the ordinary ANOVA."))
+      } else {
+        # unequal SDs: test the contrast with each group's own variance (Welch-Satterthwaite df)
+        v <- as.numeric(tapply(value, group, stats::var)) / s$n
+        se <- sqrt(sum(cc^2 * v))
+        df_w <- sum(cc^2 * v)^2 / sum((cc^2 * v)^2 / (s$n - 1))
+        t_lin <- l / se
+        aui_table("Test for linear trend", data.frame(
+          Source = "Linear trend", contrast = l, se = se, t = t_lin, df = df_w,
+          p = 2 * stats::pt(abs(t_lin), df_w, lower.tail = FALSE), stringsAsFactors = FALSE),
+          formats = c(p = "p"), labels = c(contrast = "Linear contrast", se = "SE", p = "P value"),
+          footnotes = c(slope_note, "Linear contrast of the group means tested with each group's own variance (Welch\u2013Satterthwaite degrees of freedom), consistent with not assuming equal SDs. A test for departure from linearity is given only with the ordinary ANOVA."))
+      }
     }
   }
 

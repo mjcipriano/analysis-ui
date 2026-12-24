@@ -518,9 +518,29 @@ def prepare_mixed_model(ctx: Context):
                 f"The random-slope variable “{slope}” must also be one of the fixed-effect factors "
                 "or covariates.")
         slope_safe = by_col[slope]
+    nest = ctx.var("nested_in", required=False)
+    if nest and nest not in factors:
+        raise AnalysisError(f"“{nest}” must also be one of the fixed factors to nest the grouping variables within it.")
     df, names, dropped = model_frame(ctx, roles)
     if len(df) < 4:
         raise AnalysisError("Too few complete rows to fit a mixed model.")
+    reuse = []
+    if nest:
+        # cage 1 of the control group and cage 1 of the treated group are different cages
+        f = df[f"f{factors.index(nest) + 1}"].astype(str)
+        for i in range(len(random)):
+            g = f + " / " + df[f"g{i + 1}"].astype(str)
+            df[f"g{i + 1}"] = pd.Categorical(g, categories=list(dict.fromkeys(g)))
+    else:
+        for i, c in enumerate(random):
+            for j, fc in enumerate(factors):
+                per_cluster = df.groupby(f"g{i + 1}", observed=True)[f"f{j + 1}"].nunique()
+                if (per_cluster > 1).all() and len(per_cluster) > 1:
+                    reuse.append(f"Every level of “{c}” occurs under more than one level of “{fc}”. That is correct when "
+                                 f"the same {c} was measured under several levels of {fc}. If instead the labels were "
+                                 f"reused for different units (for example cages numbered 1–5 in each group), choose "
+                                 f"“{fc}” under “Grouping variables are nested within”, otherwise different units are "
+                                 f"treated as one.")
     check_numeric(df, "y", dep, "outcome")
     for i, c in enumerate(factors):
         check_factor(df, f"f{i + 1}", c)
@@ -540,7 +560,7 @@ def prepare_mixed_model(ctx: Context):
                             factors=[f"f{i + 1}" for i in range(len(factors))],
                             covariates=[f"x{i + 1}" for i in range(len(covs))],
                             random=[f"g{i + 1}" for i in range(len(random))],
-                            slope=slope_safe)
+                            slope=slope_safe, reuse=reuse, nested_in=nest or "")
 
 
 r_analysis(
@@ -555,6 +575,9 @@ r_analysis(
         opt.variables("covariates", "Fixed covariates", opt.CONTINUOUS, min=0),
         opt.variables("random", "Grouping variables (random intercepts)", opt.ANY, min=1,
                       help="For example subject, animal, plate or site."),
+        opt.variable("nested_in", "Grouping variables are nested within (optional)", opt.ANY, required=False,
+                     help="Choose a fixed factor when the same labels (cage 1, 2, 3 …) are reused for different "
+                          "units in each of its levels."),
         opt.variable("slope", "Random slope for (optional)", opt.ANY, required=False,
                      help="One of the fixed effects whose effect may differ between the levels of the "
                           "first grouping variable."),

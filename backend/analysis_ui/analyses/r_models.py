@@ -387,5 +387,4 @@ r_analysis(
         opt.boolean("sort_loadings", "Sort variables by loading", True, section=OUT),
         opt.boolean("adequacy", "KMO and Bartlett's test", True, section=CHECKS),
         opt.boolean("show_plot", "Scree plot", True, section=OUT),
-        opt.alpha(section=OUT),
     ])

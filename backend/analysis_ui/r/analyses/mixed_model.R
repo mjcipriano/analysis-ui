@@ -37,6 +37,11 @@ run <- function(data, options) {
   fixed <- c(factors, covs)
   reml <- !identical(aui_opt(options, "estimation", "reml"), "ml")
 
+  for (note in as.character(unlist(options[["_reuse"]]))) aui_text(note, title = "Check how the grouping variable is labelled")
+  if (nzchar(aui_opt(options, "_nested_in", ""))) {
+    aui_text(paste0("Levels of the grouping variable", if (length(random) > 1) "s" else "", " were treated as nested within ",
+                    aui_opt(options, "_nested_in", ""), ": the same label in different levels counts as a different unit."))
+  }
   rand <- paste0("(1 | ", random, ")")
   if (!is.null(slope)) rand[1] <- paste0("(1 + ", slope, " | ", random[1], ")")
   rhs <- st_rhs(fixed, aui_opt(options, "interactions", "none"))

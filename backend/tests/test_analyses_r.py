@@ -146,7 +146,8 @@ def test_all_registered_and_available():
         assert pub["available"], pub["unavailable_reason"]
         assert (Path(registry.__file__).parent.parent / "r" / "analyses" / d.script).exists()
         names = [o["name"] for o in d.options]
-        assert "alpha" in names
+        if aid != "factor_analysis":        # it reports no test or interval that depends on alpha
+            assert "alpha" in names
 
 
 # ---------------------------------------------------------------------------
@@ -1411,3 +1412,71 @@ def test_speed(groups):
     t0 = time.time()
     ok("anova_oneway", groups, {"columns": cols})
     assert time.time() - t0 < 2.0
+
+
+# ---- fixes for behaviours that could mislead ------------------------------
+def _wire(cols):
+    return {"columns": [{"name": k, "type": t, "values": v} for k, (t, v) in cols.items()]}
+
+
+def test_nested_anova_uses_subgroup_means_when_subgroup_variance_is_zero():
+    import numpy as np
+    from scipy import stats
+    # subgroup means identical within each group, so the between-subgroup variance is estimated as zero
+    y, grp, sub = [], [], []
+    for g, shift in (("A", 0.0), ("B", 1.0)):
+        for s in ("s1", "s2", "s3"):
+            vals = np.array([-1.5, -0.5, 0.5, 1.5]) + shift
+            y += list(vals); grp += [g] * 4; sub += [s] * 4
+    out = run_analysis("nested_anova", _wire({"y": ("continuous", y), "g": ("nominal", grp), "s": ("nominal", sub)}),
+                       {"dep": "y", "group": "g", "nested": "s"})
+    assert out["status"] == "ok", out.get("message")
+    t = next(e for e in out["results"]["elements"] if e["type"] == "table" and e["title"].startswith("Nested"))
+    row = t["rows"][0]
+    assert row["df"] == pytest.approx(4)                      # 6 subgroups − 2 groups, not 24 values − 2
+    assert "subgroup means" in " ".join(t["footnotes"])
+    means = {g: [np.mean([v for v, gg, ss in zip(y, grp, sub) if gg == g and ss == s]) for s in ("s1", "s2", "s3")] for g in "AB"}
+    assert row["p"] == pytest.approx(stats.ttest_ind(means["A"], means["B"]).pvalue, abs=1e-9) or row["p"] < 1e-6
+
+
+def test_mixed_model_nested_clusters_are_kept_apart():
+    import numpy as np
+    rng = np.random.default_rng(3)
+    y, trt, cage = [], [], []
+    for t, shift in (("Control", 0.0), ("Treated", 2.0)):
+        for c in range(1, 6):                                  # cages numbered 1-5 in BOTH groups
+            eff = rng.normal(0, 2)
+            for _ in range(4):
+                y.append(10 + shift + eff + rng.normal(0, 1)); trt.append(t); cage.append(str(c))
+    data = _wire({"y": ("continuous", y), "Treatment": ("nominal", trt), "Cage": ("nominal", cage)})
+    base = {"dep": "y", "factors": ["Treatment"], "random": ["Cage"]}
+    merged = run_analysis("mixed_model", data, base)
+    nested = run_analysis("mixed_model", data, dict(base, nested_in="Treatment"))
+    assert merged["status"] == "ok" and nested["status"] == "ok", (merged.get("message"), nested.get("message"))
+    text = lambda r: " ".join(e.get("content", "") for e in r["results"]["elements"] if e["type"] == "text")
+    assert "reused for different units" in text(merged) and "nested within Treatment" in text(nested)
+
+    def levels(r):
+        t = next(e for e in r["results"]["elements"] if e["type"] == "table" and any("Levels of" in str(x.get("Measure", "")) for x in e["rows"]))
+        return next(x for x in t["rows"] if "Levels of" in str(x["Measure"]))
+    lv = lambda r: [v for k, v in levels(r).items() if k != "Measure"][0]
+    assert lv(merged) == 5 and lv(nested) == 10
+    bad = run_analysis("mixed_model", data, dict(base, nested_in="Cage"))
+    assert bad["status"] == "error" and "fixed factors" in bad["message"]
+
+
+def test_oneway_welch_trend_and_effect_size_do_not_use_the_pooled_variance():
+    import numpy as np
+    rng = np.random.default_rng(5)
+    groups = {"a": rng.normal(10, 1, 8), "b": rng.normal(11, 4, 9), "c": rng.normal(13, 9, 7)}
+    data = _wire({k: ("continuous", list(map(float, v))) for k, v in groups.items()})
+    out = run_analysis("anova_oneway", data, {"layout": "wide", "columns": list(groups), "variant": "welch", "trend": True, "compare": "none"})
+    assert out["status"] == "ok", out.get("message")
+    els = out["results"]["elements"]
+    eff = next(e for e in els if e["type"] == "table" and e["title"] == "Effect size")
+    assert eff["rows"][0].get("lower") is None and "equal SDs" in " ".join(eff["footnotes"])
+    tr = next(e for e in els if e["type"] == "table" and e["title"] == "Test for linear trend")
+    c = np.array([-1.0, 0.0, 1.0]); m = np.array([v.mean() for v in groups.values()])
+    v = np.array([v.var(ddof=1) / len(v) for v in groups.values()]); n = np.array([len(v) for v in groups.values()])
+    se = np.sqrt((c ** 2 * v).sum()); df = (c ** 2 * v).sum() ** 2 / ((c ** 2 * v) ** 2 / (n - 1)).sum()
+    assert len(tr["rows"]) == 1 and tr["rows"][0]["t"] == pytest.approx((c * m).sum() / se) and tr["rows"][0]["df"] == pytest.approx(df)

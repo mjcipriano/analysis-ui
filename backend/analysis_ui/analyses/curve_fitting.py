@@ -619,8 +619,8 @@ def _compare_aicc(r: Results, ctx: Context, model, fits: dict[str, Fit], weighti
     ds_col = [("dataset", "Data set", "text")] if multi else []
     t = r.table("Comparison of models (AICc)", ds_col + [
         ("a1", f"AICc: {_short(model.name)}", "num"), ("a2", f"AICc: {_short(model2.name)}", "num"),
-        ("delta", "Difference in AICc", "num"), ("p1", "Probability model 1 is correct", "pct"),
-        ("p2", "Probability model 2 is correct", "pct"), ("pref", "Preferred model", "text")])
+        ("delta", "Difference in AICc", "num"), ("p1", "Akaike weight of model 1", "pct"),
+        ("p2", "Akaike weight of model 2", "pct"), ("pref", "Preferred model", "text")])
     sentences = []
     for name, fit in fits.items():
         f2, err = _try_fit(model2, fit.x, fit.y, weighting, fixed2)
@@ -634,9 +634,10 @@ def _compare_aicc(r: Results, ctx: Context, model, fits: dict[str, Fit], weighti
         pref = model if delta > 0 else model2
         t.add_row(dataset=name, a1=fit.aicc, a2=f2.aicc, delta=delta, p1=p1, p2=1 - p1, pref=_short(pref.name))
         sentences.append(f"{name + ': ' if multi else ''}“{_short(pref.name)}” is preferred "
-                         f"({100 * max(p1, 1 - p1):.1f}% probability of being the better model)")
-    t.note("Difference = AICc(model 2) − AICc(model 1). Probabilities are Akaike weights, "
-           "exp(−Δ/2) / (1 + exp(−Δ/2)). The lower AICc is preferred. Fixed parameters do not count towards K."
+                         f"(Akaike weight {100 * max(p1, 1 - p1):.1f}%)")
+    t.note("Difference = AICc(model 2) − AICc(model 1). The Akaike weight, "
+           "exp(−Δ/2) / (1 + exp(−Δ/2)), is the relative support for each model among these two only; it is not "
+           "the probability that a model is true (both could be wrong). The lower AICc is preferred. Fixed parameters do not count towards K."
            + (" Model 2 was fitted with " + ", ".join(f"{k} = {v:g}" for k, v in fixed2.items()) + " fixed."
               if fixed2 else ""))
     return ("AICc comparison: " + "; ".join(sentences) + ".") if sentences else ""
