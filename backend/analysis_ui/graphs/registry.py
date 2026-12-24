@@ -33,7 +33,7 @@ CATEGORIES = ["Column", "Grouped", "XY", "Distribution", "Survival",
               "Parts of whole", "Matrix", "Specialized"]
 ENGINES = ("matplotlib", "ggplot2", "plotly")
 FORMATS = {"svg": "image/svg+xml", "png": "image/png", "pdf": "application/pdf",
-           "tiff": "image/tiff", "jpg": "image/jpeg"}
+           "tiff": "image/tiff", "jpg": "image/jpeg", "eps": "application/postscript"}
 
 
 @dataclass
@@ -143,7 +143,7 @@ def build_payload(spec: dict, data: dict | None) -> tuple[dict, dict]:
 
 def render_graph(spec: dict, data: dict | None, fmt: str = "svg", dpi: int = 300,
                  editable_text: bool = False) -> tuple[bytes, dict]:
-    """Render to ``fmt`` (svg | png | pdf | tiff | jpg). Raises AnalysisError
+    """Render to ``fmt`` (svg | png | pdf | tiff | jpg | eps). Raises AnalysisError
     with a user-facing message when the graph cannot be drawn."""
     if fmt not in FORMATS:
         raise AnalysisError(f"Unsupported image format: {fmt}")

@@ -7,8 +7,9 @@ labels (A, B, C …), exported as one figure.
             "background": "#FFFFFF"}
 
 Every panel is re-rendered at the size of its cell, so fonts and line widths
-are identical across panels. SVG output is a vector composition; raster
-formats (and PDF, which embeds the raster) are composed at the requested dpi.
+are identical across panels. SVG and PDF output are vector compositions (PDF
+needs ``pypdf``; without it the page is a raster image inside a PDF); raster
+formats are composed at the requested dpi.
 """
 from __future__ import annotations
 
@@ -114,6 +115,64 @@ def _embed_svg(svg: str, prefix: str, x: float, y: float, w: float, h: float) ->
     return head + svg[m.end():]
 
 
+def _text_overlay_pdf(width, height, texts, background=None) -> bytes:
+    """A one-page PDF of the figure size holding only real (selectable) text:
+    ``texts`` = [(x_pt, y_pt_from_top, text, size_pt, colour, anchor)]. With
+    ``background`` the page is filled with that colour instead of transparent."""
+    from matplotlib import font_manager, rc_context
+    from matplotlib.figure import Figure
+
+    from .core.plotstyle import MPL_LOCK
+    have = {f.name for f in font_manager.fontManager.ttflist}
+    family = [f for f in ("Liberation Sans", "Arial", "Helvetica") if f in have] + ["DejaVu Sans"]
+    with MPL_LOCK, rc_context(rc={"pdf.fonttype": 42, "font.family": family}):
+        fig = Figure(figsize=(width, height))
+        for x, y, text, size, color, anchor in texts:
+            fig.text(x / (width * 72), 1 - y / (height * 72), text, fontsize=size, fontweight="bold", color=color,
+                     ha=anchor, va="baseline", parse_math=False)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="pdf", transparent=background is None,
+                    facecolor=background or "none", edgecolor="none", metadata={"CreationDate": None})
+    return buf.getvalue()
+
+
+def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink, transparent, dpi) -> bytes:
+    """Every panel is rendered as its own PDF and placed on one page, so lines
+    and text stay vector; the title and panel labels are real text on top."""
+    from pypdf import PdfReader, PdfWriter, Transformation
+    parts = _render_panels(panels, rects, "pdf", dpi)
+    W, H = width * 72, height * 72
+    writer = PdfWriter()
+    if transparent:
+        page = writer.add_blank_page(width=W, height=H)
+    else:
+        base = PdfReader(io.BytesIO(_text_overlay_pdf(width, height, [], background=bg))).pages[0]
+        page = writer.add_page(base)
+    texts = []
+    if title:
+        texts.append((W / 2, tsize * 1.05, title, tsize, ink, "center"))
+    for i, (pdf, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
+        src = PdfReader(io.BytesIO(pdf)).pages[0]
+        box = src.mediabox
+        pw, ph = float(box.width), float(box.height)
+        if pw <= 0 or ph <= 0:
+            raise ValueError("empty panel page")
+        scale = min(rw * 72 / pw, rh * 72 / ph)
+        tx = rx * 72 + (rw * 72 - pw * scale) / 2 - float(box.left) * scale
+        ty = H - (ry + rh) * 72 + (rh * 72 - ph * scale) / 2 - float(box.bottom) * scale
+        page.merge_transformed_page(src, Transformation().scale(scale, scale).translate(tx, ty))
+        lab = _label(style, i)
+        if lab:
+            texts.append((rx * 72 + 3, ry * 72 + size * 0.95, lab, size, ink, "left"))
+    if texts:
+        page.merge_page(PdfReader(io.BytesIO(_text_overlay_pdf(width, height, texts))).pages[0])
+    page.mediabox.upper_right = (W, H)
+    writer.add_metadata({"/Producer": "Analysis UI"})
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
 def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
     panels, width, height, rects, title, tsize = _geometry(spec)
     style = spec.get("labels") or "A"
@@ -146,6 +205,14 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
 
     if fmt not in ("png", "pdf", "tiff", "jpg"):
         raise AnalysisError(f"Unsupported image format: {fmt}")
+    if fmt == "pdf":
+        # true vector PDF; any problem (pypdf missing, an engine without PDF
+        # output ...) falls back to the raster page below
+        try:
+            return _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink, transparent,
+                               int(min(max(dpi, 50), 1200)))
+        except Exception:
+            pass
     from matplotlib import font_manager
     from PIL import Image, ImageDraw, ImageFont
     dpi = int(min(max(dpi, 50), 1200))

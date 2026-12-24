@@ -1240,6 +1240,22 @@ class Plot:
             kw["metadata"] = {"Date": None}
         elif fmt == "pdf":
             kw["metadata"] = {"CreationDate": None}
+        elif fmt == "eps":
+            # PostScript has no alpha channel: translucent artists are drawn opaque
+            kw["dpi"] = max(dpi, 20)
+            kw["facecolor"] = self.bg
+            buf = io.BytesIO()
+            import logging
+            ps_log = logging.getLogger("matplotlib.backends.backend_ps")
+            level = ps_log.level
+            ps_log.setLevel(logging.ERROR)
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    self.fig.savefig(buf, **kw)
+            finally:
+                ps_log.setLevel(level)
+            return buf.getvalue()
         else:
             kw["dpi"] = max(dpi, 20)
             if fmt == "tiff":

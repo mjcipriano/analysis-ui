@@ -31,7 +31,7 @@ DRAWERS: dict = {}
 for _mod in (categorical, xy, distribution, survival, parts, matrix, special):
     DRAWERS.update(_mod.DRAWERS)
 
-FORMATS = ("svg", "png", "pdf", "tiff", "jpg")
+FORMATS = ("svg", "png", "pdf", "tiff", "jpg", "eps")
 
 
 def render(payload: dict) -> bytes:

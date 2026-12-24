@@ -34,7 +34,9 @@ results that update live as you change options or data.
 * **Graphs** — 30+ graph types (scatter/bar/box/violin/raincloud column
   graphs, grouped graphs, XY with fitted curves, survival curves, histograms,
   heat maps, volcano, forest, waterfall, ROC …). Every graph can be drawn by
-  **matplotlib** or **ggplot2** — switch with one click. A *Format graph*
+  **matplotlib**, **ggplot2** or as an **interactive Plotly** chart (hover to
+  read values, zoom, hide series) — switch with one click. 30 themes and 34
+  palettes. A *Format graph*
   panel controls everything: themes, journal color palettes and per-group
   colors, fonts, axes (limits, log scales, ticks), error bars, point shapes
   and layouts, significance brackets, reference lines, legend, size. Double-

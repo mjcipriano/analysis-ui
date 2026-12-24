@@ -798,6 +798,8 @@ open_device <- function(req, ctx) {
     svg = if (isTRUE(req$editable_text)) svglite::svglite(req$file, width = w, height = h, bg = bg)
           else grDevices::svg(req$file, width = w, height = h, bg = bg, family = fam),
     pdf = grDevices::cairo_pdf(req$file, width = w, height = h, bg = bg, family = fam),
+    eps = grDevices::cairo_ps(req$file, width = w, height = h, bg = if (ctx$th$transparent) "white" else bg,
+                              family = fam, onefile = FALSE, fallback_resolution = dpi),
     png = ragg::agg_png(req$file, width = w, height = h, units = "in", res = dpi, background = bg),
     tiff = ragg::agg_tiff(req$file, width = w, height = h, units = "in", res = dpi, background = bg,
                           compression = "lzw"),

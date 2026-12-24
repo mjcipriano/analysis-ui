@@ -28,7 +28,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY backend/ /app/backend/
 COPY --from=web /src/backend/analysis_ui/static /app/backend/analysis_ui/static
-RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -e /app/backend
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -e "/app/backend[mcp,office,export]"
+# static images of interactive (Plotly) graphs need a headless Chrome; optional, so do not fail the build
+RUN /opt/venv/bin/plotly_get_chrome -y || echo "Chrome for Plotly export not installed; use matplotlib/ggplot2 for exports"
 ENV PATH=/opt/venv/bin:$PATH
 EXPOSE 8765
 CMD ["analysis-ui", "--host", "0.0.0.0", "--port", "8765", "--no-browser"]
