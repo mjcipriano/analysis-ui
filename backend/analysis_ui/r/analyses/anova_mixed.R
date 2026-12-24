@@ -80,29 +80,90 @@
        emm_note = "Based on the multivariate model: every comparison uses its own error term (no sphericity assumption).")
 }
 
+# Random-effects terms that reproduce the error strata of the classical
+# repeated-measures ANOVA. With one within-subjects factor a random intercept
+# per subject is enough (subject x factor is the residual). With two or more,
+# every subject x within-factor combination below the highest-order one needs
+# its own random intercept, otherwise those error terms are pooled.
+.lmm_random_terms <- function(within) {
+  if (length(within) < 2) return(character(0))
+  out <- character(0)
+  for (size in seq_len(length(within) - 1)) {
+    for (set in utils::combn(within, size, simplify = FALSE)) out <- c(out, paste(c("subject", set), collapse = ":"))
+  }
+  out
+}
+
 .mixed_anova_lmm <- function(d, within, between, factors, names, levmap, options, alpha) {
   aui_need("lme4", "lmerTest")
-  form <- stats::as.formula(paste("y ~", paste(c(between, within), collapse = " * "), "+ (1 | subject)"))
-  q <- st_quiet(st_try(st_with_sum_contrasts(lmerTest::lmer(form, data = d, REML = TRUE)),
-                       "The mixed-effects model could not be fitted. Some combinations of factor levels may have no data."))
-  fit <- q$value
-  full_rank <- ncol(stats::model.matrix(stats::as.formula(paste("~", paste(c(between, within), collapse = " * "))), d))
+  fixed <- paste(c(between, within), collapse = " * ")
+  fit_with <- function(extra) {
+    form <- stats::as.formula(paste("y ~", fixed, "+ (1 | subject)",
+                                    if (length(extra)) paste0(" + ", paste0("(1 | ", extra, ")", collapse = " + ")) else ""))
+    st_quiet(st_with_sum_contrasts(lmerTest::lmer(form, data = d, REML = TRUE)))$value
+  }
+  wanted <- .lmm_random_terms(within)
+  used <- wanted
+  dropped_zero <- character(0); structure_failed <- FALSE
+  fit <- NULL
+  if (length(wanted)) {
+    # full structure; components estimated as zero are removed (same likelihood,
+    # stable degrees of freedom); if it cannot be estimated at all, fall back
+    for (it in seq_len(length(wanted) + 1)) {
+      fit <- tryCatch(fit_with(used), error = function(e) NULL)
+      if (is.null(fit)) { structure_failed <- TRUE; used <- character(0); break }
+      if (!length(used) || !lme4::isSingular(fit)) break
+      vc <- as.data.frame(lme4::VarCorr(fit))
+      tot <- sum(vc$vcov)
+      zero <- used[vapply(used, function(g) all(vc$vcov[vc$grp == g] <= 1e-8 * tot), logical(1))]
+      if (!length(zero)) break
+      dropped_zero <- c(dropped_zero, zero)
+      used <- setdiff(used, zero)
+      fit <- NULL
+    }
+  }
+  if (is.null(fit)) {
+    fit <- st_try(fit_with(used),
+                  "The mixed-effects model could not be fitted. Some combinations of factor levels may have no data.")
+  }
+  full_rank <- ncol(stats::model.matrix(stats::as.formula(paste("~", fixed)), d))
   if (length(lme4::fixef(fit)) < full_rank) {
     aui_stop("Some combinations of factor levels have no data, so not all effects can be estimated. Remove a factor or collect the missing combinations.")
   }
   a <- as.data.frame(st_quiet(stats::anova(fit, type = 3, ddf = "Satterthwaite"))$value)
   terms <- rownames(a)
+  pretty_re <- function(x) st_pretty(x, c(names, list(subject = st_name(names, "subject"))))
+  re_text <- paste0("a random intercept for each subject",
+                    if (length(used)) paste0(" and for each ", paste(pretty_re(used), collapse = ", "), " combination") else "")
   aui_table("Mixed-effects model: tests of fixed effects", data.frame(
     Source = st_pretty(terms, names), SS = a$`Sum Sq`, MS = a$`Mean Sq`, df1 = a$NumDF, df2 = a$DenDF,
     F = a$`F value`, p = a$`Pr(>F)`, stars = aui_stars(a$`Pr(>F)`), stringsAsFactors = FALSE),
     formats = c(p = "p", stars = "stars", df1 = "int"),
     labels = c(df1 = "df numerator", df2 = "df denominator", p = "P value", stars = "Summary"),
-    footnotes = c("Linear mixed-effects model fitted by REML with a random intercept for each subject; Type III F tests with Satterthwaite degrees of freedom.",
+    footnotes = c(paste0("Linear mixed-effects model fitted by REML with ", re_text, "; Type III F tests with Satterthwaite degrees of freedom."),
+                  if (length(wanted) && !structure_failed && !length(dropped_zero))
+                    "The subject \u00d7 within-factor random effects give every within-subjects effect its own error term, as in the classical repeated-measures ANOVA; with complete, balanced data the F tests agree with that ANOVA (sphericity assumed)."
+                  else if (!length(wanted)) "With complete, balanced data this gives the same F tests as the repeated-measures ANOVA with sphericity assumed.",
                   sprintf("%d subjects, %d observations; %s.", nlevels(droplevels(d$subject)), nrow(d),
                           if ((options[["_n_incomplete"]] %||% 0) > 0) sprintf("%d subject(s) have missing values and contribute the values available", options[["_n_incomplete"]])
                           else "no subject has missing values"),
-                  "Assumes compound symmetry (sphericity). The results are valid when values are missing at random.",
+                  "Assumes compound symmetry (sphericity) within each error term; no Greenhouse\u2013Geisser or Huynh\u2013Feldt correction is applied. The results are valid when values are missing at random.",
                   if (isTRUE(options[["_aggregated"]])) "Several observations per subject and condition were averaged before the analysis."))
+  if (structure_failed) {
+    aui_warn(paste0(
+      "The model with separate subject \u00d7 within-factor random effects (", paste(pretty_re(wanted), collapse = ", "),
+      ") could not be estimated from these data (too few observations per subject and condition), so only a random intercept per subject was fitted. ",
+      "This pools the error terms that a repeated-measures ANOVA keeps separate for each within-subjects effect: the F tests share one residual and ",
+      "their denominator degrees of freedom are larger, so P values of within-subjects effects can be too small when subjects respond differently to the factors. Interpret them with caution."))
+  } else if (length(dropped_zero)) {
+    aui_text(paste0(
+      "The variance of ", paste(pretty_re(dropped_zero), collapse = ", "), " was estimated as zero, so ",
+      if (length(dropped_zero) == 1) "that random effect was" else "those random effects were",
+      " removed and ", if (length(dropped_zero) == 1) "its error term is" else "their error terms are",
+      " pooled with the ", if (length(used)) "residual" else "residual (random intercept per subject only)",
+      ". The affected F tests therefore use more denominator degrees of freedom than the classical repeated-measures ANOVA and can differ from it."),
+      title = "Random-effects structure")
+  }
   st_emit_varcomp(fit, c(names, list(subject = st_name(names, "subject"))))
   if (lme4::isSingular(fit)) aui_warn("The estimated variation between subjects is zero (singular fit): subjects do not differ consistently once the factors are accounted for.")
   if (aui_flag(options, "assumptions", TRUE)) {
@@ -110,8 +171,8 @@
     st_emit_normality(stats::residuals(fit), alpha)
   }
   list(fit = fit, terms = terms, f = a$`F value`, df1 = a$NumDF, df2 = a$DenDF, p = a$`Pr(>F)`,
-       lead = "Mixed-effects model (random intercept per subject).",
-       emm_note = "Based on the mixed model (pooled error, Satterthwaite df).")
+       lead = paste0("Mixed-effects model (", if (length(used)) "random intercepts for subject and subject \u00d7 within-factor combinations" else "random intercept per subject", ")."),
+       emm_note = "Based on the mixed model (pooled error within each error term, Satterthwaite df).")
 }
 
 run <- function(data, options) {

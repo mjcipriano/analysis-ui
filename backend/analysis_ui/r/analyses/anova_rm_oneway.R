@@ -118,6 +118,18 @@
                           else sprintf("%d subject%s missing values and contribute%s the values available", n_inc,
                                        if (n_inc == 1) " has" else "s have", if (n_inc == 1) "s" else "")),
                   "With no missing values this gives the same F and P as a repeated-measures ANOVA that assumes sphericity. The results are valid when values are missing at random."))
+  if (k >= 3) {
+    sph_opt <- aui_opt(options, "sphericity", "gg")
+    msg <- paste0(
+      "The sphericity setting is not used in this mode. The mixed-effects model with a random intercept per subject ",
+      "assumes compound symmetry (equal variances and equal correlations among the conditions, which implies sphericity), ",
+      "so no Greenhouse\u2013Geisser or Huynh\u2013Feldt correction is applied",
+      if (sph_opt %in% c("gg", "hf")) paste0(" even though \u201c", if (sph_opt == "gg") "Greenhouse\u2013Geisser" else "Huynh\u2013Feldt",
+                                              "\u201d is selected") else "",
+      ", and the multiple comparisons use the pooled error of the model. If sphericity is doubtful, the P values may be too small; ",
+      "to apply a correction, exclude subjects with missing values (classic repeated-measures ANOVA).")
+    aui_text(msg, title = "Sphericity setting not used")
+  }
   vc <- as.data.frame(lme4::VarCorr(fit))
   v_s <- vc$vcov[vc$grp == "subject"]; v_e <- vc$vcov[vc$grp == "Residual"]
   aui_table("Random effects", data.frame(

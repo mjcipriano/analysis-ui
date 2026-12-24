@@ -84,6 +84,21 @@ def quantile(x: np.ndarray, q: float) -> float:
     return float(np.quantile(np.asarray(x, dtype=float), q, method="weibull"))
 
 
+def box_stats(x: np.ndarray, whis: float = 1.5) -> dict:
+    """Box-plot statistics for ``Axes.bxp`` with quartiles by the (n+1)p rule,
+    so that a box always agrees with the tabulated quartiles. Whiskers reach
+    the most extreme values within ``whis`` × IQR of the box (Tukey)."""
+    x = np.asarray(x, dtype=float)
+    q1, med, q3 = quantile(x, 0.25), float(np.median(x)), quantile(x, 0.75)
+    iqr = q3 - q1
+    inside_lo = x[x >= q1 - whis * iqr]
+    inside_hi = x[x <= q3 + whis * iqr]
+    whislo = min(float(inside_lo.min()), q1) if len(inside_lo) else q1
+    whishi = max(float(inside_hi.max()), q3) if len(inside_hi) else q3
+    return {"q1": q1, "med": med, "q3": q3, "whislo": whislo, "whishi": whishi,
+            "fliers": x[(x < whislo) | (x > whishi)]}
+
+
 def is_constant(x: np.ndarray) -> bool:
     x = np.asarray(x, dtype=float)
     return len(x) == 0 or float(np.ptp(x)) <= 1e-12 * max(1.0, float(np.max(np.abs(x))))
@@ -141,8 +156,11 @@ def signed_rank(d: np.ndarray, alternative: str = "two-sided", conf: float = 0.9
     Zero differences are dropped (Wilcoxon's method). The P value is exact
     when there are no ties and at most 50 non-zero differences, otherwise a
     normal approximation with tie and continuity correction is used.
-    Also returns the Hodges–Lehmann pseudo-median with its CI and the plain
-    median with an order-statistic CI.
+    Also returns the Hodges–Lehmann pseudo-median (median of the Walsh
+    averages of the non-zero differences) with the two-sided CI that
+    corresponds to the test — from the exact signed-rank distribution when the
+    P value is exact, otherwise by inverting the normal approximation — and
+    the plain median of all differences with an order-statistic CI.
     """
     d_all = np.asarray(d, dtype=float)
     nz = d_all[d_all != 0]
@@ -165,32 +183,86 @@ def signed_rank(d: np.ndarray, alternative: str = "two-sided", conf: float = 0.9
         out["p"] = float(res.pvalue)
         if not out["exact"]:
             out["z"] = float(getattr(res, "zstatistic", math.nan))
-    # Hodges–Lehmann estimate (median of Walsh averages) and its CI
+    # Hodges–Lehmann estimate (median of Walsh averages) and its CI, from the
+    # same non-zero differences as the test (as R's wilcox.test does)
+    out["hl"] = out["hl_lo"] = out["hl_hi"] = out["hl_conf"] = math.nan
+    out["hl_exact"] = out["exact"]
+    if n >= 1:
+        i, j = np.triu_indices(n)
+        walsh = np.sort((nz[i] + nz[j]) / 2.0)
+        out["hl"] = float(np.median(walsh))
+        if n >= 2:
+            if out["exact"]:
+                lo, hi, achieved = _hl_ci_exact(walsh, n, conf)
+            else:
+                lo, hi, achieved = _hl_ci_asymptotic(nz, walsh, conf)
+            out["hl_lo"], out["hl_hi"], out["hl_conf"] = lo, hi, achieved
     m = len(d_all)
-    i, j = np.triu_indices(m)
-    walsh = np.sort((d_all[i] + d_all[j]) / 2.0)
-    out["hl"] = float(np.median(walsh)) if m else math.nan
-    out["hl_lo"] = out["hl_hi"] = out["hl_conf"] = math.nan
-    alpha = 1 - conf
-    total = m * (m + 1) // 2
-    if m >= 2:
-        if m <= 50:
-            cdf = _signrank_cdf(m)
-            qu = int(np.searchsorted(cdf, alpha / 2 - 1e-12, side="left"))  # qsignrank
-            if qu == 0:
-                qu = 1
-            achieved = 1 - 2 * cdf[qu - 1]
-        else:
-            z = stats.norm.ppf(1 - alpha / 2)
-            qu = int(math.floor(total / 2 - z * math.sqrt(m * (m + 1) * (2 * m + 1) / 24.0)))
-            qu = max(qu, 1)
-            achieved = conf
-        ql = total - qu
-        if achieved > 0 and 0 <= qu - 1 < total and 0 <= ql < total:
-            out["hl_lo"], out["hl_hi"], out["hl_conf"] = float(walsh[qu - 1]), float(walsh[ql]), float(achieved)
     out["median"] = float(np.median(d_all)) if m else math.nan
     out["med_lo"], out["med_hi"], out["med_conf"] = median_ci(d_all, conf) if m else (math.nan,) * 3
     return out
+
+
+def _hl_ci_exact(walsh: np.ndarray, n: int, conf: float) -> tuple[float, float, float]:
+    """CI of the pseudo-median from the exact signed-rank distribution
+    (R: wilcox.test(conf.int=TRUE), exact branch)."""
+    alpha = 1 - conf
+    total = n * (n + 1) // 2
+    cdf = _signrank_cdf(n)
+    qu = int(np.searchsorted(cdf, alpha / 2 - 1e-12, side="left"))  # qsignrank(alpha/2, n)
+    if qu == 0:
+        qu = 1
+    achieved = 1 - 2 * cdf[qu - 1]
+    ql = total - qu
+    if achieved > 0 and 0 <= qu - 1 < total and 0 <= ql < total:
+        return float(walsh[qu - 1]), float(walsh[ql]), float(achieved)
+    return math.nan, math.nan, math.nan
+
+
+def _hl_ci_asymptotic(x: np.ndarray, walsh: np.ndarray, conf: float) -> tuple[float, float, float]:
+    """CI of the pseudo-median by inverting the normal approximation of the
+    signed-rank test with tie and continuity correction (R: wilcox.test(
+    conf.int=TRUE), non-exact branch). R finds the two roots with uniroot; the
+    standardized statistic is a step function that jumps at the Walsh
+    averages, so the roots are located exactly by bisection over them."""
+    def w_stat(d: float) -> float:
+        xd = x - d
+        xd = xd[xd != 0]
+        nx = len(xd)
+        if nx == 0:
+            return 0.0
+        ranks = stats.rankdata(np.abs(xd))
+        zd = float(ranks[xd > 0].sum()) - nx * (nx + 1) / 4.0
+        _, counts = np.unique(ranks, return_counts=True)
+        sigma = math.sqrt(max(nx * (nx + 1) * (2 * nx + 1) / 24.0 - float((counts ** 3 - counts).sum()) / 48.0, 0.0))
+        if sigma == 0:
+            return 0.0
+        return (zd - 0.5 * np.sign(zd)) / sigma
+
+    alpha = 1 - conf
+    lo_x, hi_x = float(np.min(x)), float(np.max(x))
+    w_min, w_max = w_stat(lo_x), w_stat(hi_x)
+    # widen alpha until the interval is attainable with this sample size
+    while alpha < 1 and (w_min - stats.norm.isf(alpha / 2) < 0 or w_max - stats.norm.ppf(alpha / 2) > 0):
+        alpha *= 2
+    if alpha >= 1:
+        return math.nan, math.nan, math.nan
+    uniq = np.unique(walsh)
+    mids = (uniq[:-1] + uniq[1:]) / 2.0
+
+    def root(zq: float) -> float:
+        # first gap between Walsh averages where the statistic has dropped below zq
+        a, b = 0, len(mids)
+        while a < b:
+            c = (a + b) // 2
+            if w_stat(float(mids[c])) - zq < 0:
+                b = c
+            else:
+                a = c + 1
+        return float(uniq[a])
+
+    z = float(stats.norm.isf(alpha / 2))
+    return root(z), root(-z), float(1 - alpha)
 
 
 def groups_with_rows(ctx: Context) -> dict[str, tuple[np.ndarray, np.ndarray]]:
@@ -357,13 +429,16 @@ def descriptives(ctx: Context) -> Results:
 
     if ctx.opt("show_plot"):
         fig, ax = new_figure(max(3.2, min(9, 1.6 + 1.0 * len(groups))), 3.6)
-        bp = ax.boxplot(list(groups.values()), positions=range(len(groups)), widths=0.5,
-                        showfliers=False, patch_artist=True, medianprops={"color": "#222222", "linewidth": 1.4})
+        bp = ax.bxp([box_stats(x) for x in groups.values()], positions=range(len(groups)), widths=0.5,
+                    showfliers=False, patch_artist=True, medianprops={"color": "#222222", "linewidth": 1.4})
         for i, box in enumerate(bp["boxes"]):
             box.set(facecolor=COLORS[i % len(COLORS)], alpha=0.22, edgecolor="#444444")
         strip_axis(ax, groups)
         ax.set_ylabel(value_label(ctx))
         r.plot("Box plot with individual values", fig)
+        r.text("Box plot: the box spans the 25th to 75th percentile computed with the (n+1)p rule (the same quartiles "
+               "as in the table), the line is the median, and the whiskers reach the most extreme values within "
+               "1.5 × IQR of the box.")
     r.graph("Create a column graph of these data", "column_scatter", layout_options(ctx))
     return r
 
@@ -701,7 +776,7 @@ _OUTLIER_STAT = {"grubbs": ("G", "Critical G"), "grubbs_iter": ("G", "Critical G
         opt.number("rout_q", "ROUT coefficient Q (%)", 1, min=0.001, max=50, step=0.5, nullable=False,
                    section="Options", visible={"method": "rout"},
                    help="Maximum desired false discovery rate. Smaller Q = stricter; Prism's default is 1%."),
-        opt.alpha(section="Options"),
+        {**opt.alpha(section="Options"), "visible": {"method": ["grubbs", "grubbs_iter", "gesd"]}},
         opt.integer("max_outliers", "Maximum number of outliers", None, min=1, max=100, section="Options",
                     visible={"method": "gesd"}, placeholder="auto",
                     help="Generalized ESD needs an upper bound; auto = n/5, at most 10."),
@@ -1000,9 +1075,10 @@ def one_sample(ctx: Context) -> Results:
                "Cohen's d = discrepancy / SD. Assumes the values are sampled from a Gaussian distribution.")
     if do_w:
         w = r.table(f"Wilcoxon signed-rank test (hypothetical value = {mu:g})",
-                    [("group", "Group", "text"), ("n", "n", "int"), ("median", "Median", "num"),
-                     ("diff", "Discrepancy", "num"),
-                     ("lo", "CI of median, lower", "num"), ("hi", "CI of median, upper", "num"),
+                    [("group", "Group", "text"), ("n", "n", "int"), ("median", "Sample median", "num"),
+                     ("hl", "Pseudo-median (Hodges–Lehmann)", "num"),
+                     ("diff", "Discrepancy (pseudo-median − hypothetical)", "num"),
+                     ("lo", "CI of pseudo-median, lower", "num"), ("hi", "CI of pseudo-median, upper", "num"),
                      ("actual", "Actual confidence level", "pct"),
                      ("t_pos", "Sum of positive ranks", "num"), ("t_neg", "Sum of negative ranks", "num"),
                      ("w", "W (sum of signed ranks)", "num"), ("p", "P value", "p"),
@@ -1017,24 +1093,34 @@ def one_sample(ctx: Context) -> Results:
             sr = signed_rank(x - mu, alt, conf)
             any_zero |= sr["n_zero"] > 0
             if sr["n_used"] == 0:
-                w.add_row(group=name, n=len(x), median=sr["median"] + mu, diff=sr["median"],
+                w.add_row(group=name, n=len(x), median=sr["median"] + mu,
                           method="all values equal the hypothetical value")
                 continue
-            w.add_row(group=name, n=len(x), median=sr["median"] + mu, diff=sr["median"],
-                      lo=sr["med_lo"] + mu, hi=sr["med_hi"] + mu, actual=sr["med_conf"],
+            w.add_row(group=name, n=len(x), median=sr["median"] + mu, hl=sr["hl"] + mu, diff=sr["hl"],
+                      lo=sr["hl_lo"] + mu, hi=sr["hl_hi"] + mu, actual=sr["hl_conf"],
                       t_pos=sr["t_pos"], t_neg=-sr["t_neg"], w=sr["w"], p=sr["p"], stars=stars(sr["p"]),
                       method="Exact" if sr["exact"] else "Normal approximation")
             if not do_t:
                 sentences.append(
-                    f"{name}: the median ({fnum(sr['median'] + mu)}) "
+                    f"{name}: the pseudo-median ({fnum(sr['hl'] + mu)}; sample median {fnum(sr['median'] + mu)}) "
                     + ("differs significantly from" if sr["p"] < alpha else "is not significantly different from")
-                    + f" {mu:g} ({p_text(sr['p'])}; Wilcoxon signed-rank test).")
+                    + f" {mu:g} ({p_text(sr['p'])}; Wilcoxon signed-rank test"
+                    + (f"; {100 * sr['hl_conf']:.3g}% CI of the pseudo-median {fnum(sr['hl_lo'] + mu)} to "
+                       f"{fnum(sr['hl_hi'] + mu)}" if np.isfinite(sr["hl_lo"]) else "") + ").")
         w.note(f"{tails_label(alt)} P value; exact when there are no tied ranks and n ≤ 50, otherwise a normal "
                "approximation with tie and continuity correction.")
-        w.note("The CI of the median is distribution-free (from order statistics), so its actual confidence level "
-               f"is at least the requested {cl}; it is empty when n is too small.")
+        w.note("The signed-rank test is a test of the pseudo-median, not of the sample median. The pseudo-median "
+               "(Hodges–Lehmann estimate) is the median of all pairwise averages of the values (Walsh averages, each "
+               "value also paired with itself); for a symmetric distribution it estimates the same centre as the "
+               "median and the mean. The sample median is shown for description only.")
+        w.note(f"The CI of the pseudo-median is the two-sided interval that corresponds to the signed-rank test "
+               f"(requested level {cl}; always two-sided, even with a one-tailed P value): from the exact signed-rank "
+               "distribution when the P value is exact, otherwise by inverting the normal approximation. With an exact "
+               "interval only certain confidence levels are attainable, so the actual level is shown; the interval is "
+               "empty when n is too small. Same method as R's wilcox.test(conf.int = TRUE).")
         if any_zero:
-            w.note("Values equal to the hypothetical value were ignored (Wilcoxon's method).")
+            w.note("Values equal to the hypothetical value were ignored by the test, the pseudo-median and its CI "
+                   "(Wilcoxon's method); the sample median uses all values.")
     if skipped:
         r.warn("Not tested: " + "; ".join(dict.fromkeys(skipped)) + ".")
     r.summary(" ".join(sentences[:6]) if sentences else "No group could be tested.")

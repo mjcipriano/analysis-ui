@@ -84,11 +84,11 @@
       }
     },
     "rout_q": {
-      "help": "ROUT's strictness: the largest share of flagged values you accept to be false alarms. Default 1%.",
+      "help": "ROUT's strictness: the largest share of flagged values you accept to be false alarms. Default 1%. Shown only for the ROUT method.",
       "info": "Q is a false discovery rate. With Q = 1%, no more than about 1% of the identified outliers are expected to be ordinary values flagged by mistake. A smaller Q (0.1%) is stricter and flags only very clear outliers; a larger Q (5%) finds more outliers but more false ones. Choose Q before looking at the data."
     },
     "alpha": {
-      "help": "Significance level for Grubbs' and the generalized ESD tests. Not used by ROUT, Tukey or the modified Z score.",
+      "help": "Significance level for Grubbs' and the generalized ESD tests. Shown only for those methods; ROUT, Tukey fences and the modified Z score do not use it.",
       "info": "It is the chance of flagging at least one value in a group that actually contains no outliers. 0.05 is conventional; use 0.01 to be more cautious about excluding data. ROUT uses Q instead, and the Tukey and modified Z rules use fixed cut-offs."
     },
     "max_outliers": {

@@ -183,6 +183,7 @@ def correlation(ctx: Context) -> Results:
     P = np.full((k, k), math.nan)
     N = np.zeros((k, k), int)
     pairs_rows = []
+    exact_pairs, approx_pairs = [], []   # Spearman only: how each P value was computed
     for i in range(k):
         ok = np.isfinite(data[names[i]])
         N[i, i] = int(ok.sum())
@@ -190,14 +191,35 @@ def correlation(ctx: Context) -> Results:
             R[i, i] = 1.0
         for j in range(i + 1, k):
             res, _, _ = pair(names[i], names[j])
-            res.pop("exact")
+            if res.pop("exact"):
+                exact_pairs.append(f"{names[i]} vs. {names[j]}")
+            elif method == "spearman" and np.isfinite(res["p"]):
+                approx_pairs.append(f"{names[i]} vs. {names[j]}")
             R[i, j] = R[j, i] = res["r"]
             P[i, j] = P[j, i] = res["p"]
             N[i, j] = N[j, i] = res["n"]
             pairs_rows.append(dict(pair=f"{names[i]} vs. {names[j]}", stars=stars(res["p"]), **res))
+            if method == "spearman" and np.isfinite(res["p"]):
+                pairs_rows[-1]["pmethod"] = "Exact" if exact_pairs and exact_pairs[-1] == pairs_rows[-1]["pair"] else "t approximation"
     if not np.isfinite(R[~np.eye(k, dtype=bool)]).any():
         raise AnalysisError("No correlation could be computed: each pair of variables needs at least 3 rows "
                             "with both values, and the values must not all be identical.")
+
+    def listed(items):
+        return ", ".join(items[:12]) + (f" and {len(items) - 12} more" if len(items) > 12 else "")
+
+    spearman_p_note = None
+    if method == "spearman":
+        rule = (f"Spearman P values are exact (all permutations of the ranks) for pairs with n ≤ {SPEARMAN_EXACT_MAX_N} "
+                "complete rows and no tied values, and from the t approximation with n − 2 df otherwise. ")
+        if exact_pairs and approx_pairs:
+            spearman_p_note = rule + ("Exact here: " + listed(exact_pairs) + "; all other pairs use the t approximation."
+                                      if len(exact_pairs) <= len(approx_pairs) else
+                                      "t approximation here: " + listed(approx_pairs) + "; all other pairs are exact.")
+        elif exact_pairs:
+            spearman_p_note = rule + "Here all P values are exact."
+        else:
+            spearman_p_note = rule + "Here all P values are from the t approximation."
 
     def matrix(title, M, fmt):
         t = r.table(title, [("var", "", "text"), *[(f"c{j}", n, fmt) for j, n in enumerate(names)]])
@@ -214,15 +236,21 @@ def correlation(ctx: Context) -> Results:
         tp = matrix("P values (two-tailed)", P, "p")
         tp.note("P values are not corrected for multiple comparisons: with "
                 f"{k * (k - 1) // 2} correlations some small P values are expected by chance.")
+        if spearman_p_note:
+            tp.note(spearman_p_note)
     if ctx.opt("show_n"):
         matrix("Number of XY pairs", N, "int")
     if ctx.opt("show_ci"):
         cols = [("pair", "Variables", "text"), ("r", sym, "num"), ("lo", f"{cl} CI lower", "num"),
                 ("hi", f"{cl} CI upper", "num"), ("p", "P value", "p"), ("stars", "Summary", "text"), ("n", "n", "int")]
+        if method == "spearman":
+            cols.insert(5, ("pmethod", "P value method", "text"))
         tc = r.table("All pairs", cols)
         for row in pairs_rows:
             tc.add_row(**row)
         tc.note(method_note)
+    if spearman_p_note and not ctx.opt("show_p"):
+        t.note(spearman_p_note)
     finite = [row for row in pairs_rows if np.isfinite(row["r"])]
     top = max(finite, key=lambda row: abs(row["r"]))
     n_sig = sum(1 for row in finite if row["p"] < alpha)
@@ -495,6 +523,13 @@ def linear_regression(ctx: Context) -> Results:
                 "One-tailed exact P value: the chance of so few runs if the points were randomly scattered around "
                 "the line. A small P value suggests the relationship is curved.")
 
+    elif ctx.opt("runs") and origin:
+        r.text("The runs test was not performed because the line is forced through the origin. A constrained line "
+               "does not have to pass through the middle of the data, so long runs of points on one side can be "
+               "caused by the constraint itself (a true intercept that is not zero) rather than by curvature, and "
+               "the test would not answer the question it is meant for. Use the residual plot instead, or fit "
+               "without the constraint to test for departure from linearity.")
+
     cmp_res = None
     if multi and not origin:
         cmp_res = compare_lines(sets, fits)
@@ -521,7 +556,11 @@ def linear_regression(ctx: Context) -> Results:
                 "Elevations: F test of the group effect in a model with one shared slope; it is only meaningful "
                 "when the slopes do not differ.")
     elif multi and origin:
-        r.text("Slopes and intercepts of the groups are not compared when the lines are forced through the origin.")
+        r.text("The comparison of slopes and intercepts between groups was not performed because the lines are forced "
+               "through the origin. That comparison is an analysis of covariance of ordinary lines with free "
+               "intercepts; with every intercept fixed at zero there are no elevations to compare, and the test of "
+               "slopes would be a different one. Compare the slopes and their confidence intervals in the table "
+               "above, or fit without the constraint.")
 
     # interpolation
     xs = parse_numbers(ctx.opt("interp_x", ""), "X values to interpolate")
@@ -704,14 +743,13 @@ def deming(ctx: Context) -> Results:
     r.summary(
         f"{eq}. Slope {fnum(slope)} ({cl} CI {fnum(rows[0][2])} to {fnum(rows[0][3])}), intercept {fnum(inter)} "
         f"({cl} CI {fnum(rows[1][2])} to {fnum(rows[1][3])}). "
-        + ("The slope is not significantly different from 1" if s_ok else "The slope differs significantly from 1")
-        + f" ({p_text(rows[0][5])}) and "
-        + ("the intercept is not significantly different from 0" if i_ok else "the intercept differs significantly from 0")
-        + f" ({p_text(rows[1][5])})"
-        + ("; the data are consistent with the two methods agreeing." if s_ok and i_ok else
-           "; there is evidence of a " + " and a ".join(
+        + f"The {cl} confidence interval of the slope " + ("includes 1" if s_ok else "excludes 1")
+        + f" and the {cl} confidence interval of the intercept " + ("includes 0" if i_ok else "excludes 0")
+        + (f"; at this confidence level the data are consistent with the two methods agreeing. " if s_ok and i_ok else
+           f"; at this confidence level this indicates a " + " and a ".join(
                filter(None, ["proportional" if not s_ok else "", "constant" if not i_ok else ""]))
-           + " difference between the methods."))
+           + " difference between the methods. ")
+        + f"Tests against the identity line: slope = 1, {p_text(rows[0][5])}; intercept = 0, {p_text(rows[1][5])}.")
     if ctx.opt("show_plot"):
         fig, ax = new_figure(4.8, 4.0)
         ax.scatter(x, y, s=20, color=COLORS[0], alpha=0.8, linewidths=0, zorder=3)

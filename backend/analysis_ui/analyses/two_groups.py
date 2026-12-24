@@ -589,14 +589,23 @@ def wilcoxon_paired(ctx: Context) -> Results:
     e = r.table("Median of differences",
                 [("label", "Difference", "text"), ("median", "Median of differences", "num"),
                  ("lo", "CI lower", "num"), ("hi", "CI upper", "num"), ("actual", "Actual confidence level", "pct"),
-                 ("hl", "Hodges–Lehmann estimate", "num"), ("hl_lo", "HL CI lower", "num"),
+                 ("hl", "Hodges–Lehmann estimate (pseudo-median)", "num"), ("hl_lo", "HL CI lower", "num"),
                  ("hl_hi", "HL CI upper", "num"), ("hl_actual", "HL actual confidence level", "pct")])
     e.add_row(label=f"{nb} − {na}", median=sr["median"], lo=sr["med_lo"], hi=sr["med_hi"], actual=sr["med_conf"],
               hl=sr["hl"], hl_lo=sr["hl_lo"], hl_hi=sr["hl_hi"], hl_actual=sr["hl_conf"])
     e.note(f"The CI of the median is distribution-free (order statistics); its actual confidence level is at least "
            f"the requested {cl} and it is empty when there are too few pairs.")
-    e.note("The Hodges–Lehmann estimate (pseudo-median) is the median of all pairwise averages of the differences; "
-           "its CI is the one that corresponds to the signed-rank test and assumes symmetric differences.")
+    e.note("The Hodges–Lehmann estimate (pseudo-median) is the median of all pairwise averages of the differences "
+           "(Walsh averages); it is the estimate that corresponds to the signed-rank test and assumes symmetric "
+           f"differences. Its two-sided CI (requested level {cl}) comes from "
+           + ("the exact signed-rank distribution; only certain confidence levels are attainable, so the actual "
+              "level is shown." if sr["exact"] else
+              "inverting the normal approximation of the test (with tie and continuity correction).")
+           + " Same method as R's wilcox.test(paired = TRUE, conf.int = TRUE).")
+    e.note("The Hodges–Lehmann estimate and its CI use the same differences as the test"
+           + (f": the {sr['n_zero']} zero difference(s) are excluded, so they are based on {sr['n_used']} pairs. "
+              "The median of differences and its CI use all pairs." if sr["n_zero"] else
+              " (there are no zero differences to exclude)."))
     pr = r.table("How effective was the pairing?",
                  [("rs", "Spearman r", "num"), ("p", "P value (one-tailed)", "p"),
                   ("stars", "P value summary", "text"), ("effective", "Was the pairing significantly effective?", "text")])
@@ -616,7 +625,9 @@ def wilcoxon_paired(ctx: Context) -> Results:
         + f" ({p_text(p)}; Wilcoxon matched-pairs signed rank test, "
         + ("exact" if sr["exact"] else "normal approximation") + (", one-tailed" if alt != "two-sided" else "") + "). "
         + f"Median of differences ({nb} − {na}) {fnum(sr['median'])}"
-        + (f" (CI {fnum(sr['med_lo'])} to {fnum(sr['med_hi'])})." if np.isfinite(sr["med_lo"]) else "."))
+        + (f" (CI {fnum(sr['med_lo'])} to {fnum(sr['med_hi'])})" if np.isfinite(sr["med_lo"]) else "")
+        + f"; Hodges–Lehmann estimate {fnum(sr['hl'])}"
+        + (f" ({100 * sr['hl_conf']:.3g}% CI {fnum(sr['hl_lo'])} to {fnum(sr['hl_hi'])})." if np.isfinite(sr["hl_lo"]) else "."))
     if ctx.opt("show_plot"):
         _before_after_plot(r, na, a, nb, b, ylabel=value_label(ctx))
     r.graph("Create a before–after graph", "before_after", layout_options(ctx, extra=("subject",)))
@@ -640,10 +651,12 @@ def wilcoxon_paired(ctx: Context) -> Results:
 def ks_two_sample(ctx: Context) -> Results:
     na, a, nb, b = two_groups(ctx, min_n=2)
     alpha = float(ctx.opt("alpha", 0.05))
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        res = stats.ks_2samp(a, b, alternative="two-sided", method="auto")
-    exact = max(len(a), len(b)) <= 10000  # scipy's rule for method="auto"
+    exact = max(len(a), len(b)) <= 10000  # the rule scipy applies with method="auto"
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        res = stats.ks_2samp(a, b, alternative="two-sided", method="exact" if exact else "asymp")
+    if exact and any("switching to" in str(w.message).lower() for w in caught):
+        exact = False  # scipy could not finish the exact calculation and used the asymptotic one
     p, dstat = float(res.pvalue), float(res.statistic)
     loc = float(getattr(res, "statistic_location", math.nan))
     r = Results()
@@ -653,8 +666,12 @@ def ks_two_sample(ctx: Context) -> Results:
                  ("loc", "Largest gap at value", "num"), ("n1", f"n ({na})", "int"), ("n2", f"n ({nb})", "int")])
     t.add_row(d=dstat, p=p, stars=stars(p), sig="Yes" if p < alpha else "No",
               method="Exact" if exact else "Asymptotic", loc=loc, n1=len(a), n2=len(b))
-    t.note("D is the largest vertical distance between the two cumulative distributions. Two-tailed P value. "
-           "The test is sensitive to any difference in distribution (location, spread or shape).")
+    t.note("D is the largest vertical distance between the two cumulative distributions. Two-tailed P value, "
+           + ("computed exactly from the permutation distribution of D." if exact else
+              "from the asymptotic Kolmogorov distribution"
+              + (" (used when a group has more than 10,000 values)." if max(len(a), len(b)) > 10000 else
+                 " (the exact calculation was not numerically possible for these data)."))
+           + " The test is sensitive to any difference in distribution (location, spread or shape).")
     if len(np.unique(np.concatenate([a, b]))) < len(a) + len(b):
         t.note("Tied values are present; the P value assumes continuous data and is then conservative.")
     if ctx.opt("show_descriptives"):
@@ -696,6 +713,8 @@ _MT_METHODS = [("fdr_bh", "FDR (Benjamini–Hochberg)"), ("fdr_by", "FDR (Benjam
     options=[
         opt.variables("variables", "Variables (one test each)", opt.CONTINUOUS, min=1),
         opt.variable("group", "Grouping variable (2 levels)", opt.ANY),
+        opt.level("reference", "Reference group (subtracted)", sources=["group"],
+                  help="Differences are reported as the other group minus this one. Empty = the first level."),
         opt.choice("test", "Test", [("welch", "Welch's t test"), ("student", "Student's t test"),
                                     ("mann_whitney", "Mann–Whitney test")], default="welch"),
         opt.choice("correction", "Multiple comparisons", _MT_METHODS, default="fdr_bh", section="Options"),
@@ -713,6 +732,12 @@ def multiple_ttests(ctx: Context) -> Results:
         raise AnalysisError(f"The grouping variable “{gname}” must have exactly 2 levels, but it has {len(levels)}"
                             + (f" ({', '.join(levels[:6])}{'…' if len(levels) > 6 else ''})." if levels else "."))
     la, lb = levels
+    ref = str(ctx.opt("reference", "") or "")
+    if ref == lb:
+        la, lb = lb, la  # la is always the reference group: difference = lb − la
+    elif ref and ref != la:
+        raise AnalysisError(f"The reference group “{ref}” is not a level of “{gname}” "
+                            f"(its levels are {levels[0]} and {levels[1]}).")
     test = ctx.opt("test", "welch")
     method = ctx.opt("correction", "fdr_bh")
     alpha = float(ctx.opt("alpha", 0.05))
@@ -755,7 +780,8 @@ def multiple_ttests(ctx: Context) -> Results:
     r = Results()
     cols = [("variable", "Variable", "text"), ("n1", f"n ({la})", "int"), ("n2", f"n ({lb})", "int"),
             ("mean1", f"{centre} ({la})", "num"), ("mean2", f"{centre} ({lb})", "num"),
-            ("diff", "Hodges–Lehmann difference" if mw else "Difference", "num")]
+            ("diff", f"Hodges–Lehmann difference ({lb} − {la})" if mw else
+             f"Difference between means ({lb} − {la})", "num")]
     if not mw:
         cols += [("se", "SE of difference", "num"), ("stat", "t", "num"), ("df", "df", "num")]
     else:
@@ -773,9 +799,18 @@ def multiple_ttests(ctx: Context) -> Results:
         t.add_row(adj=q, hit=("Yes" if hit else "No") if np.isfinite(q) else "", **row)
     test_label = {"welch": "Welch's t test (unequal variances)", "student": "Student's t test (pooled variance within each variable)",
                   "mann_whitney": "Mann–Whitney test (exact P value without ties and n ≤ 50, else normal approximation)"}[test]
-    t.note(f"Each row is a separate two-tailed {test_label}; difference = {lb} − {la}. "
+    t.note(f"Each row is a separate two-tailed {test_label}. "
+           + ("The difference is the Hodges–Lehmann estimate (median of all pairwise differences)" if mw else
+              "The difference is the raw difference between the two means, in the units of each variable")
+           + f", computed as {lb} − {la} ({la} is the reference group): positive values mean {lb} is higher. "
            "Missing values are excluded variable by variable.")
     m = int(ok.sum())
+    untested = [row["variable"] for row in rows if not np.isfinite(row["p"])]
+    if untested:
+        t.note(f"{len(untested)} of {len(rows)} variables could not be tested (see the Note column): "
+               + ", ".join(untested[:8]) + ("…" if len(untested) > 8 else "")
+               + f". They are not counted in the family of tests: the correction covers the {m} tested "
+                 "variables only.")
     corr_label = dict(_MT_METHODS)[method]
     if fdr:
         t.note(f"q values: false discovery rate, {corr_label} procedure across {m} tests"
@@ -806,9 +841,15 @@ def multiple_ttests(ctx: Context) -> Results:
         for i in order:
             ax.annotate(rows[i]["variable"], (diffs[i], y[i]), xytext=(4, 3), textcoords="offset points", fontsize=8)
         ax.axvline(0, color="#BBBBBB", lw=0.8, zorder=0)
-        ax.set_xlabel(f"Difference ({lb} − {la})")
+        ax.set_xlabel((f"Hodges–Lehmann difference ({lb} − {la})" if mw else
+                       f"Difference between means ({lb} − {la})"))
         ax.set_ylabel("−log10(P value)")
         if len(rows) > 1:
             ax.legend(loc="best")
         r.plot("Volcano plot", fig)
+        r.text("Volcano plot: the horizontal axis is the "
+               + ("Hodges–Lehmann difference" if mw else "raw difference between the group means")
+               + f" ({lb} − {la}) in the original units of each variable. It is not a fold change or a log ratio, "
+                 "so variables measured on different scales are not comparable along this axis; analyse "
+                 "log-transformed values if you want log fold changes.")
     return r

@@ -958,7 +958,14 @@ def auc(ctx: Context) -> Results:
     summary.note("Total peak area = sum of the peaks that pass the height and width filters.")
     if any_se:
         summary.note("Standard error from the SEM of the replicates at each X (Gagnon & Peterson, 1998); "
-                     "95% CI = area ± 1.96 × SE. The baseline is treated as a fixed constant.")
+                     "95% CI = area ± 1.96 × SE, a fixed 95% interval that uses the normal quantile z = 1.96 "
+                     "(not a t quantile), so it is somewhat too narrow when there are only a few replicates per X. "
+                     "The baseline is treated as a fixed constant.")
+        r.warn("The standard error and CI of the area assume that the replicate values at each X come from "
+               "different, independent subjects (for example, animals sacrificed at each time point)"
+               + (", within each curve defined by the grouping column" if ctx.var("group", required=False) else "")
+               + ". They are not valid when the same subjects are measured at every X (repeated measures): "
+                 "in that case compute the area for each subject separately and summarise or compare those areas.")
     else:
         summary.note("A standard error and CI need at least two replicate Y values at every X"
                      + ("" if negative else " and a curve that stays on or above the baseline") + ".")

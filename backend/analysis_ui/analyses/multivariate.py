@@ -416,6 +416,11 @@ def kmeans(ctx: Context) -> Results:
         for kk, s in sil_by_k.items():
             t3.add_row(k=kk, sil=s, wss=float(models[kk].inertia_), best="◄ chosen" if kk == k else "")
         t3.note("The number of clusters with the highest average silhouette width is chosen.")
+        t3.note("The search starts at k = 2 (a silhouette is not defined for a single cluster), so this analysis "
+                "always proposes at least two clusters, even when the data have no cluster structure at all. "
+                f"Use the silhouette value as the check: here the best average silhouette is {sil_by_k[k]:.2f}; "
+                "values below about 0.25 indicate no substantial structure, 0.25–0.5 weak structure, and above "
+                "0.5 reasonable to strong structure (Kaufman & Rousseeuw, 1990).")
     if ctx.opt("show_centroids", True):
         orig = d.to_numpy(dtype=float)
         t4 = r.table("Cluster centres (means in original units)",
@@ -432,7 +437,7 @@ def kmeans(ctx: Context) -> Results:
 
     sizes = ", ".join(str(int((lab == c).sum())) for c in range(k))
     r.summary(f"K-means divided the {n} rows into {k} clusters (sizes {sizes})"
-              + (", the number with the best average silhouette" if sil_by_k else "")
+              + (", the number with the best average silhouette among k = 2 and more" if sil_by_k else "")
               + f". The clusters account for {100 * bss / tss:.1f}% of the total variance; average silhouette width "
               f"= {np.nanmean(sil):.2f}. Cluster analysis always finds clusters — check that they make scientific sense.")
 

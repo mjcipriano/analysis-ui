@@ -6,7 +6,7 @@
     "You need to report the internal consistency of an established scale in your own sample.",
     "All items are scored numerically, ideally on the same response scale."
   ],
-  "data": "One row per respondent or subject and one numeric column per item. Select at least two items; three or more are needed for McDonald's omega and for “alpha if item dropped”. Rows with a missing value in any selected item are left out. Items worded in the opposite direction should be reverse-scored first, or with the option provided.",
+  "data": "One row per respondent or subject and one numeric column per item. Select at least two items; three or more are needed for McDonald's omega and for “alpha if item dropped”. Rows with a missing value in any selected item are left out. Items worded in the opposite direction should be reverse-scored first, or with the option provided (enter the lowest and highest possible item score so the reversal uses the true scale range).",
   "assumptions": [
     {
       "text": "The items measure a single underlying construct (the scale is unidimensional).",
@@ -58,7 +58,8 @@
     "Standardized alpha is what alpha would be if all items were first given the same variance. Use it if you will combine standardized items; a large difference from raw alpha means the items have very different spreads.",
     "McDonald's omega is a reliability estimate from a one-factor model that lets items differ in how strongly they reflect the construct. It is often preferred over alpha in current methodological guidance.",
     "Item statistics: the item–rest correlation is the correlation between an item and the sum of all the other items; values below about 0.3 mark items that do not fit the scale well. “Alpha if item dropped” shows what alpha would become without that item; an item whose removal raises alpha is weakening the scale. Remove items for substantive reasons as well, not for the statistics alone.",
-    "A negative alpha means items are negatively related on average — usually because some items need reverse scoring."
+    "A negative alpha means items are negatively related on average — usually because some items need reverse scoring.",
+    "When automatic reverse-scoring is on, a footnote under the reliability table lists the items that were reversed and the range used to reverse them. If it says the observed range was used, the item and scale means may be shifted; enter the lowest and highest possible item score to fix this. Alpha and omega are the same either way."
   ],
   "report": "Internal consistency of the 8-item scale was good (Cronbach's α = 0.84, 95% CI 0.80 to 0.88; McDonald's ω = 0.85; n = 212). Item–rest correlations ranged from 0.41 to 0.68.",
   "pitfalls": [
@@ -70,7 +71,7 @@
     "Using alpha to assess agreement between raters or between test and retest; those questions call for the intraclass correlation.",
     "Assuming the reliability published for a scale applies to your sample. Reliability is a property of scores in a particular population."
   ],
-  "details": "Cronbach's alpha from the item covariance matrix: α = k/(k − 1) × (1 − Σ item variances / variance of the total score), using complete cases. The confidence interval is Feldt's, based on the F distribution with n − 1 and (n − 1)(k − 1) df; it assumes approximately normal items and compound symmetry. Standardized alpha is k·r̄ / (1 + (k − 1)·r̄) with r̄ the mean inter-item correlation. McDonald's omega (total) is computed from a one-factor maximum-likelihood model (stats::factanal on the correlation matrix), rescaling loadings and uniquenesses to the covariance metric: ω = (Σλ)² / ((Σλ)² + Σψ); it needs at least three items, no confidence interval is given, and omega hierarchical is not computed. Item–rest correlations are Pearson correlations of each item with the sum of the remaining items; alpha-if-dropped recomputes alpha without the item. Item direction is judged from the sign of each item's loading on the first principal component of the correlation matrix; automatic reverse-scoring replaces the item by (observed minimum + observed maximum − value), which uses the range seen in the data rather than the theoretical range of the response scale, so reverse-score in advance if not all response categories were used. The qualitative label in the summary follows the conventional thresholds 0.5, 0.6, 0.7, 0.8 and 0.9. Polychoric (ordinal) alpha, split-half coefficients and the greatest lower bound are not provided. Comparable to psych::alpha and SPSS RELIABILITY.",
+  "details": "Cronbach's alpha from the item covariance matrix: α = k/(k − 1) × (1 − Σ item variances / variance of the total score), using complete cases. The confidence interval is Feldt's, based on the F distribution with n − 1 and (n − 1)(k − 1) df; it assumes approximately normal items and compound symmetry. Standardized alpha is k·r̄ / (1 + (k − 1)·r̄) with r̄ the mean inter-item correlation. McDonald's omega (total) is computed from a one-factor maximum-likelihood model (stats::factanal on the correlation matrix), rescaling loadings and uniquenesses to the covariance metric: ω = (Σλ)² / ((Σλ)² + Σψ); it needs at least three items, no confidence interval is given, and omega hierarchical is not computed. Item–rest correlations are Pearson correlations of each item with the sum of the remaining items; alpha-if-dropped recomputes alpha without the item. Item direction is judged from the sign of each item's loading on the first principal component of the correlation matrix; automatic reverse-scoring replaces the item by (scale minimum + scale maximum − value) when the lowest and highest possible item scores are entered (values of a reversed item outside that range stop the analysis with a message). When they are left empty it falls back to (observed minimum + observed maximum − value) for each item, which is the correct mirror image only if both extreme responses occurred in the data, and a warning says that the observed range was used. A footnote always lists the reversed items and the range used. Reversal with a different constant only shifts the item: alpha, omega, the item–rest correlations and the scale SD are unchanged, while the item mean and the scale mean differ. The qualitative label in the summary follows the conventional thresholds 0.5, 0.6, 0.7, 0.8 and 0.9. Polychoric (ordinal) alpha, split-half coefficients and the greatest lower bound are not provided. Comparable to psych::alpha and SPSS RELIABILITY.",
   "references": [
     "Cronbach LJ (1951). Coefficient alpha and the internal structure of tests. Psychometrika 16:297–334.",
     "Feldt LS (1965). The approximate sampling distribution of Kuder–Richardson reliability coefficient twenty. Psychometrika 30:357–370.",
@@ -83,8 +84,8 @@
       "info": "Select only the items that are meant to be combined into one score. For an instrument with several subscales, run the analysis once for each subscale."
     },
     "reverse": {
-      "help": "Flips items that run opposite to the rest of the scale before computing reliability.",
-      "info": "Scales often mix positively and negatively worded items (“I feel calm” and “I feel tense”). Unless the negative ones are flipped, they cancel the others and alpha is misleadingly low. This option detects items that correlate negatively with the rest and replaces each value by (lowest observed + highest observed − value). If you know which items are reversed, recoding them yourself beforehand is more transparent, and safer when not all response options were used."
+      "help": "Flips items that correlate negatively with the rest of the scale (new value = minimum + maximum − value). The results list the reversed items and the range used.",
+      "info": "Scales often mix positively and negatively worded items (“I feel calm” and “I feel tense”). Unless the negative ones are flipped, they cancel the others and alpha is misleadingly low. This option detects items that correlate negatively with the rest and replaces each value by (lowest + highest possible score − value). Enter the lowest and highest possible item score below so that the true scale range is used; if you leave them empty, each item's observed minimum and maximum are used instead, which is wrong when not every response option was chosen, and a warning says so. The results always list which items were reversed and which range was used. If you know which items are reversed, recoding them yourself beforehand is more transparent."
     },
     "omega": {
       "help": "Adds McDonald's omega, a reliability estimate that does not assume all items are equally good.",
@@ -101,6 +102,14 @@
     "alpha": {
       "help": "Sets the confidence level of the interval for Cronbach's alpha: 0.05 gives a 95% interval.",
       "info": "This is the significance level α used for confidence intervals throughout the app, not Cronbach's alpha. It does not change the reliability estimates themselves."
+    },
+    "scale_min": {
+      "help": "Lowest score an item can take on the response scale (for example 1 on a 1–5 scale). Empty = each item's observed minimum.",
+      "info": "Used only for reverse-scoring. A reversed item becomes (lowest + highest possible score − value), so on a 1–5 scale a 2 becomes a 4. Without this value the observed minimum of each item is used; if nobody chose the lowest option the reversed scores are shifted, which changes the item and scale means (alpha itself is not affected). Fill in both the lowest and the highest score, and only when all items share the same response scale."
+    },
+    "scale_max": {
+      "help": "Highest score an item can take on the response scale (for example 5 on a 1–5 scale). Empty = each item's observed maximum.",
+      "info": "Used only for reverse-scoring, together with the lowest possible score. If a reversed item contains a value outside the range you enter, the analysis stops and tells you which item, so a typing error cannot go unnoticed."
     }
   }
 }

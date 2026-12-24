@@ -23,10 +23,11 @@ run <- function(data, options) {
     formats = c(df = "int", n = "int", p = "p", stars = "stars"),
     labels = c(chi2 = "Friedman statistic (\u03c7\u00b2)", p = "P value", stars = "Summary",
                n = "Subjects", W = "Kendall's W"),
-    footnotes = c("Approximate P value from the chi-square distribution; the statistic is corrected for ties within subjects.",
+    footnotes = c("The P value is a chi-square approximation (the statistic referred to the chi-square distribution with k \u2212 1 df, corrected for ties within subjects); an exact P value is not computed. With very small samples this approximation is inexact and usually conservative (the P value tends to be larger than the exact one).",
                   "Kendall's W (coefficient of concordance) = \u03c7\u00b2 / (n (k \u2212 1)); 0 = no agreement among subjects on the ordering of conditions, 1 = perfect agreement.",
                   st_dropped_note(options, "subject"),
-                  if (n < 6) "With few subjects the chi-square approximation may be inaccurate."))
+                  if (n < 10 || n * k < 30) "There are few subjects, so that caveat applies here: treat a P value close to \u03b1 with caution."
+                  else "With this many subjects the approximation is usually adequate."))
 
   rsum <- colSums(ranks)
   if (aui_flag(options, "descriptives", TRUE)) {

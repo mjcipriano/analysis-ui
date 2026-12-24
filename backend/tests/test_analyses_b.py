@@ -772,7 +772,7 @@ def test_roc_direction_hanley_and_three_markers():
     res = run("roc", data, {**opts, "se_method": "hanley"})
     rows = table(res, "Area under the ROC curve")
     a, i = param(rows, "Marker A", key="name"), param(rows, "Inverse", key="name")
-    assert i["auc"] == approx(a["auc"]) and i["dir"] == "lower values" and a["dir"] == "higher values"
+    assert i["auc"] == approx(a["auc"]) and i["dir"] == "lower values (chosen automatically)" and a["dir"] == "higher values (chosen automatically)"
     auc, n1, n0 = a["auc"], 45, 50
     q1, q2 = auc / (2 - auc), 2 * auc ** 2 / (1 + auc)
     assert a["se"] == approx(math.sqrt((auc * (1 - auc) + (n1 - 1) * (q1 - auc ** 2) + (n0 - 1) * (q2 - auc ** 2)) / (n1 * n0)))
@@ -1306,3 +1306,125 @@ def test_plots_can_be_switched_off():
         res = run(aid, sample(f) if f else None, {**opts, **off})
         assert plots(res) == [], aid
         summary(res)
+
+
+# ============================================ behaviours flagged while writing the guides
+def notes(results: dict, title: str) -> str:
+    for e in results["elements"]:
+        if e["type"] == "table" and e["title"].startswith(title):
+            return " ".join(e["footnotes"])
+    raise AssertionError(f"no table {title!r}")
+
+
+def test_roc_auto_direction_is_reported_and_se_method_scope_is_footnoted():
+    d = frame("diagnostic.csv")
+    inv = (100 - d["Marker A"]).tolist()
+    data = wire(Status=d["Status"].tolist(), **{"Marker A": d["Marker A"].tolist(), "Inverse": inv})
+    opts = {"outcome": "Status", "positive": "Disease", "predictors": ["Marker A", "Inverse"], "show_plot": False}
+    res = run("roc", data, {**opts, "se_method": "hanley"})
+    foot = notes(res, "Area under the ROC curve")
+    assert "Direction chosen automatically" in foot and "optimistic for weak markers" in foot
+    assert "Comparisons between ROC curves always use DeLong" in foot
+    warn = " ".join(texts(res, "warning"))
+    assert "“Inverse”" in warn and "“Marker A”" not in warn
+    assert "LOWER values indicate Disease" in warn and "by construction" in warn
+    s = summary(res)
+    assert "Inverse: AUC" in s and "lower values indicate Disease (direction chosen automatically" in s
+    assert s.count("direction chosen automatically") == 1         # only for the flipped marker
+    assert "always uses DeLong" in notes(res, "Comparison of ROC curves")
+    # the comparison is the same whichever SE method is chosen
+    res_d = run("roc", data, opts)
+    assert table(res, "Comparison of ROC curves") == table(res_d, "Comparison of ROC curves")
+    assert table(res, "Area under the ROC curve")[0]["se"] != table(res_d, "Area under the ROC curve")[0]["se"]
+    assert "always uses DeLong" not in notes(res_d, "Comparison of ROC curves")
+    # a direction set by the user: nothing was chosen from the data, so no such notes
+    res = run("roc", data, {**opts, "predictors": ["Inverse"], "direction": "lower"})
+    assert "chosen automatically" not in notes(res, "Area under the ROC curve") + summary(res)
+    assert not texts(res, "warning")
+    assert table(res, "Area under the ROC curve")[0]["dir"] == "lower values"
+    # pure noise with auto direction can never fall below 0.5
+    rng = np.random.default_rng(3)
+    y = ["a"] * 30 + ["b"] * 30
+    for _ in range(10):
+        res = run("roc", wire(y=y, m=rng.normal(size=60).tolist()), {"outcome": "y", "predictors": ["m"], "show_plot": False})
+        assert table(res, "Area under the ROC curve")[0]["auc"] >= 0.5
+
+
+def test_weighted_kappa_prints_category_order_and_warns():
+    a = ["mild", "moderate", "severe", "mild", "moderate", "severe", "mild", "severe", "moderate", "mild"]
+    b = ["mild", "moderate", "moderate", "mild", "severe", "severe", "moderate", "severe", "moderate", "mild"]
+    data = wire(a=a, b=b)
+    res = run("cohen_kappa", data, {"rater_a": "a", "rater_b": "b", "weights": "linear"})
+    foot = notes(res, "Cohen's kappa")
+    assert "Category order used for the weights: mild < moderate < severe." in foot
+    assert "assume this is the natural order" in foot and "alphabetical" in foot
+    res = run("cohen_kappa", data, {"rater_a": "a", "rater_b": "b"})
+    assert "Category order" not in notes(res, "Cohen's kappa")       # unweighted kappa does not use an order
+    num = wire(a=["10", "2", "3", "2", "10", "3"], b=["10", "2", "2", "3", "10", "3"])
+    foot = notes(run("cohen_kappa", num, {"rater_a": "a", "rater_b": "b", "weights": "quadratic"}), "Cohen's kappa")
+    assert "2 < 3 < 10" in foot and "sorted by value" in foot
+
+
+def test_lins_ccc_ci_follows_alpha():
+    from analysis_ui.analyses.diagnostics import lins_ccc
+    d = frame("method_comparison.csv")
+    x, y = d["Assay A"].to_numpy(), d["Assay B"].to_numpy()
+    opts = {"variables": ["Assay A", "Assay B"]}
+    out = {}
+    for alpha in (0.05, 0.10, 0.01):
+        res = run("icc_agreement", sample("method_comparison.csv"), {**opts, "alpha": alpha})
+        row = table(res, "Lin's concordance")[0]
+        level = f"{100 * (1 - alpha):g}%"
+        for e in res["elements"]:
+            if e["type"] == "table" and e["title"].startswith("Lin's"):
+                labels = [c["label"] for c in e["columns"]]
+        assert f"{level} CI lower" in labels and f"{level} CI upper" in labels
+        assert f"{level} CI" in notes(res, "Lin's concordance") and f"({level} CI" in summary(res)
+        ref = lins_ccc(x, y, 1 - alpha)
+        assert (row["lo"], row["hi"]) == (approx(ref["lo"]), approx(ref["hi"]))
+        out[alpha] = row
+    # same estimate, nested intervals; the half-widths on the z scale scale with the normal quantile
+    assert out[0.05]["ccc"] == out[0.10]["ccc"] == out[0.01]["ccc"]
+    assert out[0.01]["lo"] < out[0.05]["lo"] < out[0.10]["lo"] < out[0.10]["hi"] < out[0.05]["hi"] < out[0.01]["hi"]
+    z = math.atanh(out[0.05]["ccc"])
+    w95 = math.atanh(out[0.05]["hi"]) - z
+    w90 = math.atanh(out[0.10]["hi"]) - z
+    assert w90 / w95 == approx(stats.norm.ppf(0.95) / stats.norm.ppf(0.975))
+    # R: DescTools::CCC(x, y, ci = "z-transform", conf.level = 0.95) uses the same formula; default unchanged
+    assert lins_ccc(x, y) == lins_ccc(x, y, 0.95)
+
+
+def test_kmeans_auto_k_footnotes_that_the_search_starts_at_two():
+    rng = np.random.default_rng(1)
+    blob = rng.normal(0, 1, (80, 2))                              # one Gaussian cloud: no cluster structure
+    res = run("kmeans", wire(x=blob[:, 0], y=blob[:, 1]), {"variables": ["x", "y"], "show_plot": False})
+    choice = table(res, "Choice of the number of clusters")
+    assert min(r["k"] for r in choice) == 2
+    best = [r for r in choice if r["best"]][0]
+    assert best["k"] >= 2                                         # ... and still at least two clusters are proposed
+    foot = notes(res, "Choice of the number of clusters")
+    assert "starts at k = 2" in foot and "always proposes at least two clusters" in foot
+    assert f"best average silhouette is {best['sil']:.2f}" in foot
+    # a fixed k has no search and therefore no such footnote
+    res = run("kmeans", wire(x=blob[:, 0], y=blob[:, 1]), {"variables": ["x", "y"], "k_mode": "fixed", "k": 3})
+    assert not has_table(res, "Choice of the number of clusters")
+
+
+def test_auc_ci_method_is_stated_and_independence_warning():
+    x = np.tile(np.arange(5.0), 4)
+    y = np.concatenate([[0, 1, 2, 1, 0], [0, 1.2, 2.2, 1.2, 0], [0, 2, 4, 2, 0], [0, 2.4, 4.2, 2.2, 0]])
+    g = ["low dose"] * 10 + ["high dose"] * 10
+    res = run("auc", wire(x=x, y=y, g=g), {"x": "x", "y": ["y"], "group": "g", "show_plot": False})
+    row = param(table(res, "Area under the curve"), "low dose", key="dataset")
+    assert row["lo"] == approx(row["total"] - 1.96 * row["se"]) and row["hi"] == approx(row["total"] + 1.96 * row["se"])
+    foot = notes(res, "Area under the curve")
+    assert "z = 1.96" in foot and "not a t quantile" in foot
+    warn = " ".join(texts(res, "warning"))
+    assert "independent subjects" in warn and "grouping column" in warn and "same subjects are measured at every X" in warn
+    # replicates in one curve without a grouping column: the same assumption applies
+    res = run("auc", wire(x=x[:10], y=y[:10]), {"x": "x", "y": ["y"], "show_plot": False})
+    warn = " ".join(texts(res, "warning"))
+    assert "independent subjects" in warn and "grouping column" not in warn
+    # no replicates → no SE, so nothing to warn about
+    res = run("auc", wire(x=x[:5], y=y[:5]), {"x": "x", "y": ["y"], "show_plot": False})
+    assert not texts(res, "warning") and "z = 1.96" not in notes(res, "Area under the curve")

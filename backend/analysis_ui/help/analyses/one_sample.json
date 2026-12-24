@@ -43,12 +43,12 @@
     }
   ],
   "interpret": [
-    "Discrepancy: the mean (or median) minus the hypothetical value. This is the size of the effect, in the units of your data.",
+    "Discrepancy: the mean (t test) or the pseudo-median (Wilcoxon) minus the hypothetical value. This is the size of the effect, in the units of your data.",
     "The confidence interval of the discrepancy shows how precisely it is known. If the interval excludes 0, the two-tailed t test is significant at the corresponding level. Judge whether the whole interval represents a scientifically meaningful deviation.",
     "The P value answers: if the true mean (or median) were exactly the hypothetical value, how often would random sampling give a discrepancy at least this large? A small P value is evidence against that hypothesis. It is not the probability that the hypothesis is true.",
     "Cohen's d is the discrepancy divided by the SD: how many standard deviations the mean lies from the hypothetical value.",
     "Wilcoxon table: W is the sum of signed ranks; values far from 0 mean most values lie on one side of the hypothetical value. The sum of negative ranks is shown as a negative number. “Exact” or “Normal approximation” says how the P value was computed.",
-    "The confidence interval of the median is distribution-free, so with few values it is wide, its actual confidence level is higher than requested, and it may be empty. It is computed differently from the Wilcoxon P value, so in borderline cases the two can disagree.",
+    "The Wilcoxon table shows two centers. The sample median is the ordinary middle value, given for description. The pseudo-median (Hodges–Lehmann estimate) is the median of all pairwise averages of the values; it is the quantity the signed-rank test actually tests, and its confidence interval comes from the same rank calculation, so the interval and the two-tailed P value agree. For symmetric data the pseudo-median, the median and the mean estimate the same center. With few values only certain confidence levels are attainable, so the actual level is shown, and the interval can be empty.",
     "A large P value does not show that the mean equals the hypothetical value. If the confidence interval is wide, the data are compatible with both no difference and a substantial one."
   ],
   "report": "Recovery differed from the nominal 100% (mean 94.2%, SD 6.1, n = 12; discrepancy −5.8, 95% CI −9.7 to −1.9; one-sample t test, t(11) = 3.29, P = 0.007).",
@@ -59,7 +59,7 @@
     "Running both tests and reporting whichever gives the smaller P value. Choose the test before looking at the results.",
     "Choosing a one-tailed P value after seeing the direction of the effect."
   ],
-  "details": "t test: t = (mean − μ0)/SEM with n − 1 df; the CI of the discrepancy is (mean − μ0) ± t(1 − α/2, n − 1)·SEM; Cohen's d = (mean − μ0)/SD (no small-sample correction, no CI). Equivalent to R t.test(x, mu = μ0) and Prism's one-sample t test. Wilcoxon signed-rank test on x − μ0: values equal to μ0 are discarded (Wilcoxon's method, not Pratt's); ranks of |x − μ0| with average ranks for ties; W = T+ − T− (Prism's convention; R reports V = T+). The P value is exact when there are no tied ranks and at most 50 non-zero differences, otherwise from the normal approximation with tie correction and continuity correction (scipy.stats.wilcoxon; R wilcox.test). The CI of the median is the distribution-free order-statistic (sign-test) interval with coverage at least the nominal level; the actual level is reported. Note that the signed-rank test is a test of the pseudo-median (Hodges–Lehmann center) under symmetry, whereas the reported interval is for the plain median. Groups with fewer than 2 values or zero variance are not tested. One-tailed alternatives refer to mean or median greater (or less) than μ0. No multiplicity correction is applied across groups.",
+  "details": "t test: t = (mean − μ0)/SEM with n − 1 df; the CI of the discrepancy is (mean − μ0) ± t(1 − α/2, n − 1)·SEM; Cohen's d = (mean − μ0)/SD (no small-sample correction, no CI). Equivalent to R t.test(x, mu = μ0) and Prism's one-sample t test. Wilcoxon signed-rank test on x − μ0: values equal to μ0 are discarded (Wilcoxon's method, not Pratt's); ranks of |x − μ0| with average ranks for ties; W = T+ − T− (Prism's convention; R reports V = T+). The P value is exact when there are no tied ranks and at most 50 non-zero differences, otherwise from the normal approximation with tie correction and continuity correction (scipy.stats.wilcoxon; R wilcox.test). The table reports the sample median and the Hodges–Lehmann pseudo-median: the median of the Walsh averages (x_i + x_j)/2, i ≤ j, of the values not equal to μ0. The signed-rank test is a test of this pseudo-median under symmetry, not of the plain median. The CI of the pseudo-median corresponds to the test: quantiles of the exact signed-rank distribution when the P value is exact (the achieved level is reported), otherwise inversion of the normal approximation with tie and continuity correction, as in R wilcox.test(x, mu = μ0, conf.int = TRUE). It is always two-sided, also when a one-tailed P value is chosen. Groups with fewer than 2 values or zero variance are not tested. One-tailed alternatives refer to mean or pseudo-median greater (or less) than μ0. No multiplicity correction is applied across groups.",
   "references": [
     "Student (1908). The probable error of a mean. Biometrika 6:1–25.",
     "Wilcoxon F (1945). Individual comparisons by ranking methods. Biometrics Bulletin 1:80–83.",
@@ -81,8 +81,8 @@
       "info": "The t test is the more powerful choice when the data are approximately Gaussian, and it gives a confidence interval for the size of the discrepancy. It is reasonably robust with larger samples but can mislead with small samples that are strongly skewed or contain outliers."
     },
     "wilcoxon": {
-      "help": "Rank-based test of the median against the hypothetical value. No Gaussian assumption, but assumes symmetry.",
-      "info": "Use the Wilcoxon signed-rank test for scores, clearly non-Gaussian data or data with outliers. It uses only the ranks of the distances from the hypothetical value. It has slightly less power than the t test for Gaussian data, and with fewer than 6 values it cannot reach P < 0.05 (two-tailed) at all."
+      "help": "Rank-based test of the center (pseudo-median) against the hypothetical value. No Gaussian assumption, but assumes symmetry.",
+      "info": "Use the Wilcoxon signed-rank test for scores, clearly non-Gaussian data or data with outliers. It uses only the ranks of the distances from the hypothetical value. It has slightly less power than the t test for Gaussian data, and with fewer than 6 values it cannot reach P < 0.05 (two-tailed) at all. The table gives the Hodges–Lehmann pseudo-median, the estimate that corresponds to this test, with its confidence interval, next to the sample median."
     },
     "tails": {
       "help": "Two-tailed tests for a difference in either direction. Keep it unless you fixed the direction in advance.",
@@ -94,7 +94,7 @@
       }
     },
     "conf_level": {
-      "help": "Confidence level of the intervals for the discrepancy and the median. 95% is usual.",
+      "help": "Confidence level of the intervals for the discrepancy (t test) and the pseudo-median (Wilcoxon). 95% is usual.",
       "info": "A 95% confidence interval is produced by a method that captures the true value in 95% of repeated experiments. Raising the level (for example to 99%) makes the intervals wider; lowering it (90%) makes them narrower. It changes only the intervals, never the P values."
     },
     "show_plot": {

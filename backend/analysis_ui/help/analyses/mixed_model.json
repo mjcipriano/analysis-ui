@@ -131,8 +131,8 @@
       }
     },
     "control": {
-      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level.",
-      "info": "The same name is looked up in every factor that is being compared; upper and lower case do not matter. In a factor that has no level with this name, the first level is used and a warning says so."
+      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level. The same name is offered to every factor; each table states the control level it actually used.",
+      "info": "One typed name is applied to every fixed factor that is compared. A factor that has a level with that name uses it; a factor that does not falls back to its first level. The first footnote of each comparison table states which control level was used and whether the typed name was found."
     },
     "posthoc_method": {
       "help": "How P values and confidence intervals are adjusted for making several comparisons.",

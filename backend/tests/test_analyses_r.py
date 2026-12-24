@@ -1480,3 +1480,320 @@ def test_oneway_welch_trend_and_effect_size_do_not_use_the_pooled_variance():
     v = np.array([v.var(ddof=1) / len(v) for v in groups.values()]); n = np.array([len(v) for v in groups.values()])
     se = np.sqrt((c ** 2 * v).sum()); df = (c ** 2 * v).sum() ** 2 / ((c ** 2 * v) ** 2 / (n - 1)).sum()
     assert len(tr["rows"]) == 1 and tr["rows"][0]["t"] == pytest.approx((c * m).sum() / se) and tr["rows"][0]["df"] == pytest.approx(df)
+
+
+def _notes(res: dict, title: str) -> str:
+    """Footnotes of the first table whose title contains ``title``."""
+    t = next(e for e in res["elements"] if e["type"] == "table" and title.lower() in e["title"].lower())
+    return " ".join(t["footnotes"])
+
+
+def _texts(res: dict) -> str:
+    return " ".join(e["content"] for e in res["elements"] if e["type"] == "text")
+
+
+def test_oneway_footnote_names_the_statistic_actually_used(unbalanced):
+    cols = [c["name"] for c in unbalanced["columns"]]
+    a = arrays(unbalanced)
+    base = {"columns": cols, "variant": "welch", "descriptives": False, "assumptions": False, "show_plot": False}
+    expect = {"bonferroni": ("Welch t tests", "Bonferroni correction was applied to Welch t tests"),
+              "sidak": ("Welch t tests", "Šidák correction was applied to Welch t tests"),
+              "holm_sidak": ("Welch t tests", "Holm–Šidák correction was applied to Welch t tests"),
+              "fdr": ("Welch t tests", "FDR correction was applied to Welch t tests"),
+              "lsd": ("Welch t tests, no correction", "in place of Fisher's LSD"),
+              "tukey": ("Games–Howell", "in place of Tukey's test")}
+    for method, (label, why) in expect.items():
+        res = ok("anova_oneway", unbalanced, dict(base, posthoc=method))
+        fn = _notes(res, "Multiple comparisons")
+        assert label in fn and why in fn and "does not assume equal SDs" in fn, (method, fn)
+    # the statistic really is the unpooled one: Bonferroni on Welch t tests
+    r_ = table(ok("anova_oneway", unbalanced, dict(base, posthoc="bonferroni")), "Multiple comparisons")[0]
+    tt = stats.ttest_ind(a[cols[0]], a[cols[1]], equal_var=False)
+    close(r_["t"], tt.statistic, rel=1e-8); close(r_["df"], tt.df, rel=1e-8); close(r_["p"], min(1, tt.pvalue * 6), rel=1e-7)
+    for variant in ("welch", "brown_forsythe"):
+        res = ok("anova_oneway", unbalanced, dict(base, variant=variant, posthoc="dunnett", compare="control"))
+        fn = _notes(res, "Multiple comparisons")
+        assert "Dunnett's T3" in fn and "in place of Dunnett's test" in fn
+    # ordinary ANOVA: nothing was substituted, and the pooled statistic is named
+    res = ok("anova_oneway", unbalanced, dict(base, variant="ordinary", posthoc="bonferroni"))
+    fn = _notes(res, "Multiple comparisons")
+    assert "pooled SD" in fn and "Bonferroni" in fn and "in place of" not in fn and "Welch" not in fn
+    res = ok("anova_oneway", unbalanced, dict(base, variant="ordinary", posthoc="games_howell"))
+    assert "even though the overall test above is the ordinary ANOVA" in _notes(res, "Multiple comparisons")
+    # `requires` lists only packages the worker reports (Dunnett's mvtnorm is checked in the script)
+    assert registry.ANALYSES["anova_oneway"].requires == ["ggplot2"]
+    assert set(registry.ANALYSES["anova_oneway"].requires) <= set(r_info()["packages"])
+
+
+def test_rm_oneway_says_when_sphericity_is_ignored_and_dunnett_is_approximate():
+    rm = sample("repeated_measures.csv"); cols = ["Baseline", "Week 4", "Week 8"]
+    quiet = {"columns": cols, "descriptives": False, "assumptions": False, "show_plot": False}
+    res = ok("anova_rm_oneway", rm, dict(quiet, missing="mixed", sphericity="gg"))
+    txt = _texts(res)
+    assert "sphericity setting is not used" in txt and "Greenhouse–Geisser" in txt and "compound symmetry" in txt
+    assert "sphericity setting is not used" not in _texts(ok("anova_rm_oneway", rm, dict(quiet, sphericity="gg")))
+    # Dunnett on per-comparison paired statistics is flagged as an approximation, with the reason
+    res = ok("anova_rm_oneway", rm, dict(quiet, sphericity="gg", compare="control", posthoc="dunnett"))
+    fn = _notes(res, "Multiple comparisons")
+    assert "Approximation" in fn and "its own standard error" in fn and "correlation of 0.5" in fn
+    # with sphericity assumed the comparisons share one error term: Dunnett is exact, no caveat
+    res = ok("anova_rm_oneway", rm, dict(quiet, sphericity="assume", compare="control", posthoc="dunnett"))
+    assert "Approximation" not in _notes(res, "Multiple comparisons")
+    res = ok("anova_rm_oneway", rm, dict(quiet, sphericity="gg", compare="control", posthoc="bonferroni"))
+    assert "Approximation" not in _notes(res, "Multiple comparisons")
+
+
+def _two_within(seed=1, n=12, sd_dose=1.0, sd_time=0.8, missing=0):
+    """Split-plot data with two within-subjects factors whose effects vary between subjects."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for s in range(n):
+        b0 = rng.normal(0, 2)
+        ea = {a: rng.normal(0, sd_dose) for a in ("lo", "hi")}
+        eb = {b: rng.normal(0, sd_time) for b in ("t1", "t2", "t3")}
+        for a in ("lo", "hi"):
+            for b in ("t1", "t2", "t3"):
+                rows.append((f"s{s}", "F" if s % 2 else "M", a, b,
+                             5 + b0 + (a == "hi") + 0.5 * (b == "t2") + ea[a] + eb[b] + rng.normal(0, 0.7)))
+    df = pd.DataFrame(rows, columns=["id", "sex", "dose", "time", "y"])
+    y = [None if i < missing else float(v) for i, v in enumerate(df["y"])]
+    return {"columns": [col("id", df["id"], "nominal"), col("sex", df["sex"], "nominal"),
+                        col("dose", df["dose"], "nominal"), col("time", df["time"], "nominal"), col("y", y)]}
+
+
+def test_mixed_anova_lmm_two_within_factors_matches_rm_anova():
+    opts = {"dep": "y", "subject": "id", "within": ["dose", "time"], "between": ["sex"], "sphericity": "none",
+            "posthoc": "none", "descriptives": False, "show_plot": False, "assumptions": False}
+    for seed in (1, 2):
+        data = _two_within(seed)
+        ref = {r_["Source"]: r_ for r_ in table(ok("anova_mixed", data, opts), "Repeated-measures ANOVA")}
+        res = ok("anova_mixed", data, dict(opts, engine="lmm"))
+        lmm = {r_["Source"]: r_ for r_ in table(res, "tests of fixed effects")}
+        assert set(lmm) == set(ref) and len(ref) == 7
+        for name, r_ in ref.items():           # every effect is tested against its own error term
+            close(lmm[name]["F"], r_["F"], rel=2e-3)
+            close(lmm[name]["df2"], r_["dfe"], rel=2e-3)
+            close(lmm[name]["p"], r_["p"], rel=5e-3)
+        fn = _notes(res, "tests of fixed effects")
+        assert "id × dose" in fn and "id × time" in fn and "own error term" in fn
+        groups_ = {r_["Group"] for r_ in table(res, "Random effects")}
+        assert {"id", "id × dose", "id × time", "Residual"} <= groups_
+    # a random intercept alone would pool the error terms: dose would get 50 denominator df, not 10
+    assert lmm["dose"]["df2"] < 11 and lmm["time"]["df2"] < 21
+    # post hoc comparisons and estimated means still work on this model, also with missing values
+    res = ok("anova_mixed", _two_within(4, missing=3), dict(opts, engine="lmm", posthoc="main", emm=True))
+    assert has_table(res, "Main effect comparisons: dose") and has_table(res, "tests of fixed effects")
+    # subject × factor variances of zero: the terms are dropped with a clear note, never a raw error
+    res = ok("anova_mixed", _two_within(3, sd_dose=0, sd_time=0), dict(opts, engine="lmm"))
+    assert "estimated as zero" in _texts(res) and "pooled with the residual" in _texts(res)
+    # one within-subjects factor: unchanged (random intercept only)
+    df, data = _split_plot()
+    res = ok("anova_mixed", data, {"dep": "Score (a.u.)", "subject": "Subj", "within": ["Time"], "between": ["Arm"],
+                                   "engine": "lmm", "posthoc": "none"})
+    assert {r_["Group"] for r_ in table(res, "Random effects")} == {"Subj", "Residual"}
+
+
+def test_ancova_checks_homogeneity_of_regression_slopes():
+    import statsmodels.api as sm
+    import statsmodels.formula.api as smf
+    rng = np.random.default_rng(11)
+    n = 20
+    g = np.repeat(["Ctl", "Low", "High"], n)
+    x = rng.normal(50, 10, 3 * n).round(2)
+    slope = np.where(g == "High", 1.2, 0.2)                    # the covariate matters much more in one group
+    y = (10 + slope * (x - 50) + 3 * (g == "Low") + rng.normal(0, 3, 3 * n)).round(3)
+    y2 = (10 + 0.5 * (x - 50) + 3 * (g == "Low") + np.random.default_rng(12).normal(0, 3, 3 * n)).round(3)
+    data = {"columns": [col("y", y), col("y2", y2), col("x", x), dict(col("g", g, "nominal"), levels=["Ctl", "Low", "High"])]}
+    df = pd.DataFrame({"y": y, "y2": y2, "x": x, "g": g})
+    opts = {"dep": "y", "factors": ["g"], "covariates": ["x"], "posthoc": "none", "show_plot": False}
+    res = ok("anova_factorial", data, opts)
+    t = table(res, "Homogeneity of regression slopes")
+    ref = sm.stats.anova_lm(smf.ols("y ~ C(g) + x", df).fit(), smf.ols("y ~ C(g) * x", df).fit())
+    close(t[0]["F"], ref["F"][1], rel=1e-8); close(t[0]["p"], ref["Pr(>F)"][1], rel=1e-6)
+    assert t[0]["df1"] == 2 and t[0]["df2"] == 3 * n - 6 and t[0]["p"] < 0.001
+    assert t[0]["Reading"] == "Slopes differ between groups"
+    fn = _notes(res, "Homogeneity of regression slopes")
+    assert "parallel regression lines is therefore doubtful" in fn and "interaction" in fn
+    # parallel slopes: the same table reads the other way
+    res = ok("anova_factorial", data, dict(opts, dep="y2"))
+    t = table(res, "Homogeneity of regression slopes")
+    ref = sm.stats.anova_lm(smf.ols("y2 ~ C(g) + x", df).fit(), smf.ols("y2 ~ C(g) * x", df).fit())
+    close(t[0]["p"], ref["Pr(>F)"][1], rel=1e-6)
+    assert t[0]["p"] > 0.05 and "No evidence" in t[0]["Reading"]
+    # only with covariates, and only when the assumption checks are on
+    assert not has_table(ok("anova_factorial", data, dict(opts, covariates=[])), "Homogeneity of regression slopes")
+    assert not has_table(ok("anova_factorial", data, dict(opts, assumptions=False)), "Homogeneity of regression slopes")
+
+
+def test_multiple_regression_generalized_vif_and_beta_caveats(reg):
+    d = copy.deepcopy(reg)
+    n = len(d["columns"][0]["values"])
+    rng = np.random.default_rng(4)
+    age = np.array(d["columns"][0]["values"], float)
+    site = np.where(age < np.quantile(age, 0.33), "North", np.where(age < np.quantile(age, 0.66), "South", "East"))
+    d["columns"].append(dict(col("Site", site, "nominal"), levels=["North", "South", "East"]))
+    d["columns"].append(col("W", rng.uniform(0.5, 2, n).round(3)))
+    opts = {"dep": "Systolic BP", "covariates": ["Age", "BMI"], "factors": ["Sex", "Site"],
+            "assumptions": False, "diag_plots": False, "show_plot": False}
+    res = ok("multiple_regression", d, opts)
+    g = {r_["Term"]: r_ for r_ in table(res, "Collinearity (generalized VIF)")}
+    assert list(g) == ["Age", "BMI", "Sex", "Site"] and g["Site"]["df"] == 2 and g["Age"]["df"] == 1
+    # reference: GVIF = det(R_term) det(R_others) / det(R) on the correlation matrix of the coefficients' columns
+    df = frame(d)
+    x = np.column_stack([df["Age"], df["BMI"], (df["Sex"] == "Female").astype(float),
+                         (site == "South").astype(float), (site == "East").astype(float)])
+    r = np.corrcoef(x, rowvar=False)
+    for name, idx in {"Age": [0], "BMI": [1], "Sex": [2], "Site": [3, 4]}.items():
+        rest = [i for i in range(5) if i not in idx]
+        gv = np.linalg.det(r[np.ix_(idx, idx)]) * np.linalg.det(r[np.ix_(rest, rest)]) / np.linalg.det(r)
+        close(g[name]["gvif"], gv, rel=1e-8)
+        close(g[name]["adj"], gv ** (1 / (2 * len(idx))), rel=1e-8)
+        close(g[name]["vif_eq"], gv ** (1 / len(idx)), rel=1e-8)
+    assert g["Site"]["gvif"] > 2                                # Site was built from Age, so they are collinear
+    co = table(res, "Coefficients")
+    assert all("vif" not in r_ for r_ in co)                    # no per-dummy VIF next to a per-term GVIF
+    fn = _notes(res, "Collinearity")
+    assert "GVIF^(1/(2·df))" in fn and "square" in fn
+    fn = _notes(res, "Coefficients")
+    assert "Collinearity (generalized VIF)" in fn
+    assert "not comparable" in fn and "Sex [Female]" in fn and "Site [South]" in fn
+    # only one-df terms: the ordinary VIF column stays in the coefficient table
+    res = ok("multiple_regression", d, dict(opts, factors=["Sex"]))
+    assert not has_table(res, "Collinearity") and table(res, "Coefficients")[1]["vif"] > 1
+    # continuous predictors only: no caveat needed
+    res = ok("multiple_regression", d, dict(opts, factors=[]))
+    assert "not comparable" not in _notes(res, "Coefficients")
+    # weighted fit: betas are omitted, and the table says so
+    res = ok("multiple_regression", d, dict(opts, factors=["Sex"], weights="W"))
+    assert all("beta" not in r_ for r_ in table(res, "Coefficients"))
+    assert "not shown for a weighted fit" in _notes(res, "Coefficients")
+
+
+def test_cox_strata_note_and_wald_interval_footnote(surv):
+    opts = {"time": "Months", "event": "Status", "covariates": ["Age (y)"], "factors": ["Arm"], "ph_test": False,
+            "forest": False}
+    res = ok("cox_regression", surv, opts)
+    assert n_plots(res) == 1 and "not drawn" not in _texts(res)
+    assert "Confidence intervals are Wald intervals" in _notes(res, "Hazard ratios")
+    r_ = table(res, "Hazard ratios")[0]
+    z = stats.norm.ppf(0.975)
+    close(r_["lower"], math.exp(r_["coef"] - z * r_["se"]), rel=1e-6)
+    close(r_["upper"], math.exp(r_["coef"] + z * r_["se"]), rel=1e-6)
+    res = ok("cox_regression", surv, dict(opts, strata="Site"))
+    assert n_plots(res) == 0
+    txt = _texts(res)
+    assert "Adjusted survival curves are not drawn" in txt and "stratified by Site" in txt
+    # nothing to explain when the curves were not asked for
+    assert "not drawn" not in _texts(ok("cox_regression", surv, dict(opts, strata="Site", curves=False)))
+
+
+def test_logistic_separation_says_the_ci_method_was_changed():
+    sep = {"columns": [col("x", [1.0, 2, 3, 4, 5, 6, 7, 8]), col("y", list("nnnnyyyy"), "nominal")]}
+    res = ok("logistic_regression", sep, {"dep": "y", "covariates": ["x"], "ci_method": "profile"})
+    w = warnings_of(res)
+    assert "changed from profile likelihood" in w and "to Wald" in w and "unreliable under separation" in w
+    fn = _notes(res, "Coefficients")
+    assert "Wald confidence intervals" in fn and "changed from profile likelihood" in fn
+    # Wald was asked for: nothing was changed, but the intervals are still flagged
+    res = ok("logistic_regression", sep, {"dep": "y", "covariates": ["x"], "ci_method": "wald"})
+    assert "changed from profile likelihood" not in warnings_of(res)
+    assert "unreliable under separation" in _notes(res, "Coefficients")
+
+
+def test_reliability_reverse_scoring_range():
+    rng = np.random.default_rng(8)
+    n = 60
+    trait = rng.normal(size=n)
+    likert = lambda z: np.clip(np.round(3 + 1.1 * z), 1, 5)
+    a = likert(trait + rng.normal(0, 0.5, n)); b = likert(trait + rng.normal(0, 0.5, n))
+    c = likert(trait + rng.normal(0, 0.5, n))
+    neg = np.clip(6 - likert(trait + rng.normal(0, 0.5, n)), 2, 5)   # reverse-worded; nobody answered 1
+    data = {"columns": [col("q1", a), col("q2", b), col("q3", c), col("q4r", neg)]}
+    items = ["q1", "q2", "q3", "q4r"]
+    assert neg.min() == 2 and neg.max() == 5
+    # scale range given: mirrored within 1-5
+    res = ok("reliability", data, {"variables": items, "reverse": True, "scale_min": 1, "scale_max": 5})
+    fn = _notes(res, "Scale reliability")
+    assert "Reverse-scored items: q4r" in fn and "1 + 5 − value" in fn and "scale range you entered" in fn
+    close(row(table(res, "Item statistics"), "Item", "q4r")["mean"], (6 - neg).mean())
+    assert "observed range" not in warnings_of(res)
+    x = np.column_stack([a, b, c, 6 - neg])
+    close(measure(res, "Scale reliability", "Cronbach"), _alpha(x), rel=1e-10)
+    close(measure(res, "Scale reliability", "Scale mean"), x.sum(axis=1).mean(), rel=1e-10)
+    # no range: falls back to the observed range, says which, and warns
+    res = ok("reliability", data, {"variables": items, "reverse": True})
+    fn = _notes(res, "Scale reliability")
+    assert "Reverse-scored items: q4r" in fn and "observed minimum + observed maximum" in fn and "q4r: 2 to 5" in fn
+    assert "observed range" in warnings_of(res) and "lowest and highest possible item score" in warnings_of(res)
+    close(row(table(res, "Item statistics"), "Item", "q4r")["mean"], (7 - neg).mean())
+    close(measure(res, "Scale reliability", "Cronbach"), _alpha(x), rel=1e-10)   # alpha itself is unaffected
+    # nothing to reverse is stated too
+    res = ok("reliability", data, {"variables": items[:3], "reverse": True, "scale_min": 1, "scale_max": 5})
+    assert "No item was reverse-scored" in _notes(res, "Scale reliability")
+    # helpful errors
+    assert "both" in err("reliability", data, {"variables": items, "reverse": True, "scale_min": 1})
+    assert "smaller than" in err("reliability", data, {"variables": items, "reverse": True, "scale_min": 5, "scale_max": 1})
+    assert "outside the scale range" in err("reliability", data, {"variables": items, "reverse": True,
+                                                                  "scale_min": 1, "scale_max": 4})
+
+
+def test_factorial_posthoc_states_the_control_level_used(twoway_unbalanced):
+    data = twoway_unbalanced
+    f1, f2 = [c["name"] for c in data["columns"] if c["type"] != "continuous"][:2]
+    dep = [c["name"] for c in data["columns"] if c["type"] == "continuous"][0]
+    lev1 = list(dict.fromkeys(v for v in next(c for c in data["columns"] if c["name"] == f1)["values"] if v is not None))
+    lev1 = next(c for c in data["columns"] if c["name"] == f1).get("levels") or lev1
+    ctrl = lev1[-1]
+    res = ok("anova_factorial", data, {"dep": dep, "factors": [f1, f2], "posthoc": "main", "compare": "control",
+                                       "control": ctrl, "posthoc_method": "dunnett", "show_plot": False})
+    fn1 = _notes(res, f"Main effect comparisons: {f1}")
+    assert f"Control level used for {f1}: “{ctrl}”." in fn1 and "not a level" not in fn1
+    assert all(r_["Comparison"].endswith(f"− {ctrl}") for r_ in table(res, f"Main effect comparisons: {f1}"))
+    fn2 = _notes(res, f"Main effect comparisons: {f2}")
+    assert f"Control level used for {f2}: “" in fn2
+    assert f"The typed control level “{ctrl}” is not a level of this factor, so its first level was used instead." in fn2
+    # nothing typed: the first level, and the table says so
+    res = ok("anova_factorial", data, {"dep": dep, "factors": [f1, f2], "posthoc": "main", "compare": "control",
+                                       "show_plot": False})
+    assert f"Control level used for {f1}: “{lev1[0]}” (its first level; no control level was typed)." in \
+        _notes(res, f"Main effect comparisons: {f1}")
+    # all pairs: no control level to report
+    res = ok("anova_factorial", data, {"dep": dep, "factors": [f1, f2], "posthoc": "main", "show_plot": False})
+    assert "Control level" not in _notes(res, f"Main effect comparisons: {f1}")
+
+
+def test_rank_tests_say_p_is_a_chi_square_approximation(unbalanced):
+    cols = [c["name"] for c in unbalanced["columns"]]
+    fn = _notes(ok("kruskal_wallis", unbalanced, {"columns": cols, "compare": "none"}), "Kruskal–Wallis test")
+    assert "chi-square approximation" in fn and "exact P value is not computed" in fn and "conservative" in fn
+    small = {"columns": [col("a", [1.0, 2.5, 3.1]), col("b", [4.2, 5.0, 6.3]), col("c", [7.7, 8.1, 9.4])]}
+    res = ok("kruskal_wallis", small, {"columns": ["a", "b", "c"], "compare": "none"})
+    fn = _notes(res, "Kruskal–Wallis test")
+    assert "fewer than five values" in fn and "caution" in fn
+    close(table(res, "Kruskal–Wallis test")[0]["p"], stats.kruskal(*arrays(small).values()).pvalue, rel=1e-9)
+    rm = sample("repeated_measures.csv"); rcols = ["Baseline", "Week 4", "Week 8"]
+    fn = _notes(ok("friedman", rm, {"columns": rcols, "compare": "none"}), "Friedman test")
+    assert "chi-square approximation" in fn and "exact P value is not computed" in fn and "conservative" in fn
+    few = {"columns": [col(c["name"], c["values"][:5]) for c in rm["columns"] if c["name"] in rcols]}
+    fn = _notes(ok("friedman", few, {"columns": rcols, "compare": "none"}), "Friedman test")
+    assert "few subjects" in fn and "caution" in fn
+
+
+def test_poisson_overdispersion_advice_names_statistic_and_threshold(counts):
+    df, data = counts
+    opts = {"dep": "Events (n)", "covariates": ["x"], "factors": ["Group"], "offset": "Person-years", "ci_method": "wald"}
+    res = ok("poisson_regression", data, opts)
+    disp = measure(res, "Model summary", "Dispersion")
+    advice = next(e["content"] for e in res["elements"] if e["type"] == "text" and e.get("title") == "Overdispersion check")
+    assert "Pearson χ² / residual df" in advice and "above the threshold of 1.5" in advice and "rule of thumb" in advice
+    assert f"= {disp:.3g}" in advice
+    assert "Pearson χ² / df" in summary(res) and "above 1.5" in summary(res)
+    # equidispersed counts: the same statistic, the other verdict
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=200).round(3)
+    y = rng.poisson(np.exp(0.5 + 0.3 * x))
+    d2 = {"columns": [col("x", x), col("y", [float(v) for v in y])]}
+    res = ok("poisson_regression", d2, {"dep": "y", "covariates": ["x"], "ci_method": "wald"})
+    advice = next(e["content"] for e in res["elements"] if e["type"] == "text" and e.get("title") == "Overdispersion check")
+    assert "No important overdispersion" in advice and "between the thresholds of 0.6 and 1.5" in advice
+    assert "Pearson χ² / residual df" in advice

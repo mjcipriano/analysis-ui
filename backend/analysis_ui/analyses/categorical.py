@@ -491,11 +491,13 @@ def contingency(ctx: Context) -> Results:
 
     chi2, p_chi, dof, _ = stats.chi2_contingency(obs, correction=False)
     add("Pearson chi-square", float(chi2), int(dof), float(p_chi))
-    p_main, main_name = float(p_chi), "chi-square test"
+    # P value quoted in the summary: Fisher's exact test when computed, else Pearson chi-square without
+    # continuity correction; for 2×2 tables the Yates-corrected value only when the user left Yates on.
+    p_main, main_name = float(p_chi), "Pearson chi-square test without continuity correction"
     if is22 and ctx.opt("yates"):
         chi2_y, p_y, _, _ = stats.chi2_contingency(obs, correction=True)
         add("Chi-square with Yates' correction", float(chi2_y), 1, float(p_y))
-        p_main, main_name = float(p_y), "chi-square test with Yates' correction"
+        p_main, main_name = float(p_y), "chi-square test with Yates' continuity correction"
     if ctx.opt("gtest"):
         g, p_g, _, _ = stats.chi2_contingency(obs, correction=False, lambda_="log-likelihood")
         add("Likelihood-ratio G test", float(g), int(dof), float(p_g))
@@ -509,8 +511,9 @@ def contingency(ctx: Context) -> Results:
             if how == "Monte Carlo":
                 tt.note("The table has too many possible arrangements for complete enumeration; Fisher's P value "
                         "is a Monte Carlo estimate from 19,999 random tables with the observed margins.")
-            if is22 or how == "exact":
-                p_main, main_name = p_f, "Fisher's exact test"
+            p_main = p_f
+            main_name = ("Fisher's exact test" + ("" if is22 else " (Freeman–Halton)")
+                         + (", Monte Carlo estimate" if how == "Monte Carlo" else ""))
     p_trend = math.nan
     if ctx.opt("trend"):
         if min(nr, nc) == 2 and max(nr, nc) >= 3:
@@ -523,6 +526,9 @@ def contingency(ctx: Context) -> Results:
         else:
             tt.add_row(test="Chi-square test for trend", sig="needs a 2×k table (k ≥ 3)")
     tt.note("All P values are two-sided. Null hypothesis: the row and column classifications are independent.")
+    tt.note(f"The summary quotes the P value of the {main_name}. Order of preference: Fisher's exact test when it "
+            "was computed; otherwise the Pearson chi-square test without continuity correction, except that for a "
+            "2×2 table the Yates-corrected chi-square is quoted when that option is on.")
     low = int((expected < 5).sum())
     if low:
         share = low / expected.size
@@ -570,8 +576,20 @@ def contingency(ctx: Context) -> Results:
             ef.note(f"Risks are the proportion of “{c1}” within each row; ratios and differences compare {r1} with {r2}. "
                     "Change the row and column of interest under “2×2 tables”.")
             if e["corrected"]:
-                ef.note("A cell is zero, so 0.5 was added to every cell for the Katz and Woolf formulas "
-                        "(Haldane–Anscombe correction).")
+                changed = []
+                if rr_m == "katz":
+                    raw = e["p1"] / e["p2"] if e["p2"] > 0 else (math.inf if e["p1"] > 0 else math.nan)
+                    changed.append(f"relative risk {fnum(e['rr'][0])} (uncorrected: "
+                                   + ("infinite" if math.isinf(raw) else "undefined" if math.isnan(raw) else fnum(raw)) + ")")
+                if or_m == "woolf":
+                    raw = (a * d) / (b * c) if b * c > 0 else (math.inf if a * d > 0 else math.nan)
+                    changed.append(f"odds ratio {fnum(e['or'][0])} (uncorrected: "
+                                   + ("infinite" if math.isinf(raw) else "undefined" if math.isnan(raw) else fnum(raw)) + ")")
+                ef.note("A cell is zero, so 0.5 was added to every cell (Haldane–Anscombe correction) for the "
+                        + " and ".join(filter(None, ["Katz" if rr_m == "katz" else "", "Woolf" if or_m == "woolf" else ""]))
+                        + " formula. This changes the reported point estimate as well as its CI: "
+                        + "; ".join(changed) + ". The risks, the risk difference and the NNT are computed from the "
+                          "original counts.")
             if min(a, b, c, d) == 0 and (rr_m == "koopman" or or_m != "woolf"):
                 ef.note("A cell is zero: a ratio or a confidence limit that is infinite or undefined is left empty.")
             if or_m.startswith("baptista"):
@@ -585,7 +603,11 @@ def contingency(ctx: Context) -> Results:
             rr = e["rr"]
             summary_extra = (f" The risk of {c1} is {fnum(e['p1'] * 100, 3)}% in {r1} and {fnum(e['p2'] * 100, 3)}% in {r2}: "
                              f"relative risk {fnum(rr[0], 3)} ({cl} CI {fnum(rr[1], 3)} to {fnum(rr[2], 3)}), "
-                             f"odds ratio {fnum(e['or'][0], 3)} ({cl} CI {fnum(e['or'][1], 3)} to {fnum(e['or'][2], 3)}).")
+                             f"odds ratio {fnum(e['or'][0], 3)} ({cl} CI {fnum(e['or'][1], 3)} to {fnum(e['or'][2], 3)})"
+                             + (f". A cell is zero: 0.5 was added to every cell for the "
+                                + " and ".join(filter(None, ["relative risk" if rr_m == "katz" else "",
+                                                             "odds ratio" if or_m == "woolf" else ""]))
+                                + " (Haldane–Anscombe correction)" if e["corrected"] else "") + ".")
         if ctx.opt("diagnostic"):
             dg = r.table(f"Diagnostic test: “{r1}” as a test for “{c1}”", cols)
             for key, label, method in (("sens", "Sensitivity", "Wilson"), ("spec", "Specificity", "Wilson"),
@@ -776,6 +798,11 @@ def binomial(ctx: Context) -> Results:
         ct.add_row(chi2=chi2, df=df, p=p, stars=stars(p), sig="Yes" if p < alpha else "No", n=n)
         ct.note("Pearson chi-square test of the null hypothesis that the observed counts follow the expected "
                 "proportions.")
+        if ctx.opt("tails", "two-sided") != "two-sided":
+            ct.note(f"The one-tailed setting of “P value (binomial)” has no effect here: with {k} categories the "
+                    "chi-square goodness-of-fit test is used, which has no direction (it is sensitive to "
+                    "deviations of any category in either direction). One-tailed P values apply only to the exact "
+                    "binomial test with two categories.")
         low = int((expected[pos] < 5).sum())
         if low:
             r.warn(f"{low} of {int(pos.sum())} categories have an expected count below 5; the chi-square "

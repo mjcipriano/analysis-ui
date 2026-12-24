@@ -227,3 +227,24 @@ export function migrateOptions(oldValues: Record<string, any>, newSchema: Option
   }
   return out
 }
+
+/**
+ * Options as they should be sent to the server: a "level" option that still
+ * holds a level of a column the user has since replaced is reset to "first".
+ */
+export function cleanOptions(schema: OptionDef[], values: Record<string, any>, sheet: Sheet | undefined): Record<string, any> {
+  let out = values
+  for (const o of schema) {
+    if (o.type !== 'level' || !values[o.name]) continue
+    let levels: string[] | null = null
+    for (const src of o.sources ?? []) {
+      const sdef = schema.find((x) => x.name === src)
+      if (!sdef || !isVisible(sdef, values)) continue
+      const v = values[src]
+      if (sdef.type === 'variables' && Array.isArray(v) && v.length) { levels = v; break }
+      if (sdef.type === 'variable' && v) { const col = sheet?.columns.find((c) => c.name === v); if (col) { levels = levelsOf(col); break } }
+    }
+    if (levels && !levels.includes(values[o.name])) { if (out === values) out = { ...values }; out[o.name] = '' }
+  }
+  return out
+}

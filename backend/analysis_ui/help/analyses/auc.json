@@ -45,7 +45,7 @@
   "interpret": [
     "Total area is the area between the curve and the baseline, in units of X multiplied by units of Y (for example mmol/L × min). By default only regions above the baseline count; regions below it are ignored. With “Also count peaks below the baseline” turned on, areas below the baseline are subtracted, giving the net area.",
     "The Baseline column shows the Y value actually used, so you can verify it.",
-    "Standard error and 95% CI appear only when every X has at least two replicate Y values. They express how precisely the area of the mean curve is known, assuming independent subjects at each X. Two curves whose intervals do not overlap clearly differ; overlapping intervals do not prove equality.",
+    "Standard error and 95% CI appear only when every X has at least two replicate Y values. They express how precisely the area of the mean curve is known, assuming independent subjects at each X. Two curves whose intervals do not overlap clearly differ; overlapping intervals do not prove equality. The interval is area ± 1.96 × SE (a normal quantile, stated in the footnote). A warning reminds you that it is not valid when the same subjects were measured at every X.",
     "A “peak” here is a stretch where the curve stays on one side of the baseline, from one baseline crossing to the next — not every local bump. Two humps that do not return to the baseline in between count as one peak. The Peaks table gives each peak's area, its share of the total peak area, and the X and Y of its highest point.",
     "Total peak area is the sum of the peaks that pass the height and width filters, so it can be smaller than the total area when small fluctuations around the baseline have been filtered out."
   ],
@@ -74,7 +74,7 @@
     },
     "group": {
       "help": "Optional: a column that names the curve (subject or treatment) of each row.",
-      "info": "Use it only with a single Y column. Using a subject identifier gives one area per subject; using the treatment gives the area of each treatment's mean curve."
+      "info": "Use it only with a single Y column. Using a subject identifier gives one area per subject; using the treatment gives the area of each treatment's mean curve. The standard error treats the replicate values at each X within a curve as independent subjects; it is not valid for repeated measurements of the same subjects."
     },
     "baseline": {
       "help": "The horizontal line from which the area is measured.",

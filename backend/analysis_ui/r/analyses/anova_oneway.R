@@ -107,8 +107,15 @@ run <- function(data, options) {
   n_sig <- NA
   if (compare != "none" && s$k >= 2) {
     ctrl <- if (compare == "control") st_control_index(lev, aui_opt(options, "control", "")) else 1L
+    posthoc <- aui_opt(options, "posthoc", "tukey")
+    # Dunnett's test (pooled SD, several comparisons) needs the multivariate t distribution
+    if (compare == "control" && posthoc %in% c("dunnett", "tukey") && variant == "ordinary" && s$k > 2 &&
+        !requireNamespace("mvtnorm", quietly = TRUE)) {
+      aui_stop("Dunnett's test needs the R package 'mvtnorm' (for the multivariate t distribution), which is not installed. ",
+               "Install it in R with install.packages(\"mvtnorm\"), or choose another test such as Holm\u2013\u0160id\u00e1k or Bonferroni.")
+    }
     cmp <- st_group_comparisons(value, group, type = compare, control = ctrl,
-                                method = aui_opt(options, "posthoc", "tukey"),
+                                method = posthoc,
                                 pooled = variant == "ordinary", alpha = alpha)
     st_emit_comparisons(
       if (compare == "control") paste0("Multiple comparisons: each group vs ", lev[ctrl]) else "Multiple comparisons: all pairs",

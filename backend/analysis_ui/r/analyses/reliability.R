@@ -33,10 +33,32 @@ run <- function(data, options) {
   if (sum(pc) < 0) pc <- -pc
   negative <- pc < -1e-8
   reversed <- rep(FALSE, k)
-  if (aui_flag(options, "reverse") && any(negative)) {
-    for (j in which(negative)) x[, j] <- min(x[, j]) + max(x[, j]) - x[, j]
-    reversed <- negative
-    r <- stats::cor(x)
+  rev_note <- NULL; rev_observed <- FALSE
+  if (aui_flag(options, "reverse")) {
+    smin <- aui_num(options, "scale_min"); smax <- aui_num(options, "scale_max")
+    given <- c(is.finite(smin), is.finite(smax))
+    if (xor(given[1], given[2])) aui_stop("Enter both the lowest and the highest possible item score to reverse-score with the scale range, or leave both empty to use each item's observed range.")
+    if (all(given) && smin >= smax) aui_stop("The lowest possible item score (", format(smin), ") must be smaller than the highest possible score (", format(smax), ").")
+    if (any(negative)) {
+      if (all(given)) {
+        out <- which(negative)[vapply(which(negative), function(j) any(x[, j] < smin | x[, j] > smax), logical(1))]
+        if (length(out)) aui_stop("The item \u201c", lab[out[1]], "\u201d has values outside the scale range you entered (", format(smin), " to ", format(smax),
+                                  "; observed ", format(min(x[, out[1]])), " to ", format(max(x[, out[1]])), "). Correct the lowest and highest possible item score, or leave them empty.")
+        for (j in which(negative)) x[, j] <- smin + smax - x[, j]
+        rev_note <- paste0("Reverse-scored items: ", paste(lab[negative], collapse = ", "), ". New value = ", format(smin), " + ", format(smax),
+                           " \u2212 value, using the scale range you entered (", format(smin), " to ", format(smax), ").")
+      } else {
+        rng <- vapply(which(negative), function(j) sprintf("%s: %s to %s", lab[j], format(min(x[, j])), format(max(x[, j]))), "")
+        for (j in which(negative)) x[, j] <- min(x[, j]) + max(x[, j]) - x[, j]
+        rev_observed <- TRUE
+        rev_note <- paste0("Reverse-scored items: ", paste(lab[negative], collapse = ", "), ". New value = observed minimum + observed maximum \u2212 value, using each item's own observed range (",
+                           paste(rng, collapse = "; "), ").")
+      }
+      reversed <- negative
+      r <- stats::cor(x)
+    } else {
+      rev_note <- "No item was reverse-scored: no item is related in the opposite direction to the rest of the scale."
+    }
   }
   cv <- stats::cov(x)
   total <- rowSums(x)
@@ -61,8 +83,14 @@ run <- function(data, options) {
             labels = c(value = "Value", lower = paste(st_pct(alpha), "CI lower"), upper = paste(st_pct(alpha), "CI upper")),
             footnotes = c("Cronbach's alpha from the item covariances; confidence interval by Feldt's method (F distribution). Standardized alpha is based on the correlations (items given equal variance).",
                           if (aui_flag(options, "omega", TRUE)) (if (k < 3) "McDonald's omega needs at least three items." else "McDonald's omega (total) from a one-factor maximum-likelihood model; unlike alpha it does not assume that all items measure the construct equally well."),
-                          if (any(reversed)) paste0("Reverse-scored items (value \u2192 minimum + maximum \u2212 value): ", paste(lab[reversed], collapse = ", "), "."),
+                          rev_note,
                           st_dropped_note(options)))
+  if (rev_observed) {
+    aui_warn(paste0("The reversed items were mirrored within their observed range because no scale range was entered. If some possible responses were never given ",
+                    "(for example nobody chose 1 on a 1\u20135 scale), this is not the correct reversal: the item means, the scale mean and any total scores are shifted. ",
+                    "Enter the lowest and highest possible item score to reverse with the true scale range. ",
+                    "Cronbach's alpha, omega and the item\u2013rest correlations are not affected, because they do not change when a constant is added to an item."))
+  }
   if (any(negative) && !any(reversed)) {
     aui_warn(paste0("Some items are negatively related to the rest of the scale (", paste(lab[negative], collapse = ", "),
                     "). If they are worded in the opposite direction, reverse-score them (option \u201cReverse-score negatively related items\u201d); otherwise alpha is misleadingly low."))

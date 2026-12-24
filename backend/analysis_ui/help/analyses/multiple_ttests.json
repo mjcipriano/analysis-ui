@@ -47,11 +47,11 @@
     }
   ],
   "interpret": [
-    "Each row is one variable, with the two group means (medians for Mann–Whitney), their difference (second level − first level of the grouping column) and the unadjusted P value of that single test.",
+    "Each row is one variable, with the two group means (medians for Mann–Whitney), their difference (other group − reference group; the reference is the first level of the grouping column unless you choose the other one, and the column heading shows the direction) and the unadjusted P value of that single test.",
     "With a false discovery rate (FDR) method, the q value of a variable is the smallest FDR at which it would be called a discovery. Variables with q below your threshold Q are “discoveries”; among all discoveries, about a fraction Q are expected to be false positives. With Q = 0.05 and 40 discoveries, expect about 2 to be false.",
     "With Holm–Šidák or Bonferroni, the adjusted P value is compared with α. This keeps the chance of even one false positive among all tests below α; it is stricter, so real differences are missed more often.",
     "A q value or adjusted P value is not the probability that this particular variable is a false positive, and it changes when variables are added to or removed from the family.",
-    "Volcano plot: each point is a variable; further left or right means a larger difference between the groups, higher means a smaller P value. Interesting variables are high and far from the center. The horizontal axis is the raw difference in the units of each variable, so variables on different scales are not comparable along it unless you analyze log-transformed data.",
+    "Volcano plot: each point is a variable; further left or right means a larger difference between the groups, higher means a smaller P value. Interesting variables are high and far from the center. The horizontal axis is the raw difference in the units of each variable, so variables on different scales are not comparable along it unless you analyze log-transformed data. The axis is labeled as a difference between means for that reason; it is not a fold change.",
     "Variables that are not discoveries have not been shown to be equal between the groups; the study may simply lack power for them."
   ],
   "report": "Cytokine concentrations (log-transformed) were compared between groups with Welch's t tests, one per cytokine; P values were adjusted by the Benjamini–Hochberg procedure and cytokines with q < 0.05 were considered discoveries (5 of 24).",
@@ -63,7 +63,7 @@
     "Using the Mann–Whitney test with very small groups: with 3 vs. 3 the smallest possible two-tailed P is 0.10, so nothing can survive correction.",
     "Reading the volcano plot of untransformed data as fold changes."
   ],
-  "details": "Each variable is tested separately with its own variance estimate (Welch: Welch–Satterthwaite df; Student: pooled within that variable, n1 + n2 − 2 df); there is no option to pool the variance across variables as Prism offers. Mann–Whitney: exact P without ties and n ≤ 50 per group, otherwise normal approximation with tie and continuity correction; its “difference” is the Hodges–Lehmann estimate. All tests are two-tailed. Variables that cannot be tested (fewer than 2 values in a group, no variability) are listed but excluded from the family of m tests. Adjustments (statsmodels multipletests; R p.adjust): Benjamini–Hochberg step-up q values (“BH”), Benjamini–Yekutieli (“BY”, valid under arbitrary dependence), Holm–Šidák step-down adjusted P values (1 − (1 − p)^(m − i + 1) with enforced monotonicity; slightly more powerful than Holm and exact under independence), Bonferroni (min(1, m·p)), or none. A variable is flagged when its adjusted value is strictly below the threshold. Prism's default two-stage step-up method of Benjamini, Krieger and Yekutieli is not implemented; BH is slightly more conservative. Volcano plot: x = difference between group means (or the Hodges–Lehmann difference), y = −log10 of the unadjusted P value; the eight smallest P values are labeled.",
+  "details": "Each variable is tested separately with its own variance estimate (Welch: Welch–Satterthwaite df; Student: pooled within that variable, n1 + n2 − 2 df); there is no option to pool the variance across variables as Prism offers. Mann–Whitney: exact P without ties and n ≤ 50 per group, otherwise normal approximation with tie and continuity correction; its “difference” is the Hodges–Lehmann estimate. All tests are two-tailed. Variables that cannot be tested (fewer than 2 values in a group, no variability) are listed but excluded from the family of m tests; a footnote gives their number and names them. Differences are other level − reference level (option “Reference group”, default the first level); swapping the reference changes the sign of the differences and of t, not the P values. Adjustments (statsmodels multipletests; R p.adjust): Benjamini–Hochberg step-up q values (“BH”), Benjamini–Yekutieli (“BY”, valid under arbitrary dependence), Holm–Šidák step-down adjusted P values (1 − (1 − p)^(m − i + 1) with enforced monotonicity; slightly more powerful than Holm and exact under independence), Bonferroni (min(1, m·p)), or none. A variable is flagged when its adjusted value is strictly below the threshold. Prism's default two-stage step-up method of Benjamini, Krieger and Yekutieli is not implemented; BH is slightly more conservative. Volcano plot: x = difference between group means (or the Hodges–Lehmann difference), y = −log10 of the unadjusted P value; the eight smallest P values are labeled.",
   "references": [
     "Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. Journal of the Royal Statistical Society, Series B 57:289–300.",
     "Benjamini Y, Yekutieli D (2001). The control of the false discovery rate in multiple testing under dependency. Annals of Statistics 29:1165–1188.",
@@ -76,7 +76,11 @@
     },
     "group": {
       "help": "The column that says which of the two groups each row (subject) belongs to. Exactly two values.",
-      "info": "Differences are computed as second level − first level of this column; the table headings and the footnote name the two levels so you can see the direction."
+      "info": "Differences are computed as the other level − the reference level (see “Reference group”); the table headings and the footnote name the two levels so you can see the direction."
+    },
+    "reference": {
+      "help": "The group that is subtracted: differences are the other group minus this one. Empty = the first level.",
+      "info": "Choose the control or baseline group here, so that a positive difference means “higher than control”. The choice sets the sign of every difference and t value, the order of the two columns of means, and the direction of the volcano plot's horizontal axis. It does not change any P value."
     },
     "test": {
       "help": "The test applied to each variable. Welch's t test is the safer default.",

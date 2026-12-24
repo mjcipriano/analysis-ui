@@ -76,20 +76,63 @@ run <- function(data, options) {
   tab <- data.frame(Term = labels, est = co[, 1], se = co[, 2], t = co[, 3], p = co[, 4],
                     lower = co[, 1] - crit * co[, 2], upper = co[, 1] + crit * co[, 2], stringsAsFactors = FALSE)
   notes <- c(st_reference_note(data, intersect(factors, all.vars(form)), names))
-  if (aui_flag(options, "standardized", TRUE) && !weighted) {
-    sdx <- apply(mm, 2, stats::sd)
-    tab$beta <- ifelse(colnames(mm) == "(Intercept)", NA, co[, 1] * sdx / stats::sd(data$y))
-    notes <- c(notes, "Standardized beta = coefficient \u00d7 SD(predictor) / SD(outcome): the change in the outcome, in SDs, per one-SD change in the predictor.")
+  tl <- attr(stats::terms(fit), "term.labels")
+  asg <- attr(mm, "assign")
+  term_df <- vapply(seq_along(tl), function(i) sum(asg == i), numeric(1))
+  if (aui_flag(options, "standardized", TRUE)) {
+    if (weighted) {
+      notes <- c(notes, "Standardized coefficients (beta) are not shown for a weighted fit: with weights there is no single agreed SD of the predictors and outcome to standardize by.")
+    } else {
+      sdx <- apply(mm, 2, stats::sd)
+      tab$beta <- ifelse(colnames(mm) == "(Intercept)", NA, co[, 1] * sdx / stats::sd(data$y))
+      notes <- c(notes, "Standardized beta = coefficient \u00d7 SD(predictor) / SD(outcome): the change in the outcome, in SDs, per one-SD change in the predictor.")
+      # columns that are not a single continuous predictor: category indicators and interactions
+      fct <- attr(stats::terms(fit), "factors")
+      special <- vapply(seq_along(asg), function(j) {
+        i <- asg[j]
+        if (i == 0) return(FALSE)
+        vars <- rownames(fct)[fct[, i] > 0]
+        attr(stats::terms(fit), "order")[i] > 1 || any(vapply(vars, function(v) v %in% names(data) && is.factor(data[[v]]), logical(1)))
+      }, logical(1))
+      if (any(special)) {
+        notes <- c(notes, paste0("Caution: the standardized \u03b2 of ", paste(labels[special], collapse = ", "),
+                                 " belongs to a category indicator (0/1 column) or an interaction (product) column. The \u201cSD\u201d of such a column reflects how the sample splits between categories or the scales of the multiplied variables, so these \u03b2 values are not comparable with those of continuous predictors and should not be used to rank predictors by importance."))
+      }
+    }
   }
+  gvif <- NULL
   if (aui_flag(options, "vif", TRUE) && intercept && ncol(mm) > 2) {
-    tab$vif <- st_vif(mm)
-    notes <- c(notes, "VIF (variance inflation factor) above about 5\u201310 signals strong collinearity among predictors. Interaction and polynomial terms inflate VIFs by construction.")
-    if (any(tab$vif > 10, na.rm = TRUE) && identical(aui_opt(options, "interactions", "none"), "none")) aui_warn("Some predictors are strongly collinear (VIF > 10): their coefficients are estimated imprecisely and can change a lot when other predictors are added or removed.")
+    inter <- any(attr(stats::terms(fit), "order") > 1)
+    if (any(term_df > 1) && length(tl) > 1) {
+      # terms with several coefficients (categorical predictors with 3+ levels, polynomials):
+      # one generalized VIF per term instead of one VIF per indicator column
+      g <- tryCatch(st_quiet(car::vif(fit))$value, error = function(e) NULL)
+      if (is.matrix(g) && nrow(g) == length(tl)) {
+        gvif <- data.frame(Term = st_pretty(rownames(g), names), df = g[, 2], gvif = g[, 1], adj = g[, 3],
+                           vif_eq = g[, 3]^2, stringsAsFactors = FALSE)
+        notes <- c(notes, "Collinearity is reported per term in the table \u201cCollinearity (generalized VIF)\u201d below, because at least one term has more than one coefficient.")
+        if (any(gvif$vif_eq > 10, na.rm = TRUE) && !inter) aui_warn("Some predictors are strongly collinear (GVIF^(1/(2\u00b7df)) squared > 10): their coefficients are estimated imprecisely and can change a lot when other predictors are added or removed.")
+      }
+    }
+    if (is.null(gvif)) {
+      tab$vif <- st_vif(mm)
+      notes <- c(notes, paste0("VIF (variance inflation factor) above about 5\u201310 signals strong collinearity among predictors. Interaction and polynomial terms inflate VIFs by construction.",
+                               if (any(term_df > 1)) " Here the VIF is computed for each model column separately; for a term with several columns the columns of the same term also count as collinear with each other." else ""))
+      if (any(tab$vif > 10, na.rm = TRUE) && !inter && identical(aui_opt(options, "interactions", "none"), "none")) aui_warn("Some predictors are strongly collinear (VIF > 10): their coefficients are estimated imprecisely and can change a lot when other predictors are added or removed.")
+    }
   }
   aui_table("Coefficients", tab, formats = c(p = "p"),
             labels = c(est = "Estimate (B)", se = "SE", p = "P value", lower = paste(st_pct(alpha), "CI lower"),
                        upper = paste(st_pct(alpha), "CI upper"), beta = "Standardized \u03b2", vif = "VIF"),
             footnotes = notes)
+  if (!is.null(gvif)) {
+    aui_table("Collinearity (generalized VIF)", gvif, formats = c(df = "int"),
+              labels = c(gvif = "GVIF", adj = "GVIF^(1/(2\u00b7df))", vif_eq = "Squared (comparable with VIF)"),
+              footnotes = c("Generalized variance inflation factor (Fox & Monette 1992; car::vif), one value per model term. It does not depend on which level of a categorical predictor is the reference. For a term with one coefficient (df = 1) the GVIF is the ordinary VIF.",
+                            "How to read it: GVIF grows with the number of coefficients of a term, so compare GVIF^(1/(2\u00b7df)) between terms. It is on the scale of \u221aVIF: its square (last column) can be judged with the usual VIF rules of thumb, so values above about 5\u201310 (GVIF^(1/(2\u00b7df)) above about 2.2\u20133.2) signal strong collinearity.",
+                            if (inter) "Interaction and polynomial terms inflate these values by construction.",
+                            if (weighted) "Computed from the weighted fit."))
+  }
 
   # ---- assumption checks
   h <- stats::hatvalues(fit)

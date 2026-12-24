@@ -182,7 +182,7 @@ r_analysis(
     description="Compare the means of three or more independent groups (ordinary, Welch or "
                 "Brown–Forsythe ANOVA) with multiple comparisons.",
     keywords="anova f test tukey dunnett bonferroni sidak games-howell welch brown-forsythe post hoc trend",
-    requires=["ggplot2", "multcomp"], prepare=prepare_groups,
+    requires=["ggplot2"], prepare=prepare_groups,   # Dunnett needs mvtnorm: checked in the script
     options=[
         *opt.group_layout(min_groups=2),
         opt.choice("variant", "Assume equal SDs?", [
@@ -191,8 +191,10 @@ r_analysis(
             ("brown_forsythe", "No – Brown–Forsythe ANOVA")]),
         *_compare_opts(["group", "columns"]),
         opt.choice("posthoc", "Test", ONEWAY_METHODS, section=MC,
-                   help="Without the equal-SD assumption, Tukey becomes Games–Howell and "
-                        "Dunnett becomes Dunnett's T3."),
+                   help="Without the equal-SD assumption (Welch or Brown–Forsythe ANOVA) Tukey becomes "
+                        "Games–Howell, Dunnett becomes Dunnett's T3, and Bonferroni, Šidák, Holm–Šidák, "
+                        "Fisher's LSD and FDR are applied to Welch (unpooled) t tests. The table footnote "
+                        "states what was used."),
         opt.boolean("trend", "Test for linear trend (groups in order)", False, section=MC),
         opt.boolean("assumptions", "Equal variances and normality tests", True, section=CHECKS),
         opt.boolean("qq_plot", "QQ plot of residuals", False, section=CHECKS),

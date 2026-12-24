@@ -130,10 +130,13 @@ def roc(ctx: Context) -> Results:
         se = math.sqrt(max(cov[0, 0], 0.0)) if se_method == "delong" else hanley_mcneil_se(auc, len(pos), len(neg))
         z = (auc - 0.5) / se if se > 0 else float("nan")
         p = float(2 * stats.norm.sf(abs(z))) if z == z else float("nan")
-        info[pn] = dict(pos=pos, neg=neg, higher=higher, auc=auc, se=se, p=p, ok=ok, sign=sign,
+        flipped = direction == "auto" and not higher
+        info[pn] = dict(pos=pos, neg=neg, higher=higher, auc=auc, se=se, p=p, ok=ok, sign=sign, flipped=flipped,
                         lo=max(0.0, auc - Z95 * se), hi=min(1.0, auc + Z95 * se))
         t.add_row(name=pn, n_pos=len(pos), n_neg=len(neg), auc=auc, se=se, lo=info[pn]["lo"], hi=info[pn]["hi"],
-                  z=z, p=p, s=stars(p), dir="higher values" if higher else "lower values")
+                  z=z, p=p, s=stars(p),
+                  dir=("higher values" if higher else "lower values")
+                  + (" (chosen automatically)" if direction == "auto" else ""))
     if not info:
         raise AnalysisError("None of the markers could be analysed: each needs at least two values in "
                             "both outcome groups and some variation.")
@@ -142,6 +145,22 @@ def roc(ctx: Context) -> Results:
     t.note(("Standard error by the nonparametric method of DeLong et al. (1988)" if se_method == "delong"
             else "Standard error by Hanley & McNeil (1982)")
            + "; 95% CI = AUC ± 1.96 × SE (truncated to 0–1); z = (AUC − 0.5) / SE, two-tailed P value.")
+    t.note("The choice of standard-error method affects only this table (SE, CI and P value of each AUC). "
+           "Comparisons between ROC curves always use DeLong's method.")
+    flipped = [pn for pn, d in info.items() if d["flipped"]]
+    if direction == "auto":
+        t.note("Direction chosen automatically: for each marker the direction (higher or lower values = positive) "
+               "that gives AUC ≥ 0.5 was picked from these data. The AUC can therefore never be below 0.5, which "
+               "is optimistic for weak markers: an uninformative marker gets an AUC somewhat above 0.5 by "
+               "construction, and the P value does not account for the choice. If you know in advance which "
+               "values indicate a positive result, set the direction yourself.")
+    if flipped:
+        r.warn("Automatic direction: for " + ", ".join(f"“{pn}”" for pn in flipped)
+               + f" LOWER values indicate {pos_label} (higher values indicate {neg_label}), so "
+               + ("this marker was" if len(flipped) == 1 else "these markers were")
+               + " reversed to give AUC ≥ 0.5. Because the direction was chosen from the data, the AUC is at "
+                 "least 0.5 by construction, which is optimistic for weak markers. Check that this direction "
+                 "makes biological sense, or choose the direction yourself under “Method”.")
 
     # ---- cut-offs
     best_cut = {}
@@ -202,6 +221,9 @@ def roc(ctx: Context) -> Results:
             n_used = int(ypos.sum() + yneg.sum())
             tcmp.note(f"DeLong's test for two correlated ROC curves (markers measured on the same subjects), "
                       f"two-tailed; based on the {n_used} subjects with values for every marker.")
+            if se_method != "delong":
+                tcmp.note("This comparison always uses DeLong's covariance of the AUCs; the Hanley & McNeil "
+                          "standard error chosen under “Method” applies only to the table of individual AUCs.")
             if len(names) > 2:
                 L = np.zeros((len(names) - 1, len(names)))
                 for i in range(len(names) - 1):
@@ -224,6 +246,9 @@ def roc(ctx: Context) -> Results:
     parts = []
     for pn, d in info.items():
         s = f"{pn}: AUC = {d['auc']:.3f} (95% CI {d['lo']:.3f} to {d['hi']:.3f}, {p_phrase(d['p'])})"
+        if d["flipped"]:
+            s += (f"; lower values indicate {pos_label} (direction chosen automatically from the data, "
+                  "so AUC ≥ 0.5 by construction)")
         if pn in best_cut:
             bc = best_cut[pn]
             s += (f"; the cut-off {'>' if d['higher'] else '<'} {bc['cutoff']:.4g} maximises the Youden index "
@@ -433,8 +458,10 @@ def icc_all(data: np.ndarray, alpha: float = 0.05) -> tuple[list[dict], dict]:
     return rows, anova
 
 
-def lins_ccc(x: np.ndarray, y: np.ndarray) -> dict:
-    """Lin's concordance correlation coefficient with a 95 % CI (Fisher z; Lin 1989, 2000)."""
+def lins_ccc(x: np.ndarray, y: np.ndarray, conf: float = 0.95) -> dict:
+    """Lin's concordance correlation coefficient with a CI at confidence
+    level ``conf`` (Fisher z; Lin 1989, 2000)."""
+    zc = float(stats.norm.ppf(0.5 + conf / 2))
     n = len(x)
     sx2, sy2 = float(np.var(x)), float(np.var(y))       # 1/n variances, as in Lin (1989)
     sxy = float(np.mean((x - x.mean()) * (y - y.mean())))
@@ -449,7 +476,7 @@ def lins_ccc(x: np.ndarray, y: np.ndarray) -> dict:
                  - ccc ** 4 * u ** 4 / (2 * rho ** 2 * (1 - ccc ** 2) ** 2)) / (n - 2)
         if var_z > 0:
             z = math.atanh(ccc)
-            lo, hi = math.tanh(z - Z95 * math.sqrt(var_z)), math.tanh(z + Z95 * math.sqrt(var_z))
+            lo, hi = math.tanh(z - zc * math.sqrt(var_z)), math.tanh(z + zc * math.sqrt(var_z))
     return {"ccc": ccc, "lo": lo, "hi": hi, "r": rho, "cb": cb}
 
 
@@ -518,14 +545,14 @@ def icc_agreement(ctx: Context) -> Results:
                f"read as {_icc_word(f['icc'])} reliability of a single measurement (Koo & Li, 2016). "
                f"For the average of the {k} measurements, {rows[focus + 3]['type']} = {rows[focus + 3]['icc']:.3f}.")
     if k == 2 and ctx.opt("show_ccc", True):
-        c = lins_ccc(data[:, 0], data[:, 1])
+        c = lins_ccc(data[:, 0], data[:, 1], 1 - alpha)
         tc = r.table("Lin's concordance correlation coefficient", [
-            ("ccc", "CCC", "num"), ("lo", "95% CI lower", "num"), ("hi", "95% CI upper", "num"),
+            ("ccc", "CCC", "num"), ("lo", f"{level} CI lower", "num"), ("hi", f"{level} CI upper", "num"),
             ("r", "Pearson r (precision)", "num"), ("cb", "Bias correction factor Cb (accuracy)", "num")])
         tc.add_row(c)
         tc.note("CCC = r × Cb measures how closely the pairs fall on the line of identity (Lin, 1989). "
-                "95% CI from the Fisher z-transformation.")
-        summary += f" Lin's concordance correlation is {c['ccc']:.3f} (95% CI {c['lo']:.3f} to {c['hi']:.3f})."
+                f"{level} CI (1 − α, the same level as the ICC intervals) from the Fisher z-transformation.")
+        summary += f" Lin's concordance correlation is {c['ccc']:.3f} ({level} CI {c['lo']:.3f} to {c['hi']:.3f})."
     r.summary(summary)
     return r
 
@@ -605,8 +632,13 @@ def cohen_kappa(ctx: Context) -> Results:
     t.note("Standard error and 95% CI from the large-sample variance of Fleiss, Cohen & Everitt (1969); "
            "z and P test the null hypothesis kappa = 0 using the standard error under that hypothesis.")
     if wt != "none":
-        t.note("Weighted kappa gives partial credit for near-misses and uses the category order: "
-               + " < ".join(levels) + ".")
+        t.note("Weighted kappa gives partial credit for near-misses. Category order used for the weights: "
+               + " < ".join(levels) + ". The weights assume this is the natural order of the categories ("
+               + ("numeric categories are sorted by value" if all(_is_num(c) for c in levels) else
+                  "it is the level order of the rating columns, which is alphabetical unless the levels were ordered "
+                  "in the data table")
+               + "). If it is not — for example mild < moderate < severe sorted alphabetically — weighted kappa is "
+                 "meaningless: reorder the levels of the columns first, or use unweighted kappa.")
     if ctx.opt("show_table", True):
         ta = r.table(f"Agreement table (rows: {a_name}; columns: {b_name})",
                      [("row", "", "text")] + [(f"c{j}", lev, "int") for j, lev in enumerate(levels)] + [("total", "Total", "int")])

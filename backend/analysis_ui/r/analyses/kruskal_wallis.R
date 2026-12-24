@@ -19,9 +19,10 @@ run <- function(data, options) {
     H = h, df = df, p = p, stars = aui_stars(p), eps2 = eps2, eta2 = eta2h, stringsAsFactors = FALSE),
     formats = c(df = "int", p = "p", stars = "stars"),
     labels = c(H = "Kruskal\u2013Wallis H", p = "P value", stars = "Summary", eps2 = "Epsilon\u00b2", eta2 = "Eta\u00b2 (H)"),
-    footnotes = c(paste0("Approximate P value from the chi-square distribution", if (has_ties) "; H is corrected for ties" else "", "."),
+    footnotes = c(paste0("The P value is a chi-square approximation (H referred to the chi-square distribution with k \u2212 1 df", if (has_ties) "; H is corrected for ties" else "", "); an exact P value is not computed. With very small samples this approximation is inexact and usually conservative (the P value tends to be larger than the exact one)."),
                   "Epsilon\u00b2 = H / (N \u2212 1) and eta\u00b2(H) = (H \u2212 k + 1) / (N \u2212 k) are rank-based effect sizes (0 = no effect, 1 = complete separation).",
-                  if (min(table(group)) < 5) "Some groups have fewer than five values; the chi-square approximation may be inaccurate."))
+                  if (min(table(group)) < 5) "Some groups have fewer than five values, so that caveat applies here: treat a P value close to \u03b1 with caution."
+                  else "Every group has at least five values, for which the approximation is usually adequate."))
 
   r <- rank(value)
   if (aui_flag(options, "descriptives", TRUE)) {

@@ -73,22 +73,34 @@ run <- function(data, options) {
                   st_dropped_note(options)))
 
   # ---- coefficients and odds ratios
-  ci <- st_glm_ci(fit, alpha, if (separated) "wald" else aui_opt(options, "ci_method", "profile"))
+  ci_wanted <- aui_opt(options, "ci_method", "profile")
+  ci <- st_glm_ci(fit, alpha, if (separated) "wald" else ci_wanted)
   ci_name <- if (ci$method == "profile") "profile-likelihood" else "Wald"
+  ci_changed <- NULL
+  if (identical(ci_wanted, "profile") && ci$method == "wald") {
+    ci_changed <- if (separated) paste0(
+        "The confidence-interval method was changed from profile likelihood (as selected) to Wald, because under separation the likelihood has no finite maximum for the affected coefficients ",
+        "and profile-likelihood limits cannot be computed. Wald intervals are themselves unreliable under separation (the standard errors are inflated and meaningless), ",
+        "so do not interpret the intervals of the affected terms.")
+      else "Profile-likelihood intervals could not be computed for this model, so Wald intervals (estimate \u00b1 z \u00d7 SE) are shown instead of the selected method."
+    if (separated) aui_warn(ci_changed)
+  } else if (separated) {
+    ci_changed <- "Wald intervals are unreliable under separation (the standard errors are inflated and meaningless), so do not interpret the intervals of the affected terms."
+  }
   aui_table("Coefficients (log-odds)", data.frame(
     Term = labels, est = co[, 1], se = co[, 2], z = co[, 3], p = co[, 4], stars = aui_stars(co[, 4]),
     lower = ci$ci[, 1], upper = ci$ci[, 2], stringsAsFactors = FALSE),
     formats = c(p = "p", stars = "stars"),
     labels = c(est = "Estimate (log-odds)", se = "SE", p = "P value", stars = "Summary",
                lower = paste(st_pct(alpha), "CI lower"), upper = paste(st_pct(alpha), "CI upper")),
-    footnotes = c(paste0("Wald z tests; ", ci_name, " confidence intervals."), st_reference_note(data, intersect(factors, all.vars(form)), names)))
+    footnotes = c(paste0("Wald z tests; ", ci_name, " confidence intervals."), ci_changed, st_reference_note(data, intersect(factors, all.vars(form)), names)))
   or <- st_ratio_table(labels, co[, 1], co[, 2], co[, 3], co[, 4], ci$ci)
   aui_table("Odds ratios", or, formats = c(p = "p", stars = "stars"),
             labels = c(ratio = "Odds ratio", lower = paste(st_pct(alpha), "CI lower"), upper = paste(st_pct(alpha), "CI upper"),
                        p = "P value", stars = "Summary"),
             footnotes = c(paste0("Odds ratio = exp(coefficient), with ", ci_name, " confidence intervals. For a continuous predictor it is the multiplicative change in the odds of ",
                                  yname, " = ", pos, " per one-unit increase; for a categorical predictor it compares a level with the reference level. Each is adjusted for the other predictors."),
-                          "An odds ratio of 1 means no association."))
+                          "An odds ratio of 1 means no association.", ci_changed))
 
   # ---- goodness of fit
   if (aui_flag(options, "hosmer", TRUE)) {

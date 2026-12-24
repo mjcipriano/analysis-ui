@@ -146,12 +146,12 @@ st_pairs <- function(k, type = "pairs", control = 1L) {
 }
 
 # Resolve the control level ("" / unknown -> first level).
-st_control_index <- function(levels, control) {
+st_control_index <- function(levels, control, warn = TRUE) {
   if (is.null(control) || !nzchar(control)) return(1L)
   i <- match(control, levels)
   if (is.na(i)) i <- match(tolower(trimws(control)), tolower(trimws(levels)))
   if (is.na(i)) {
-    aui_warn(paste0("The control group \u201c", control, "\u201d was not found; using \u201c",
+    if (warn) aui_warn(paste0("The control group \u201c", control, "\u201d was not found; using \u201c",
                     levels[1], "\u201d instead."))
     return(1L)
   }
@@ -216,6 +216,8 @@ st_group_comparisons <- function(value, group, type = "pairs", control = 1L,
   m <- nrow(pairs)
   diff <- mu[i] - mu[j]
   notes <- character(0)
+  requested <- method
+  pooled_requested <- pooled
 
   # method availability
   if (method == "tukey" && type == "control") {
@@ -228,6 +230,20 @@ st_group_comparisons <- function(value, group, type = "pairs", control = 1L,
   }
   if (method == "games_howell") pooled <- FALSE
   if (!pooled && method == "tukey") method <- "games_howell"
+  # say exactly which statistic replaced the one that was asked for
+  if (!pooled_requested) {
+    why <- "Because the analysis does not assume equal SDs, "
+    notes <- c(notes, if (method == "games_howell" && requested != "games_howell")
+        paste0(why, "the Games\u2013Howell test was used in place of Tukey's test (which needs the pooled SD).")
+      else if (method == "dunnett")
+        paste0(why, "Dunnett's T3 test was used in place of Dunnett's test (which needs the pooled SD).")
+      else if (method %in% c("lsd", "none"))
+        paste0(why, "uncorrected Welch t tests (each comparison uses only the SDs of its own two groups) were used in place of Fisher's LSD (which needs the pooled SD).")
+      else if (method != "games_howell")
+        paste0(why, "the ", st_adjust_label(method), " correction was applied to Welch t tests (each comparison uses only the SDs of its own two groups, with Welch\u2013Satterthwaite df) instead of t tests with the pooled SD."))
+  } else if (requested == "games_howell") {
+    notes <- c(notes, "Games\u2013Howell never assumes equal SDs, so these comparisons use each group's own SD even though the overall test above is the ordinary ANOVA (which does assume equal SDs).")
+  }
 
   if (pooled) {
     dfe <- sum(n) - k
@@ -569,7 +585,17 @@ st_emit_emm_comparisons <- function(fit, factor, by = NULL, names, type = "pairs
     method <- "tukey"
     notes <- c(notes, "Dunnett's test applies to comparisons with a control; Tukey's test was used for all pairwise comparisons.")
   }
-  ctrl <- if (type == "control") st_control_index(lev, control) else 1L
+  # the same typed control level is offered to every factor: say which level was really used
+  ctrl <- if (type == "control") st_control_index(lev, control, warn = FALSE) else 1L
+  ctrl_note <- NULL
+  if (type == "control") {
+    typed <- if (is.null(control)) "" else trimws(as.character(control))
+    ctrl_note <- paste0(
+      "Control level used for ", st_name(names, factor), ": \u201c", lev[ctrl], "\u201d",
+      if (!nzchar(typed)) " (its first level; no control level was typed)."
+      else if (identical(tolower(typed), tolower(trimws(lev[ctrl])))) "."
+      else paste0(". The typed control level \u201c", typed, "\u201d is not a level of this factor, so its first level was used instead."))
+  }
   con <- if (type == "control") emmeans::contrast(emm, "trt.vs.ctrl", ref = ctrl)
          else emmeans::contrast(emm, "pairwise")
   adj <- switch(method, tukey = "tukey", dunnett = "mvt", bonferroni = "bonferroni",
@@ -606,7 +632,7 @@ st_emit_emm_comparisons <- function(fit, factor, by = NULL, names, type = "pairs
             p = if (method == "none" || m <= 1) "P value" else "Adjusted P", stars = "Summary")
   aui_table(title %||% paste0("Multiple comparisons: ", st_name(names, factor)), out,
             formats = c(p = "p", stars = "stars"), labels = labs,
-            footnotes = c(paste0(method_note, fam), notes, ci_note, extra_notes))
+            footnotes = c(ctrl_note, paste0(method_note, fam), notes, ci_note, extra_notes))
   invisible(out)
 }
 
@@ -739,7 +765,11 @@ st_paired_comparisons <- function(wide, type = "pairs", control = 1L, method = "
   attr(out, "label") <- paste0(name, if (pooled)
     sprintf("; pooled error term of the ANOVA (assumes sphericity), df = %s.", format(df))
     else sprintf("; each comparison uses the SD of its own paired differences (no sphericity assumption), df = n \u2212 1 = %d.", n - 1))
-  attr(out, "notes") <- c(notes, st_ci_note(if (method %in% c("holm", "none")) method else "tukey", alpha))
+  approx <- if (!pooled && m > 1 && method == "dunnett")
+      "Approximation: Dunnett's test is defined for comparisons that share one error variance, which gives a known correlation of 0.5 between them. Here sphericity is not assumed, so every comparison has its own standard error (from its own paired differences); the P values and intervals still use Dunnett's distribution with correlation 0.5 and n \u2212 1 df. Its error control is therefore approximate; choose Bonferroni or Holm for a guaranteed bound."
+    else if (!pooled && m > 1 && method == "tukey")
+      "Approximation: the studentized range distribution is exact only when all comparisons share one error variance. Here sphericity is not assumed, so every comparison has its own standard error (from its own paired differences) and Tukey's distribution with n \u2212 1 df is applied to each; its error control is therefore approximate. Choose Bonferroni or Holm for a guaranteed bound."
+  attr(out, "notes") <- c(notes, approx, st_ci_note(if (method %in% c("holm", "none")) method else "tukey", alpha))
   out
 }
 

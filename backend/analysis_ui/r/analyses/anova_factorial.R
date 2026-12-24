@@ -1,5 +1,43 @@
 # Factorial (N-way) ANOVA / ANCOVA.
 # data: y, f1..fk (factors), x1..xm (covariates)
+
+# ANCOVA assumes that the slope of every covariate is the same in all groups.
+# Test it by adding the factor x covariate interactions to the model (F test
+# of the model with vs without them), one covariate at a time and all together.
+.ancova_slopes <- function(fit, data, factors, covs, model, names, alpha) {
+  fac_rhs <- st_rhs(factors, switch(model, full = "full", twoway = "twoway", "none"))
+  test <- function(cv) {
+    upd <- stats::as.formula(paste(". ~ . +", paste0("(", fac_rhs, "):", cv, collapse = " + ")))
+    big <- tryCatch(st_with_sum_contrasts(stats::update(fit, upd, data = data)), error = function(e) NULL)
+    if (is.null(big) || stats::df.residual(big) < 1 || stats::df.residual(big) >= stats::df.residual(fit)) return(c(NA, NA, NA, NA))
+    a <- tryCatch(stats::anova(fit, big), error = function(e) NULL)
+    if (is.null(a)) return(c(NA, NA, NA, NA))
+    c(a$F[2], a$Df[2], a$Res.Df[2], a$`Pr(>F)`[2])
+  }
+  rows <- lapply(covs, function(cv) c(list(Covariate = st_name(names, cv)), as.list(test(cv))))
+  if (length(covs) > 1) rows[[length(rows) + 1]] <- c(list(Covariate = "All covariates together"), as.list(test(covs)))
+  tab <- do.call(rbind, lapply(rows, function(r) data.frame(
+    Covariate = r[[1]], F = r[[2]], df1 = r[[3]], df2 = r[[4]], p = r[[5]], stringsAsFactors = FALSE)))
+  tab$Reading <- ifelse(is.na(tab$p), "Could not be tested",
+                        ifelse(tab$p < alpha, "Slopes differ between groups", "No evidence that slopes differ"))
+  per <- tab[seq_along(covs), , drop = FALSE]
+  bad <- per$Covariate[!is.na(per$p) & per$p < alpha]
+  reading <- if (length(bad)) paste0(
+      "The relationship between the outcome and ", paste(bad, collapse = ", "), " differs between the groups (P < ", format(alpha),
+      "). The ANCOVA assumption of parallel regression lines is therefore doubtful: the difference between groups depends on the value of the covariate, ",
+      "so the adjusted means and group comparisons above describe the groups only at the mean covariate value. ",
+      "Consider fitting the factor \u00d7 covariate interaction explicitly (Multiple linear regression with interactions) and comparing the groups at several covariate values.")
+    else if (all(is.na(per$p))) "The interaction model could not be fitted (too few observations per group), so the assumption could not be checked."
+    else paste0("No evidence that the covariate slopes differ between the groups, which is consistent with the ANCOVA assumption of parallel regression lines. ",
+                "With small groups this test has little power, so also plot the outcome against the covariate for each group.")
+  aui_table("Homogeneity of regression slopes", tab, formats = c(df1 = "int", df2 = "int", p = "p"),
+            labels = c(df1 = "df numerator", df2 = "df denominator", p = "P value"),
+            footnotes = c(paste0("F test comparing the ANCOVA model with a model that also contains the interactions between the factor terms (",
+                                 st_pretty(fac_rhs, names), ") and the covariate. A small P value is evidence that the slope of the covariate is not the same in every group."),
+                          reading))
+  invisible(tab)
+}
+
 run <- function(data, options) {
   aui_need("ggplot2", "car", "emmeans")
   names <- st_names(options)
@@ -88,6 +126,7 @@ run <- function(data, options) {
                            nlevels(cell), " cells of the design. A small P value is evidence of unequal variances."),
                     if (is.na(lv$F)) "Not available: every cell needs more than one value."))
     st_emit_normality(res, alpha)
+    if (length(covs)) .ancova_slopes(fit, data, factors, covs, model, names, alpha)
   }
   if (aui_flag(options, "resid_plots")) st_emit_residual_plots(stats::fitted(fit), res)
 

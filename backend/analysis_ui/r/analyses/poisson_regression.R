@@ -81,16 +81,20 @@ run <- function(data, options) {
                           nb_note, st_dropped_note(options)))
 
   # ---- overdispersion advice
+  # statistic and thresholds used for the advice (rules of thumb, not a formal test)
+  disp_txt <- sprintf("dispersion statistic = Pearson \u03c7\u00b2 / residual df of the Poisson model = %s / %d = %s; 1 is expected for Poisson data",
+                      st_fmt(pearson, 4), as.integer(dfr), st_fmt(disp, 3))
+  rule <- " This is a rule of thumb, not a formal test: a dispersion statistic above 1.5 is flagged as overdispersion and below 0.6 as underdispersion; with few residual df the statistic is itself imprecise."
   advice <- if (disp > 1.5) {
-    if (family == "poisson") sprintf("The counts are overdispersed (dispersion = %s; 1 is expected for Poisson data): the Poisson standard errors are too small and P values too optimistic. Switch the distribution to quasi-Poisson or negative binomial.", st_fmt(disp, 3))
-    else sprintf("The counts are overdispersed relative to a Poisson model (dispersion = %s), so the %s model is an appropriate choice.", st_fmt(disp, 3), tolower(fam_name))
+    if (family == "poisson") sprintf("The counts are overdispersed (%s; above the threshold of 1.5): the Poisson standard errors are too small and P values too optimistic. Switch the distribution to quasi-Poisson or negative binomial.", disp_txt)
+    else sprintf("The counts are overdispersed relative to a Poisson model (%s; above the threshold of 1.5), so the %s model is an appropriate choice.", disp_txt, tolower(fam_name))
   } else if (disp < 0.6) {
-    sprintf("The counts vary less than a Poisson model expects (dispersion = %s, underdispersion); Poisson standard errors are then conservative. Quasi-Poisson adjusts for this.", st_fmt(disp, 3))
+    sprintf("The counts vary less than a Poisson model expects (underdispersion: %s; below the threshold of 0.6); Poisson standard errors are then conservative. Quasi-Poisson adjusts for this.", disp_txt)
   } else {
-    sprintf("No important overdispersion (dispersion = %s; values near 1 are consistent with a Poisson model)%s.", st_fmt(disp, 3),
+    sprintf("No important overdispersion (%s; between the thresholds of 0.6 and 1.5)%s.", disp_txt,
             if (family != "poisson") "; the simpler Poisson model would also be adequate" else "")
   }
-  aui_text(advice, title = "Overdispersion check")
+  aui_text(paste0(advice, rule), title = "Overdispersion check")
 
   # ---- coefficients and rate ratios
   ci <- st_glm_ci(fit, alpha, aui_opt(options, "ci_method", "profile"))
@@ -101,6 +105,7 @@ run <- function(data, options) {
             labels = c(est = "Estimate (log rate ratio)", se = "SE", stat = stat_name, p = "P value", stars = "Summary",
                        lower = paste(st_pct(alpha), "CI lower"), upper = paste(st_pct(alpha), "CI upper")),
             footnotes = c(paste0("Wald ", stat_name, " tests; ", ci_name, " confidence intervals."),
+                          if (identical(aui_opt(options, "ci_method", "profile"), "profile") && ci$method == "wald") "Profile-likelihood intervals could not be computed for this model, so Wald intervals are shown instead of the selected method.",
                           st_reference_note(data, intersect(factors, all.vars(form)), names)))
   irr <- st_ratio_table(labels, co[, 1], co[, 2], co[, 3], co[, 4], ci$ci)
   aui_table("Incidence rate ratios", irr, formats = c(p = "p", stars = "stars"),
@@ -123,6 +128,6 @@ run <- function(data, options) {
   txt <- paste0(txt, if (nrow(sig)) paste0(" Significant predictors: ", paste(sprintf("%s (IRR %s, %s CI %s to %s)", sig$Term, st_fmt(sig$ratio, 3), st_pct(alpha),
                                                                                     st_fmt(sig$lower, 3), st_fmt(sig$upper, 3)), collapse = "; "), ".")
                      else " No individual predictor is statistically significant.")
-  if (family == "poisson" && disp > 1.5) txt <- paste0(txt, " Caution: the counts are overdispersed, so these P values are too small; use quasi-Poisson or negative binomial.")
+  if (family == "poisson" && disp > 1.5) txt <- paste0(txt, sprintf(" Caution: the counts are overdispersed (Pearson \u03c7\u00b2 / df = %s, above 1.5), so these P values are too small; use quasi-Poisson or negative binomial.", st_fmt(disp, 3)))
   aui_summary(txt)
 }

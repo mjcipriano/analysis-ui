@@ -59,7 +59,8 @@ run <- function(data, options) {
   aui_table("Hazard ratios", hr, formats = c(p = "p", stars = "stars"),
             labels = c(hr = "Hazard ratio", lower = paste(st_pct(alpha), "CI lower"), upper = paste(st_pct(alpha), "CI upper"),
                        coef = "Coefficient (log HR)", se = "SE", p = "P value", stars = "Summary"),
-            footnotes = c("Hazard ratio = exp(coefficient) with Wald confidence intervals and z tests. HR > 1 means a higher event rate (shorter survival) per one-unit increase of a continuous predictor, or relative to the reference level of a categorical predictor; each is adjusted for the other predictors.",
+            footnotes = c(paste0("Confidence intervals are Wald intervals: exp(coefficient \u00b1 ", st_fmt(stats::qnorm(1 - alpha / 2), 4), " \u00d7 SE). Profile-likelihood intervals are not computed; with few events or very large or small hazard ratios Wald intervals can be inaccurate."),
+                          "Hazard ratio = exp(coefficient), tested with Wald z tests. HR > 1 means a higher event rate (shorter survival) per one-unit increase of a continuous predictor, or relative to the reference level of a categorical predictor; each is adjusted for the other predictors.",
                           st_reference_note(data, intersect(factors, all.vars(stats::as.formula(paste("~", rhs)))), names)))
 
   ph_txt <- ""
@@ -102,6 +103,12 @@ run <- function(data, options) {
   }
 
   used <- all.vars(stats::as.formula(paste("~", rhs)))
+  if (aui_flag(options, "curves", TRUE) && length(intersect(factors, used)) && has_strata) {
+    aui_text(paste0("Adjusted survival curves are not drawn because the model is stratified by ", st_name(names, "strata"),
+                    ": every stratum has its own baseline hazard, so there is no single curve per level of ",
+                    st_name(names, intersect(factors, used)[1]), ". Remove the stratification variable to get the curves, or use Kaplan\u2013Meier curves to look at the strata."),
+             title = "Adjusted survival curves")
+  }
   if (aui_flag(options, "curves", TRUE) && length(intersect(factors, used)) && !has_strata) {
     f1 <- intersect(factors, used)[1]
     lv <- levels(data[[f1]])

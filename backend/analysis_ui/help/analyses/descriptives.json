@@ -66,7 +66,7 @@
     "Comparing quartiles with another program and finding small differences: programs use different percentile rules. This analysis uses the same rule as GraphPad Prism.",
     "Reading skewness or kurtosis from a handful of values as if it were reliable."
   ],
-  "details": "SD uses the n − 1 denominator; SEM = SD/√n; CI of the mean = mean ± t(1 − α/2, n − 1) × SEM. Percentiles use the (n + 1)p rule with linear interpolation (Weibull plotting position, Hyndman & Fan type 6; R quantile(type = 6); GraphPad Prism), which differs slightly from R's default type 7 and Excel's QUARTILE.INC; the median is the same under every rule. IQR = 75th − 25th percentile. CV = 100 × SD / mean (empty when the mean is 0). Geometric mean = exp(mean of ln x); geometric SD factor = exp(SD of ln x); the CI of the geometric mean is the back-transformed t interval of mean(ln x). Skewness and excess kurtosis are the bias-corrected sample estimates G1 and G2 (as in Prism, Excel SKEW/KURT, SAS and SPSS; scipy.stats.skew/kurtosis with bias = False) and need n ≥ 3 and n ≥ 4. The box plot is drawn by matplotlib: its box uses the type 7 quartiles, so it can differ marginally from the tabulated quartiles; whiskers reach the most extreme value within 1.5 × IQR of the box, and every value is overlaid as a dot.",
+  "details": "SD uses the n − 1 denominator; SEM = SD/√n; CI of the mean = mean ± t(1 − α/2, n − 1) × SEM. Percentiles use the (n + 1)p rule with linear interpolation (Weibull plotting position, Hyndman & Fan type 6; R quantile(type = 6); GraphPad Prism), which differs slightly from R's default type 7 and Excel's QUARTILE.INC; the median is the same under every rule. IQR = 75th − 25th percentile. CV = 100 × SD / mean (empty when the mean is 0). Geometric mean = exp(mean of ln x); geometric SD factor = exp(SD of ln x); the CI of the geometric mean is the back-transformed t interval of mean(ln x). Skewness and excess kurtosis are the bias-corrected sample estimates G1 and G2 (as in Prism, Excel SKEW/KURT, SAS and SPSS; scipy.stats.skew/kurtosis with bias = False) and need n ≥ 3 and n ≥ 4. The box of the box plot is drawn from the same (n + 1)p quartiles as the table, so plot and table always agree; whiskers reach the most extreme value within 1.5 × IQR of the box, and every value is overlaid as a dot.",
   "references": [
     "Altman DG, Bland JM (2005). Standard deviations and standard errors. BMJ 331:903.",
     "Cumming G, Fidler F, Vaux DL (2007). Error bars in experimental biology. Journal of Cell Biology 177:7–11.",
@@ -128,7 +128,7 @@
     },
     "show_plot": {
       "help": "Draws a box plot of each group with every individual value shown as a dot.",
-      "info": "The box spans the quartiles, the line inside is the median, and the whiskers reach the most extreme value within 1.5 × IQR of the box. Seeing the individual points is the quickest way to notice skew, clusters and outliers."
+      "info": "The box spans the quartiles, the line inside is the median, and the whiskers reach the most extreme value within 1.5 × IQR of the box. Seeing the individual points is the quickest way to notice skew, clusters and outliers. The box uses the same quartiles as the table."
     }
   },
   "sample": "treatment_groups"

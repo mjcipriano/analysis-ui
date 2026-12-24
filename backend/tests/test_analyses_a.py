@@ -1670,3 +1670,333 @@ def test_mcnemar_typed_counts_equal_raw():
     assert "zero" in run_err("mcnemar", None, {**c, "counts": "0, 0, 0, 0"})
     assert "four names" in run_err("mcnemar", None, {**c, "counts": "1, 2, 3, 4", "names": "a, b"})
     assert "x" in run_err("mcnemar", None, {**c, "counts": "1, x, 3, 4"})
+
+
+# ============================================ behaviours flagged while writing the guides
+
+def notes(results, title):
+    return " ".join(table(results, title)["footnotes"])
+
+
+def all_text(results, kind=None):
+    return " ".join(e["content"] for e in results["elements"]
+                    if e["type"] == "text" and (kind is None or e["kind"] == kind))
+
+
+def test_outliers_alpha_only_shown_for_tests_that_use_it():
+    from analysis_ui.core.options import is_visible
+    opts = {o["name"]: o for o in registry.ANALYSES["outliers"].public()["options"]}
+    for method in ("grubbs", "grubbs_iter", "gesd"):
+        assert is_visible(opts["alpha"], {"method": method})
+        assert not is_visible(opts["rout_q"], {"method": method})
+    for method in ("rout", "tukey", "mad"):
+        assert not is_visible(opts["alpha"], {"method": method})
+    assert is_visible(opts["rout_q"], {"method": "rout"})
+    # ... and alpha really has no effect on the other methods
+    d = wide({"x": [9.8, 10.1, 10.4, 9.9, 10.2, 10.0, 10.3, 14.9]})
+    for method in ("rout", "tukey", "mad"):
+        a = run_ok("outliers", d, {"columns": ["x"], "method": method, "alpha": 0.05, "show_plot": False})
+        b = run_ok("outliers", d, {"columns": ["x"], "method": method, "alpha": 0.4, "show_plot": False})
+        assert rows(a, "Outlier summary") == rows(b, "Outlier summary")
+
+
+def test_descriptives_box_plot_uses_the_table_quartiles():
+    from analysis_ui.analyses.descriptive import box_stats
+    x = np.array([1.0, 2.0, 4.0, 7.0, 11.0, 30.0])           # (n+1)p and matplotlib's quartiles differ here
+    res = run_ok("descriptives", wide({"x": x}), {"columns": ["x"]})
+    q1, q3 = stat_row(res, "25% percentile")[0], stat_row(res, "75% percentile")[0]
+    close(q1, 1.75)                                           # R: quantile(x, .25, type = 6)
+    close(q3, 15.75)
+    assert q1 != pytest.approx(np.percentile(x, 25)) and q3 != pytest.approx(np.percentile(x, 75))
+    b = box_stats(x)
+    assert (b["q1"], b["med"], b["q3"]) == (q1, stat_row(res, "Median")[0], q3)
+    assert b["whislo"] == 1.0 and b["whishi"] == 30.0         # 30 ≤ q3 + 1.5 × IQR = 36.75
+    b = box_stats(np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 100.0]))
+    assert b["whishi"] == 7.0 and list(b["fliers"]) == [100.0]
+    assert "(n+1)p" in all_text(res) and "plot" in kinds(res)
+    # the boxes drawn in the figure are the table quartiles: both appear as path coordinates
+    import matplotlib
+    matplotlib.use("Agg")
+    from analysis_ui.core import new_figure
+    fig, ax = new_figure(3, 3)
+    bp = ax.bxp([box_stats(x)], patch_artist=True, showfliers=False)
+    ys = bp["boxes"][0].get_path().vertices[:, 1]
+    assert ys.min() == pytest.approx(q1) and ys.max() == pytest.approx(q3)
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+
+
+def test_one_sample_wilcoxon_reports_pseudomedian_like_r():
+    # R: x <- c(4.1, 5.3, 6.8, 7.2, 3.9, 8.4, 6.1, 5.7, 9.3, 7.7, 6.4)
+    #    wilcox.test(x, mu = 5, conf.int = TRUE)
+    #    V = 58, p-value = 0.0244140625, 95% CI 5.25 7.70, (pseudo)median 6.45
+    x = [4.1, 5.3, 6.8, 7.2, 3.9, 8.4, 6.1, 5.7, 9.3, 7.7, 6.4]
+    res = run_ok("one_sample", wide({"x": x}), {"columns": ["x"], "mu": 5, "t_test": False})
+    w = rows(res, "Wilcoxon")[0]
+    close(w["p"], 0.0244140625)
+    close(w["t_pos"], 58)
+    close(w["hl"], 6.45)
+    close(w["diff"], 1.45)
+    close(w["lo"], 5.25)
+    close(w["hi"], 7.70)
+    close(w["actual"], 0.9580078125)                          # R: 1 - 2 * psignrank(qsignrank(0.025, 11) - 1, 11)
+    close(w["median"], float(np.median(x)))                   # 6.4: the sample median is a different number
+    assert w["method"] == "Exact"
+    cols = {c["key"]: c["label"] for c in table(res, "Wilcoxon")["columns"]}
+    assert "Sample median" in cols["median"] and "seudo-median" in cols["hl"] and "pseudo-median" in cols["lo"]
+    assert "Walsh" in notes(res, "Wilcoxon") and "wilcox.test" in notes(res, "Wilcoxon")
+    assert "pseudo-median" in summary(res)
+    # R: wilcox.test(x, mu = 5, conf.int = TRUE, conf.level = 0.9)$conf.int -> 5.45 7.45
+    res = run_ok("one_sample", wide({"x": x}), {"columns": ["x"], "mu": 5, "conf_level": 90})
+    w = rows(res, "Wilcoxon")[0]
+    close(w["lo"], 5.45)
+    close(w["hi"], 7.45)
+    # ties and a value equal to mu -> normal approximation, zero dropped from test, estimate and CI
+    # R: y <- c(5, 6, 6, 7, 8, 8, 9, 4, 10, 7, 6.5, 3); wilcox.test(y, mu = 5, conf.int = TRUE)
+    #    V = 58, p-value = 0.0286647241, 95% CI 5.24999103279 8.00003784447, (pseudo)median 6.99997099526
+    #    (R locates these with uniroot, tol = 1e-4; the exact roots are 5.25, 8 and 7)
+    y = [5, 6, 6, 7, 8, 8, 9, 4, 10, 7, 6.5, 3]
+    res = run_ok("one_sample", wide({"y": y}), {"columns": ["y"], "mu": 5})
+    w = rows(res, "Wilcoxon")[0]
+    close(w["p"], 0.0286647241, rel=1e-8)
+    close(w["hl"], 6.99997099526, abs_=1e-4)
+    close(w["lo"], 5.24999103279, abs_=1e-4)
+    close(w["hi"], 8.00003784447, abs_=1e-4)
+    assert w["method"] == "Normal approximation"
+    assert "pseudo-median and its CI" in notes(res, "Wilcoxon")
+    # the CI of the pseudo-median agrees with the test: mu inside the 95% CI  <=>  P > 0.05
+    rng = np.random.default_rng(11)
+    for _ in range(40):
+        z = rng.normal(0.6, 1.0, int(rng.integers(8, 16)))
+        w = rows(run_ok("one_sample", wide({"z": z}), {"columns": ["z"], "mu": 0, "show_plot": False}), "Wilcoxon")[0]
+        assert (w["lo"] <= 0 <= w["hi"]) == (w["p"] > 1 - w["actual"] + 1e-12)
+
+
+def test_wilcoxon_paired_hl_uses_the_same_differences_as_the_test():
+    # R: a <- c(120, 135, 128, 142, 131, 125, 138, 129, 133, 140)
+    #    b <- c(118, 135, 121, 137, 131, 119, 130, 127, 125, 133)
+    #    wilcox.test(b, a, paired = TRUE, conf.int = TRUE)
+    #    V = 0, p-value = 0.0139111593, 95% CI -7.50000370728 -3.49999710271, (pseudo)median -5.99999569099
+    a = [120, 135, 128, 142, 131, 125, 138, 129, 133, 140]
+    b = [118, 135, 121, 137, 131, 119, 130, 127, 125, 133]
+    res = run_ok("wilcoxon_paired", wide({"a": a, "b": b}), {"columns": ["a", "b"]})
+    t = rows(res, "Wilcoxon matched-pairs")[0]
+    close(t["p"], 0.0139111593, rel=1e-8)
+    assert t["n"] == 10 and t["n_zero"] == 2
+    e = rows(res, "Median of differences")[0]
+    close(e["hl"], -5.99999569099, abs_=1e-4)
+    close(e["hl_lo"], -7.50000370728, abs_=1e-4)
+    close(e["hl_hi"], -3.49999710271, abs_=1e-4)
+    # with the zeros included (the old behaviour) the estimate would be the median of all 55 Walsh averages
+    d = np.array(b, float) - np.array(a, float)
+    i, j = np.triu_indices(len(d))
+    assert float(np.median((d[i] + d[j]) / 2)) == pytest.approx(-4.5) != pytest.approx(e["hl"])
+    close(e["median"], float(np.median(d)))                   # the plain median still uses all pairs
+    foot = notes(res, "Median of differences")
+    assert "2 zero difference(s) are excluded" in foot and "8 pairs" in foot and "wilcox.test" in foot
+    assert "Hodges–Lehmann" in summary(res)
+    # no zeros, no ties → exact
+    # R: x1 <- c(10.2, 11.5, 9.8, 12.1, 10.9, 11.3, 9.5); x2 <- c(11.05, 13.17, 9.91, 13.46, 12.58, 11.19, 10.94)
+    #    wilcox.test(x2, x1, paired = TRUE, conf.int = TRUE)
+    #    V = 26, p-value = 0.046875, 95% CI 0.11 1.67, (pseudo)median 1
+    x1 = [10.2, 11.5, 9.8, 12.1, 10.9, 11.3, 9.5]
+    x2 = [11.05, 13.17, 9.91, 13.46, 12.58, 11.19, 10.94]
+    res = run_ok("wilcoxon_paired", wide({"a": x1, "b": x2}), {"columns": ["a", "b"]})
+    e = rows(res, "Median of differences")[0]
+    close(rows(res, "Wilcoxon matched-pairs")[0]["p"], 0.046875)
+    close(rows(res, "Wilcoxon matched-pairs")[0]["t_pos"], 26)
+    close(e["hl"], 1.0)
+    close(e["hl_lo"], 0.11)
+    close(e["hl_hi"], 1.67)
+    assert "no zero differences" in notes(res, "Median of differences")
+
+
+def test_ks_method_label_matches_what_was_computed(monkeypatch):
+    rng = np.random.default_rng(5)
+    a, b = rng.normal(0, 1, 30), rng.normal(0.8, 1, 25)
+    res = run_ok("ks_two_sample", wide({"a": a, "b": b}), {"columns": ["a", "b"], "show_plot": False})
+    t = rows(res, "Kolmogorov")[0]
+    assert t["method"] == "Exact"
+    close(t["p"], stats.ks_2samp(a, b, method="exact").pvalue)
+    close(t["p"], stats.ks_2samp(a, b, method="auto").pvalue)          # results unchanged
+    assert "exactly" in notes(res, "Kolmogorov")
+    # the method is passed to scipy explicitly, and the label follows it
+    import analysis_ui.analyses.two_groups as tg
+    seen = []
+    real = stats.ks_2samp
+
+    def spy(x, y, **kw):
+        seen.append(kw["method"])
+        return real(x, y, **kw)
+    monkeypatch.setattr(tg.stats, "ks_2samp", spy)
+    run_ok("ks_two_sample", wide({"a": a, "b": b}), {"columns": ["a", "b"], "show_plot": False})
+    assert seen == ["exact"]
+    big = rng.normal(0, 1, 10001)
+    res = run_ok("ks_two_sample", wide({"a": big, "b": b}), {"columns": ["a", "b"], "show_plot": False,
+                                                              "show_descriptives": False})
+    assert seen[-1] == "asymp" and rows(res, "Kolmogorov")[0]["method"] == "Asymptotic"
+    close(rows(res, "Kolmogorov")[0]["p"], real(big, b, method="asymp").pvalue)
+
+
+def test_multiple_ttests_reference_direction_and_untested_footnote():
+    base = {"variables": MARKERS, "group": "Subtype"}
+    res1 = run_ok("multiple_ttests", wire(BIO2), base)                          # default: first level is the reference
+    res2 = run_ok("multiple_ttests", wire(BIO2), {**base, "reference": "Type I"})
+    res3 = run_ok("multiple_ttests", wire(BIO2), {**base, "reference": "Type II"})
+    r1, r2, r3 = rows(res1, "Multiple"), rows(res2, "Multiple"), rows(res3, "Multiple")
+    a = BIO2.loc[BIO2["Subtype"] == "Type I", "IL-6"]
+    b = BIO2.loc[BIO2["Subtype"] == "Type II", "IL-6"]
+    close(r1[0]["diff"], b.mean() - a.mean())
+    assert r1 == r2
+    for x, y in zip(r1, r3):
+        close(y["diff"], -x["diff"])
+        close(y["stat"], -x["stat"])
+        close(y["p"], x["p"])
+        close(y["mean1"], x["mean2"])
+    cols1 = {c["key"]: c["label"] for c in table(res1, "Multiple")["columns"]}
+    cols3 = {c["key"]: c["label"] for c in table(res3, "Multiple")["columns"]}
+    assert cols1["diff"] == "Difference between means (Type II − Type I)" and cols1["mean1"] == "Mean (Type I)"
+    assert cols3["diff"] == "Difference between means (Type I − Type II)" and cols3["mean1"] == "Mean (Type II)"
+    assert "Type I − Type II" in notes(res3, "Multiple") and "Type II is the reference" in notes(res3, "Multiple")
+    assert "raw difference between the group means (Type I − Type II)" in all_text(res3)
+    assert "not a fold change" in all_text(res3)
+    assert "could not be tested" not in notes(res1, "Multiple")
+    res = run_ok("multiple_ttests", wire(BIO2), {**base, "test": "mann_whitney", "reference": "Type II"})
+    close(rows(res, "Multiple")[0]["diff"], float(np.median(np.subtract.outer(a.to_numpy(), b.to_numpy()))))
+    assert "not a level" in run_err("multiple_ttests", wire(BIO2), {**base, "reference": "Type IX"})
+    # untested variables are reported and left out of the family
+    d = data(col("ok", [1.0, 2.0, 3.0, 4.0, 5.0, 7.0]), col("sparse", [1.0, None, None, 2.0, 3.0, 4.0]),
+             col("const", [1.0] * 6), col("g", ["a", "a", "a", "b", "b", "b"], "nominal"))
+    res = run_ok("multiple_ttests", d, {"variables": ["ok", "sparse", "const"], "group": "g", "correction": "bonferroni"})
+    foot = notes(res, "Multiple")
+    assert "2 of 3 variables could not be tested" in foot and "sparse, const" in foot
+    assert "not counted in the family" in foot and "across 1 tests" in foot
+
+
+def test_linear_regression_origin_explains_skipped_parts():
+    res = run_ok("linear_regression", wire(REG), {"x": "Age", "y": "Systolic BP", "origin": True, "group": "Sex"})
+    assert not any("Runs test" in t["title"] or "lines different" in t["title"] for t in tables(res))
+    txt = all_text(res, "note")
+    assert "runs test was not performed because the line is forced through the origin" in txt
+    assert "comparison of slopes and intercepts between groups was not performed" in txt
+    res = run_ok("linear_regression", wire(REG), {"x": "Age", "y": "Systolic BP", "origin": True, "runs": False})
+    assert "runs test" not in all_text(res)                    # not requested → nothing to explain
+    res = run_ok("linear_regression", wire(REG), {"x": "Age", "y": "Systolic BP", "group": "Sex"})
+    assert "not performed" not in all_text(res) and table(res, "Runs test")
+
+
+def test_deming_summary_is_true_at_any_confidence_level():
+    # slope whose 90% CI excludes 1 while the 99% CI includes it
+    rng = np.random.default_rng(2)
+    x = np.linspace(1, 20, 25)
+    truth = x + rng.normal(0, 0.6, 25)
+    y = 1.08 * x + rng.normal(0, 0.6, 25)
+    seen = set()
+    for cl in (80, 90, 95, 99, 99.9):
+        res = run_ok("deming", wide({"x": truth, "y": y}), {"x": "x", "y": "y", "conf_level": cl, "show_plot": False})
+        s = summary(res)
+        assert "differs significantly" not in s and "not significantly different" not in s
+        for r_, ref, what in zip(rows(res, "Deming regression"), (1, 0), ("slope", "intercept")):
+            inside = r_["lo"] <= ref <= r_["hi"]
+            assert f"The {cl:g}% confidence interval of the {what} {'includes' if inside else 'excludes'} {ref}" in s \
+                or f"the {cl:g}% confidence interval of the {what} {'includes' if inside else 'excludes'} {ref}" in s
+            assert f"{what} = {ref}, P" in s
+            seen.add((what, inside))
+        assert "at this confidence level" in s
+    assert ("slope", True) in seen and ("slope", False) in seen   # the wording really switched with the level
+
+
+def test_contingency_summary_names_the_test_it_quotes():
+    counts = {"data_form": "counts", "labels": "r", "show_plot": False}
+    tb = data(col("r", ["Drug", "Placebo"], "nominal"), col("Yes", [12, 5]), col("No", [8, 15]))
+    o = {**counts, "count_cols": ["Yes", "No"]}
+
+    def quoted(res, test):
+        p = row(res, "Tests of association", test=test)["p"]
+        from analysis_ui.core import p_text
+        assert p_text(p) in summary(res)
+        return summary(res)
+
+    s = quoted(run_ok("contingency", tb, o), "Fisher's exact test")
+    assert "; Fisher's exact test)" in s
+    s = quoted(run_ok("contingency", tb, {**o, "fisher": False}), "Chi-square with Yates' correction")
+    assert "chi-square test with Yates' continuity correction" in s
+    s = quoted(run_ok("contingency", tb, {**o, "fisher": False, "yates": False}), "Pearson chi-square")
+    assert "Pearson chi-square test without continuity correction" in s
+    # Fisher wins over Yates whatever the Yates toggle
+    s = quoted(run_ok("contingency", tb, {**o, "yates": False}), "Fisher's exact test")
+    assert "Fisher's exact test" in s
+    # larger tables: Fisher (Freeman–Halton) when computed, else Pearson — never Yates
+    tb3 = data(col("r", ["a", "b"], "nominal"), col("x", [10, 4]), col("y", [6, 7]), col("z", [3, 12]))
+    o3 = {**counts, "count_cols": ["x", "y", "z"]}
+    res = run_ok("contingency", tb3, o3)
+    s = quoted(res, "Fisher's exact test (Freeman–Halton)")
+    assert "Fisher's exact test (Freeman–Halton)" in s
+    assert "summary quotes the P value of the Fisher's exact test" in notes(res, "Tests of association")
+    s = quoted(run_ok("contingency", tb3, {**o3, "fisher": False}), "Pearson chi-square")
+    assert "Pearson chi-square test without continuity correction" in s
+
+
+def test_contingency_haldane_correction_is_footnoted_when_it_changes_an_estimate():
+    tb = data(col("r", ["Drug", "Placebo"], "nominal"), col("Yes", [7, 0]), col("No", [5, 10]))
+    o = {"data_form": "counts", "labels": "r", "count_cols": ["Yes", "No"], "show_plot": False}
+    res = run_ok("contingency", tb, {**o, "rr_method": "katz", "or_method": "woolf"})
+    foot = notes(res, "Effect sizes")
+    assert "Haldane–Anscombe" in foot and "changes the reported point estimate" in foot
+    close(row(res, "Effect sizes", measure="Odds ratio")["value"], (7.5 * 10.5) / (5.5 * 0.5))
+    close(row(res, "Effect sizes", measure="Relative risk")["value"], (7.5 / 13) / (0.5 / 11))
+    assert "odds ratio 28.64 (uncorrected: infinite)" in foot and "relative risk 12.69 (uncorrected: infinite)" in foot
+    assert "Haldane–Anscombe" in summary(res)
+    # only the method that uses the correction is named
+    res = run_ok("contingency", tb, {**o, "or_method": "woolf"})
+    foot = notes(res, "Effect sizes")
+    assert "for the Woolf formula" in foot and "relative risk" not in foot.split("Haldane")[1].split(".")[1]
+    # default methods do not use the correction → no such footnote
+    res = run_ok("contingency", tb, o)
+    assert "Haldane" not in notes(res, "Effect sizes") and "Haldane" not in summary(res)
+    # no zero cell → no correction even with Katz / Woolf
+    tb = data(col("r", ["Drug", "Placebo"], "nominal"), col("Yes", [7, 2]), col("No", [5, 10]))
+    res = run_ok("contingency", tb, {**o, "rr_method": "katz", "or_method": "woolf"})
+    assert "Haldane" not in notes(res, "Effect sizes")
+
+
+def test_binomial_tails_ignored_with_three_categories_is_footnoted():
+    o = {"data_form": "counts", "observed": "18, 30, 12", "show_plot": False}
+    two = run_ok("binomial", None, o)
+    one = run_ok("binomial", None, {**o, "tails": "greater"})
+    assert "has no effect" not in notes(two, "Chi-square goodness of fit")
+    foot = notes(one, "Chi-square goodness of fit")
+    assert "has no effect" in foot and "3 categories" in foot
+    assert rows(one, "Chi-square goodness of fit")[0]["p"] == rows(two, "Chi-square goodness of fit")[0]["p"]
+    # with two categories the option is used and nothing needs explaining
+    res = run_ok("binomial", None, {"data_form": "counts", "observed": "7, 13", "tails": "less"})
+    assert "has no effect" not in " ".join(" ".join(t["footnotes"]) for t in tables(res))
+
+
+def test_correlation_matrix_says_which_spearman_p_values_are_exact():
+    rng = np.random.default_rng(4)
+    n = 30
+    a, b = rng.normal(size=n), rng.normal(size=n)
+    c = np.full(n, np.nan)
+    c[:8] = rng.normal(size=8)                                # only 8 complete rows with a or b → exact
+    tied = np.full(n, np.nan)
+    tied[:8] = [1, 1, 2, 3, 4, 5, 6, 7]                       # 8 rows but ties → t approximation
+    df = pd.DataFrame({"a": a, "b": b, "c": c, "tied": tied})
+    res = run_ok("correlation", wire(df), {"variables": list(df.columns), "method": "spearman", "show_ci": True})
+    foot = notes(res, "P values")
+    assert "n ≤ 9" in foot and "t approximation" in foot
+    assert "Exact here: a vs. c, b vs. c;" in foot
+    pm = {r["pair"]: r["pmethod"] for r in rows(res, "All pairs")}
+    assert pm == {"a vs. b": "t approximation", "a vs. c": "Exact", "a vs. tied": "t approximation",
+                  "b vs. c": "Exact", "b vs. tied": "t approximation", "c vs. tied": "t approximation"}
+    from analysis_ui.analyses.correlation import spearman_exact_p
+    close(row(res, "P values", var="a")["c2"], spearman_exact_p(a[:8], c[:8]))
+    close(row(res, "P values", var="a")["c1"], stats.spearmanr(a, b).pvalue)
+    # all approximate / footnote moves to the matrix when the P matrix is hidden
+    res = run_ok("correlation", wire(df), {"variables": ["a", "b", "tied"], "method": "spearman", "show_p": False})
+    assert "all P values are from the t approximation" in notes(res, "Correlation matrix")
+    res = run_ok("correlation", wire(df.iloc[:8]), {"variables": ["a", "b", "c"], "method": "spearman"})
+    assert "all P values are exact" in notes(res, "P values")
+    # Pearson has no such footnote
+    res = run_ok("correlation", wire(df), {"variables": ["a", "b", "c"]})
+    assert "exact" not in notes(res, "P values").lower()

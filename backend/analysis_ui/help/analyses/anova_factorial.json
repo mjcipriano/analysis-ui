@@ -22,7 +22,7 @@
     },
     {
       "text": "With a covariate (ANCOVA): the outcome is related to the covariate by a straight line whose slope is the same in every group, and the covariate is not itself affected by the treatment.",
-      "check": "This analysis fits one common slope and does not test whether slopes differ. Plot the outcome against the covariate with one color per group; to test for different slopes, fit a multiple regression with a covariate × factor interaction. Use covariates measured before treatment."
+      "check": "Keep the assumption checks on: with a covariate the table “Homogeneity of regression slopes” tests the factor × covariate interaction for each covariate (an F test comparing the model with and without those terms). A small P value means the slopes differ between groups, so a single adjusted difference does not describe the data; fit the interaction explicitly with multiple regression. The test has little power with small groups, so also plot the outcome against the covariate with one color per group. Use covariates measured before treatment."
     }
   ],
   "alternatives": [
@@ -55,7 +55,8 @@
     "Partial eta squared (η²) is the share of variation attributable to an effect after setting aside the variation explained by the other effects; use it to judge which effects are large, not just significant.",
     "Estimated marginal means are the model's means for each level, giving every level of the other factors equal weight and holding covariates at their average. With unequal cell sizes or a covariate they differ from the raw means and are the fair ones to compare. In ANCOVA they are often called adjusted means.",
     "The multiple-comparison tables compare estimated marginal means. “Adjusted P” accounts for the number of comparisons within that table (for simple effects, within each level of the conditioning factor), and the confidence intervals are simultaneous for the same family.",
-    "A covariate's row tests whether its slope differs from zero. Including a covariate that is related to the outcome reduces the residual variation and so sharpens the tests of the factors."
+    "A covariate's row tests whether its slope differs from zero. Including a covariate that is related to the outcome reduces the residual variation and so sharpens the tests of the factors.",
+    "With a covariate and the assumption checks on, “Homogeneity of regression slopes” checks the main ANCOVA assumption. Each row compares the fitted model with one that lets the covariate's slope differ between the groups. A large P value gives no evidence against parallel slopes (it does not prove them equal). A small P value means the group difference changes with the covariate, so the adjusted means and comparisons hold only at the average covariate value."
   ],
   "report": "A two-way ANOVA (Type III sums of squares) showed a main effect of treatment (F(2, 54) = 12.6, P < 0.0001, partial η² = 0.32), no main effect of sex (F(1, 54) = 0.8, P = 0.37) and a treatment × sex interaction (F(2, 54) = 4.1, P = 0.022). In females, the high dose lowered the response relative to vehicle (difference −18.3, 95% CI −29.5 to −7.1; Tukey's test, adjusted P = 0.0007), whereas in males it did not (difference −3.2, 95% CI −14.4 to 8.0; adjusted P = 0.77).",
   "pitfalls": [
@@ -65,9 +66,10 @@
     "Entering repeated measurements (the same animals at several times) as if they were a between-subjects factor.",
     "Empty cells: if some combination of levels has no data, interactions involving it cannot be estimated. Remove a factor or choose a model with fewer interactions.",
     "Using a covariate that was measured after treatment and affected by it; adjusting for it removes part of the treatment effect.",
-    "Fitting four factors with all interactions to a small data set. High-order interactions are rarely interpretable and use up the degrees of freedom."
+    "Fitting four factors with all interactions to a small data set. High-order interactions are rarely interpretable and use up the degrees of freedom.",
+    "Reporting adjusted means from an ANCOVA whose slopes differ between groups. Check the “Homogeneity of regression slopes” table; when it is significant, describe the group difference at several covariate values instead of one adjusted difference."
   ],
-  "details": "Fixed-effects linear model fitted by ordinary least squares (R: lm) with sum-to-zero contrasts; tests from car::Anova with Type III (default) or Type II sums of squares, each effect tested against the residual mean square. Type III tests each term adjusted for all other terms including higher-order interactions, as in SPSS, SAS and GraphPad Prism; Type II tests each term adjusted for all terms that do not contain it. The two agree for balanced designs without covariates. “Full factorial” includes all interactions among the factors, “Main effects + two-way interactions” stops at second order, and “Main effects only” fits an additive model. Covariates enter as additive linear terms with a common slope; no factor × covariate terms are fitted. Partial η² = SS effect / (SS effect + SS residual). Estimated marginal means and their comparisons come from the emmeans package: equal weights over the levels of the other factors, covariates at their mean, residual df. Comparisons: all pairs, or each level against a control (trt.vs.ctrl); Tukey uses the studentized range distribution, Dunnett the multivariate t distribution (adjust = \"mvt\"), Bonferroni, Šidák and Holm adjust the t-test P values, with Holm's confidence intervals taken from Bonferroni. For simple effects each level of the conditioning factor is a separate family; with three or more factors the remaining factors are averaged over. Assumption checks: Brown–Forsythe (median-centered Levene) test across all cells, computed on the raw values or, when covariates are present, on the residuals; Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Lilliefors tests on the residuals. With one observation per cell the full model has no residual df; choose a model without the highest interaction.",
+  "details": "Fixed-effects linear model fitted by ordinary least squares (R: lm) with sum-to-zero contrasts; tests from car::Anova with Type III (default) or Type II sums of squares, each effect tested against the residual mean square. Type III tests each term adjusted for all other terms including higher-order interactions, as in SPSS, SAS and GraphPad Prism; Type II tests each term adjusted for all terms that do not contain it. The two agree for balanced designs without covariates. “Full factorial” includes all interactions among the factors, “Main effects + two-way interactions” stops at second order, and “Main effects only” fits an additive model. Covariates enter as additive linear terms with a common slope; no factor × covariate terms are fitted in the reported model. Homogeneity of regression slopes is checked separately: for each covariate (and for all covariates together when there are several) the model is refitted with the interactions between the factor terms of the model and the covariate, and the two fits are compared with an F test (extra sum of squares; df = number of added coefficients, residual df of the larger model). Partial η² = SS effect / (SS effect + SS residual). Estimated marginal means and their comparisons come from the emmeans package: equal weights over the levels of the other factors, covariates at their mean, residual df. Comparisons: all pairs, or each level against a control (trt.vs.ctrl); Tukey uses the studentized range distribution, Dunnett the multivariate t distribution (adjust = \"mvt\"), Bonferroni, Šidák and Holm adjust the t-test P values, with Holm's confidence intervals taken from Bonferroni. For simple effects each level of the conditioning factor is a separate family; with three or more factors the remaining factors are averaged over. Assumption checks: Brown–Forsythe (median-centered Levene) test across all cells, computed on the raw values or, when covariates are present, on the residuals; Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Lilliefors tests on the residuals. With one observation per cell the full model has no residual df; choose a model without the highest interaction.",
   "references": [
     "Fox J, Weisberg S (2019). An R Companion to Applied Regression, 3rd ed. Sage.",
     "Lenth RV (2016). Least-squares means: the R package lsmeans. Journal of Statistical Software 69(1):1–33.",
@@ -84,7 +86,7 @@
     },
     "covariates": {
       "help": "Numeric variables to adjust for, such as baseline value, age or weight (ANCOVA).",
-      "info": "Adding a covariate that is related to the outcome removes that source of scatter, which makes the comparison between groups more precise and corrects for chance imbalance between groups. The groups are then compared as if all subjects had the average value of the covariate. Use only covariates that the treatment could not have influenced."
+      "info": "Adding a covariate that is related to the outcome removes that source of scatter, which makes the comparison between groups more precise and corrects for chance imbalance between groups. The groups are then compared as if all subjects had the average value of the covariate. Use only covariates that the treatment could not have influenced. ANCOVA assumes the covariate's slope is the same in every group; the assumption checks include a test of this (homogeneity of regression slopes)."
     },
     "model": {
       "help": "Which interactions between the factors the model includes.",
@@ -130,8 +132,8 @@
       }
     },
     "control": {
-      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level.",
-      "info": "The same name is looked up in every factor that is being compared; upper and lower case do not matter. In a factor that has no level with this name, the first level is used and a warning says so."
+      "help": "Name of the control level, typed exactly as it appears in the data. Empty = the first level. The same name is offered to every factor; each table states the control level it actually used.",
+      "info": "One typed name is applied to every factor that is compared. A factor that has a level with that name uses it; a factor that does not falls back to its first level. The first footnote of each comparison table states which control level was used and whether the typed name was found, so check it when you compare more than one factor."
     },
     "posthoc_method": {
       "help": "How P values and confidence intervals are adjusted for making several comparisons.",
@@ -146,7 +148,7 @@
       }
     },
     "assumptions": {
-      "help": "Tests whether the spread is equal across all cells and whether the residuals look normal.",
+      "help": "Tests whether the spread is equal across all cells and whether the residuals look normal. With covariates, also tests whether the covariate slopes are the same in every group.",
       "info": "A small P value is evidence that an assumption is violated. Treat these tests as a prompt to look at the residual plots, not as a pass/fail gate: they are weak with few values per cell and oversensitive with many."
     },
     "resid_plots": {

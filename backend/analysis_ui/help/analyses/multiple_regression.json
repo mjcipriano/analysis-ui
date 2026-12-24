@@ -26,7 +26,7 @@
     },
     {
       "text": "Predictors are not near-duplicates of one another (no strong collinearity).",
-      "check": "Keep the VIF column on. Values above about 5–10 mean a predictor is largely predictable from the others; its coefficient is then imprecise and unstable. Drop one of the overlapping predictors or combine them."
+      "check": "Keep the collinearity option on. With only single-coefficient terms a VIF column is shown: values above about 5–10 mean a predictor is largely predictable from the others; its coefficient is then imprecise and unstable. When a term has several coefficients (a categorical predictor with three or more levels, a polynomial) a separate table gives the generalized VIF per term; judge the squared GVIF^(1/(2·df)) by the same 5–10 rule. Drop one of the overlapping predictors or combine them."
     },
     {
       "text": "No single observation dominates the fit.",
@@ -64,10 +64,11 @@
     "Coefficients: for a continuous predictor, the estimate (B) is the change in the outcome per one-unit increase in that predictor when all other predictors are held fixed. For a categorical predictor, each row is the difference between that level and the reference level (the first level), again with the others held fixed. The confidence interval shows how precisely the effect is known.",
     "Each coefficient's P value tests whether that predictor adds information beyond the other predictors in the model. A predictor can be strongly related to the outcome on its own and still have a large P value here if another predictor carries the same information.",
     "The intercept is the predicted outcome when every continuous predictor is 0 and every categorical predictor is at its reference level. It often has no practical meaning (nobody has age 0).",
-    "Standardized β expresses each effect in SD units — the change in the outcome, in SDs, per one-SD change in the predictor — so that predictors measured on different scales can be compared for relative importance.",
+    "Standardized β expresses each effect in SD units — the change in the outcome, in SDs, per one-SD change in the predictor — so that predictors measured on different scales can be compared for relative importance. This comparison is meaningful for continuous predictors only: the β of a category indicator or of an interaction column depends on how the sample splits between categories or on the scales of the multiplied variables, and a footnote names those rows. Standardized β is not shown for weighted fits (a footnote says so).",
     "The ANOVA table gives one test per term. It matters for categorical predictors with three or more levels, where it tests the factor as a whole instead of level by level, and for interactions.",
     "With an interaction in the model, the coefficient of each predictor involved is its effect when the other predictor is at zero or at its reference level, not an overall effect. Interpret such models from the interaction term and from predicted values.",
-    "The actual-vs-predicted plot shows how closely the model reproduces the data; points on the dashed line are predicted exactly."
+    "The actual-vs-predicted plot shows how closely the model reproduces the data; points on the dashed line are predicted exactly.",
+    "Collinearity: with single-coefficient terms the coefficient table has a VIF column. If any term has more than one coefficient, the table “Collinearity (generalized VIF)” replaces it with one row per term: GVIF, its df, and GVIF^(1/(2·df)), which is on the scale of √VIF. Compare that last quantity between terms, or square it and apply the usual VIF thresholds of about 5–10."
   ],
   "report": "In a multiple linear regression (n = 120) with age, BMI and sex as predictors, systolic blood pressure rose by 0.52 mmHg per year of age (95% CI 0.38 to 0.66, P < 0.0001) and by 1.1 mmHg per kg/m² of BMI (95% CI 0.5 to 1.7, P = 0.0004), with no evidence of a difference between sexes (P = 0.41). The model explained 46% of the variation (adjusted R² = 0.45; F(3, 116) = 33.2, P < 0.0001).",
   "pitfalls": [
@@ -77,14 +78,16 @@
     "Entering category codes (1, 2, 3) as a continuous predictor, which forces a straight-line trend across the codes.",
     "Interpreting a main-effect coefficient as “the effect” when the model includes an interaction with that predictor.",
     "Predicting outside the range of the data. The fitted relationship is only supported where you have observations.",
-    "Removing influential points only because they weaken the result."
+    "Removing influential points only because they weaken the result.",
+    "Ranking predictors by standardized β when some of them are categorical or interactions: those β values are not on the same footing as the ones for continuous predictors."
   ],
-  "details": "Ordinary least squares (R: lm) with treatment (reference-level) coding for categorical predictors; weighted least squares when a weights column is given (weights proportional to inverse variances; rows with zero weight are dropped). “All two-way interactions” fits (x1 + x2 + …)²; a custom right-hand side accepts +, :, *, I(), log(), sqrt(), exp(), abs() and poly(). Coefficient tests are t tests with n − p df, with matching confidence intervals. Standardized β = B × SD(model-matrix column) / SD(outcome), computed for dummy and interaction columns as well and omitted for weighted fits. VIF is computed per model-matrix column as the diagonal of the inverse correlation matrix of the columns (not the generalized VIF for multi-df terms), and only for models with an intercept. The ANOVA table uses car::Anova with Type II sums of squares (default) or Type III (refitted with sum-to-zero contrasts); partial η² = SS term / (SS term + SS residual). Without an intercept, R² is computed about zero. Diagnostics: Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Lilliefors tests on residuals (weighted residuals for WLS); Breusch–Pagan score test against the fitted values (car::ncvTest); standardized and externally studentized residuals, leverage and Cook's distance, with flags at Cook's D > 4/n, |studentized residual| > 3 or leverage > 3p/n. Perfect collinearity stops the analysis with a message naming the aliased terms. No robust (heteroscedasticity-consistent) standard errors and no automated variable selection are provided. AIC and BIC are from the Gaussian likelihood.",
+  "details": "Ordinary least squares (R: lm) with treatment (reference-level) coding for categorical predictors; weighted least squares when a weights column is given (weights proportional to inverse variances; rows with zero weight are dropped). “All two-way interactions” fits (x1 + x2 + …)²; a custom right-hand side accepts +, :, *, I(), log(), sqrt(), exp(), abs() and poly(). Coefficient tests are t tests with n − p df, with matching confidence intervals. Standardized β = B × SD(model-matrix column) / SD(outcome). It is computed for dummy and interaction columns as well, with a footnote naming those rows as not comparable with continuous predictors, and it is omitted for weighted fits, with a footnote saying so. Collinearity is reported only for models with an intercept. When every term has one coefficient, VIF is the diagonal of the inverse correlation matrix of the model-matrix columns. When any term has more than one coefficient, the generalized VIF of Fox & Monette (car::vif) is reported per term instead: GVIF = det(R_term)·det(R_others)/det(R) on the correlation matrix of the coefficient estimates, together with GVIF^(1/(2·df)), whose square is comparable with an ordinary VIF and does not depend on the choice of reference level. The ANOVA table uses car::Anova with Type II sums of squares (default) or Type III (refitted with sum-to-zero contrasts); partial η² = SS term / (SS term + SS residual). Without an intercept, R² is computed about zero. Diagnostics: Shapiro–Wilk, D'Agostino–Pearson, Anderson–Darling and Lilliefors tests on residuals (weighted residuals for WLS); Breusch–Pagan score test against the fitted values (car::ncvTest); standardized and externally studentized residuals, leverage and Cook's distance, with flags at Cook's D > 4/n, |studentized residual| > 3 or leverage > 3p/n. Perfect collinearity stops the analysis with a message naming the aliased terms. No robust (heteroscedasticity-consistent) standard errors and no automated variable selection are provided. AIC and BIC are from the Gaussian likelihood.",
   "references": [
     "Fox J, Weisberg S (2019). An R Companion to Applied Regression, 3rd ed. Sage.",
     "Harrell FE (2015). Regression Modeling Strategies, 2nd ed. Springer.",
     "Breusch TS, Pagan AR (1979). A simple test for heteroscedasticity and random coefficient variation. Econometrica 47:1287–1294.",
-    "Cook RD (1977). Detection of influential observation in linear regression. Technometrics 19:15–18."
+    "Cook RD (1977). Detection of influential observation in linear regression. Technometrics 19:15–18.",
+    "Fox J, Monette G (1992). Generalized collinearity diagnostics. Journal of the American Statistical Association 87:178–183."
   ],
   "options": {
     "dep": {
@@ -145,11 +148,11 @@
     },
     "standardized": {
       "help": "Adds coefficients in SD units, so predictors on different scales can be compared.",
-      "info": "A standardized β of 0.4 means the outcome rises by 0.4 SD for each SD increase in the predictor. They are useful for ranking continuous predictors but hard to interpret for categorical ones, and they are not shown for weighted fits."
+      "info": "A standardized β of 0.4 means the outcome rises by 0.4 SD for each SD increase in the predictor. They are useful for ranking continuous predictors. For category indicators and interaction terms they are still printed but are not comparable with those of continuous predictors; a footnote names the affected rows. They are not shown for weighted fits, and a footnote says so."
     },
     "vif": {
       "help": "Shows how much each coefficient's uncertainty is inflated by overlap with the other predictors.",
-      "info": "A variance inflation factor (VIF) of 1 means a predictor is unrelated to the others; a VIF of 4 means its standard error is twice what it would be without overlap. Values above about 5–10 signal that two or more predictors carry nearly the same information. Interaction and squared terms have high VIFs by construction, which is harmless."
+      "info": "A variance inflation factor (VIF) of 1 means a predictor is unrelated to the others; a VIF of 4 means its standard error is twice what it would be without overlap. Values above about 5–10 signal that two or more predictors carry nearly the same information. Interaction and squared terms have high VIFs by construction, which is harmless. When a term has several coefficients — a categorical predictor with three or more levels, or a polynomial — a generalized VIF (GVIF) is reported per term in its own table instead of one VIF per indicator column. Read GVIF^(1/(2·df)): it is on the scale of √VIF, so its square can be judged by the same 5–10 rule."
     },
     "show_plot": {
       "help": "Plots observed against predicted values; points near the dashed line are well predicted."

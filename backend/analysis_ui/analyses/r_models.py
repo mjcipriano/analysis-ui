@@ -358,6 +358,14 @@ r_analysis(
         opt.boolean("reverse", "Reverse-score negatively related items automatically", False,
                     help="Items that correlate negatively with the rest of the scale are flipped "
                          "(new value = minimum + maximum − value)."),
+        opt.number("scale_min", "Lowest possible item score (optional)", None, nullable=True,
+                   placeholder="observed minimum", visible={"reverse": True},
+                   help="Theoretical minimum of the response scale (for example 1 on a 1–5 scale). "
+                        "Empty = use each item's observed minimum."),
+        opt.number("scale_max", "Highest possible item score (optional)", None, nullable=True,
+                   placeholder="observed maximum", visible={"reverse": True},
+                   help="Theoretical maximum of the response scale (for example 5 on a 1–5 scale). "
+                        "Empty = use each item's observed maximum."),
         opt.boolean("omega", "McDonald's omega (total)", True, section=OUT),
         opt.boolean("item_stats", "Item statistics", True, section=OUT),
         opt.boolean("show_plot", "Inter-item correlation heat map", False, section=OUT),

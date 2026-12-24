@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
-import { missingInputs, referencedColumns, toWire } from './data'
+import { cleanOptions, missingInputs, referencedColumns, toWire } from './data'
 import { useStore } from './store'
 import type { AnalysisDef, AnalysisItem, GraphDef, GraphItem, OptionDef, Sheet } from './types'
 
@@ -31,7 +31,7 @@ export function useAnalysisRunner(item: AnalysisItem, def: AnalysisDef | undefin
     const timer = window.setTimeout(async () => {
       patchItem(item.id, { status: 'running' })
       try {
-        const res = await api.runAnalysis(def.id, item.options, wireFor(def.options, item.options, sheet), ctrl.signal)
+        const res = await api.runAnalysis(def.id, cleanOptions(def.options, item.options, sheet), wireFor(def.options, item.options, sheet), ctrl.signal)
         if (ctrl.signal.aborted) return
         if (res.status === 'ok') patchItem(item.id, { status: 'ok', results: res.results, message: undefined, ranKey: key })
         else patchItem(item.id, { status: 'error', message: res.message, ranKey: key })
@@ -67,7 +67,7 @@ export function useGraphRunner(item: GraphItem, def: GraphDef | undefined, sheet
     const timer = window.setTimeout(async () => {
       patchItem(item.id, { status: 'running' })
       try {
-        const res = await api.renderGraph(graphSpec(item), wireFor(def.options, item.options, sheet), ctrl.signal)
+        const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, sheet) }, wireFor(def.options, item.options, sheet), ctrl.signal)
         if (ctrl.signal.aborted) return
         if (res.status === 'ok') patchItem(item.id, { status: 'ok', svg: res.svg, meta: res.meta, message: undefined, ranKey: key })
         else patchItem(item.id, { status: 'error', message: res.message, ranKey: key })
@@ -111,7 +111,7 @@ export function runItemNow(id: string): Promise<void> {
       if (missing.length) return s.patchItem(id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
       s.patchItem(id, { status: 'running' })
       try {
-        const res = await api.runAnalysis(def.id, item.options, wireFor(def.options, item.options, sheet))
+        const res = await api.runAnalysis(def.id, cleanOptions(def.options, item.options, sheet), wireFor(def.options, item.options, sheet))
         if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', results: res.results, message: undefined, ranKey: key })
         else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
       } catch (e: any) {
@@ -126,7 +126,7 @@ export function runItemNow(id: string): Promise<void> {
       if (missing.length) return s.patchItem(id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
       s.patchItem(id, { status: 'running' })
       try {
-        const res = await api.renderGraph(graphSpec(item), wireFor(def.options, item.options, sheet))
+        const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, sheet) }, wireFor(def.options, item.options, sheet))
         if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', svg: res.svg, meta: res.meta, message: undefined, ranKey: key })
         else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
       } catch (e: any) {
