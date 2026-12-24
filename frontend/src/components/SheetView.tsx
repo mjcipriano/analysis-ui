@@ -8,6 +8,7 @@ import { api } from '../api'
 import { isBlank, levelsOf, parseCell } from '../data'
 import { useStore } from '../store'
 import type { Cell, ColType, Sheet } from '../types'
+import { DATA_FORMATS, exportSheet } from './ExportAll'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
 
 const glyph = (text: string, color: string) => (p: { fgColor: string; bgColor: string }) =>
@@ -348,6 +349,7 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           <button className="btn" onClick={() => addColumn(sheet.id)}><Icon name="plus" /> Column</button>
           <button className="btn" onClick={() => setTransform({})} disabled={!hasData}><Icon name="function" /> Transform</button>
           {only && <span className="sel-chip" title="Analyze and Graph will use the selected columns">{only.length} column{only.length === 1 ? '' : 's'} selected</span>}
+          <MenuButton className="btn" title="Save this table in another program's format" items={DATA_FORMATS.map((f) => ({ label: f.label, hint: f.hint, icon: 'download', onClick: () => { exportSheet(sheet, f.id) } }))}><Icon name="download" /> Export</MenuButton>
           <button className="btn primary" onClick={() => onAnalyze(only)} disabled={!hasData}><Icon name="results" /> Analyze{only ? ' selected' : ''}</button>
           <button className="btn accent" onClick={() => onGraph(only)} disabled={!hasData}><Icon name="graph" /> Graph{only ? ' selected' : ''}</button>
           <MenuButton className="btn" items={[

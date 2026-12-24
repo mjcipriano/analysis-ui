@@ -31,9 +31,18 @@ SAMPLES = HERE / "sample_data"
 
 registry.discover()
 
+try:        # native-format exports (Excel, PowerPoint, Word, Prism …)
+    from .export_api import router as _export_router
+except ImportError:      # pragma: no cover
+    _export_router = None
+
 app = FastAPI(title="Analysis UI", version=__version__)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+if _export_router is not None:
+    app.include_router(_export_router)
 
 
 @app.on_event("startup")

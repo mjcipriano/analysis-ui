@@ -15,6 +15,25 @@ async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promis
 
 export type Reply<T> = ({ status: 'ok' } & T) | { status: 'error'; message: string }
 
+/** POST a JSON body and download the file the server answers with. */
+export async function exportFile(url: string, body: unknown, fallbackName: string): Promise<void> {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!res.ok) {
+    let msg = res.status === 404 ? 'This export is not available on this server.' : `Export failed (${res.status}).`
+    try { msg = (await res.json()).message ?? msg } catch { /* keep default */ }
+    throw new Error(msg)
+  }
+  const cd = res.headers.get('content-disposition') ?? ''
+  const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) ?? /filename="?([^";]+)"?/i.exec(cd)
+  const name = m ? decodeURIComponent(m[1]) : fallbackName
+  const blob = await res.blob()
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = name
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
 export const api = {
   catalog: async (): Promise<Catalog> => (await fetch('/api/catalog')).json(),
 

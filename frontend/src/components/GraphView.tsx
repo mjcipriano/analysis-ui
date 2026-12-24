@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '../api'
+import { api, exportFile } from '../api'
 import { download, safeName, svgUrl } from '../format'
 import { graphSpec, useGraphRunner, wireForItem } from '../runner'
 import { useStore } from '../store'
@@ -13,28 +13,39 @@ import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
 
 const FORMATS = [
-  { id: 'png', label: 'PNG', hint: 'Best for slides, documents and the web' },
-  { id: 'pdf', label: 'PDF', hint: 'Vector — best for journals and print' },
-  { id: 'svg', label: 'SVG', hint: 'Vector — edit in Illustrator / Inkscape' },
-  { id: 'tiff', label: 'TIFF', hint: 'High-resolution raster required by some journals' },
-  { id: 'jpg', label: 'JPEG', hint: 'Small files; not ideal for line art' },
+  { id: 'png', label: 'PNG', hint: 'Slides, documents and the web', group: 'Image' },
+  { id: 'tiff', label: 'TIFF', hint: 'High-resolution raster for journals', group: 'Image' },
+  { id: 'pdf', label: 'PDF', hint: 'Vector — journals and print', group: 'Vector' },
+  { id: 'svg', label: 'SVG', hint: 'Vector — edit in Illustrator / Inkscape / Figma', group: 'Vector' },
+  { id: 'eps', label: 'EPS', hint: 'Vector — required by some journals', group: 'Vector' },
+  { id: 'pptx', label: 'PowerPoint', hint: 'A slide with the picture and, where possible, a native chart you can restyle', group: 'Editable in Office' },
+  { id: 'xlsx', label: 'Excel', hint: 'The plotted numbers with a live Excel chart', group: 'Editable in Office' },
+  { id: 'jpg', label: 'JPEG', hint: 'Small files; not ideal for line art', group: 'Image' },
 ]
 
 function ExportDialog({ item, def, sheet, onClose }: { item: GraphItem; def: GraphDef; sheet: Sheet; onClose: () => void }) {
   const toast = useStore((s) => s.toast)
   const [format, setFormat] = useState('png')
   const [dpi, setDpi] = useState(300)
-  const [editable, setEditable] = useState(false)
+  const [editable, setEditable] = useState(true)
   const [transparent, setTransparent] = useState(!!item.options.transparent)
+  const [native, setNative] = useState(true)
+  const [slide, setSlide] = useState('16:9')
   const [busy, setBusy] = useState(false)
   const raster = ['png', 'tiff', 'jpg'].includes(format)
+  const office = format === 'pptx' || format === 'xlsx'
   const w = Number(item.options.width ?? 5), h = Number(item.options.height ?? 4)
   const go = async () => {
     setBusy(true)
     try {
-      const spec = graphSpec({ ...item, options: { ...item.options, transparent: transparent && format !== 'jpg' } })
-      const blob = await api.exportGraph(spec, wireForItem(def.options, item.options, sheet), format, dpi, editable)
-      download(blob, `${safeName(item.name)}.${format}`)
+      const spec = graphSpec({ ...item, options: { ...item.options, transparent: transparent && format !== 'jpg' && !office } })
+      const columns = wireForItem(def.options, item.options, sheet)
+      if (office) {
+        await exportFile('/api/export/graph', { graph: spec, data: { columns }, format, dpi, name: item.name, options: { native_chart: native, slide } }, `${safeName(item.name)}.${format}`)
+      } else {
+        const blob = await api.exportGraph(spec, columns, format, dpi, editable)
+        download(blob, `${safeName(item.name)}.${format}`)
+      }
       onClose()
     } catch (e: any) {
       toast(e?.message ?? 'Export failed.', 'error')
@@ -42,38 +53,57 @@ function ExportDialog({ item, def, sheet, onClose }: { item: GraphItem; def: Gra
       setBusy(false)
     }
   }
+  const groups = ['Image', 'Vector', 'Editable in Office']
   return (
-    <Modal title="Export graph" onClose={onClose} width={520}
+    <Modal title="Export graph" onClose={onClose} width={640}
       footer={<>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={busy} onClick={go}>{busy ? <Spinner /> : <Icon name="download" />} Export</button>
       </>}>
-      <div className="export-formats">
-        {FORMATS.map((f) => (
-          <button key={f.id} className={`export-format ${format === f.id ? 'on' : ''}`} onClick={() => setFormat(f.id)}>
-            <b>{f.label}</b><span>{f.hint}</span>
-          </button>
-        ))}
-      </div>
+      {groups.map((g) => (
+        <div key={g}>
+          <div className="picker-group">{g}</div>
+          <div className="export-formats">
+            {FORMATS.filter((f) => f.group === g).map((f) => (
+              <button key={f.id} className={`export-format ${format === f.id ? 'on' : ''}`} onClick={() => setFormat(f.id)}>
+                <b>{f.label}</b><span>{f.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       <div className="form-grid">
-        {raster && (
+        {(raster || format === 'pptx') && (
           <>
             <label>Resolution</label>
             <div className="segmented">
               {[150, 300, 600, 1200].map((d) => <button key={d} className={dpi === d ? 'on' : ''} onClick={() => setDpi(d)}>{d} dpi</button>)}
             </div>
+          </>
+        )}
+        {raster && (
+          <>
             <label>Pixel size</label>
             <div className="muted">{Math.round(w * dpi)} × {Math.round(h * dpi)} px &nbsp;({w} × {h} in)</div>
           </>
         )}
-        {!raster && (
+        {(format === 'svg' || format === 'pdf') && (
           <>
             <label>Text</label>
             <label className="field check"><input type="checkbox" checked={editable} onChange={(e) => setEditable(e.target.checked)} />
-              <span>Keep text editable (needs the font installed where you open the file)</span></label>
+              <span>Keep text as editable text (needs the font where you open the file); untick to convert text to outlines</span></label>
           </>
         )}
-        {format !== 'jpg' && (
+        {format === 'pptx' && (
+          <>
+            <label>Slide</label>
+            <div className="segmented">{['16:9', '4:3'].map((r) => <button key={r} className={slide === r ? 'on' : ''} onClick={() => setSlide(r)}>{r}</button>)}</div>
+            <label>Native chart</label>
+            <label className="field check"><input type="checkbox" checked={native} onChange={(e) => setNative(e.target.checked)} />
+              <span>Add a second slide with an editable PowerPoint chart (bar, line, scatter and pie graphs)</span></label>
+          </>
+        )}
+        {!office && format !== 'jpg' && format !== 'eps' && (
           <>
             <label>Background</label>
             <label className="field check"><input type="checkbox" checked={transparent} onChange={(e) => setTransparent(e.target.checked)} />

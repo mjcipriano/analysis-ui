@@ -3,6 +3,7 @@ import { download, safeName } from '../format'
 import { useAnalysisRunner } from '../runner'
 import { useStore } from '../store'
 import type { AnalysisItem } from '../types'
+import { runExport } from './ExportAll'
 import { GuideView } from './Help'
 import { OptionsForm } from './OptionsForm'
 import { ResultsView, resultsToHtml } from './ResultsView'
@@ -17,6 +18,10 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
 
   if (!def) return <div className="empty-state"><h3>Unknown analysis</h3><p>“{item.analysisId}” is not available in this version.</p></div>
 
+  const exportResults = (format: string) => {
+    if (!item.results) return
+    runExport('/api/export/results', { title: item.name, items: [{ name: item.name, subtitle: sheet ? `Data: ${sheet.name}` : undefined, results: item.results }], format, name: item.name }, `${safeName(item.name)}.${format}`)
+  }
   const exportHtml = () => {
     if (!item.results) return
     download(new Blob([resultsToHtml(item.name, item.results)], { type: 'text/html' }), `${safeName(item.name)}.html`)
@@ -51,6 +56,9 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
           <div className="content-actions">
             {item.status === 'running' && <span className="status"><Spinner /> Calculating…</span>}
             <MenuButton className="btn" items={[
+              { label: 'Export to Word (.docx)', icon: 'download', disabled: !item.results, hint: 'editable tables', onClick: () => exportResults('docx') },
+              { label: 'Export to Excel (.xlsx)', icon: 'download', disabled: !item.results, hint: 'real numbers', onClick: () => exportResults('xlsx') },
+              { label: 'Export as Markdown', icon: 'download', disabled: !item.results, onClick: () => exportResults('md') },
               { label: 'Save report as HTML', icon: 'download', onClick: exportHtml, disabled: !item.results },
               { label: 'Print…', icon: 'results', disabled: !item.results, onClick: () => {
                 const w = window.open('', '_blank')

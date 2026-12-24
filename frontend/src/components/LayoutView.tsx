@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api'
+import { api, exportFile } from '../api'
 import { download, safeName, svgUrl } from '../format'
 import { layoutCells, layoutRows, TEMPLATES } from '../layoutCells'
 import { graphSpec, wireForItem } from '../runner'
@@ -35,11 +35,16 @@ function ExportLayout({ layout, spec, onClose }: { layout: LayoutItem; spec: obj
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
-    try { download(await api.exportLayout(spec, format, dpi), `${safeName(layout.name)}.${format}`); onClose() }
+    try {
+      if (format === 'pptx') await exportFile('/api/export/layout', { layout: spec, format, dpi, name: layout.name }, `${safeName(layout.name)}.pptx`)
+      else download(await api.exportLayout(spec, format, dpi), `${safeName(layout.name)}.${format}`)
+      onClose()
+    }
     catch (e: any) { toast(e?.message ?? 'Export failed.', 'error') }
     finally { setBusy(false) }
   }
-  const formats = [['png', 'PNG', 'Slides, documents, web'], ['pdf', 'PDF', 'Print (image at the chosen resolution)'], ['svg', 'SVG', 'Vector — edit in Illustrator / Inkscape'], ['tiff', 'TIFF', 'Journal submission']]
+  const formats = [['png', 'PNG', 'Slides, documents, web'], ['pdf', 'PDF', 'Vector — journals and print'], ['svg', 'SVG', 'Vector — edit in Illustrator / Inkscape'], ['tiff', 'TIFF', 'Journal submission'],
+    ['pptx', 'PowerPoint', 'Each panel and label is a separate object you can move']]
   return (
     <Modal title="Export figure" onClose={onClose} width={520}
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={go}>{busy ? <Spinner /> : <Icon name="download" />} Export</button></>}>
@@ -48,7 +53,7 @@ function ExportLayout({ layout, spec, onClose }: { layout: LayoutItem; spec: obj
           <button key={id} className={`export-format ${format === id ? 'on' : ''}`} onClick={() => setFormat(id)}><b>{label}</b><span>{hint}</span></button>
         ))}
       </div>
-      {format !== 'svg' && (
+      {format !== 'svg' && format !== 'pdf' && (
         <div className="form-grid">
           <label>Resolution</label>
           <div className="segmented">{[150, 300, 600].map((d) => <button key={d} className={dpi === d ? 'on' : ''} onClick={() => setDpi(d)}>{d} dpi</button>)}</div>

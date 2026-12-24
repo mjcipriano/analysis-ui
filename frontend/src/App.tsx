@@ -5,6 +5,7 @@ import { AnalysisView } from './components/AnalysisView'
 import { AiImport, AiSettings, Assistant, useAiReady } from './components/Assistant'
 import { Board } from './components/Board'
 import { CommandPalette } from './components/CommandPalette'
+import { ExportAll } from './components/ExportAll'
 import { GraphView } from './components/GraphView'
 import { HelpCenter } from './components/Help'
 import { LayoutView } from './components/LayoutView'
@@ -35,6 +36,7 @@ export default function App() {
   const [analyzeFor, setAnalyzeFor] = useState<{ sheet: Sheet; only?: string[] } | null>(null)
   const [graphFor, setGraphFor] = useState<{ sheet: Sheet; only?: string[] } | null>(null)
   const [paste, setPaste] = useState(false)
+  const [exportAll, setExportAll] = useState(false)
   const [dataMenu, setDataMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const file = useRef<HTMLInputElement>(null)
@@ -109,6 +111,7 @@ export default function App() {
             { label: 'New project', icon: 'plus', onClick: () => { if (!sheets.length || confirm('Start a new project? Unsaved work in the current project will be lost.')) newProject() } },
             { label: 'Open project or data file…', icon: 'folder', onClick: () => file.current?.click() },
             { label: 'Save project', icon: 'save', onClick: saveProject, disabled: !sheets.length, hint: '.aui.json' },
+            { label: 'Export everything…', icon: 'download', onClick: () => setExportAll(true), disabled: !sheets.length, hint: 'zip' },
             { divider: true },
             { label: 'AI settings (API key)…', icon: 'sliders', onClick: () => setUi({ aiSettings: true }) },
           ]}><Icon name="folder" /> File <Icon name="down" size={12} /></MenuButton>
@@ -146,6 +149,7 @@ export default function App() {
       {graphFor && <GraphGallery sheet={graphFor.sheet} only={graphFor.only} onClose={() => setGraphFor(null)} />}
       {paste && <PasteDialog onClose={() => setPaste(false)} />}
       {ui.aiSettings && <AiSettings onClose={() => setUi({ aiSettings: false })} />}
+      {exportAll && <ExportAll onClose={() => setExportAll(false)} />}
       <AiImport />
       <HelpCenter />
       <CommandPalette onImport={() => file.current?.click()} />
