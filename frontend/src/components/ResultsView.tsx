@@ -1,6 +1,7 @@
 import { fmtCell, isNumericFormat, svgUrl } from '../format'
 import { useStore } from '../store'
 import type { ResultElement, Results } from '../types'
+import { Term } from './Help'
 import { Icon } from './ui'
 
 function tableToTsv(el: Extract<ResultElement, { type: 'table' }>): string {
@@ -74,7 +75,7 @@ export function ResultsView({ results, sheetId }: { results: Results; sheetId: s
                 <div className="res-table-scroll">
                   <table className="res-table">
                     <thead>
-                      <tr>{el.columns.map((c) => <th key={c.key} className={isNumericFormat(c.format) ? 'num' : ''}>{c.label}</th>)}</tr>
+                      <tr>{el.columns.map((c) => <th key={c.key} className={isNumericFormat(c.format) ? 'num' : ''}><Term label={c.label} /></th>)}</tr>
                     </thead>
                     <tbody>
                       {el.rows.map((r, ri) => (

@@ -223,3 +223,22 @@ To add a graph type: add a `graph(...)` definition with a `_prep_*` function in
 
 Data on the wire: `{"columns": [{"name", "type": "continuous" | "nominal" |
 "ordinal", "values": [...], "levels": [...]}]}`.
+
+## 5. Help content
+
+Every analysis and graph type must come with a guide, and every option with
+an explanation — `tests/test_help.py` fails otherwise.
+
+* `backend/analysis_ui/help/analyses/<id>.json` — summary, when, data,
+  assumptions (each with how to check it), alternatives, interpret, report,
+  pitfalls, details (for statisticians), references, sample, and `options`:
+  `{name: {help, info, choices: {value: text}}}`.
+* `backend/analysis_ui/help/graphs/<id>.json` — summary, when, data, tips,
+  avoid, options.
+* `common_options.json` / `style_options.json` — help for options that mean
+  the same everywhere; `glossary.json` (terms and the table-header aliases
+  that get tooltips); `chooser.json` (the "Which analysis?" tree).
+
+Write for a scientist who is not a statistician: say what the thing tells
+them and when to change it; keep the exact method for `details`. Run
+`scripts/make_docs.py` afterwards to regenerate the reference pages.

@@ -39,7 +39,7 @@ analysis-ui-mcp = "analysis_ui.mcp_server:main"
 include = ["analysis_ui*"]
 
 [tool.setuptools.package-data]
-analysis_ui = ["shared/*.json", "sample_data/*", "r/**/*.R", "static/**/*"]
+analysis_ui = ["shared/*.json", "help/*.json", "help/**/*.json", "sample_data/*", "r/**/*.R", "static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

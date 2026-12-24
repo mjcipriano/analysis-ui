@@ -1,0 +1,52 @@
+{
+  "summary": "Tests whether the means of two independent groups differ by more than chance would explain.",
+  "when": [
+    "You measured one numeric outcome in two separate groups (for example control animals and treated animals).",
+    "Each subject contributes one value and belongs to only one group.",
+    "The values in each group are roughly bell-shaped, or each group has enough values (about 30 or more) for the means to behave normally."
+  ],
+  "data": "Either one column per group (Control | Treated), or one column of values plus a column that names the group of each row. Groups may have different numbers of values. If the same subjects were measured twice, use a paired test instead.",
+  "assumptions": [
+    {"text": "Independent observations: every value comes from a different subject, and subjects do not influence each other.",
+     "check": "This is a matter of design, not of a test. Replicate wells from one animal are not independent — average them per animal first, or use a nested analysis."},
+    {"text": "The values in each group come from an approximately normal (Gaussian) distribution.",
+     "check": "Turn on the normality check under Assumption checks, or look at a QQ plot. With small, clearly skewed samples use the Mann–Whitney test, or analyse the logarithms if the data are lognormal."},
+    {"text": "Student's t test additionally assumes both groups have the same standard deviation.",
+     "check": "Welch's test (the default here) does not need this. The F test in the results compares the two variances, but choosing the test from its outcome is discouraged — when in doubt, use Welch."}
+  ],
+  "alternatives": [
+    {"analysis": "ttest_paired", "when": "the two columns are before/after or otherwise matched measurements of the same subjects"},
+    {"analysis": "mann_whitney", "when": "the data are clearly not normal, are ranks or scores, or contain outliers you cannot justify removing"},
+    {"analysis": "anova_oneway", "when": "there are three or more groups (do not run several t tests instead)"},
+    {"analysis": "multiple_ttests", "when": "you compare the same two groups on many different outcomes at once"}
+  ],
+  "interpret": [
+    "Start with the difference between means and its 95% confidence interval: it tells you how large the effect is and how precisely you know it. An interval that excludes 0 corresponds to P < 0.05.",
+    "The P value answers: if the two populations really had the same mean, how often would random sampling give a difference at least this large? A small P value is evidence against “no difference”; it is not the probability that the result is due to chance, and it says nothing about how big or important the difference is.",
+    "Cohen's d expresses the difference in units of standard deviation (roughly 0.2 small, 0.5 medium, 0.8 large — conventions, not rules).",
+    "A large P value does not prove the groups are the same. Look at the confidence interval: if it is wide, the experiment simply could not tell."
+  ],
+  "report": "Mean response was lower in the treated group than in controls (mean difference −16.2, 95% CI −30.1 to −2.2; Welch's t test, t(20.1) = 2.41, P = 0.026).",
+  "pitfalls": [
+    "Running several t tests among three or more groups inflates the false-positive rate; use ANOVA with a multiple-comparison test.",
+    "Treating technical replicates as independent subjects makes P values far too small.",
+    "Choosing a one-tailed test after seeing which way the data went.",
+    "Reporting only the P value. Always give the size of the difference and its confidence interval."
+  ],
+  "details": "Welch's test uses the unpooled standard error sqrt(s1²/n1 + s2²/n2) with Welch–Satterthwaite degrees of freedom; Student's test pools the variances with n1 + n2 − 2 df. The confidence interval of the difference uses the same standard error and df as the chosen test. Cohen's d divides the difference by the pooled SD; Hedges' g multiplies d by the small-sample correction 1 − 3/(4·df − 1); the CI of d comes from the noncentral t distribution. The F test is the ratio of the larger to the smaller variance (two-tailed). Equivalent to R t.test(var.equal = FALSE/TRUE) and to GraphPad Prism's unpaired t test with or without Welch's correction.",
+  "references": [
+    "Welch BL (1947). The generalization of 'Student's' problem when several different population variances are involved. Biometrika 34:28–35.",
+    "Ruxton GD (2006). The unequal variance t-test is an underused alternative to Student's t-test and the Mann–Whitney U test. Behavioral Ecology 17:688–690."
+  ],
+  "options": {
+    "layout": {"help": "How your groups are arranged in the table.",
+               "choices": {"wide": "Each group has its own column (GraphPad-style column table).", "long": "One column holds all values and another column says which group each row belongs to (tidy data)."}},
+    "columns": {"help": "Pick exactly two columns: one per group."},
+    "dep": {"help": "The column with the measured values."},
+    "group": {"help": "The column that names the group of each row. It must have exactly two different values."},
+    "test": {"help": "Welch's test is the safer default.",
+             "info": "Welch's t test does not assume equal standard deviations and loses almost no power when they are equal, so it is recommended as the default. Student's t test is the classic textbook version; it is slightly more powerful only when the SDs truly are equal and the group sizes are similar.",
+             "choices": {"welch": "Does not assume equal SDs. Recommended.", "student": "Assumes both groups have the same SD (pooled variance)."}}
+  },
+  "sample": "treatment_groups"
+}

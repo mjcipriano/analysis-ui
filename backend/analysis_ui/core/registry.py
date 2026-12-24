@@ -73,9 +73,12 @@ class AnalysisDef:
             elif not r_has(*self.requires):
                 missing = [p for p in self.requires if not r_has(p)]
                 available, reason = False, "Missing R package(s): " + ", ".join(missing)
+        from .. import help as _help
+        guide = _help.analysis_guide(self.id)
+        options = _help.apply_option_help(self.options, _help.common_option_help(), (guide or {}).get("options"))
         return {"id": self.id, "name": self.name, "category": self.category,
                 "engine": self.engine, "description": self.description,
-                "keywords": self.keywords, "options": self.options,
+                "keywords": self.keywords, "options": options, "guide": _help.public_guide(guide),
                 "available": available, "unavailable_reason": reason}
 
 

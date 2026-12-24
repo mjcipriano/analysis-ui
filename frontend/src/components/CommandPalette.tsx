@@ -31,6 +31,9 @@ export function CommandPalette({ onImport }: { onImport: () => void }) {
     add({ id: 'ai', label: 'AI settings (API key)…', icon: 'sliders', group: 'Actions', run: () => setUi({ aiSettings: true }) })
     add({ id: 'board', label: 'Show all graphs', icon: 'layers', group: 'Actions', run: () => s.select({ kind: 'board' }) })
     add({ id: 'figure', label: 'New multi-panel figure', icon: 'layers', group: 'Actions', disabled: !s.items.some((i) => i.kind === 'graph'), run: () => { s.addLayout() } })
+    add({ id: 'help', label: 'Help: getting started', icon: 'info', group: 'Actions', run: () => setUi({ help: { tab: 'start' } }) })
+    add({ id: 'choose', label: 'Which analysis should I use?', hint: 'guide', icon: 'wand', group: 'Actions', run: () => setUi({ help: { tab: 'choose' } }) })
+    for (const t of s.catalog.glossary ?? []) add({ id: `t:${t.term}`, label: `What is “${t.term}”?`, hint: 'glossary', icon: 'info', group: 'Glossary', run: () => setUi({ help: { tab: 'glossary', id: t.term } }) })
     add({ id: 'dark', label: s.dark ? 'Switch to light mode' : 'Switch to dark mode', icon: s.dark ? 'sun' : 'moon', group: 'Actions', run: () => s.setDark(!s.dark) })
     for (const st of s.allStyles()) add({ id: `st:${st.id}`, label: `Style all graphs: ${st.label}`, icon: 'wand', group: 'Styles', disabled: !s.items.some((i) => i.kind === 'graph'), run: () => { const n = s.applyStyle(st.id); s.toast(`Style applied to ${n} graph${n === 1 ? '' : 's'}.`) } })
     for (const sh of s.sheets) add({ id: `s:${sh.id}`, label: sh.name, hint: 'table', icon: 'table', group: 'Go to', run: () => s.select({ kind: 'sheet', id: sh.id }) })
@@ -46,7 +49,7 @@ export function CommandPalette({ onImport }: { onImport: () => void }) {
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
     const hit = commands.filter((c) => words.every((w) => `${c.label} ${c.hint ?? ''} ${c.group}`.toLowerCase().includes(w)))
-    return (q ? hit : hit.filter((c) => !c.group.startsWith('Graph') && !c.group.startsWith('Analyze') && c.group !== 'Styles')).slice(0, 60)
+    return (q ? hit : hit.filter((c) => !c.group.startsWith('Graph') && !c.group.startsWith('Analyze') && c.group !== 'Styles' && c.group !== 'Glossary')).slice(0, 60)
   }, [commands, q])
 
   useEffect(() => { setActive(0) }, [q, open])

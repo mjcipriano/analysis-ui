@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import type { AnalysisDef, GraphDef, Sheet } from '../types'
+import { GuideView } from './Help'
 import { Icon, Modal } from './ui'
 
 function matches(q: string, ...texts: string[]) {
@@ -14,11 +15,12 @@ export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose
   const addAnalysis = useStore((s) => s.addAnalysis)
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string | null>(null)
+  const [hover, setHover] = useState<AnalysisDef | null>(null)
   const list = useMemo(() => catalog.analyses.filter((a) => (q ? matches(q, a.name, a.description, a.keywords, a.category) : !cat || a.category === cat)), [catalog, q, cat])
   const cats = catalog.analysis_categories.filter((c) => catalog.analyses.some((a) => a.category === c))
   const pick = (a: AnalysisDef) => { if (!a.available) return; addAnalysis(sheet.id, a.id, only); onClose() }
   return (
-    <Modal title={<>Analyze <span className="muted">“{sheet.name}”{only?.length ? ` — ${only.length} selected column${only.length === 1 ? '' : 's'}` : ''}</span></>} onClose={onClose} width={860}>
+    <Modal title={<>Analyze <span className="muted">“{sheet.name}”{only?.length ? ` — ${only.length} selected column${only.length === 1 ? '' : 's'}` : ''}</span></>} onClose={onClose} width={1120}>
       <div className="picker">
         <div className="picker-side">
           <div className="picker-search">
@@ -26,6 +28,9 @@ export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose
             <input autoFocus placeholder="Search analyses… (e.g. anova, t test)" value={q} onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && list.length) pick(list.find((a) => a.available) ?? list[0]) }} />
           </div>
+          <button className="picker-help" onClick={() => { onClose(); useStore.getState().setUi({ help: { tab: 'choose' } }) }}>
+            <Icon name="wand" size={15} /><span><b>Not sure which one?</b><span>Answer a few questions</span></span>
+          </button>
           <button className={`picker-cat ${!cat && !q ? 'on' : ''}`} onClick={() => { setCat(null); setQ('') }}>All analyses <span>{catalog.analyses.length}</span></button>
           {cats.map((c) => (
             <button key={c} className={`picker-cat ${cat === c && !q ? 'on' : ''}`} onClick={() => { setCat(c); setQ('') }}>
@@ -41,11 +46,12 @@ export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose
               <div key={c}>
                 <div className="picker-group">{c}</div>
                 {items.map((a) => (
-                  <button key={a.id} className={`picker-item ${a.available ? '' : 'disabled'}`} onClick={() => pick(a)}
+                  <button key={a.id} className={`picker-item ${a.available ? '' : 'disabled'} ${hover?.id === a.id ? 'hover' : ''}`} onClick={() => pick(a)}
+                    onMouseEnter={() => setHover(a)} onFocus={() => setHover(a)}
                     title={a.available ? '' : a.unavailable_reason ?? ''}>
                     <div className="picker-item-main">
                       <div className="picker-item-name">{a.name}</div>
-                      <div className="picker-item-desc">{a.available ? a.description : `Unavailable — ${a.unavailable_reason}`}</div>
+                      <div className="picker-item-desc">{a.available ? (a.guide?.summary ?? a.description) : `Unavailable — ${a.unavailable_reason}`}</div>
                     </div>
                     <span className={`engine-badge ${a.engine}`}>{a.engine === 'r' ? 'R' : 'Python'}</span>
                   </button>
@@ -54,6 +60,14 @@ export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose
             )
           })}
           {!list.length && <div className="muted pad">No analysis matches “{q}”.</div>}
+        </div>
+        <div className="picker-detail">
+          {hover?.guide ? (
+            <>
+              <GuideView compact name={hover.name} engine={hover.engine} guide={{ summary: hover.guide.summary, when: hover.guide.when, data: hover.guide.data, alternatives: hover.guide.alternatives }} />
+              <button className="link" onClick={() => { onClose(); useStore.getState().setUi({ help: { tab: 'analyses', id: hover.id } }) }}>Read the full guide</button>
+            </>
+          ) : <div className="muted pad">Point at an analysis to see what it is for, what data it needs and when to prefer something else.</div>}
         </div>
       </div>
     </Modal>
@@ -138,7 +152,7 @@ export function GraphGallery({ sheet, onClose, only }: { sheet: Sheet; onClose: 
               <div className="picker-group">{c}</div>
               <div className="gallery-grid">
                 {items.map((g) => (
-                  <button key={g.id} className="gallery-card" title={g.description} onClick={() => { addGraph(sheet.id, g.id, undefined, only); onClose() }}>
+                  <button key={g.id} className="gallery-card" title={`${g.guide?.summary ?? g.description}${g.guide?.when?.length ? '\n\nUse it when: ' + g.guide.when.join(' ') : ''}`} onClick={() => { addGraph(sheet.id, g.id, undefined, only); onClose() }}>
                     <div className="gallery-thumb"><GraphThumb def={g} /></div>
                     <div className="gallery-name">{g.name}</div>
                   </button>

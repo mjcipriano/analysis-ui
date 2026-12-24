@@ -6,6 +6,7 @@ import { graphSpec, useGraphRunner, wireForItem } from '../runner'
 import { useStore } from '../store'
 import type { GraphDef, GraphItem, Palette, Sheet } from '../types'
 import { AnnotationLayer, AnnotationTool } from './AnnotationLayer'
+import { GuideView } from './Help'
 import { OptionsForm } from './OptionsForm'
 import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
@@ -124,6 +125,7 @@ export function GraphView({ item }: { item: GraphItem }) {
   const [box, setBox] = useState({ w: 800, h: 600 })
   const [focus, setFocus] = useState<{ name: string; nonce: number } | null>(null)
   const [tool, setTool] = useState<AnnotationTool>(null)
+  const [about, setAbout] = useState(false)
 
   useLayoutEffect(() => {
     const el = stage.current
@@ -289,7 +291,7 @@ export function GraphView({ item }: { item: GraphItem }) {
       <aside className="panel right">
         <div className="panel-head">
           <div>
-            <div className="panel-title">Format graph</div>
+            <div className="panel-title">Format graph {def.guide && <button className="info-btn" title="About this graph type: when to use it and how to make it read well" onClick={() => setAbout(true)}>i</button>}</div>
             <div className="panel-sub">
               {def.name}{sheet && <> · <button className="link" onClick={() => select({ kind: 'sheet', id: sheet.id })}>{sheet.name}</button></>}
             </div>
@@ -299,6 +301,7 @@ export function GraphView({ item }: { item: GraphItem }) {
           groups={item.meta?.groups} onChange={(patch) => setOptions(item.id, patch)} focus={focus}
           openSections={['Data', 'Titles & labels', ...geometrySections.slice(0, 1)]} />
       </aside>
+      {about && def.guide && <Modal title={`About: ${def.name}`} onClose={() => setAbout(false)} width={640}><GuideView guide={def.guide} /></Modal>}
       {exporting && sheet && <ExportDialog item={item} def={def} sheet={sheet} onClose={() => setExporting(false)} />}
     </div>
   )

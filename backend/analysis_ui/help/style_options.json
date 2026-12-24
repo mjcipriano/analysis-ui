@@ -1,0 +1,217 @@
+{
+  "title": {
+    "help": "Heading printed above the graph. Leave empty for none.",
+    "info": "Most journals want no title inside the figure itself — the description goes in the figure legend. A title is useful on slides and posters, where it should state the finding (“Drug X halves tumor growth”) rather than name the axes."
+  },
+  "subtitle": {
+    "help": "A smaller second line under the title, for example the sample or the condition."
+  },
+  "x_label": {
+    "help": "Text under the X axis. Leave empty for automatic; type a single space to hide it.",
+    "info": "Always include the unit, for example “Time (min)” or “Concentration (µM)”. If the axis is logarithmic and shows the original values, the unit stays the same; do not write “log” in the title unless the tick labels themselves are logarithms."
+  },
+  "y_label": {
+    "help": "Text beside the Y axis. Leave empty for automatic; type a single space to hide it.",
+    "info": "Say what was measured and in which unit, for example “Tumor volume (mm³)”. If values were normalized, say to what: “Expression (% of control)”."
+  },
+  "legend_title": {
+    "help": "Heading above the legend entries. Leave empty for automatic; type a single space to hide it."
+  },
+  "caption": {
+    "help": "Small text under the graph, for example n per group or what the error bars show.",
+    "info": "A graph with error bars is not interpretable unless the reader knows what they are. A caption such as “Mean ± SD, n = 6 mice per group” removes the ambiguity. For publication this information usually belongs in the figure legend instead."
+  },
+  "theme": {
+    "help": "The overall look: background, axis lines, grid and font proportions.",
+    "info": "A theme sets many details at once; every option in the Axes and Fonts sections that says “theme default” or “auto” follows it, and anything you set by hand overrides it. “Publication” is a clean white style with left and bottom axes that suits most journals. Use “Poster” for large type, and “Dark” or “Slate” for slides with a dark background. To give every graph in a project the same look, save your choices as a theme set."
+  },
+  "palette": {
+    "help": "The set of colors given to the groups, in order.",
+    "info": "Colors should distinguish groups, not decorate. Prefer a colorblind-safe palette (about 1 in 12 men cannot tell red from green), and check that the graph still reads when printed in gray. Sequential palettes such as Viridis or Grayscale are spread evenly across the groups and suit ordered groups such as doses or time points; the other palettes are for unordered categories. Use the same color for the same group in every panel of a figure."
+  },
+  "palette_reverse": {
+    "help": "Uses the palette colors in the opposite order."
+  },
+  "group_colors": {
+    "help": "Click a swatch to give one group its own color; it overrides the palette for that group.",
+    "info": "Useful to keep a control group gray or black while the treatments take palette colors, or to match the colors of an earlier figure."
+  },
+  "colormap": {
+    "help": "The continuous color scale that turns numbers into colors.",
+    "info": "Use a sequential scale (Viridis, Magma, Blues …) when values run from low to high, and a diverging scale (red–blue, brown–green …) when they deviate in two directions from a meaningful midpoint such as 0, a z-score of 0 or no correlation. Viridis, Magma, Inferno and Cividis are perceptually uniform and remain readable for colorblind readers and in grayscale. Avoid rainbow scales: they create boundaries that are not in the data."
+  },
+  "colormap_reverse": {
+    "help": "Flips the color scale so that high values take the colors that low values had."
+  },
+  "background": {
+    "help": "Background color of the graph. Overrides the theme; clear it to return to the theme color."
+  },
+  "transparent": {
+    "help": "Exports the graph without a background, so it blends into a slide or poster.",
+    "info": "Applies to formats that support transparency (SVG, PDF, PNG and TIFF). JPEG cannot be transparent. On a dark slide remember that black text and axes will disappear; pick a dark theme instead."
+  },
+  "x_min": {
+    "help": "Where the X axis starts. Leave empty to fit the data automatically.",
+    "info": "On a log axis the minimum must be greater than 0; a value of 0 or below is ignored. Points outside the limits are not drawn, so check that you are not hiding data."
+  },
+  "x_max": {
+    "help": "Where the X axis ends. Leave empty to fit the data automatically."
+  },
+  "x_scale": {
+    "help": "Spacing of values along the X axis: linear, logarithmic or square root.",
+    "info": "A log axis gives equal space to equal ratios: 1 → 10 takes as much room as 10 → 100. Use it when X spans several orders of magnitude or when the biology works in fold changes — concentrations in a dose–response curve are the standard example. The tick labels still show the original values. Zero and negative values have no logarithm and cannot be drawn; a zero-dose control must be left out or given a small positive stand-in value that you report.",
+    "choices": {
+      "linear": "Equal distances mean equal differences. The default, and right for most data.",
+      "log10": "Equal distances mean equal ratios; each major tick is 10 times the previous one. For concentrations, titers and other data spanning orders of magnitude.",
+      "log2": "Like log 10, but each major tick is a doubling. Natural for fold changes, serial two-fold dilutions and doubling times.",
+      "sqrt": "Stretches small values and compresses large ones less strongly than a log axis, and can show 0. Sometimes used for counts."
+    }
+  },
+  "x_tick_step": {
+    "help": "Distance between labeled ticks on the X axis. Leave empty for automatic.",
+    "info": "For example 5 puts ticks at 0, 5, 10 … Used on linear axes; on a log axis ticks are placed at powers of the base."
+  },
+  "y_min": {
+    "help": "Where the Y axis starts. Leave empty for automatic (bar graphs then start at 0).",
+    "info": "The length of a bar is read as the size of the value, so a bar graph whose axis starts above zero exaggerates differences: bars of 90 and 100 on an axis starting at 80 look like one is twice the other. If the interesting variation is far from zero, do not cut the bars — switch to a scatter dot plot or box plot, where position rather than length carries the information and a non-zero start is honest. On a log axis the minimum must be greater than 0; it also sets where bars begin."
+  },
+  "y_max": {
+    "help": "Where the Y axis ends. Leave empty to fit the data automatically.",
+    "info": "Leave room above the data for significance brackets. When several panels are to be compared, give them the same minimum and maximum so that equal heights mean equal values."
+  },
+  "y_scale": {
+    "help": "Spacing of values along the Y axis: linear, logarithmic or square root.",
+    "info": "Use a log axis when the values span orders of magnitude (titers, expression levels, bacterial counts) or when the data are lognormal — multiplicative variation, a long tail toward high values, SD that grows with the mean. On a log axis a constant fold change is a constant distance, and exponential growth or decay becomes a straight line. Three things change. Bars no longer have a natural starting point, because a log axis has no zero: the bars start at an arbitrary floor, so prefer points to bars. Error bars computed as mean ± SD look asymmetric, and a lower end at or below zero cannot be drawn; for lognormal data show the geometric mean with its geometric SD factor or 95% CI instead, which are symmetric on a log axis. Values of zero or below cannot be shown at all.",
+    "choices": {
+      "linear": "Equal distances mean equal differences. The default.",
+      "log10": "Equal distances mean equal ratios; each major tick is 10 times the previous one. For data spanning orders of magnitude or with multiplicative scatter.",
+      "log2": "Each major tick is a doubling. Natural for fold changes.",
+      "sqrt": "A milder compression than a log axis that can still show 0. Sometimes used for counts, whose scatter grows with the square root of the mean."
+    }
+  },
+  "y_tick_step": {
+    "help": "Distance between labeled ticks on the Y axis. Leave empty for automatic.",
+    "info": "For example 25 puts ticks at 0, 25, 50 … Four to six labeled ticks are usually enough. Used on linear axes; on a log axis ticks are placed at powers of the base."
+  },
+  "x_tick_angle": {
+    "help": "Rotation of the labels along the X axis.",
+    "info": "Long group names collide when printed horizontally. Rotating them works, but rotated text is harder to read; with many or long names consider a horizontal graph (Horizontal, in this section) so that the names can be read normally.",
+    "choices": {
+      "auto": "Horizontal when the labels fit, rotated only when they would overlap.",
+      "0": "Always horizontal.",
+      "30": "Slightly slanted.",
+      "45": "Diagonal — the usual compromise for medium-length names.",
+      "60": "Steeply slanted.",
+      "90": "Vertical; fits the most labels but is the hardest to read."
+    }
+  },
+  "grid": {
+    "help": "Faint lines across the plot area that help read values off the axes.",
+    "info": "Grid lines help when readers need to read off values (standard curves, time courses) and add clutter when the message is a simple comparison. Most journal figures use none.",
+    "choices": {
+      "theme": "Whatever the chosen theme specifies.",
+      "none": "No grid lines.",
+      "y": "Horizontal lines at the Y axis ticks — helps compare heights.",
+      "x": "Vertical lines at the X axis ticks.",
+      "both": "Horizontal and vertical lines."
+    }
+  },
+  "frame": {
+    "help": "Which axis lines are drawn around the plot area.",
+    "choices": {
+      "theme": "Whatever the chosen theme specifies.",
+      "L": "Only the left and bottom axes — the open style most journals prefer.",
+      "box": "A full rectangle around the plot area.",
+      "none": "No axis lines; tick labels remain. Suits heat maps and minimalist figures with a grid."
+    }
+  },
+  "axis_width": {
+    "help": "Thickness of the axis lines and tick marks, in points. Leave empty to follow the theme.",
+    "info": "Lines thinner than about 0.5 pt may vanish in print. Remember that the thickness is in points at the final size: if a figure is shrunk to half its size by the journal, a 1 pt line becomes 0.5 pt."
+  },
+  "tick_direction": {
+    "help": "Whether tick marks point out of the plot area, into it, or are hidden.",
+    "choices": {
+      "out": "Ticks point away from the data, so they never touch points or bars. The usual choice.",
+      "in": "Ticks point into the plot area — a traditional style in physics and chemistry journals.",
+      "none": "No tick marks; the labels stay."
+    }
+  },
+  "flip": {
+    "help": "Turns the graph on its side: groups run down the page and values run left to right.",
+    "info": "A horizontal layout gives long group names room to be read without rotation and suits graphs with many groups. Axis options keep their meaning: “Y” settings (limits, scale, tick interval) still apply to the value axis, which is now drawn horizontally."
+  },
+  "hlines": {
+    "help": "Draws horizontal lines at these Y values. Separate several values with commas.",
+    "info": "Use a reference line to mark a meaningful value: 0 for “no change”, 100 for “same as control”, a detection limit or a clinical threshold. Say in the legend what the line means."
+  },
+  "vlines": {
+    "help": "Draws vertical lines at these X values. Separate several values with commas.",
+    "info": "For example the time at which treatment started, or a threshold on the X axis."
+  },
+  "legend_position": {
+    "help": "Where the key that explains colors and symbols is placed.",
+    "info": "A legend outside the plot area never covers data but takes space from the graph. Inside positions save space; choose a corner that holds no data. With only two or three groups, labeling the lines or bars directly (Annotations) is often clearer than a legend.",
+    "choices": {
+      "auto": "Chooses for you: usually to the right when there is more than one entry, and hidden when a legend would add nothing.",
+      "right": "Outside the plot area, to the right.",
+      "top": "Outside, above the plot area, entries side by side.",
+      "bottom": "Outside, below the plot area, entries side by side.",
+      "left": "Outside the plot area, to the left.",
+      "inside_tr": "Inside the plot area, top right corner.",
+      "inside_tl": "Inside the plot area, top left corner.",
+      "inside_br": "Inside the plot area, bottom right corner.",
+      "inside_bl": "Inside the plot area, bottom left corner.",
+      "none": "No legend. Make sure the groups are identified some other way."
+    }
+  },
+  "font_family": {
+    "help": "The typeface used for all text in the graph.",
+    "info": "Most journals ask for a sans-serif face such as Arial or Helvetica in figures, and want every figure in a paper to use the same one. “Default” uses the first of these that is installed. If you export SVG or PDF with editable text, the font must also be installed on the computer where the file is opened."
+  },
+  "font_size": {
+    "help": "Size of ordinary text in points; titles, tick labels and the legend scale from it.",
+    "info": "What matters is the size in the printed figure. Journals typically require lettering of 5–8 pt at final size and seldom allow more than 12 pt. The reliable approach is to set Width and Height to the final printed size and choose font sizes directly, rather than drawing large and shrinking. For posters and slides use much larger type (18 pt and up)."
+  },
+  "title_size": {
+    "help": "Size of the title in points. Leave empty for automatic (1.2 × the base size)."
+  },
+  "axis_title_size": {
+    "help": "Size of the axis titles in points. Leave empty for automatic (the base size)."
+  },
+  "tick_size": {
+    "help": "Size of the numbers and group names along the axes. Leave empty for automatic (0.9 × base).",
+    "info": "Tick labels are usually the smallest text in a figure; check that they stay at or above the journal's minimum (often 5–6 pt) at final size."
+  },
+  "legend_size": {
+    "help": "Size of the legend text in points. Leave empty for automatic (0.9 × the base size)."
+  },
+  "annotations": {
+    "help": "Free text, lines and arrows. Use the Text and Arrow buttons above the graph, then drag into place.",
+    "info": "Annotations are positioned relative to the whole figure, not to the data, so check them again after changing the size, the axis limits or the legend position."
+  },
+  "width": {
+    "help": "Width of the exported figure in inches (1 inch = 2.54 cm).",
+    "info": "Set the size the figure will have in print and all point sizes (fonts, lines, symbols) will be true to scale. Typical journal widths are about 3.3–3.5 in (85–90 mm) for a single column, 4.5–5.5 in (114–140 mm) for one and a half columns and 6.9–7.2 in (175–183 mm) for a full page width — check the author guidelines. Vector formats (PDF, SVG) scale without loss; for PNG or TIFF export at 300 dpi or more (line art is often requested at 600–1200 dpi)."
+  },
+  "height": {
+    "help": "Height of the exported figure in inches (1 inch = 2.54 cm).",
+    "info": "The ratio of height to width changes how steep trends look: a tall, narrow graph exaggerates slopes and a wide, flat one hides them. Keep the same proportions for graphs that will be compared. Page height limits are typically around 9 in (230 mm) including the legend."
+  },
+  "facet_cols": {
+    "help": "How many panels are placed side by side before a new row starts. Leave empty for automatic.",
+    "info": "Put panels in one row to compare heights (Y values) across panels, and in one column to compare positions along X."
+  },
+  "facet_axes": {
+    "help": "Whether all panels use the same axis ranges or each panel fits its own data.",
+    "info": "Shared scales make panels directly comparable: the same height means the same value everywhere. Independent scales let you see the pattern inside each panel when their ranges differ greatly, but readers tend to compare heights across panels anyway — say clearly in the legend that the axes differ.",
+    "choices": {
+      "shared": "Every panel has the same X and Y range. Best for comparing panels; the default.",
+      "free_y": "Each panel gets its own Y range; X stays common. For outcomes on very different scales.",
+      "free": "Each panel gets its own X and Y range."
+    }
+  },
+  "facet_labels": {
+    "help": "Prints the name of each panel above it."
+  }
+}

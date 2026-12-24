@@ -29,6 +29,10 @@ export interface OptionDef {
   section?: string
   visible?: Record<string, any>
   help?: string
+  /** longer teaching text shown in the info popover */
+  info?: string
+  /** explanation of each choice value */
+  choice_help?: Record<string, string>
   permitted?: ColType[]
   required?: boolean
   min?: number | null
@@ -49,6 +53,7 @@ export interface AnalysisDef {
   description: string
   keywords: string
   options: OptionDef[]
+  guide?: Guide | null
   available: boolean
   unavailable_reason: string | null
 }
@@ -61,6 +66,7 @@ export interface GraphDef {
   render_type: string
   icon: string
   options: OptionDef[]
+  guide?: Guide | null
 }
 
 export interface Palette { id: string; label: string; colors: string[]; sequential?: boolean }
@@ -77,6 +83,8 @@ export interface Catalog {
   colormaps: Palette[]
   themes: Theme[]
   stylesets: StyleSet[]
+  glossary: GlossaryTerm[]
+  chooser: Chooser
   ai: { configured: boolean; base_url: string; model: string; has_key: boolean }
   transforms: { id: string; label: string; group: string }[]
   import_extensions: string[]
@@ -161,3 +169,23 @@ export interface LayoutItem {
 export interface StyleSet { id: string; label: string; description?: string; options: Record<string, any>; builtin?: boolean }
 
 export interface AiConfig { base_url: string; api_key: string; model: string; importWithAi: boolean }
+
+/** Teaching content for an analysis or a graph type (backend/analysis_ui/help). */
+export interface Guide {
+  summary: string
+  when?: string[]
+  data?: string
+  assumptions?: { text: string; check: string }[]
+  alternatives?: { analysis: string; when: string }[]
+  interpret?: string[]
+  report?: string
+  pitfalls?: string[]
+  details?: string
+  references?: string[]
+  sample?: string
+  tips?: string[]
+  avoid?: string[]
+}
+export interface GlossaryTerm { term: string; aliases?: string[]; short: string; long: string; see?: string[] }
+export interface ChooserOption { label: string; hint?: string; next?: string; results?: { analysis: string; why: string }[] }
+export interface Chooser { start: string; nodes: Record<string, { question: string; help?: string; options: ChooserOption[] }> }

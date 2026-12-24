@@ -6,6 +6,7 @@ import { AiImport, AiSettings, Assistant, useAiReady } from './components/Assist
 import { Board } from './components/Board'
 import { CommandPalette } from './components/CommandPalette'
 import { GraphView } from './components/GraphView'
+import { HelpCenter } from './components/Help'
 import { LayoutView } from './components/LayoutView'
 import { AnalysisPicker, GraphGallery } from './components/Pickers'
 import { SheetView } from './components/SheetView'
@@ -49,6 +50,7 @@ export default function App() {
     const typing = (t: EventTarget | null) => { const tag = (t as HTMLElement)?.tagName; return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t as HTMLElement)?.isContentEditable }
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setUi({ palette: !useStore.getState().ui.palette }) }
+      if (e.key === 'F1') { e.preventDefault(); setUi({ help: useStore.getState().ui.help ? null : { tab: 'start' } }) }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); setUi({ assistant: !useStore.getState().ui.assistant }) }
     }
     const onPaste = (e: ClipboardEvent) => {
@@ -112,6 +114,7 @@ export default function App() {
           ]}><Icon name="folder" /> File <Icon name="down" size={12} /></MenuButton>
           <button className="btn ghost" onClick={() => file.current?.click()} title={aiOn && loadAiConfig().importWithAi ? 'Import a file (AI helps structure it)' : 'Import a file'}><Icon name="upload" /> Import</button>
           <button className={`btn ${ui.assistant ? 'accent-soft' : 'ghost'}`} onClick={() => setUi({ assistant: !ui.assistant })} title={`Assistant (${mac ? '⌘' : 'Ctrl'}+J)`}><Icon name="sparkle" /> Assistant</button>
+          <button className="btn ghost" onClick={() => setUi({ help: { tab: 'start' } })} title="Help, guides and glossary (F1)"><Icon name="info" /> Help</button>
           <span className="engines" title={`Python ready · ${catalog.engines.r ? `R ${catalog.engines.r_version} ready` : 'R not found — R analyses and ggplot2 graphs are disabled'}`}>
             <span className="engine-pill ok">Python</span>
             <span className={`engine-pill ${catalog.engines.r ? 'ok' : 'off'}`}>R</span>
@@ -144,6 +147,7 @@ export default function App() {
       {paste && <PasteDialog onClose={() => setPaste(false)} />}
       {ui.aiSettings && <AiSettings onClose={() => setUi({ aiSettings: false })} />}
       <AiImport />
+      <HelpCenter />
       <CommandPalette onImport={() => file.current?.click()} />
       {dragging && <div className="drop-overlay"><Icon name="upload" size={34} /><div>Drop files to import</div>{aiOn && loadAiConfig().importWithAi && <span>AI will work out where the tables are</span>}</div>}
       <div className="toasts">

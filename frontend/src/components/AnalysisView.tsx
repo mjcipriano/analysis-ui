@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { download, safeName } from '../format'
 import { useAnalysisRunner } from '../runner'
 import { useStore } from '../store'
 import type { AnalysisItem } from '../types'
+import { GuideView } from './Help'
 import { OptionsForm } from './OptionsForm'
 import { ResultsView, resultsToHtml } from './ResultsView'
 import { EditableText, Icon, MenuButton, Spinner } from './ui'
@@ -11,6 +13,7 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
   const sheet = useStore((s) => s.sheets.find((x) => x.id === item.sheetId))
   const { setOptions, renameItem, deleteItem, duplicateItem, resetOptions, select } = useStore.getState()
   const { rerun } = useAnalysisRunner(item, def, sheet)
+  const [tab, setTab] = useState<'results' | 'guide'>('results')
 
   if (!def) return <div className="empty-state"><h3>Unknown analysis</h3><p>“{item.analysisId}” is not available in this version.</p></div>
 
@@ -39,6 +42,12 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
       <section className="content">
         <div className="content-head">
           <EditableText className="content-title" value={item.name} onCommit={(v) => renameItem(item.id, v)} />
+          {def.guide && (
+            <div className="segmented view-tabs">
+              <button className={tab === 'results' ? 'on' : ''} onClick={() => setTab('results')}>Results</button>
+              <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')} title="When to use this analysis, its assumptions, and how to read the results">Guide</button>
+            </div>
+          )}
           <div className="content-actions">
             {item.status === 'running' && <span className="status"><Spinner /> Calculating…</span>}
             <MenuButton className="btn" items={[
@@ -55,12 +64,26 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
           </div>
         </div>
         <div className={`content-body ${item.status === 'running' ? 'stale' : ''}`}>
+          {tab === 'guide' && def.guide && (
+            <div className="guide-wrap">
+              <GuideView guide={def.guide} name={def.name} engine={def.engine}
+                onAnalysis={(id) => { if (sheet) useStore.getState().addAnalysis(sheet.id, id) }} />
+            </div>
+          )}
+          {tab === 'results' && <>
           {!sheet && <div className="empty-state"><h3>The data table for this analysis was deleted.</h3></div>}
           {sheet && item.status === 'incomplete' && (
-            <div className="empty-state">
+            <div className="empty-state wide">
               <Icon name="sliders" size={28} />
               <h3>Choose your data</h3>
               <p>Pick columns on the left to see results: <b>{item.message}</b></p>
+              {def.guide && (
+                <div className="need-box">
+                  <p>{def.guide.summary}</p>
+                  {def.guide.data && <p><b>What it needs:</b> {def.guide.data}</p>}
+                  <button className="link" onClick={() => setTab('guide')}>Read the full guide</button>
+                </div>
+              )}
             </div>
           )}
           {sheet && item.status === 'error' && (
@@ -78,6 +101,7 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
           {sheet && !item.results && (item.status === 'idle' || item.status === 'running') && (
             <div className="empty-state"><Spinner size={22} /><p>Calculating…</p></div>
           )}
+          </>}
         </div>
       </section>
     </div>

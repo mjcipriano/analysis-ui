@@ -1,0 +1,13 @@
+{
+  "layout": {"help": "How your groups are arranged in the table.",
+             "info": "Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).",
+             "choices": {"wide": "Each group has its own column.", "long": "One column of values plus one column naming the group of each row."}},
+  "columns": {"help": "The columns to use — one per group. Drag the chips to change the order."},
+  "dep": {"help": "The column holding the measured values (the outcome)."},
+  "group": {"help": "The column that says which group each row belongs to."},
+  "subject": {"help": "A column identifying the subject, so that rows from the same subject are matched.",
+              "info": "Needed only for tidy (long) data. Leave it empty to match rows by their order within each group — safe only if every group lists the subjects in the same order."},
+  "alpha": {"help": "The threshold below which a P value is called “statistically significant”.",
+            "info": "0.05 is a convention, not a law of nature. It sets the long-run false-positive rate you accept when there is truly no effect. Changing it changes only the yes/no wording and the stars, never the P values themselves."},
+  "facet": {"help": "Draws one small panel per value of this column, so groups can be compared side by side."}
+}

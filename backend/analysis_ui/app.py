@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__, ai, importer, layouts, transforms
+from . import help as help_content
 from .agent_bridge import bridge, event_stream
 from .core import registry
 from .core.curvefit import MODELS
@@ -101,6 +102,8 @@ def catalog():
         "colormaps": style.palettes()["colormaps"],
         "themes": style.themes(),
         "stylesets": style.stylesets(),
+        "glossary": help_content.glossary(),
+        "chooser": help_content.chooser(),
         "ai": ai.server_config(),
         "transforms": transforms.TRANSFORMS,
         "curve_models": [{"id": m.id, "name": m.name, "equation": m.equation, "group": m.group}

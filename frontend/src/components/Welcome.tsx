@@ -102,6 +102,11 @@ export function Welcome() {
             <span>{aiReady() ? 'Drop in messy files and let AI structure them, or describe the analysis you want' : 'Bring your own OpenAI-compatible key: AI structures messy files and runs analyses for you'}</span>
           </button>
         </div>
+        <button className="choose-banner" onClick={() => useStore.getState().setUi({ help: { tab: 'choose' } })}>
+          <Icon name="wand" size={20} />
+          <span><b>Not sure which statistical test to use?</b><span>Answer a few plain-language questions and get a recommendation, with a guide that explains the test, its assumptions and how to read the results.</span></span>
+          <Icon name="chevron" size={16} />
+        </button>
         <input ref={file} type="file" hidden multiple accept={[...(catalog?.import_extensions ?? []), '.aui', '.json'].join(',')}
           onChange={(e) => { if (e.target.files) importFiles(e.target.files); e.target.value = '' }} />
         <h2>Or start from an example</h2>

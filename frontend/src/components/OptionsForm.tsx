@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isVisible, levelsOf } from '../data'
 import type { Annotation, Column, OptionDef, Sheet } from '../types'
+import { InfoTip } from './Help'
 import { Icon, TypeGlyph } from './ui'
 
 interface Props {
@@ -116,12 +117,13 @@ function Field(p: FieldProps) {
       <label className="field check" title={def.help} data-opt={def.name}>
         <input type="checkbox" checked={!!p.value} onChange={(e) => p.onChange(e.target.checked)} />
         <span>{def.label}</span>
+        <InfoTip def={def} value={p.value} />
       </label>
     )
   }
   return (
     <div className={`field ${def.type}`} data-opt={def.name}>
-      <div className="field-label" title={def.help}>{def.label}</div>
+      <div className="field-label" title={def.help}><span>{def.label}</span><InfoTip def={def} value={p.value} /></div>
       <div className="field-control">
         {def.type === 'variable' && <VarPicker {...p} />}
         {def.type === 'variables' && <VarsPicker {...p} />}
@@ -133,7 +135,9 @@ function Field(p: FieldProps) {
         {def.type === 'group_colors' && <GroupColors {...p} />}
         {def.type === 'annotations' && <AnnotationList value={p.value} onChange={p.onChange} />}
       </div>
-      {def.help && def.type !== 'group_colors' && <div className="field-help">{def.help}</div>}
+      {/* the explanation of the current choice teaches at the point of decision; other help lives behind ⓘ */}
+      {def.type === 'choice' && def.choice_help?.[p.value] && <div className="field-help">{def.choice_help[p.value]}</div>}
+      {(def.type === 'group_colors' || def.type === 'annotations') && def.help && <div className="field-help">{def.help}</div>}
     </div>
   )
 }

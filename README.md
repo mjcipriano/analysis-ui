@@ -69,6 +69,17 @@ results that update live as you change options or data.
   Result sheets can be saved as HTML or printed; tables copy straight into
   Excel or Word.
 
+## Documentation
+
+- [User guide](docs/user-guide.md) — how the app works, data layouts, reading results responsibly
+- [Which analysis should I use?](docs/choosing-an-analysis.md) — a decision guide
+- [Analyses](docs/analyses.md) — when to use each, assumptions, interpretation, options, methods
+- [Graph types](docs/graphs.md) · [Glossary](docs/glossary.md) · [MCP server](docs/mcp.md) · [Developer guide](docs/developing.md)
+
+The same help is built into the app (**F1**): an ⓘ on every option, a *Guide*
+tab on every analysis, tooltips on result-table headers, an interactive
+"Which analysis?" guide and a searchable glossary.
+
 ## Quick start
 
 ### Docker (nothing else to install)

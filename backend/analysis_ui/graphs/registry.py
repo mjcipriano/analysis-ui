@@ -61,9 +61,13 @@ class GraphDef:
     icon: str = ""
 
     def public(self) -> dict:
+        from .. import help as _help
+        guide = _help.graph_guide(self.id) or _help.graph_guide(self.render_type)
+        options = _help.apply_option_help(self.options, _help.common_option_help(), _help.style_option_help(),
+                                          (guide or {}).get("options"))
         return {"id": self.id, "name": self.name, "category": self.category,
                 "description": self.description, "render_type": self.render_type,
-                "icon": self.icon or self.render_type, "options": self.options}
+                "icon": self.icon or self.render_type, "options": options, "guide": _help.public_guide(guide)}
 
 
 GRAPHS: dict[str, GraphDef] = {}
