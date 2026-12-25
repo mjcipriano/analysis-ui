@@ -339,3 +339,20 @@ def test_family_tests_for_brackets_match_reference_procedures():
         [sp.posthoc_dunn(list(groups.values()), p_adjust="holm").to_numpy()[names.index(b["g1"]), names.index(b["g2"])] for b in du])
     payload, _ = build_payload({"type": "column_bar", "options": {"layout": "wide", "columns": ["Control", "Drug A"], "stat_test": "tukey"}}, WIDE)
     assert len(payload["computed"]["brackets"]) == 1
+
+
+def test_summaries_write_p_bounds_as_inequalities():
+    from analysis_ui.core.results import normalize, tidy_p
+    assert tidy_p("F(3, 44) = 10.64, P = <0.0001; R² = 0.42") == "F(3, 44) = 10.64, P < 0.0001; R² = 0.42"
+    assert tidy_p("p = >0.9999 and P value = <0.0001") == "p > 0.9999 and P value < 0.0001"
+    assert tidy_p("P = 0.0312, n = 12") == "P = 0.0312, n = 12"
+    out = normalize({"elements": [{"type": "text", "content": "t = 9, P = <0.0001", "kind": "summary"},
+                                  {"type": "table", "columns": [], "rows": [], "footnotes": "P = <0.0001 by Tukey"}],
+                     "warnings": "P = <0.0001"})
+    assert out["elements"][0]["content"] == "t = 9, P < 0.0001"
+    assert out["elements"][1]["footnotes"] == ["P < 0.0001 by Tukey"] and out["warnings"] == ["P < 0.0001"]
+    wide = {"columns": [{"name": "a", "type": "continuous", "values": [1, 2, 3, 2, 1, 2, 3, 2]},
+                        {"name": "b", "type": "continuous", "values": [101, 102, 103, 102, 101, 102, 103, 102]}]}
+    res = registry.run_analysis("ttest_unpaired", wide, {"layout": "wide", "columns": ["a", "b"]})
+    text = " ".join(e.get("content") or "" for e in res["results"]["elements"] if e["type"] == "text")
+    assert "P < 0.0001" in text and "= <" not in text

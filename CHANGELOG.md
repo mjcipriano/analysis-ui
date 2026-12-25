@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Result summaries write a P value that is a bound as an inequality
+  ("P < 0.0001" instead of "P = <0.0001").
+- README shows screenshots of the start page, a results sheet, the graph
+  editor and the export dialog.
 - The crosses that mark excluded values on graphs are larger and darker, so
   they stand out where they overlap data points.
 

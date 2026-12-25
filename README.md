@@ -12,6 +12,17 @@ Its architecture follows [jamovi](https://www.jamovi.org): a spreadsheet,
 analyses whose option panels are generated from a declarative schema, and
 results that update live as you change options or data.
 
+![Start page: three steps and one-click examples](docs/img/start.png)
+
+| Results that start with a plain-language conclusion | Graphs you restyle by clicking |
+|---|---|
+| ![One-way ANOVA results](docs/img/results.png) | ![Bar graph with Tukey brackets](docs/img/graph.png) |
+
+Export to PNG, TIFF, PDF, SVG or EPS for journals, or to PowerPoint, Excel and
+Word as objects you can keep editing ([details](docs/exporting.md)):
+
+![Export dialog](docs/img/export.png)
+
 ## What it does
 
 * **Data** — a fast spreadsheet (type, paste from Excel, fill, undo/redo).

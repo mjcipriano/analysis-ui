@@ -14,6 +14,7 @@ percent), ``stars`` (significance summary computed from a p value).
 """
 from __future__ import annotations
 
+import re
 import io
 from typing import Any, Sequence
 
@@ -121,10 +122,28 @@ class Results:
         return jsonable({"elements": els, "warnings": self.warnings})
 
 
+_P_EQ = re.compile(r"\b([Pp])( value)?\s*=\s*([<>])\s*")
+
+
+def tidy_p(text: Any) -> Any:
+    """"P = <0.0001" → "P < 0.0001": a formatted P value that is a bound reads as an inequality."""
+    return _P_EQ.sub(lambda m: f"{m.group(1)}{m.group(2) or ''} {m.group(3)} ", text) if isinstance(text, str) else text
+
+
+def _tidy(result: dict) -> dict:
+    for e in result.get("elements") or []:
+        if e.get("type") == "text":
+            e["content"] = tidy_p(e.get("content"))
+        elif e.get("type") == "table":
+            e["footnotes"] = [tidy_p(f) for f in e.get("footnotes") or []]
+    result["warnings"] = [tidy_p(w) for w in result.get("warnings") or []]
+    return result
+
+
 def normalize(result: Any) -> dict:
     """Make results coming back from R (or hand-built dicts) well-formed."""
     if isinstance(result, Results):
-        return result.to_dict()
+        return _tidy(result.to_dict())
     result = dict(result or {})
     els = result.get("elements") or []
     if isinstance(els, dict):
@@ -151,4 +170,4 @@ def normalize(result: Any) -> dict:
     warnings = result.get("warnings") or []
     if isinstance(warnings, str):
         warnings = [warnings]
-    return jsonable({"elements": out, "warnings": warnings})
+    return _tidy(jsonable({"elements": out, "warnings": warnings}))
