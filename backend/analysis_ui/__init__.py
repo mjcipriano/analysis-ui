@@ -1,3 +1,3 @@
 """Analysis UI — point-and-click statistics with R and Python engines."""
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - A fitted curve on a graph gives up much sooner on data that have no such
   curve (about 0.7 s instead of 5 s for flat data). Fits that converge are
