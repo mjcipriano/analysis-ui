@@ -73,7 +73,7 @@ def luminance(c) -> float:
 
 def excluded_color(panel) -> str:
     """Grey of the "×" that marks values excluded in the data table."""
-    return "#AEB4BE" if luminance(panel) < 0.4 else "#8E95A1"
+    return "#D1D5DB" if luminance(panel) < 0.4 else "#5B6472"
 
 
 def contrast_text(bg) -> str:
@@ -733,9 +733,9 @@ class Plot:
         if not ok.any():
             return
         x, y = self.xy(c[ok], v[ok])
-        d = min(max(self.num("point_size", 5.0), 4.0), 9.0) + 1.5
+        d = min(max(self.num("point_size", 5.0), 4.0), 9.0) + 4.0
         k = max(self.fonts["base"] / 11, 0.7)
-        for col, lw in ((self.panel, 3.0 * k), (excluded_color(self.panel), 1.4 * k)):
+        for col, lw in ((self.panel, 3.8 * k), (excluded_color(self.panel), 1.8 * k)):
             (ax or self.ax).scatter(x, y, s=d * d, marker="x", color=col, linewidths=lw, zorder=Z_SUMMARY + 0.6)
 
     def note(self, c, v, ax=None):

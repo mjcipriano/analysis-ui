@@ -501,9 +501,9 @@ class Plot:
         if note:
             self.note(c, v)
         x, y = self.xy(c, v)
-        d = round((min(max(self.num("point_size", 5.0), 4.0), 9.0) + 1.5) * PT, 2)
+        d = round((min(max(self.num("point_size", 5.0), 4.0), 9.0) + 4.0) * PT, 2)
         k = max(self.fonts["base"] / 11, 0.7)
-        for col, lw, hover in ((self.panel_bg, 3.0 * k, False), (excluded_color(self.panel_bg), 1.4 * k, True)):
+        for col, lw, hover in ((self.panel_bg, 3.8 * k, False), (excluded_color(self.panel_bg), 1.8 * k, True)):
             tr = {"type": "scatter", "mode": "markers", "x": lst(x), "y": lst(y), "cliponaxis": False,
                   "marker": {"symbol": "x-thin", "size": d, "color": col,
                              "line": {"color": col, "width": round(lw * PT, 2)}}}

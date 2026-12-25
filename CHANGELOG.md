@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The crosses that mark excluded values on graphs are larger and darker, so
+  they stand out where they overlap data points.
+
 ## 0.4.2
 
 - Exporting a data table no longer drops excluded values: Excel keeps them

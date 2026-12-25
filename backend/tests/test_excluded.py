@@ -267,7 +267,7 @@ def test_plotly_draws_excluded_values(gid):
     t = marks[0]
     assert t["hovertemplate"].startswith("Excluded: ") and not t.get("showlegend")
     assert sorted(t["customdata"]) == ([25.0] if gid in GROUPED else [3.5, 25.0])
-    assert t["marker"]["color"].upper() in ("#8E95A1", "#AEB4BE")
+    assert t["marker"]["color"].upper() in ("#5B6472", "#D1D5DB")
     bars = [i for i, tr in enumerate(on["data"]) if tr.get("type") == "bar" and not tr.get("showlegend")]
     assert not bars or on["data"].index(t) > max(bars)              # drawn above the bars
     dump = lambda f: json.dumps(f, sort_keys=True, default=str)      # noqa: E731
