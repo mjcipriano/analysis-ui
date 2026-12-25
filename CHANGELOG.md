@@ -6,6 +6,8 @@
   Dunn, so the stars match the one-way ANOVA / Kruskal–Wallis analysis.
 - Exclude values without deleting them (Exclude button on a data table):
   they stay visible, greyed out, and are left out of analyses and graphs.
+- Identify outliers → "Exclude flagged values" excludes what the test found
+  in one click.
 - "Use on another table": copy an analysis or graph, with its settings, onto
   a different data table from its menu in the sidebar.
 - "Graph these results" on an analysis creates the matching graph with the

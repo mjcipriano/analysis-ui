@@ -19,6 +19,22 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
 
   if (!def) return <div className="empty-state"><h3>Unknown analysis</h3><p>“{item.analysisId}” is not available in this version.</p></div>
 
+  // outlier analysis: the values it flagged, as cells of the data table
+  const flagged: { col: number; row: number }[] = []
+  if (item.analysisId === 'outliers' && sheet && item.results && item.status === 'ok') {
+    const table = item.results.elements.find((e: any) => e.type === 'table' && e.title === 'Outliers found') as any
+    for (const r of table?.rows ?? []) {
+      const name = item.options.layout === 'long' ? item.options.dep : r.group
+      const col = sheet.columns.findIndex((c) => c.name === name)
+      const row = Number(r.row) - 1
+      if (col >= 0 && row >= 0 && Number(sheet.columns[col].values[row]) === Number(r.value)) flagged.push({ col, row })
+    }
+  }
+  const excludeFlagged = () => {
+    const st = useStore.getState()
+    st.toggleExcluded(item.sheetId, flagged)
+    st.toast(`${flagged.length} value${flagged.length === 1 ? '' : 's'} excluded. Report exclusions and the rule used in your methods.`)
+  }
   const suggestion = graphForAnalysis(item)
   const makeGraph = () => {
     if (!suggestion) return
@@ -63,6 +79,10 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
           )}
           <div className="content-actions">
             {item.status === 'running' && <span className="status"><Spinner /> Calculating…</span>}
+            {flagged.length > 0 && (
+              <button className="btn" title="Leave the flagged values out of every analysis and graph of this table. They stay in the table, greyed out, and can be included again." onClick={excludeFlagged}>
+                <Icon name="x" /> Exclude {flagged.length} flagged value{flagged.length === 1 ? '' : 's'}</button>
+            )}
             {suggestion && (
               <button className="btn" title={`Create a graph of these data: ${suggestion.why}`} onClick={makeGraph}><Icon name="graph" /> Graph these results</button>
             )}
