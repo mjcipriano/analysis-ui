@@ -10,6 +10,8 @@
   a different data table from its menu in the sidebar.
 - "Graph these results" on an analysis creates the matching graph with the
   same columns and, where a graph can reproduce it, the same test.
+- Fixed: choosing an entry in a sidebar item's menu (Duplicate, Use on …)
+  no longer jumps back to the original item.
 - File → Methods paragraph: a draft "Statistical analysis" text listing the
   tests, settings, exclusions and software used in the project.
 

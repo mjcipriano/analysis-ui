@@ -90,7 +90,7 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
     return () => { clearTimeout(t); window.removeEventListener('mousedown', down); window.removeEventListener('keydown', key) }
   }, [onClose])
   return createPortal(
-    <div ref={ref} className="menu" style={{ left: pos.x, top: pos.y }} role="menu">
+    <div ref={ref} className="menu" style={{ left: pos.x, top: pos.y }} role="menu" onClick={(e) => e.stopPropagation()}>
       {items.map((it, i) => it.divider
         ? <div key={i} className="menu-divider" />
         : (
