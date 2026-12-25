@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3
 
 - Result summaries write a P value that is a bound as an inequality
   ("P < 0.0001" instead of "P = <0.0001").
