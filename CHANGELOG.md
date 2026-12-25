@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Recent projects: every project worked on in this browser is kept and
   listed on the start page, so starting a new project or opening a file no
