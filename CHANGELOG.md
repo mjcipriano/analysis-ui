@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Graphs can show the values you excluded as grey crosses ("Show excluded
+  values" under Points) on bar, scatter, box, violin, raincloud, before–after,
+  grouped and XY graphs, in all three engines. They stay out of the bars,
+  error bars, tests and fits.
+
 ## 0.3.2
 
 - Selecting numbers in a data table shows their n, mean, SD, SEM, median,

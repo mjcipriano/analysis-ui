@@ -156,6 +156,13 @@ def xy(p: Plot):
         else:
             p.lg_point(s, lst_)
 
+    # ---- values excluded in the data table
+    excl = p.frames.get("excluded")
+    if excl is not None and len(excl):
+        ex, ey = excl["x"].to_numpy(dtype=float), excl["y"].to_numpy(dtype=float)
+        p.excluded_marks(ex, ey, note=False)
+        xs_all.append(ex); ys_all.append(ey)
+
     # ---- legend extras: fit results and bubble sizes
     extra = False
     if fit_entries and o.get("fit_legend", True) and p.faceted:

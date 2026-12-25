@@ -367,8 +367,26 @@ def _brackets(p: Plot, cells: list[Cell], grouped: bool):
     p.add_brackets([s for s in spans if s[0] is not None and s[1] is not None and s[2]])
 
 
+def draw_excluded(p: Plot, cells: list[Cell], grouped: bool, offset: float = 0.0):
+    """Values excluded in the data table as grey "×" at their cell (brackets clear them)."""
+    ex = p.frames.get("excluded")
+    if ex is None or not len(ex) or not cells:
+        return
+    where = {((c.x, c.key) if grouped else c.key): c for c in cells}
+    grp = ex["group"].astype(str).to_numpy()
+    keys = list(zip(ex["x"].astype(str).to_numpy(), grp)) if grouped and "x" in ex.columns else list(grp)
+    pos, vals = [], []
+    for k, v in zip(keys, ex["value"].to_numpy(dtype=float)):
+        c = where.get(k)
+        if c is not None and np.isfinite(v):
+            pos.append(c.pos + offset); vals.append(v)
+            c.raise_top(v)
+    p.excluded_marks(pos, vals)
+
+
 def _wrap_up(p: Plot, cells: list[Cell], labels: list[str], *, zero: bool = False, grouped: bool = False,
-             brackets: bool = True, pad: float = 0.05):
+             brackets: bool = True, pad: float = 0.05, excluded_offset: float = 0.0):
+    draw_excluded(p, cells, grouped, excluded_offset)
     p.cat_axis(labels)
     p.value_axis(zero=zero, pad=pad)
     p.axis_titles()
@@ -466,7 +484,7 @@ def raincloud(p: Plot):
                    outline="match", outline_width=1.0, caps=False, z=Z_LINE)
     draw_points(p, cells, "jitter", half=0.10, offset=-0.20 * s)
     _legend(p, groups, "patch", alpha=alpha, auto="none")
-    _wrap_up(p, cells, groups)
+    _wrap_up(p, cells, groups, excluded_offset=-0.20 * s)
 
 
 def before_after(p: Plot):

@@ -78,6 +78,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Show mean/median line & error bars** — Draws a line at the mean or median of each group, with error bars.
 - **Show** — Which summary value is drawn for each group. The mean is the natural summary for roughly symmetric data. The median — the middle value — is not pulled by outliers or a long tail and suits skewed data and scores. The geometric mean is the right center for lognormal data, such as concentrations, titers and fold changes, whose scatter is multiplicative; it is always smaller than the ordinary mean of the same values.
   - *Mean*: The arithmetic average. Sensitive to outliers and long tails.
@@ -217,6 +218,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Runs this two-group test for each chosen pair and draws a bracket with the result. The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel. With three or more groups prefer Tukey, Dunnett, Games–Howell or Dunn: they analyze all groups together and give the same P values as the one-way ANOVA or Kruskal–Wallis analysis, whereas separate t tests with a correction are a cruder approximation.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.
@@ -331,6 +333,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Runs this two-group test for each chosen pair and draws a bracket with the result. The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel. With three or more groups prefer Tukey, Dunnett, Games–Howell or Dunn: they analyze all groups together and give the same P values as the one-way ANOVA or Kruskal–Wallis analysis, whereas separate t tests with a correction are a cruder approximation.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.
@@ -448,6 +451,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Runs this two-group test for each chosen pair and draws a bracket with the result. The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel. With three or more groups prefer Tukey, Dunnett, Games–Howell or Dunn: they analyze all groups together and give the same P values as the one-way ANOVA or Kruskal–Wallis analysis, whereas separate t tests with a correction are a cruder approximation.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.
@@ -543,6 +547,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Runs this two-group test for each chosen pair and draws a bracket with the result. The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel. With three or more groups prefer Tukey, Dunnett, Games–Howell or Dunn: they analyze all groups together and give the same P values as the one-way ANOVA or Kruskal–Wallis analysis, whereas separate t tests with a correction are a cruder approximation.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs in the two groups. The recommended t test for independent groups.
@@ -657,6 +662,7 @@ Either one column per condition with one row per subject (the pairing is by row)
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Runs this two-group test for each chosen pair and draws a bracket with the result. The brackets are a quick visual annotation: each one is a separate two-group test between the groups it joins. With three or more groups the usual analysis is an ANOVA (or Kruskal–Wallis test) followed by a multiple-comparison test, which uses all groups to estimate the scatter and is found in the Analyze menu; the P values drawn here will differ somewhat from those. For publication, run the full analysis, and report the test, the exact P values and the effect sizes in the text or legend. When the graph is split into panels, the tests and the correction are computed separately within each panel.
   - *None*: No brackets.
   - *Paired t test*: Paired t test: for matched measurements of the same subjects whose differences are roughly normal. Uses only complete pairs.
@@ -773,6 +779,7 @@ Tidy layout: one column of values, one column for the categories on the X axis (
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Tests subgroups against each other within each X category and draws brackets. Each bracket is a separate two-group test between two subgroups in the same category (for example treated against control at each time point). The P values are corrected for all brackets drawn on the graph (within each panel, if the graph is split). These are simple pairwise tests: they do not use the two-way design, cannot test the interaction, and ignore repeated measures. For a proper analysis use Two-way ANOVA, Repeated-measures ANOVA or a mixed-effects model in the Analyze menu, with their multiple-comparison tests.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs. The recommended t test for independent subgroups.
@@ -868,6 +875,7 @@ Tidy layout: one column of values, one column for the categories on the X axis (
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Tests subgroups against each other within each X category and draws brackets. Each bracket is a separate two-group test between two subgroups in the same category (for example treated against control at each time point). The P values are corrected for all brackets drawn on the graph (within each panel, if the graph is split). These are simple pairwise tests: they do not use the two-way design, cannot test the interaction, and ignore repeated measures. For a proper analysis use Two-way ANOVA, Repeated-measures ANOVA or a mixed-effects model in the Analyze menu, with their multiple-comparison tests.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs. The recommended t test for independent subgroups.
@@ -962,6 +970,7 @@ Tidy layout: one column of values, one column for the categories on the X axis (
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Pairwise test** — Tests subgroups against each other within each X category and draws brackets. Each bracket is a separate two-group test between two subgroups in the same category (for example treated against control at each time point). The P values are corrected for all brackets drawn on the graph (within each panel, if the graph is split). These are simple pairwise tests: they do not use the two-way design, cannot test the interaction, and ignore repeated measures. For a proper analysis use Two-way ANOVA, Repeated-measures ANOVA or a mixed-effects model in the Analyze menu, with their multiple-comparison tests.
   - *None*: No brackets.
   - *Welch's t test*: Unpaired t test that does not assume equal SDs. The recommended t test for independent subgroups.
@@ -1043,6 +1052,7 @@ Tidy layout: one column of values, one column for the categories on the X axis (
   - *Black*: Black (the theme's ink color) for every group — a classic, print-safe look.
   - *Gray*: Neutral gray for every group, so the summary rather than the points draws the eye.
   - *White fill, group outline*: White inside with an outline in the group color; stands out on filled bars.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 - **Spread width** — How far points may spread to each side, as a fraction of the category width; 0 puts them on a line.
 - **Show mean/median line & error bars** — Draws a line at the mean or median of each group, with error bars.
 - **Show** — Which summary value is drawn for each group. The mean is the natural summary for roughly symmetric data. The median — the middle value — is not pulled by outliers or a long tail and suits skewed data and scores. The geometric mean is the right center for lognormal data, such as concentrations, titers and fold changes, whose scatter is multiplicative; it is always smaller than the ordinary mean of the same values.
@@ -1276,6 +1286,7 @@ One numeric X column and one or more numeric Y columns (each Y column is a serie
 - **Show fit results in the legend** — Adds the fitted equation or key parameter and R² to the legend. R² is the fraction of the variation in Y that the curve accounts for. A high R² does not show that the model is correct, and R² values of different models should not be compared to choose between them.
 - **LOWESS span** — Fraction of the points used for each local fit: small values follow the data closely, large values smooth more. At 0.75 each part of the curve is based on the nearest three quarters of the points. Values near 0.2–0.3 reveal local wiggles (and noise); a value of 1 approaches a single straight line.
 - **Rug marks on the axes** — Adds small tick marks along the axes at the X and Y position of every point. The marks show how the values of each variable are distributed on their own, which helps spot gaps, clusters and skew.
+- **Show excluded values** — Draws values you excluded in the data table as grey crosses. They are not part of the bars, error bars, tests or fits.
 
 ## Line graph
 

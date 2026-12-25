@@ -71,6 +71,11 @@ def luminance(c) -> float:
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
+def excluded_color(panel) -> str:
+    """Grey of the "×" that marks values excluded in the data table."""
+    return "#AEB4BE" if luminance(panel) < 0.4 else "#8E95A1"
+
+
 def contrast_text(bg) -> str:
     """Black or white, whichever reads better on ``bg``."""
     return "#111111" if luminance(bg) > 0.58 else "#FFFFFF"
@@ -718,6 +723,20 @@ class Plot:
         return (ax or self.ax).scatter(x, y, s=st["d"] ** 2, marker=st["marker"], facecolors=st["fc"],
                                        edgecolors=st["ec"], linewidths=st["lw"], alpha=st["alpha"],
                                        zorder=zorder, **kw)
+
+    def excluded_marks(self, c, v, ax=None):
+        """Values excluded in the data table (``frames["excluded"]``): grey "×"
+        on top of everything else, with a thin halo so they stay visible on
+        bars. Part of the data limits, never of the legend."""
+        c, v = np.atleast_1d(np.asarray(c, dtype=float)), np.atleast_1d(np.asarray(v, dtype=float))
+        ok = np.isfinite(c) & np.isfinite(v)
+        if not ok.any():
+            return
+        x, y = self.xy(c[ok], v[ok])
+        d = min(max(self.num("point_size", 5.0), 4.0), 9.0) + 1.5
+        k = max(self.fonts["base"] / 11, 0.7)
+        for col, lw in ((self.panel, 3.0 * k), (excluded_color(self.panel), 1.4 * k)):
+            (ax or self.ax).scatter(x, y, s=d * d, marker="x", color=col, linewidths=lw, zorder=Z_SUMMARY + 0.6)
 
     def note(self, c, v, ax=None):
         """Tell the autoscaler about data that will only be drawn in a hook."""

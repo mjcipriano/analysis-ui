@@ -9,6 +9,11 @@ Wire format (what the browser sends and receives)::
     ]}
 
 Column types follow jamovi: ``continuous``, ``ordinal`` and ``nominal``.
+
+A continuous column may also carry ``"excluded": [[row, value], ...]``: values
+the user excluded in the data table (0-based row index and the original
+number). ``values[row]`` is already null, so analyses never see them; graphs
+can draw them as "left out" markers (see :func:`excluded_frame`).
 """
 from __future__ import annotations
 
@@ -90,6 +95,36 @@ def to_frame(data: dict | None) -> pd.DataFrame:
             out[name] = pd.Categorical(labels, categories=levels,
                                        ordered=(ctype == "ordinal"))
     return pd.DataFrame(out)
+
+
+def excluded_frame(data: dict | None, df: pd.DataFrame) -> pd.DataFrame | None:
+    """The values excluded in the data table, aligned with ``to_frame(data)``.
+
+    One float column per continuous wire column that has a usable ``excluded``
+    list: the excluded value at its row, NaN everywhere else. ``None`` when
+    there is nothing excluded. Malformed entries, rows outside the table and
+    rows whose included value is not missing are ignored."""
+    out: dict[str, np.ndarray] = {}
+    for c in (data or {}).get("columns") or []:
+        items = c.get("excluded")
+        name = str(c.get("name"))
+        if not items or not isinstance(items, (list, tuple)) or c.get("type", "continuous") != "continuous" \
+                or name not in df.columns:
+            continue
+        kept = df[name].to_numpy(dtype=float)
+        col = np.full(len(df), np.nan)
+        for item in items:
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                continue
+            row, value = item
+            if isinstance(row, bool) or not isinstance(row, (int, float)) or row != int(row):
+                continue
+            row, value = int(row), _to_number(value)
+            if 0 <= row < len(col) and math.isfinite(value) and math.isnan(kept[row]):
+                col[row] = value
+        if np.isfinite(col).any():
+            out[name] = col
+    return pd.DataFrame(out, index=df.index) if out else None
 
 
 def column_type(series: pd.Series) -> str:

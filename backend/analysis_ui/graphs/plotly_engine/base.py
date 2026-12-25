@@ -36,7 +36,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from ..mpl.base import (FALLBACK_COLOR, SHAPE_CYCLE, beeswarm, contrast_text, darken, kde_curve,  # noqa: F401
+from ..mpl.base import (FALLBACK_COLOR, SHAPE_CYCLE, beeswarm, contrast_text, darken, excluded_color, kde_curve,  # noqa: F401
                         lighten, luminance, mix, point_style as _mpl_point_style, rgb, scale_fwd, scale_inv,
                         tidy_labels)
 
@@ -488,6 +488,30 @@ class Plot:
             tr["hoverinfo"] = "skip"
         tr.update(kw)
         return self.add(tr, z, key)
+
+    def excluded_marks(self, c, v, note: bool = True):
+        """Values excluded in the data table (``frames["excluded"]``): grey "×"
+        on top of everything else, with a thin halo so they stay visible on
+        bars. Hover says "Excluded: <value>"; never in the legend."""
+        c, v = np.atleast_1d(np.asarray(c, dtype=float)), np.atleast_1d(np.asarray(v, dtype=float))
+        ok = np.isfinite(c) & np.isfinite(v)
+        if not ok.any():
+            return
+        c, v = c[ok], v[ok]
+        if note:
+            self.note(c, v)
+        x, y = self.xy(c, v)
+        d = round((min(max(self.num("point_size", 5.0), 4.0), 9.0) + 1.5) * PT, 2)
+        k = max(self.fonts["base"] / 11, 0.7)
+        for col, lw, hover in ((self.panel_bg, 3.0 * k, False), (excluded_color(self.panel_bg), 1.4 * k, True)):
+            tr = {"type": "scatter", "mode": "markers", "x": lst(x), "y": lst(y), "cliponaxis": False,
+                  "marker": {"symbol": "x-thin", "size": d, "color": col,
+                             "line": {"color": col, "width": round(lw * PT, 2)}}}
+            if hover:
+                tr.update(customdata=lst(v), hovertemplate="Excluded: %{customdata:.4~g}<extra></extra>")
+            else:
+                tr["hoverinfo"] = "skip"
+            self.add(tr, Z_SUMMARY + 0.6)
 
     def line(self, c, v, color, lw: float, *, z: float = Z_LINE, key=None, pattern=None, shape: str = "linear",
              hover: str | None = None, text=None, alpha: float = 1.0, st: dict | None = None, note: bool = True,

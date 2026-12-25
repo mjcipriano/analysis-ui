@@ -22,7 +22,7 @@ from typing import Callable
 import pandas as pd
 
 from ..core.context import Context
-from ..core.dataset import frame_to_r, jsonable, to_frame
+from ..core.dataset import excluded_frame, frame_to_r, jsonable, to_frame
 from ..core.errors import AnalysisError
 from ..core.registry import clean_options
 from . import style
@@ -120,7 +120,8 @@ def build_payload(spec: dict, data: dict | None) -> tuple[dict, dict]:
     if d is None:
         raise AnalysisError(f"Unknown graph type: {spec.get('type')}")
     opts = clean_options(d.options, spec.get("options"))
-    ctx = Context(to_frame(data), opts)
+    df = to_frame(data)
+    ctx = Context(df, opts, excluded=excluded_frame(data, df))
     ctx._labels = {o["name"]: o["label"] for o in d.options}
     prep = d.prepare(ctx)
     o = style.resolve(opts, prep.color_keys, single=prep.single_color,

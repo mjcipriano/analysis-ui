@@ -15,9 +15,19 @@ MAX_LEVELS = 300
 
 
 class Context:
-    def __init__(self, df: pd.DataFrame, options: dict):
+    def __init__(self, df: pd.DataFrame, options: dict, excluded: pd.DataFrame | None = None):
         self.df = df
         self.options = options
+        # values excluded in the data table (row-aligned with ``df``, NaN where
+        # nothing is excluded; see ``dataset.excluded_frame``). Never part of
+        # ``df``: only graphs that mark left-out values read it.
+        self.excluded = excluded
+
+    def excluded_values(self, name: str) -> np.ndarray:
+        """The excluded values of a column, NaN in every other row."""
+        if self.excluded is None or name not in self.excluded.columns:
+            return np.full(len(self.df), np.nan)
+        return self.excluded[name].to_numpy(dtype=float)
 
     # ------------------------------------------------------------ options
     def opt(self, name: str, default: Any = None) -> Any:

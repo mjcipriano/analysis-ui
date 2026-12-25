@@ -224,6 +224,14 @@ To add a graph type: add a `graph(...)` definition with a `_prep_*` function in
 Data on the wire: `{"columns": [{"name", "type": "continuous" | "nominal" |
 "ordinal", "values": [...], "levels": [...]}]}`.
 
+Values the user *excluded* in the data table are sent as `null` in `values`
+(so no analysis or graph statistic sees them) plus, on the same continuous
+column, `"excluded": [[row, value], ...]` (0-based row, original number).
+`Context.excluded` keeps them for graph preparation only: graph types with
+the `show_excluded` option put them into `frames["excluded"]` (same key
+columns as `main`), which every engine draws as grey “×” markers — inside the
+automatic axis range, above the bars, not in the legend.
+
 ## 5. Help content
 
 Every analysis and graph type must come with a guide, and every option with

@@ -460,7 +460,7 @@ kind_raincloud <- function(ctx, S) {
   side <- if (ctx$flip) -1 else 1                 # cloud on the right, or on top when horizontal
   shift <- -side * 0.1                            # centre the cloud + rain around the tick
   centres <- lapply(cells, function(cl) cl$cx + shift); keys <- lapply(cells, function(cl) cl$key)
-  list(range = finite_range(unlist(ext)), tops = tops,
+  list(range = finite_range(unlist(ext)), tops = tops, excluded_offset = shift - side * 0.19,
        layers = function(ax, M) {
          out <- list()
          poly <- violin_polys(S, dens, centres, 0.42, keys, side = side, offset = 0.07)
@@ -570,6 +570,22 @@ render_categorical <- function(ctx, kind_fn, grouped) {
   o <- ctx$o
   S <- cat_setup(ctx, grouped)
   K <- kind_fn(ctx, S)
+  # values excluded in the data table: part of the axis range and of the cell tops (brackets clear them)
+  E <- ctx$frames$excluded
+  if (has_rows(E)) {
+    eg <- factor(as.character(E$group), levels = S$gl)
+    ex <- if (grouped) factor(as.character(E$x), levels = S$xl) else eg
+    E <- data.frame(value = E$value, cx = S$pos(ex, eg), cell = S$cell_id(ex, eg))
+    E <- E[is.finite(E$value) & is.finite(E$cx) & E$cell %in% S$main$cell, , drop = FALSE]
+  }
+  if (has_rows(E)) {
+    K$range <- finite_range(K$range, E$value)
+    if (!is.null(K$tops)) {
+      et <- tapply(E$value, E$cell, max)
+      nm <- intersect(names(et), names(K$tops))
+      K$tops[nm] <- pmax(as.numeric(K$tops[nm]), as.numeric(et[nm]), na.rm = TRUE)
+    }
+  }
   ax <- axis_spec(ctx, "y", K$range, zero = isTRUE(K$zero), flush = isTRUE(K$flush))
   axes_ready(ctx, "base", y = ax)
   legend <- legend_position(ctx, if (grouped && S$k > 1) "right" else "none")
@@ -608,7 +624,12 @@ render_categorical <- function(ctx, kind_fn, grouped) {
   }
 
   axes_ready(ctx, "final", y = ax)
-  cat_assemble(ctx, S, ax, M, c(K$layers(ax, M), bl$layers), legend, S$gl, key_w)
+  el <- list()
+  if (has_rows(E)) {
+    E <- E[on_scale(ax, E$value), , drop = FALSE]
+    el <- excluded_layers(ctx, data.frame(x = E$cx + (K$excluded_offset %||% 0), y = E$value))
+  }
+  cat_assemble(ctx, S, ax, M, c(K$layers(ax, M), el, bl$layers), legend, S$gl, key_w)
 }
 
 # Put a categorical-axis graph together: reference lines, the layers, both

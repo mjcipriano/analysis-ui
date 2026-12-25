@@ -10,7 +10,12 @@ Conventions for all payloads
   order is the display order;
 * ``options["_color_names"]`` / ``["_color_values"]`` give the colour of every
   colour key (group / series / slice), in legend order;
-* missing numbers are NaN (NA in R).
+* missing numbers are NaN (NA in R);
+* graph types with the ``show_excluded`` option add ``frames["excluded"]`` when
+  it is on and the plotted columns have values that were excluded in the data
+  table: the same key columns as ``main`` (value + group [+ x], or x + y +
+  group). Engines draw these rows as grey "×" markers; they are never part of
+  ``main``, ``summary``, brackets or fits.
 """
 from __future__ import annotations
 
@@ -47,6 +52,40 @@ SORT = [("data", "As in data"), ("alpha", "Alphabetical"), ("asc", "Ascending by
         ("desc", "Descending by mean")]
 
 
+def _show_excluded(section="Points"):
+    return opt.boolean("show_excluded", "Show excluded values", False, section=section,
+                       help="Draws values you excluded in the data table as grey crosses. "
+                            "They are not part of the bars, error bars, tests or fits.")
+
+
+_EXCLUDED_NOTE = "shown as ×; not included in statistics."
+
+
+def _add_excluded(p: Prepared, ex: pd.DataFrame | None, value: str = "value") -> Prepared:
+    """Attach the ``excluded`` frame (and its note) to a prepared graph."""
+    if ex is None:
+        return p
+    ex = ex[np.isfinite(ex[value].to_numpy(dtype=float))]
+    if len(ex):
+        p.frames["excluded"] = ex.reset_index(drop=True)
+        p.warnings.append(_excluded_note(len(ex)))
+    return p
+
+
+def _excluded_note(n: int) -> str:
+    return f"{n} excluded value{'' if n == 1 else 's'} {_EXCLUDED_NOTE}"
+
+
+def _wants_excluded(ctx: Context) -> bool:
+    return bool(ctx.opt("show_excluded", False)) and ctx.excluded is not None
+
+
+def _on_log(ctx: Context, axis: str, values) -> np.ndarray:
+    """Which values can be shown on the (possibly logarithmic) axis."""
+    v = np.asarray(values, dtype=float)
+    return (v > 0) if ctx.opt(f"{axis}_scale", "linear") in ("log10", "log2") else np.ones(len(v), dtype=bool)
+
+
 def _summary_opts(center="mean", error="sd", section="Summary & error bars"):
     return [
         opt.choice("center", "Show", CENTER, default=center, section=section),
@@ -57,7 +96,7 @@ def _summary_opts(center="mean", error="sd", section="Summary & error bars"):
     ]
 
 
-def _point_opts(show=True, size=5.0, alpha=0.9, section="Points", toggle=True, layout=True):
+def _point_opts(show=True, size=5.0, alpha=0.9, section="Points", toggle=True, layout=True, excluded=True):
     o = []
     if toggle:
         o.append(opt.boolean("show_points", "Show individual points", show, section=section))
@@ -73,6 +112,8 @@ def _point_opts(show=True, size=5.0, alpha=0.9, section="Points", toggle=True, l
           opt.choice("point_color", "Point color", [("group", "Group color"), ("dark", "Darker shade of group color"),
                                                     ("black", "Black"), ("gray", "Gray"), ("white", "White fill, group outline")],
                      default="group", section=section)]
+    if excluded:
+        o.append(_show_excluded(section))
     return o
 
 
@@ -156,14 +197,16 @@ def faceted(prep):
         if len(levels) > 30:
             raise AnalysisError(f"“{fv}” would create {len(levels)} panels; the limit is 30.")
         frames: dict[str, list[pd.DataFrame]] = {}
-        brackets, fits, used, warnings = [], [], [], list(full.warnings)
+        brackets, fits, used = [], [], []
+        warnings = [w for w in full.warnings if not w.endswith(_EXCLUDED_NOTE)]   # recounted over the panels below
         for lev in levels:
             mask = (f.astype(object) == lev).to_numpy()
             sub_opts = ctx.options
             if "density" in full.frames and ctx.opt("facet_axes", "shared") != "free":      # same grid when X is shared
                 gx = full.frames["density"]["x"]
                 sub_opts = dict(ctx.options, _grid=(float(gx.min()), float(gx.max())))
-            sub = Context(ctx.df[mask].reset_index(drop=True), sub_opts)
+            sub = Context(ctx.df[mask].reset_index(drop=True), sub_opts,
+                          excluded=None if ctx.excluded is None else ctx.excluded[mask].reset_index(drop=True))
             sub._labels = ctx._labels
             try:
                 part = prep(sub)
@@ -184,7 +227,8 @@ def faceted(prep):
                 frames.setdefault(name, []).append(df)
             brackets += [dict(b, facet=lev) for b in part.computed.get("brackets", [])]
             fits += [dict(b, facet=lev) for b in part.computed.get("fits", [])]
-            warnings += [f"{lev}: {w}" for w in part.warnings if w not in full.warnings]
+            warnings += [f"{lev}: {w}" for w in part.warnings
+                         if w not in full.warnings and not w.endswith(_EXCLUDED_NOTE)]
         if not used:
             raise AnalysisError(f"None of the panels defined by “{fv}” has enough data to draw.")
         out = {}
@@ -192,6 +236,8 @@ def faceted(prep):
             df = pd.concat(parts, ignore_index=True)
             df["facet"] = pd.Categorical(df["facet"], categories=used)
             out[name] = df
+        if "excluded" in out:
+            warnings.append(_excluded_note(len(out["excluded"])))
         computed = dict(full.computed)
         if "brackets" in computed:
             computed["brackets"] = brackets
@@ -211,6 +257,8 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
     frames
       main     value (num), group (factor) [, subject (chr) for before_after]
       summary  group, n, center, lo, hi   (lo/hi = error-bar ends, NaN if none)
+      excluded value, group               values excluded in the data table (only with
+               ``show_excluded``; groups without any included value are left out)
     computed
       groups    [names in display order]
       brackets  [{g1, g2, p, label}]  significance brackets to draw
@@ -254,6 +302,16 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
     p.single_color = ctx.opt("color_by", "group") == "single"
     if error_note and ctx.opt("show_summary", True) is not False:
         p.warnings.append(error_note)
+    if _wants_excluded(ctx):
+        if wide:
+            parts = [pd.DataFrame({"value": ctx.excluded_values(c), "group": c}) for c in ctx.vars("columns", min=1)]
+        else:
+            parts = [pd.DataFrame({"value": ctx.excluded_values(ctx.var("dep")),
+                                   "group": ctx.factor(ctx.var("group")).astype(object).to_numpy()})]
+        ex = pd.concat(parts, ignore_index=True)
+        ex = ex[ex["group"].isin(order) & _on_log(ctx, "y", ex["value"])].copy()
+        ex["group"] = pd.Categorical(ex["group"].astype(str), categories=order)
+        _add_excluded(p, ex)
     return p
 
 
@@ -335,7 +393,11 @@ graph(id="before_after", name="Before–after (paired)", category="Column",
 
 
 # ================================================================= GROUPED
-def _grouped_frame(ctx: Context) -> tuple[pd.DataFrame, str, str, str]:
+def _grouped_frame(ctx: Context, values=None) -> tuple[pd.DataFrame, str, str, str]:
+    """``values(column name) -> float array`` picks what is plotted: the
+    included numbers (default) or the excluded ones (``ctx.excluded_values``)."""
+    excluded = values is not None
+    values = values or (lambda c: ctx.numeric(c).to_numpy())
     if ctx.opt("layout", "long") == "wide":
         cols = ctx.vars("columns", min=1)
         lab = ctx.var("label", required=False)
@@ -343,7 +405,7 @@ def _grouped_frame(ctx: Context) -> tuple[pd.DataFrame, str, str, str]:
             x = ctx.factor(lab)
         else:
             x = pd.Series(pd.Categorical(["All"] * len(ctx.df)), index=ctx.df.index)
-        parts = [pd.DataFrame({"value": ctx.numeric(c).to_numpy(), "x": x.to_numpy(), "group": c}) for c in cols]
+        parts = [pd.DataFrame({"value": values(c), "x": x.to_numpy(), "group": c}) for c in cols]
         df = pd.concat(parts, ignore_index=True)
         df["x"] = pd.Categorical(df["x"], categories=list(x.cat.categories))
         df["group"] = pd.Categorical(df["group"], categories=cols)
@@ -352,11 +414,13 @@ def _grouped_frame(ctx: Context) -> tuple[pd.DataFrame, str, str, str]:
         dep, xv, gv = ctx.var("dep"), ctx.var("x"), ctx.var("group", required=False)
         xf = ctx.factor(xv)
         gf = ctx.factor(gv) if gv else pd.Series(pd.Categorical([dep] * len(ctx.df)), index=ctx.df.index)
-        df = pd.DataFrame({"value": ctx.numeric(dep).to_numpy(), "x": xf.to_numpy(), "group": gf.to_numpy()})
+        df = pd.DataFrame({"value": values(dep), "x": xf.to_numpy(), "group": gf.to_numpy()})
         df["x"] = pd.Categorical(df["x"], categories=list(xf.cat.categories))
         df["group"] = pd.Categorical(df["group"], categories=list(gf.cat.categories))
         labels = (xv, dep, gv or "")
     df = df.dropna().reset_index(drop=True)
+    if excluded:
+        return df, *labels
     if df.empty:
         raise AnalysisError("There are no numeric values to plot yet.")
     df["x"] = df["x"].cat.remove_unused_categories()
@@ -370,6 +434,8 @@ def _prep_grouped(ctx: Context) -> Prepared:
     frames
       main     value (num), x (factor: categories on the axis), group (factor: colour / legend)
       summary  x, group, n, center, lo, hi
+      excluded value, x, group    values excluded in the data table (only with ``show_excluded``,
+               not for stacked bars; cells without any included value are left out)
     computed
       x_levels, groups   display orders
       brackets  [{x, g1, g2, p, label}]  comparisons between groups *within* one x category
@@ -409,11 +475,20 @@ def _prep_grouped(ctx: Context) -> Prepared:
                 continue
             b["label"] = compute.p_label(float("nan") if p is None else p, ctx.opt("stat_label", "stars"))
             brackets.append(b)
-    return Prepared(frames={"main": df, "summary": summary},
-                    computed={"x_levels": xs, "groups": gs, "brackets": brackets,
-                              "center": center, "error": error},
-                    color_keys=gs, x_label=xl, y_label=yl, legend_title=ll,
-                    warnings=[error_note] if error_note else [])
+    p = Prepared(frames={"main": df, "summary": summary},
+                 computed={"x_levels": xs, "groups": gs, "brackets": brackets,
+                           "center": center, "error": error},
+                 color_keys=gs, x_label=xl, y_label=yl, legend_title=ll,
+                 warnings=[error_note] if error_note else [])
+    if _wants_excluded(ctx) and ctx.opt("position", "dodge") != "stack":
+        ex = _grouped_frame(ctx, ctx.excluded_values)[0]
+        cells = set(zip(df["x"].astype(str), df["group"].astype(str)))
+        keep = [(x, g) in cells for x, g in zip(ex["x"].astype(str), ex["group"].astype(str))]
+        ex = ex[np.array(keep, dtype=bool) & _on_log(ctx, "y", ex["value"])]
+        ex = ex.assign(x=pd.Categorical(ex["x"].astype(str), categories=xs),
+                       group=pd.Categorical(ex["group"].astype(str), categories=gs))
+        _add_excluded(p, ex)
+    return p
 
 
 def _grouped_data():
@@ -482,7 +557,7 @@ graph(id="interaction_line", name="Interaction (means) plot", category="Grouped"
                opt.number("line_width", "Line thickness (pt)", 1.5, min=0.1, max=6, step=0.1, section="Lines"),
                *_summary_opts(error="sem"),
                opt.boolean("show_points", "Show individual points", False, section="Points"),
-               *_point_opts(toggle=False, size=6, layout=False)])
+               *_point_opts(toggle=False, size=6, layout=False, excluded=False)])
 
 
 # ====================================================================== XY
@@ -495,6 +570,8 @@ def _prep_xy(ctx: Context) -> Prepared:
                (present when ``xy_mode`` is "summary" or "both")
       fit      group, x, y, lo, hi           fitted curve points (lo/hi NaN if no band);
                present when computed.fits is non-empty
+      excluded x, y, group                   Y values excluded in the data table, at the X of
+               their row (only with ``show_excluded``)
     computed
       series        [names]
       mode          "points" | "summary" | "both"
@@ -575,12 +652,20 @@ def _prep_xy(ctx: Context) -> Prepared:
         ft["group"] = pd.Categorical(ft["group"], categories=series)
         ft = ft[np.isfinite(ft["y"])]
         frames["fit"] = ft.reset_index(drop=True)
-    return Prepared(frames=frames,
-                    computed={"series": series, "mode": mode, "fits": fits,
-                              "has_size": bool(sv), "has_label": bool(lv), "size_label": sv or "",
-                              "center": ctx.opt("center", "mean"), "error": xy_error},
-                    color_keys=series, x_label=xv, y_label=ys[0] if len(ys) == 1 else "",
-                    legend_title=gv or "", warnings=warnings)
+    p = Prepared(frames=frames,
+                 computed={"series": series, "mode": mode, "fits": fits,
+                           "has_size": bool(sv), "has_label": bool(lv), "size_label": sv or "",
+                           "center": ctx.opt("center", "mean"), "error": xy_error},
+                 color_keys=series, x_label=xv, y_label=ys[0] if len(ys) == 1 else "",
+                 legend_title=gv or "", warnings=warnings)
+    if _wants_excluded(ctx):
+        ex = pd.concat([pd.DataFrame({"x": x, "y": ctx.excluded_values(yname),
+                                      "group": ctx.factor(gv).astype(object).to_numpy() if gv else yname})
+                        for yname in ys], ignore_index=True)
+        ex = ex[ex["x"].notna() & ex["group"].isin(series) & _on_log(ctx, "x", ex["x"]) & _on_log(ctx, "y", ex["y"])].copy()
+        ex["group"] = pd.Categorical(ex["group"].astype(str), categories=series)
+        _add_excluded(p, ex, value="y")
+    return p
 
 
 XY_FEATURES = {"axes", "x_num", "y_num", "palette", "legend"}
@@ -619,6 +704,7 @@ _xy_options = [
     opt.number("loess_span", "LOWESS span", 0.75, min=0.15, max=1, step=0.05, section="Curve fit",
                visible={"fit": "loess"}),
     opt.boolean("marginal_rug", "Rug marks on the axes", False, section="Points & lines"),
+    _show_excluded(section="Points & lines"),
 ]
 
 graph(id="xy", name="XY scatter", category="XY",

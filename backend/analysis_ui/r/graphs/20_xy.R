@@ -59,14 +59,16 @@ render_xy <- function(ctx) {
   bubbles <- opt_flag(comp, "has_size") && !is.null(main$size) && any(is.finite(main$size)) && mode == "points"
 
   # ---- axes
+  excl <- ctx$frames$excluded                          # values excluded in the data table
+  if (!has_rows(excl)) excl <- NULL
   yv <- if (mode == "summary") c(summ$center, summ$lo, summ$hi) else c(main$y, if (mode == "both") c(summ$lo, summ$hi))
-  yr <- finite_range(yv)
+  yr <- finite_range(yv, excl$y)
   if (has_fit && all(is.finite(yr))) {              # let the curve in, but not runaway extrapolation
     slack <- max(diff(yr), abs(yr[1]) * 0.05, 1e-9) * 0.5
     fy <- fit$y[is.finite(fit$y)]
     yr <- range(yr, pmin(pmax(fy, yr[1] - slack), yr[2] + slack))
   }
-  ax_x <- axis_spec(ctx, "x", finite_range(main$x, if (has_fit) fit$x), mult = if (bubbles) c(0.07, 0.07) else c(0.05, 0.05))
+  ax_x <- axis_spec(ctx, "x", finite_range(main$x, if (has_fit) fit$x, excl$x), mult = if (bubbles) c(0.07, 0.07) else c(0.05, 0.05))
   # in a panel grid the fit results are written inside each panel (the legend is shared)
   fits <- records(comp$fits, c("group", "label"))
   fits <- fits[!is.na(fits$label) & fits$group %in% keys, , drop = FALSE]
@@ -191,6 +193,7 @@ render_xy <- function(ctx) {
       add(point_layer(data.frame(x = centre$x, y = centre$center, key = centre$key), spec, TRUE))
     }
   }
+  if (!is.null(excl)) layers <- c(layers, excluded_layers(ctx, on_xy(excl)))
   # ---- labels and rug
   if (opt_flag(comp, "has_label") && !is.null(main$label) && mode == "points") {
     ld <- main[!is.na(main$label) & nzchar(main$label), , drop = FALSE]

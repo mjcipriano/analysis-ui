@@ -641,6 +641,22 @@ marker_layer <- function(spec, df, mapping = aes(x = .data$x, y = .data$y), show
   do.call(geom_point, args)
 }
 
+# Values excluded in the data table (frames$excluded): grey "x" on top of the
+# other layers, with a thin halo so they stay visible on bars; no legend.
+# `d` needs columns x and y (already restricted to what the axes can show).
+excluded_layers <- function(ctx, d) {
+  if (!has_rows(d)) return(list())
+  dia <- min(max(opt_num(ctx$o, "point_size", 5), 4), 9) + 1.5
+  k <- max(ctx$f$base / 11, 0.7)
+  col <- if (ctx$dark) "#AEB4BE" else "#8E95A1"
+  d <- data.frame(x = d$x, y = d$y)
+  lapply(list(c(ctx$th$panel_bg, 2.4), c(col, 1.4)), function(s) {
+    stroke <- as.numeric(s[2]) * k / 1.417
+    geom_point(aes(x = .data$x, y = .data$y), data = d, shape = 4, colour = s[1], stroke = stroke,
+               size = pt_size(dia * 0.8, 4, 0), show.legend = FALSE, inherit.aes = FALSE)
+  })
+}
+
 # deterministic random numbers: re-rendering must not move jittered points
 with_seed <- function(seed, expr) {
   old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
