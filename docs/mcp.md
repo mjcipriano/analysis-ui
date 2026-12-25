@@ -111,6 +111,8 @@ Without the console script, use the interpreter directly:
 | `add_graph(table, graph_type, options?, engine?, style?, name?)` | Create a graph (matplotlib or ggplot2). |
 | `set_options(item, options?, engine?, name?)` | Patch the options of an analysis or graph (titles, colours, axes, error bars, …). |
 | `get_item(item)` | Status, options and (for analyses) results of one item. |
+| `exclude_values(table, cells, include)` | Leave values out of analyses and graphs without deleting them, or put them back. |
+| `graph_from_analysis(item)` | Create the graph that matches an analysis, with the same test for its brackets. |
 | `delete_item(item)` | Delete an analysis or graph. |
 | `apply_style(style, graphs?, set_default=false)` | Give some or all graphs the same look. |
 | `save_style(name, from_graph)` | Save a graph's look as a reusable style. |

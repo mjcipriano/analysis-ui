@@ -30,6 +30,8 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | `add_graph` | `table`, `graph_type` (id), `options?`, `engine?` (`matplotlib` \| `ggplot2`), `style?` (style id), `name?` | item result |
 | `set_options` | `item`, `options` (partial patch), `engine?`, `name?` | item result |
 | `get_item` | `item` | item result plus `options` |
+| `exclude_values` | `table`, `cells: [{column, row}]` (0-based rows), `include?` | `{table, changed, excluded: [{column, row, value}]}` |
+| `graph_from_analysis` | `item` (an analysis) | the new graph, as `add_graph`, plus `note` |
 | `delete_item` | `item` | `{deleted}` |
 | `list_styles` | – | `{styles: [{id, label, description, builtin}], default_style}` |
 | `apply_style` | `style` (id or label), `graphs?` (ids/names; default: every graph), `set_default?` (bool: also use for new graphs) | `{applied: n}` |

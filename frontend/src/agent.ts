@@ -5,6 +5,7 @@
 import { api } from './api'
 import { defaultsOf, inferType, isBlank, levelsOf, toWire, uniqueName } from './data'
 import { fmtCell } from './format'
+import { graphForAnalysis } from './graphFor'
 import { graphSpec, runItemNow, wireForItem } from './runner'
 import { useStore } from './store'
 import type { AnalysisItem, Cell, ColType, GraphItem, LayoutItem, Results, Sheet, WireColumn } from './types'
@@ -170,6 +171,33 @@ export async function executeAction(action: string, args: Record<string, any> = 
         S().editCells(sh.id, args.set_cells.map((c: any) => ({ col: idx(String(c.column)), row: Math.max(0, Number(c.row) || 0), value: c.value === '' || c.value === undefined ? null : c.value })))
       }
       return tableInfo(S().sheets.find((x) => x.id === sh.id)!)
+    }
+    case 'exclude_values': {
+      // leave values out of every analysis and graph without deleting them (include: true puts them back)
+      const sh = findSheet(args.table)
+      if (!Array.isArray(args.cells) || !args.cells.length) fail('“cells” must be a non-empty list of {column, row} (row is 0-based).')
+      const include = args.include === true
+      const cells: { col: number; row: number }[] = []
+      for (const c of args.cells) {
+        const col = sh.columns.findIndex((x) => x.name === String(c?.column))
+        if (col < 0) fail(`Table “${sh.name}” has no column “${c?.column}”.`)
+        const row = Number(c?.row)
+        if (!Number.isInteger(row) || row < 0) fail('“row” must be a 0-based row number.')
+        const v = sh.columns[col].values[row]
+        if (v === null || v === undefined || v === '') fail(`Row ${row} of “${c.column}” is empty.`)
+        // the store toggles; only pass the cells whose state must change
+        if (!!sh.columns[col].excluded?.includes(row) === include) cells.push({ col, row })
+      }
+      if (cells.length) s.toggleExcluded(sh.id, cells)
+      const now = S().sheets.find((x) => x.id === sh.id)!
+      return { table: now.name, changed: cells.length, excluded: now.columns.flatMap((c) => (c.excluded ?? []).map((row) => ({ column: c.name, row, value: c.values[row] }))) }
+    }
+    case 'graph_from_analysis': {
+      const it = findItem(args.item)
+      if (it.kind !== 'analysis') fail('“item” must be an analysis.')
+      const sug = graphForAnalysis(it as AnalysisItem) ?? fail(`There is no matching graph for ${(it as AnalysisItem).analysisId}; use add_graph instead.`)
+      const id = s.addGraph(it.sheetId, sug.type, sug.options) ?? fail('Could not create the graph.')
+      return { ...(await settle(id)), note: `Created from “${it.name}”: ${sug.why}.` }
     }
     case 'delete_table': { const sh = findSheet(args.table); s.deleteSheet(sh.id); return { deleted: sh.name } }
     case 'add_analysis': {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- Claude (through the MCP server) and the built-in assistant can now exclude
+  values (`exclude_values`) and create the graph that matches an analysis
+  (`graph_from_analysis`). The MCP server has 34 tools.
+
 ## 0.4.3
 
 - Result summaries write a P value that is a bound as an inequality

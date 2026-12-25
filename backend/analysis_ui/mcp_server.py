@@ -942,6 +942,35 @@ def get_item(item: str) -> str:
 
 
 @tool
+def exclude_values(table: str, cells: list[dict], include: bool = False) -> str:
+    """Leave values out of every analysis and graph of a table without deleting
+    them (for example outliers found by the "outliers" analysis). They stay in
+    the table, greyed out, and graphs can show them as crosses with the option
+    show_excluded. `cells` is a list of {"column": "name", "row": 0} with
+    0-based rows; `include=True` puts the values back. Analyses and graphs
+    that use the table are recalculated. Returns the values now excluded."""
+    res = _call("exclude_values", {"table": table, "cells": cells, "include": bool(include)})
+    if not isinstance(res, dict):
+        return _dump(res)
+    rows = res.get("excluded") or []
+    listed = "; ".join(f"{e.get('column')} row {e.get('row')} = {_num(e.get('value'))}" for e in rows[:40])
+    return (f"{res.get('changed', 0)} value(s) {'included again' if include else 'excluded'} in {_dump(res.get('table', table))}. "
+            + (f"Excluded now ({len(rows)}): {listed}" if rows else "No values are excluded now."))
+
+
+@tool
+def graph_from_analysis(item: str) -> str:
+    """Create the graph that matches an analysis (id or name): the same columns
+    and, where a graph can reproduce it, the same test for the significance
+    brackets (for example Tukey brackets for a one-way ANOVA with Tukey).
+    Returns the new graph's id, status and options; look at it with
+    get_graph_image."""
+    res = _call("graph_from_analysis", {"item": item}, 120)
+    note = res.get("note") if isinstance(res, dict) else None
+    return _render_item(res) + (f"\n{note}" if note else "")
+
+
+@tool
 def delete_item(item: str) -> str:
     """Delete an analysis or a graph (id or name) from the project. The user
     can undo this in the app."""

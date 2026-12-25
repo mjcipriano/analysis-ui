@@ -391,7 +391,7 @@ EXPECTED_TOOLS = {
     "start_app", "app_status", "list_analyses", "describe_analysis", "list_graph_types", "describe_graph_type",
     "list_samples", "list_styles", "get_state", "get_table", "create_table", "import_text", "import_file",
     "load_sample", "update_table", "delete_table", "add_analysis", "add_graph", "set_options", "get_item",
-    "delete_item", "apply_style", "save_style", "create_layout", "update_layout", "select", "get_graph_image",
+    "delete_item", "exclude_values", "graph_from_analysis", "apply_style", "save_style", "create_layout", "update_layout", "select", "get_graph_image",
     "get_layout_image", "export_graph", "export_layout", "run_analysis_on_data", "render_graph_from_data"}
 
 
