@@ -356,3 +356,22 @@ def test_summaries_write_p_bounds_as_inequalities():
     res = registry.run_analysis("ttest_unpaired", wide, {"layout": "wide", "columns": ["a", "b"]})
     text = " ".join(e.get("content") or "" for e in res["results"]["elements"] if e["type"] == "text")
     assert "P < 0.0001" in text and "= <" not in text
+
+
+def test_pooled_sd_bracket_tests_match_textbook_formulas():
+    from scipy import stats
+    from statsmodels.stats.multitest import multipletests
+    rng = np.random.default_rng(5)
+    groups = {"a": rng.normal(0, 1, 7), "b": rng.normal(1, 1, 9), "c": rng.normal(2, 1.5, 8)}
+    arrays = list(groups.values())
+    df = sum(map(len, arrays)) - 3
+    mse = sum(((v - v.mean()) ** 2).sum() for v in arrays) / df
+    raw = []
+    for x, y in ((arrays[0], arrays[1]), (arrays[0], arrays[2]), (arrays[1], arrays[2])):
+        raw.append(2 * stats.t.sf(abs(x.mean() - y.mean()) / np.sqrt(mse * (1 / len(x) + 1 / len(y))), df))
+    for adjust, name in (("none", None), ("bonferroni", "bonferroni"), ("sidak", "sidak"), ("holm_sidak", "holm-sidak")):
+        got = [b["p"] for b in compute.pairwise_brackets(groups, "anova_t", adjust=adjust)]
+        want = raw if name is None else list(multipletests(raw, method=name)[1])
+        assert got == pytest.approx(want)
+    ctrl = compute.pairwise_brackets(groups, "anova_t", comparisons="control", control="a", adjust="bonferroni")
+    assert [b["p"] for b in ctrl] == pytest.approx([min(1, 2 * p) for p in raw[:2]])   # corrected over the two comparisons shown

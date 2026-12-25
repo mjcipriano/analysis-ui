@@ -103,6 +103,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Dunnett vs. control (after ANOVA)*: Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.
   - *Games–Howell (unequal SDs)*: Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.
   - *Dunn (after Kruskal–Wallis)*: Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below.
+  - *t tests with the ANOVA's pooled SD (Bonferroni, Šidák, Holm …)*: t tests that use the pooled SD of all groups, as the one-way ANOVA follow-ups do. Combine with the correction below (Bonferroni, Šidák, Holm–Šidák, or None for Fisher's LSD) to reproduce those analysis results on the graph.
 - **Comparisons** — Which pairs of groups are tested and bracketed. Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.
   - *All pairs*: Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.
   - *Each vs. a control group*: Each group with one control group only — the usual design for several treatments and one control.
@@ -114,6 +115,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Holm*: Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.
   - *Bonferroni*: Multiplies each P value by the number of comparisons. Simple and the most conservative.
   - *Šidák*: Very slightly less conservative than Bonferroni; exact when the comparisons are independent.
+  - *Holm–Šidák*: A slightly more powerful step-down version of Šidák's correction; the choice labelled Holm–Šidák in the ANOVA analyses.
   - *FDR (Benjamini–Hochberg)*: Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.
   - *None*: Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them.
 - **Label** — Whether brackets carry stars or the P value itself. Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.
@@ -228,6 +230,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Dunnett vs. control (after ANOVA)*: Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.
   - *Games–Howell (unequal SDs)*: Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.
   - *Dunn (after Kruskal–Wallis)*: Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below.
+  - *t tests with the ANOVA's pooled SD (Bonferroni, Šidák, Holm …)*: t tests that use the pooled SD of all groups, as the one-way ANOVA follow-ups do. Combine with the correction below (Bonferroni, Šidák, Holm–Šidák, or None for Fisher's LSD) to reproduce those analysis results on the graph.
 - **Comparisons** — Which pairs of groups are tested and bracketed. Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.
   - *All pairs*: Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.
   - *Each vs. a control group*: Each group with one control group only — the usual design for several treatments and one control.
@@ -239,6 +242,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Holm*: Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.
   - *Bonferroni*: Multiplies each P value by the number of comparisons. Simple and the most conservative.
   - *Šidák*: Very slightly less conservative than Bonferroni; exact when the comparisons are independent.
+  - *Holm–Šidák*: A slightly more powerful step-down version of Šidák's correction; the choice labelled Holm–Šidák in the ANOVA analyses.
   - *FDR (Benjamini–Hochberg)*: Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.
   - *None*: Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them.
 - **Label** — Whether brackets carry stars or the P value itself. Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.
@@ -343,6 +347,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Dunnett vs. control (after ANOVA)*: Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.
   - *Games–Howell (unequal SDs)*: Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.
   - *Dunn (after Kruskal–Wallis)*: Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below.
+  - *t tests with the ANOVA's pooled SD (Bonferroni, Šidák, Holm …)*: t tests that use the pooled SD of all groups, as the one-way ANOVA follow-ups do. Combine with the correction below (Bonferroni, Šidák, Holm–Šidák, or None for Fisher's LSD) to reproduce those analysis results on the graph.
 - **Comparisons** — Which pairs of groups are tested and bracketed. Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.
   - *All pairs*: Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.
   - *Each vs. a control group*: Each group with one control group only — the usual design for several treatments and one control.
@@ -354,6 +359,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Holm*: Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.
   - *Bonferroni*: Multiplies each P value by the number of comparisons. Simple and the most conservative.
   - *Šidák*: Very slightly less conservative than Bonferroni; exact when the comparisons are independent.
+  - *Holm–Šidák*: A slightly more powerful step-down version of Šidák's correction; the choice labelled Holm–Šidák in the ANOVA analyses.
   - *FDR (Benjamini–Hochberg)*: Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.
   - *None*: Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them.
 - **Label** — Whether brackets carry stars or the P value itself. Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.
@@ -461,6 +467,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Dunnett vs. control (after ANOVA)*: Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.
   - *Games–Howell (unequal SDs)*: Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.
   - *Dunn (after Kruskal–Wallis)*: Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below.
+  - *t tests with the ANOVA's pooled SD (Bonferroni, Šidák, Holm …)*: t tests that use the pooled SD of all groups, as the one-way ANOVA follow-ups do. Combine with the correction below (Bonferroni, Šidák, Holm–Šidák, or None for Fisher's LSD) to reproduce those analysis results on the graph.
 - **Comparisons** — Which pairs of groups are tested and bracketed. Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.
   - *All pairs*: Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.
   - *Each vs. a control group*: Each group with one control group only — the usual design for several treatments and one control.
@@ -472,6 +479,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Holm*: Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.
   - *Bonferroni*: Multiplies each P value by the number of comparisons. Simple and the most conservative.
   - *Šidák*: Very slightly less conservative than Bonferroni; exact when the comparisons are independent.
+  - *Holm–Šidák*: A slightly more powerful step-down version of Šidák's correction; the choice labelled Holm–Šidák in the ANOVA analyses.
   - *FDR (Benjamini–Hochberg)*: Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.
   - *None*: Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them.
 - **Label** — Whether brackets carry stars or the P value itself. Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.
@@ -557,6 +565,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Dunnett vs. control (after ANOVA)*: Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.
   - *Games–Howell (unequal SDs)*: Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.
   - *Dunn (after Kruskal–Wallis)*: Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below.
+  - *t tests with the ANOVA's pooled SD (Bonferroni, Šidák, Holm …)*: t tests that use the pooled SD of all groups, as the one-way ANOVA follow-ups do. Combine with the correction below (Bonferroni, Šidák, Holm–Šidák, or None for Fisher's LSD) to reproduce those analysis results on the graph.
 - **Comparisons** — Which pairs of groups are tested and bracketed. Fewer comparisons mean a smaller multiple-comparison penalty and a more readable graph. Choose the comparisons that answer your scientific question, and choose them before you see the results — picking the pairs that look different afterwards invalidates the P values.
   - *All pairs*: Every group with every other group. With k groups that is k(k − 1)/2 comparisons: 3 for 3 groups, 10 for 5, 45 for 10.
   - *Each vs. a control group*: Each group with one control group only — the usual design for several treatments and one control.
@@ -568,6 +577,7 @@ Either one column per group (Control | Low | High), or one column of values plus
   - *Holm*: Holm's step-down method. Controls the chance of any false positive, with more power than Bonferroni. A sound default.
   - *Bonferroni*: Multiplies each P value by the number of comparisons. Simple and the most conservative.
   - *Šidák*: Very slightly less conservative than Bonferroni; exact when the comparisons are independent.
+  - *Holm–Šidák*: A slightly more powerful step-down version of Šidák's correction; the choice labelled Holm–Šidák in the ANOVA analyses.
   - *FDR (Benjamini–Hochberg)*: Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.
   - *None*: Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them.
 - **Label** — Whether brackets carry stars or the P value itself. Stars reduce a P value to a category: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. Conventions differ between programs and journals, so define the stars in the legend. Exact P values carry more information and are preferred by many journals. Neither says how large the difference is.

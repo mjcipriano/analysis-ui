@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5
+
+- Graph brackets can reproduce the Bonferroni, Šidák, Holm–Šidák and Fisher's
+  LSD follow-ups of a one-way ANOVA: a new bracket test uses the ANOVA's
+  pooled SD, and Holm–Šidák is available as a correction. "Graph these
+  results" now draws these brackets instead of leaving them out.
+
 ## 0.4.4
 
 - Claude (through the MCP server) and the built-in assistant can now exclude

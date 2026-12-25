@@ -29,9 +29,16 @@ export function graphForAnalysis(a: AnalysisItem): Suggestion | null {
     case 'wilcoxon_paired':
       return { type: 'before_after', options: { ...groupsOf(o), ...pick(o, ['subject']), stat_test: 'wilcoxon' }, why: 'paired lines with the Wilcoxon test' }
     case 'anova_oneway': {
-      const ph = o.posthoc === 'dunnett' ? 'dunnett' : o.posthoc === 'games_howell' || o.variant !== 'ordinary' ? 'games_howell' : o.posthoc === 'tukey' || !o.posthoc ? 'tukey' : null
-      // Bonferroni / Šidák / Holm follow-ups use the pooled ANOVA error term, which a graph cannot reproduce: draw no brackets rather than different ones
-      return { type: 'column_bar', options: { ...groupsOf(o), ...(ph ? comparisons(o, ph) : {}) }, why: ph ? 'bars with the same multiple-comparison test' : 'bars (add brackets under Significance)' }
+      // follow-ups that use the ANOVA's pooled SD: t tests on the graph with the same correction
+      const pooled: Record<string, string> = { bonferroni: 'bonferroni', sidak: 'sidak', holm_sidak: 'holm_sidak', lsd: 'none' }
+      let extra: Record<string, any> = {}
+      if (o.variant && o.variant !== 'ordinary') extra = comparisons(o, 'games_howell')
+      else if (o.posthoc in pooled) extra = { ...comparisons(o, 'anova_t'), ...(o.compare === 'none' ? {} : { stat_adjust: pooled[o.posthoc] }) }
+      else if (o.posthoc === 'games_howell') extra = comparisons(o, 'games_howell')
+      else if (o.posthoc === 'dunnett') extra = comparisons({ ...o, compare: o.compare === 'none' ? 'none' : 'control' }, 'tukey')
+      else if (o.posthoc === 'tukey' || !o.posthoc) extra = comparisons(o, 'tukey')
+      const has = 'stat_test' in extra
+      return { type: 'column_bar', options: { ...groupsOf(o), ...extra }, why: has ? 'bars with the same multiple-comparison test' : 'bars (add brackets under Significance)' }
     }
     case 'kruskal_wallis':
       return { type: 'box', options: { ...groupsOf(o), ...comparisons(o, 'dunn') }, why: 'box plot with Dunn’s test' }

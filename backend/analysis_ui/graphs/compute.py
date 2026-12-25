@@ -81,7 +81,8 @@ def _adjust(pvals: list[float], method: str) -> list[float]:
     if method in (None, "", "none") or len(pvals) <= 1:
         return list(pvals)
     from statsmodels.stats.multitest import multipletests
-    name = {"holm": "holm", "bonferroni": "bonferroni", "sidak": "sidak", "fdr_bh": "fdr_bh"}.get(method, "holm")
+    name = {"holm": "holm", "bonferroni": "bonferroni", "sidak": "sidak", "holm_sidak": "holm-sidak",
+            "fdr_bh": "fdr_bh"}.get(method, "holm")
     return list(multipletests(pvals, method=name)[1])
 
 
@@ -103,7 +104,7 @@ def _test(a: np.ndarray, b: np.ndarray, test: str) -> float:
 
 
 #: tests that analyse all groups together and carry their own multiplicity control
-FAMILY_TESTS = ("tukey", "dunnett", "games_howell", "dunn")
+FAMILY_TESTS = ("tukey", "dunnett", "games_howell", "dunn", "anova_t")
 
 
 def _family_pvalues(groups: dict[str, np.ndarray], test: str, pairs: list[tuple[str, str]]) -> list[float]:
@@ -145,6 +146,21 @@ def _family_pvalues(groups: dict[str, np.ndarray], test: str, pairs: list[tuple[
                 df = (va + vb) ** 2 / (va ** 2 / (len(x) - 1) + vb ** 2 / (len(y) - 1))
                 q = abs(np.mean(x) - np.mean(y)) / se * math.sqrt(2)
                 out.append(float(stats.studentized_range.sf(q, k, df)))
+            return out
+        if test == "anova_t":                     # t tests with the ANOVA's pooled SD and error df (uncorrected here)
+            n_tot = sum(len(v) for v in arrays)
+            df = n_tot - len(arrays)
+            if df < 1:
+                return [nan] * len(pairs)
+            mse = sum(float(np.sum((v - np.mean(v)) ** 2)) for v in arrays) / df
+            out = []
+            for a, b in pairs:
+                if a not in idx or b not in idx or mse <= 0:
+                    out.append(nan)
+                    continue
+                x, y = usable[a], usable[b]
+                t = (np.mean(x) - np.mean(y)) / math.sqrt(mse * (1 / len(x) + 1 / len(y)))
+                out.append(float(2 * stats.t.sf(abs(t), df)))
             return out
         if test == "dunn":                        # Dunn's rank-sum z tests after Kruskal–Wallis (uncorrected here)
             import scikit_posthocs as sp
@@ -200,7 +216,7 @@ def pairwise_brackets(groups: dict[str, np.ndarray], test: str, comparisons: str
                             "Compare against a control or list custom pairs instead.")
     if test in FAMILY_TESTS:
         ps = _family_pvalues(groups, test, pairs)
-        if test == "dunn":         # Dunn's z tests are corrected over the comparisons shown, as in the analysis
+        if test in ("dunn", "anova_t"):   # corrected over the comparisons shown, as in the analysis
             finite = [i for i, p in enumerate(ps) if p == p]
             for i, p in zip(finite, _adjust([ps[i] for i in finite], adjust)):
                 ps[i] = float(p)

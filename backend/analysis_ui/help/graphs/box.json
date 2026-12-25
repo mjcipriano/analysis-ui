@@ -127,7 +127,8 @@
         "tukey": "Tukey's test: every pair, with the family-wise error controlled across all pairs. The standard follow-up to an ordinary one-way ANOVA when the groups have similar SDs. No further correction is applied.",
         "dunnett": "Dunnett's test: each group against one control group only, which gives more power than comparing all pairs. Always compares with the control group chosen below.",
         "games_howell": "Like Tukey's test but without assuming equal SDs. Use it after Welch's ANOVA or when the groups clearly differ in spread.",
-        "dunn": "Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below."
+        "dunn": "Dunn's test on ranks: the usual follow-up to the Kruskal–Wallis test for data that are not normal. Uses the correction chosen below.",
+        "anova_t": "t tests that use the pooled SD of all groups, as the one-way ANOVA follow-ups do. Combine with the correction below (Bonferroni, Šidák, Holm–Šidák, or None for Fisher's LSD) to reproduce those analysis results on the graph."
       }
     },
     "stat_comparisons": {
@@ -155,7 +156,8 @@
         "bonferroni": "Multiplies each P value by the number of comparisons. Simple and the most conservative.",
         "sidak": "Very slightly less conservative than Bonferroni; exact when the comparisons are independent.",
         "fdr_bh": "Benjamini–Hochberg: controls the false discovery rate — the expected fraction of false positives among the significant results. For many comparisons.",
-        "none": "Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them."
+        "none": "Unadjusted P values. Appropriate for a single comparison or a few comparisons planned in advance; say so when you report them.",
+        "holm_sidak": "A slightly more powerful step-down version of Šidák's correction; the choice labelled Holm–Šidák in the ANOVA analyses."
       }
     },
     "stat_label": {
