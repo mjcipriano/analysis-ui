@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Selecting numbers in a data table shows their n, mean, SD, SEM, median,
+  min, max and sum.
+
 ## 0.3.1
 
 - Recent projects: every project worked on in this browser is kept and

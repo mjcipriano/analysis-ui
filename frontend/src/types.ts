@@ -143,7 +143,7 @@ export type Selection =
   | { kind: 'layout'; id: string }
   | { kind: 'board' }
 
-export interface WireColumn { name: string; type: ColType; values: Cell[]; levels?: string[] }
+export interface WireColumn { name: string; type: ColType; values: Cell[]; levels?: string[]; /** [row, original value] of values left out of the statistics */ excluded?: [number, number][] }
 export interface WireSheet { name: string; columns: WireColumn[] }
 
 export type Annotation =

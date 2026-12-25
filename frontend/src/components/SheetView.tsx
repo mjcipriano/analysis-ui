@@ -347,6 +347,29 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
   }
   const nExcluded = sheet.columns.reduce((n, c) => n + (c.excluded?.length ?? 0), 0)
 
+  // Excel-style summary of the selected numbers
+  const selStats = useMemo(() => {
+    const cells = selectedCells()
+    if (cells.length < 2 || cells.length > 200000) return null
+    const seen = new Set<string>()
+    const xs: number[] = []
+    for (const c of cells) {
+      const k = `${c.col}:${c.row}`
+      if (seen.has(k)) continue
+      seen.add(k)
+      const col = sheet.columns[c.col]
+      const v = col?.values[c.row]
+      if (typeof v === 'number' && Number.isFinite(v) && !col.excluded?.includes(c.row)) xs.push(v)
+    }
+    if (xs.length < 2) return null
+    const n = xs.length, sum = xs.reduce((a, b) => a + b, 0), mean = sum / n
+    const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1))
+    const sorted = [...xs].sort((a, b) => a - b)
+    const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+    return { n, mean, sd, sem: sd / Math.sqrt(n), median, min: sorted[0], max: sorted[n - 1], sum }
+  }, [selection, sheet])
+  const sig = (v: number) => (Number.isFinite(v) ? String(Number(v.toPrecision(5))) : '—')
+
   const filled = sheet.columns.reduce((n, c) => Math.max(n, c.values.reduce<number>((m, v, i) => (isBlank(v) ? m : i + 1), 0)), 0)
   const hasData = filled > 0
 
@@ -381,6 +404,12 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           <Icon name="info" size={15} />
           <span>Type or paste your data (Ctrl/⌘+V) — a pasted header row becomes the column names. Use the ▾ on a column header (or right-click it) to rename it or change its type.
             Put each group in its own column <i>or</i> use one column for values and another for group names; both work everywhere.</span>
+        </div>
+      )}
+      {selStats && (
+        <div className="sel-stats" title="Summary of the selected numbers (excluded values are left out)">
+          <span>n <b>{selStats.n}</b></span><span>Mean <b>{sig(selStats.mean)}</b></span><span>SD <b>{sig(selStats.sd)}</b></span><span>SEM <b>{sig(selStats.sem)}</b></span>
+          <span>Median <b>{sig(selStats.median)}</b></span><span>Min <b>{sig(selStats.min)}</b></span><span>Max <b>{sig(selStats.max)}</b></span><span>Sum <b>{sig(selStats.sum)}</b></span>
         </div>
       )}
       <div className="grid-wrap">

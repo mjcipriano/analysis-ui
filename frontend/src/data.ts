@@ -90,8 +90,14 @@ export function toWire(sheet: Sheet, names?: string[] | null): WireColumn[] {
   }
   return cols.map((c) => {
     const values = c.values.slice(0, last + 1)
-    for (const r of c.excluded ?? []) if (r < values.length) values[r] = null      // excluded values count as missing
+    const left: [number, number][] = []
+    for (const r of c.excluded ?? []) {
+      if (r >= values.length) continue
+      if (typeof values[r] === 'number') left.push([r, values[r] as number])      // graphs can show these as crosses
+      values[r] = null                                                            // excluded values count as missing
+    }
     const out: WireColumn = { name: c.name, type: c.type, values }
+    if (left.length) out.excluded = left
     if (c.type !== 'continuous') out.levels = levelsOf(c)
     return out
   })
