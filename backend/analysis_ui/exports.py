@@ -269,7 +269,27 @@ def _tables(tables: Any) -> list[tuple[str, pd.DataFrame]]:
             raise AnalysisError(f"Table “{name}” has no columns to export.")
         if len(df) > MAX_ROWS:
             raise AnalysisError(f"Table “{name}” has {len(df):,} rows; the limit is {MAX_ROWS:,}.")
+        df.attrs["excluded"] = _excluded_cells(t.get("columns") or [], df)
         out.append((name, df))
+    return out
+
+
+def _excluded_cells(columns: list, df: pd.DataFrame) -> dict[str, dict[int, float]]:
+    """Values the user excluded in the app: ``{column: {row: value}}``. They arrive as nulls plus a side list."""
+    out: dict[str, dict[int, float]] = {}
+    for c in columns:
+        if not isinstance(c, dict) or c.get("name") not in df.columns:
+            continue
+        cells = {}
+        for entry in c.get("excluded") or []:
+            try:
+                row, value = int(entry[0]), float(entry[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if 0 <= row < len(df) and math.isfinite(value) and pd.isna(df[c["name"]].iloc[row]):
+                cells[row] = value
+        if cells:
+            out[str(c["name"])] = cells
     return out
 
 
@@ -356,6 +376,15 @@ def _data_xlsx(tables: list[tuple[str, pd.DataFrame]]) -> bytes:
     for i, (name, df) in enumerate(tables, start=1):
         ws = wb.create_sheet(_sheet_title(name, used))
         _frame_to_sheet(ws, df, table_name=f"Table{i}")
+        excluded = df.attrs.get("excluded") or {}
+        if excluded:       # keep the excluded values in the file, visibly marked, so nothing the user typed is lost
+            from openpyxl.comments import Comment
+            from openpyxl.styles import Font
+            for j, col in enumerate(df.columns, start=1):
+                for row, value in (excluded.get(str(col)) or {}).items():
+                    cell = ws.cell(row=row + 2, column=j, value=value)
+                    cell.font = Font(color="9CA3AF", strike=True)
+                    cell.comment = Comment("Excluded in Analysis UI: not used in analyses or graphs.", "Analysis UI")
     return _save_workbook(wb)
 
 
@@ -424,13 +453,17 @@ def _data_pzfx(tables: list[tuple[str, pd.DataFrame]]) -> bytes:
                     d.text = v
         for c in numeric:
             values = [_num(v) for v in df[c].tolist()]
-            y = ET.SubElement(table, "YColumn", {"Width": "89", "Decimals": str(_pzfx_decimals(values)), "Subcolumns": "1"})
+            y = ET.SubElement(table, "YColumn", {"Width": "89", "Decimals": str(_pzfx_decimals(values + list(((df.attrs.get("excluded") or {}).get(str(c)) or {}).values()))), "Subcolumns": "1"})
             ET.SubElement(y, "Title").text = str(c)
             sub = ET.SubElement(y, "Subcolumn")
-            for v in values:
+            left_out = (df.attrs.get("excluded") or {}).get(str(c)) or {}
+            for row, v in enumerate(values):
                 d = ET.SubElement(sub, "d")
                 if v is not None:
                     d.text = _pzfx_number(v)
+                elif row in left_out:          # Prism's own marker for an excluded value
+                    d.set("Excluded", "1")
+                    d.text = _pzfx_number(left_out[row])
     ET.indent(root, space="  ")
     return b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="utf-8") + b"\n"
 

@@ -634,3 +634,25 @@ def test_unicode_filename_header():
     r = post("data", {"tables": [{"name": "Größe µ", "columns": WIDE["columns"]}], "format": "csv"})
     cd = r.headers["content-disposition"]
     assert "filename*=UTF-8''Gr%C3%B6%C3%9Fe%20%C2%B5.csv" in cd and cd.encode("ascii")
+
+
+def test_excluded_values_survive_data_export_marked():
+    import io as _io
+    from xml.etree import ElementTree as _ET
+    import openpyxl
+    from analysis_ui import exports
+    tables = [{"name": "T", "columns": [
+        {"name": "A", "type": "continuous", "values": [1, 2, None, None], "excluded": [[2, 99.5], [0, 7], [9, 1]]},
+        {"name": "B", "type": "continuous", "values": [5, 6, 7, 8]}]}]
+    ws = openpyxl.load_workbook(_io.BytesIO(exports.export_data(tables, "xlsx").content)).active
+    assert ws["A4"].value == 99.5 and ws["A4"].font.strike and "Excluded" in ws["A4"].comment.text
+    assert ws["A2"].value == 1 and not ws["A2"].font.strike          # an entry pointing at a filled cell is ignored
+    assert ws["A5"].value is None                                     # a genuinely missing value stays empty
+    root = _ET.fromstring(exports.export_data(tables, "pzfx").content)
+    ds = [d for d in root.iter() if d.tag.endswith("}d") or d.tag == "d"]
+    marked = [d for d in ds if d.get("Excluded") == "1"]
+    assert len(marked) == 1 and float(marked[0].text) == 99.5
+    csv = exports.export_data(tables, "csv").content.decode("utf-8-sig")
+    assert "99.5" not in csv                                          # plain formats treat excluded as missing
+    plain = [{"name": "T", "columns": [{"name": "A", "type": "continuous", "values": [1, 2, None]}]}]
+    assert openpyxl.load_workbook(_io.BytesIO(exports.export_data(plain, "xlsx").content)).active["A4"].value is None

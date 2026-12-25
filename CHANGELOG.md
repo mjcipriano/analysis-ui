@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Exporting a data table no longer drops excluded values: Excel keeps them
+  greyed and struck through with a note, and Prism files mark them as
+  excluded. CSV, SPSS, Stata, R and Parquet files leave them empty.
+
 ## 0.4.1
 
 - A fitted curve on a graph gives up much sooner on data that have no such

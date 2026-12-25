@@ -144,3 +144,12 @@ Logic: `backend/analysis_ui/exports.py`; routes: `backend/analysis_ui/export_api
 
 Image files stay on `/api/graphs/export` and `/api/layouts/export`
 (`svg`, `png`, `pdf`, `tiff`, `jpg`, and `eps` for single graphs).
+
+## Excluded values
+
+Values you excluded in a data table are handled per format:
+
+- **Excel**: the value is kept in its cell, grey and struck through, with a cell note saying it was excluded.
+- **Prism (.pzfx)**: the value is written with Prism's own excluded marker.
+- **CSV, TSV, SPSS, Stata, R, Parquet, JSON**: the cell is empty, so other programs do not silently include the value.
+- **Graph exports**: the Excel workbook of a graph lists them on an "Excluded" sheet when *Show excluded values* is on, and the notes say how many were left out.
