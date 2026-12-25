@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A fitted curve on a graph gives up much sooner on data that have no such
+  curve (about 0.7 s instead of 5 s for flat data). Fits that converge are
+  unchanged, and the curve-fitting analyses keep their full iteration limit.
+
 ## 0.4.0
 
 - Graphs can show the values you excluded as grey crosses ("Show excluded

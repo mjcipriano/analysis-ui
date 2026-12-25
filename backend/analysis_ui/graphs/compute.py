@@ -272,7 +272,7 @@ def fit_series(x, y, model: str, log_x: bool = False, span: float = 0.75,
         d = pd.DataFrame({"x": x, "y": y}).groupby("x", as_index=False).mean().sort_values("x")
         return {"x": d["x"].to_numpy(), "y": d["y"].to_numpy(), "lo": None, "hi": None,
                 "label": "Means", "r2": None, "params": {}}
-    fit = fit_model(model, x, y)
+    fit = fit_model(model, x, y, maxfev=600)   # a curve on a graph: give up quickly on data that have no such curve
     with np.errstate(all="ignore"):
         yg = fit.predict(grid)
         lo, hi = fit.band(grid) if band else (None, None)
