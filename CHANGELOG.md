@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - Selecting numbers in a data table shows their n, mean, SD, SEM, median,
   min, max and sum.
