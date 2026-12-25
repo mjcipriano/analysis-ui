@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 - Exporting a data table no longer drops excluded values: Excel keeps them
   greyed and struck through with a note, and Prism files mark them as
