@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Significance brackets on graphs can use Tukey, Dunnett, Games–Howell or
   Dunn, so the stars match the one-way ANOVA / Kruskal–Wallis analysis.
