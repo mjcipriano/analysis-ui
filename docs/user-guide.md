@@ -145,3 +145,7 @@ Click **Graph** and pick a type; the gallery shows what each looks like.
 *File → Save project* writes one `.aui.json` file with tables, analyses,
 graphs, layouts and styles. The session is also kept in the browser between
 visits.
+
+## Recent projects
+
+The app saves your work in the browser as you go. The last 12 projects are listed on the start page under *Continue where you left off*; click one to reopen it (results are recalculated when you open them). These copies live only in this browser: use **File → Save project** for a file you can back up, move to another computer or share.

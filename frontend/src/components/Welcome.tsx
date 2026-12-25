@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aiReady, loadAiConfig } from '../ai'
 import { api } from '../api'
-import { useStore } from '../store'
+import { forgetRecent, listRecent, openRecent, useStore, type RecentProject } from '../store'
 import { Icon, Modal, Spinner } from './ui'
 
 const useAi = () => aiReady() && loadAiConfig().importWithAi
@@ -86,6 +86,9 @@ export function Welcome() {
   const [showAll, setShowAll] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => { api.samples().then(setSamples).catch(() => {}) }, [])
+  const [recent, setRecent] = useState<RecentProject[]>([])
+  useEffect(() => { listRecent().then(setRecent) }, [])
+  const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString() }
   const open = async (id: string) => {
     setLoading(id)
     try {
@@ -140,6 +143,23 @@ export function Welcome() {
         </section>
         <input ref={file} type="file" hidden multiple accept={[...(catalog?.import_extensions ?? []), '.aui', '.json'].join(',')}
           onChange={(e) => { if (e.target.files) importFiles(e.target.files); e.target.value = '' }} />
+
+        {recent.length > 0 && (
+          <>
+            <h2>Continue where you left off <span>Projects are kept in this browser; save a project file (File menu) to move or back one up.</span></h2>
+            <div className="recents">
+              {recent.slice(0, 8).map((r) => (
+                <div key={r.id} className="recent" role="button" tabIndex={0}
+                  onClick={async () => { if (!(await openRecent(r.id))) { toast('That project is no longer stored in this browser.', 'error'); setRecent(await listRecent()) } }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') openRecent(r.id) }}>
+                  <Icon name="folder" size={18} />
+                  <span className="recent-text"><b>{r.name}</b><span>{r.tables} table{r.tables === 1 ? '' : 's'} · {r.analyses} analys{r.analyses === 1 ? 'is' : 'es'} · {r.graphs} graph{r.graphs === 1 ? '' : 's'} · {ago(r.savedAt)}</span></span>
+                  <button className="icon-btn small" title="Remove from this list (deletes the browser copy)" onClick={async (e) => { e.stopPropagation(); await forgetRecent(r.id); setRecent(await listRecent()) }}><Icon name="x" size={13} /></button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         <h2>What would you like to do? <span>Click one to see it working on example data — then swap in your own.</span></h2>
         <div className="tasks">

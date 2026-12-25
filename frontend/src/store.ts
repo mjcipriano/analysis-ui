@@ -10,6 +10,7 @@ export type Item = AnalysisItem | GraphItem
 interface Toast { id: string; text: string; kind: 'info' | 'error' }
 
 interface Project {
+  projectId?: string
   name: string
   sheets: Sheet[]
   items: Item[]
@@ -56,6 +57,8 @@ interface State extends Project {
   toast: (text: string, kind?: 'info' | 'error') => void
   dismissToast: (id: string) => void
   setDark: (dark: boolean) => void
+  /** identifies the project in this browser's list of recent projects */
+  projectId: string
   setProjectName: (name: string) => void
   newProject: () => void
   loadProject: (p: Project) => void
@@ -206,8 +209,10 @@ export const useStore = create<State>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   setDark: (dark) => set({ dark }),
   setProjectName: (name) => set({ name }),
-  newProject: () => set({ name: 'Untitled project', sheets: [], items: [], layouts: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
+  projectId: uid('p'),
+  newProject: () => set({ projectId: uid('p'), name: 'Untitled project', sheets: [], items: [], layouts: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
   loadProject: (p) => set({
+    projectId: (p as any).projectId || uid('p'),
     name: p.name || 'Untitled project',
     sheets: p.sheets ?? [],
     items: (p.items ?? []).map((it) => ({ ...it, status: it.status === 'running' ? 'idle' : it.status })),
@@ -675,10 +680,53 @@ async function idbGet<T>(key: string): Promise<T | undefined> {
   return out
 }
 
+async function idbDel(key: string) {
+  const db = await idb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    tx.objectStore(STORE).delete(key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+  db.close()
+}
+
+// ---- recent projects: every project worked on in this browser is kept (without computed output) so that
+// starting a new one or opening a file never loses the previous one
+export interface RecentProject { id: string; name: string; savedAt: number; tables: number; analyses: number; graphs: number }
+const MAX_RECENT = 12
+
+export async function listRecent(): Promise<RecentProject[]> {
+  try { return (await idbGet<RecentProject[]>('recent')) ?? [] } catch { return [] }
+}
+
+async function rememberProject() {
+  const s = useStore.getState()
+  if (!s.sheets.some((sh) => sh.columns.some((c) => c.values.some((v) => v !== null && v !== '')))) return     // nothing worth keeping yet
+  const entry: RecentProject = { id: s.projectId, name: s.name, savedAt: Date.now(), tables: s.sheets.length,
+    analyses: s.items.filter((i) => i.kind === 'analysis').length, graphs: s.items.filter((i) => i.kind === 'graph').length }
+  const list = [entry, ...(await listRecent()).filter((r) => r.id !== entry.id)]
+  await idbSet(`project:${entry.id}`, projectSnapshot(false))
+  for (const old of list.slice(MAX_RECENT)) await idbDel(`project:${old.id}`)
+  await idbSet('recent', list.slice(0, MAX_RECENT))
+}
+
+export async function openRecent(id: string): Promise<boolean> {
+  const p = await idbGet<any>(`project:${id}`)
+  if (!p) return false
+  useStore.getState().loadProject(p)
+  return true
+}
+
+export async function forgetRecent(id: string) {
+  await idbDel(`project:${id}`)
+  await idbSet('recent', (await listRecent()).filter((r) => r.id !== id))
+}
+
 export function projectSnapshot(includeOutputs = true): Project & { format: string; version: number } {
   const s = useStore.getState()
   return {
-    format: 'analysis-ui-project', version: 1, name: s.name, sheets: s.sheets,
+    format: 'analysis-ui-project', version: 1, projectId: s.projectId, name: s.name, sheets: s.sheets,
     layouts: s.layouts.map((l) => (includeOutputs ? l : { ...l, svg: undefined, ranKey: undefined, status: 'idle' as const })),
     styles: s.styles, defaultStyle: s.defaultStyle,
     items: includeOutputs ? s.items : s.items.map((it) => {
@@ -713,6 +761,7 @@ export async function restoreSession() {
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
       idbSet('session', { ...projectSnapshot(true), selection: useStore.getState().selection }).catch(() => {})
+      rememberProject().catch(() => {})
     }, 800)
   })
 }

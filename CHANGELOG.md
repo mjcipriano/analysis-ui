@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Recent projects: every project worked on in this browser is kept and
+  listed on the start page, so starting a new project or opening a file no
+  longer discards the previous one.
+- Interactive (Plotly) graphs verified through the PowerPoint, Excel, figure
+  and bundle exports.
+
 ## 0.3.0
 
 - Significance brackets on graphs can use Tukey, Dunnett, Games–Howell or
