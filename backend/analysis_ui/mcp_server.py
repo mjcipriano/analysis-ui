@@ -1018,8 +1018,8 @@ def _layout_text(res: Any, verb: str) -> str:
 
 
 @tool
-def create_layout(graphs: list[str], template: str = "", name: str = "", title: str = "", width: float = 0,
-                  panel_height: float = 0, labels: str = "", cols: int = 0) -> str:
+def create_layout(graphs: list[str] | None = None, template: str = "", name: str = "", title: str = "", width: float = 0,
+                  panel_height: float = 0, labels: str = "", cols: int = 0, blank_panels: int = 0) -> str:
     """Combine several graphs into one multi-panel figure (a layout).
 
     `graphs`: graph ids / names in panel order. `template`: "grid" (uniform;
@@ -1028,13 +1028,17 @@ def create_layout(graphs: list[str], template: str = "", name: str = "", title: 
     right), "2|1", "1+3", "3+1", "hero+grid" (first panel wide on top, the rest
     in a grid). `title`: figure title. `width`: page width in inches;
     `panel_height`: height of one row in inches. `labels`: panel labels "A",
-    "a", "1" or "none". Returns the layout's id; look at it with
+    "a", "1" or "none". `blank_panels`: number of empty panels appended after
+    the graphs — a canvas to draw a schematic on with add_figure_elements
+    (`graphs` may then be empty). Returns the layout's id; look at it with
     get_layout_image and save it with export_layout.
     """
-    if not graphs:
-        return "Give at least one graph id or name in `graphs`."
-    return _layout_text(_call("create_layout", _layout_args(graphs, template, name, title, width, panel_height,
-                                                            labels, cols), 180), "Created")
+    if not graphs and not blank_panels:
+        return "Give at least one graph id or name in `graphs`, or `blank_panels` for an empty canvas."
+    args = _layout_args(graphs, template, name, title, width, panel_height, labels, cols)
+    if blank_panels:
+        args["blank_panels"] = int(blank_panels)
+    return _layout_text(_call("create_layout", args, 180), "Created")
 
 
 @tool
@@ -1047,6 +1051,89 @@ def update_layout(layout: str, graphs: list[str] | None = None, template: str = 
     if all(v is None for v in args.values()):
         return "Nothing to change: give at least one of graphs, template, name, title, width, panel_height, labels, cols."
     return _layout_text(_call("update_layout", {"layout": layout, **args}, 180), "Updated")
+
+
+def _figure_text(res: Any) -> str:
+    if not isinstance(res, dict):
+        return _dump(res)
+    page = res.get("page") or {}
+    lines = [f"Figure {res.get('name')} ({res.get('id')}): page width 1, height {page.get('height') if page.get('height') is not None else 'unknown until drawn'} "
+             f"(element units = fractions of the figure width; {res.get('width_in')} in wide)."]
+    els = res.get("elements") or []
+    lines.append(f"{len(els)} free element(s):" if els else "No free elements.")
+    for e in els[:200]:
+        what = e.get("text", "")[:40] if e.get("kind") == "text" else e.get("icon") or e.get("shape")
+        size = f" w={e.get('w')}" if e.get("w") is not None else ""
+        end = f" → ({e.get('x2')}, {e.get('y2')})" if e.get("x2") is not None else ""
+        lines.append(f"  [{e.get('index')}] {e.get('kind')} {what!r} at ({e.get('x')}, {e.get('y')}){end}{size}")
+    return _clip("\n".join(lines))
+
+
+@tool
+def search_icons(query: str, category: str = "", limit: int = 20) -> str:
+    """Search the app's built-in library of biology icons (original SVG
+    drawings: cells, organelles, molecules, antibodies and bispecific formats,
+    therapeutic modalities, signalling, microbes, lab equipment, organisms,
+    plants, organs, clinical, techniques, symbols). Returns icon ids to use
+    with add_figure_elements, each with its colour slots (which can be
+    recoloured) and height/width ratio. An empty query lists a category."""
+    res = _call("search_icons", {"query": query, "category": category or None, "limit": limit})
+    if not isinstance(res, dict):
+        return _dump(res)
+    icons = res.get("icons") or []
+    if not icons:
+        cats = ", ".join(f"{c['name']} ({c['icons']})" for c in res.get("categories") or [])
+        return f"No icon matches {query!r}. Categories: {cats}"
+    rows = [f"  {i['id']} — {i['name']} [{i['category']}]; slots: "
+            + ", ".join(f"{k}={v}" for k, v in (i.get('colors') or {}).items()) + f"; height/width {i.get('height_per_width')}" for i in icons]
+    return f"{res.get('total')} icon(s) match; showing {len(icons)}:\n" + "\n".join(rows)
+
+
+@tool
+def get_figure(layout: str) -> str:
+    """Describe a figure layout (id or name) for drawing on it: the page size
+    in element units and the free elements already on it, with their indices.
+    Positions and sizes of free elements are fractions of the figure WIDTH
+    from the top-left corner, so y runs from 0 to the page height given here."""
+    return _figure_text(_call("get_figure", {"layout": layout}))
+
+
+@tool
+def add_figure_elements(layout: str, elements: list[dict]) -> str:
+    """Draw on a figure layout: add free text, icons, arrows and shapes above
+    its panels — for example a schematic on a blank panel next to graphs.
+    Call get_figure first for the page height, and search_icons for icon ids.
+
+    All positions and sizes (x, y, x2, y2, w, h) are fractions of the figure
+    WIDTH from the top-left corner. Elements (later ones are drawn on top):
+
+    - text: {"kind": "text", "x", "y", "text", "size" (pt, default 9), "font",
+      "bold", "italic", "color", "align": "left"|"center"|"right", "w" (wrap
+      width, optional), "rotation"}; ^{…} and _{…} make super/subscript.
+    - icon: {"kind": "icon", "icon": id, "x", "y" (top-left corner), "w",
+      "rotation", "flip_h", "colors": {slot: "#RRGGBB"}}; height follows the
+      icon's height/width ratio.
+    - line: {"kind": "shape", "shape": "arrow"|"line"|"curve", "x", "y" (tail),
+      "x2", "y2" (tip), "head": "triangle"|"open"|"tbar"|"circle"|"none"
+      ("tbar" = inhibition), "tail", "bend", "stroke", "width" (pt), "dash":
+      "solid"|"dashed"|"dotted"}.
+    - box: {"kind": "shape", "shape": "rect"|"roundrect"|"ellipse"|"bracket"|
+      "brace", "x", "y", "w", "h", "stroke", "fill", "fill_opacity", "rotation"}.
+
+    Returns the figure's elements with indices; look at the result with
+    get_layout_image."""
+    return _figure_text(_call("add_figure_elements", {"layout": layout, "elements": elements}))
+
+
+@tool
+def update_figure_elements(layout: str, updates: list[dict] | None = None, remove: list[int] | None = None) -> str:
+    """Change or remove free elements of a figure. `updates` is a list of
+    {"index": n, "set": {field: value}} using the fields of
+    add_figure_elements; `remove` is a list of indices (as listed by
+    get_figure before this call). The user can undo in the app."""
+    if not updates and not remove:
+        return "Nothing to change: give updates and/or remove."
+    return _figure_text(_call("update_figure_elements", {"layout": layout, "updates": updates or [], "remove": remove or []}))
 
 
 @tool

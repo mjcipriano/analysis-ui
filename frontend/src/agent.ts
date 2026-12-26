@@ -4,7 +4,8 @@
  */
 import { api } from './api'
 import { defaultsOf, inferType, isBlank, levelsOf, toWire, uniqueName } from './data'
-import { fmtCell } from './format'
+import { layoutPanels } from './figure'
+import { fmtCell, uid } from './format'
 import { graphForAnalysis } from './graphFor'
 import { graphSpec, runItemNow, wireForItem } from './runner'
 import { useStore } from './store'
@@ -104,6 +105,87 @@ function checkOptions(schema: { name: string }[], options: any, what: string) {
   const unknown = Object.keys(options).filter((k) => !known.has(k))
   if (unknown.length) fail(`Unknown option(s) for ${what}: ${unknown.join(', ')}. Valid options: ${[...known].join(', ')}.`)
   return options as Record<string, any>
+}
+
+// ---- free elements of a figure (text, icons, shapes) ------------------------------------------------------
+let iconLib: Promise<{ categories: { id: string; name: string; icons: any[] }[]; ids: Map<string, any> }> | null = null
+function iconLibrary() {
+  iconLib ??= fetch('/api/icons').then((r) => r.json()).then((d) => {
+    const categories = d.categories ?? []
+    return { categories, ids: new Map<string, any>(categories.flatMap((c: any) => c.icons.map((i: any) => [i.id, i]))) }
+  }).catch((e) => { iconLib = null; throw e })
+  return iconLib
+}
+
+const COLOR = /^#[0-9a-fA-F]{6}$/
+const ELEMENT_KEYS: Record<string, string[]> = {
+  text: ['x', 'y', 'w', 'text', 'font', 'size', 'bold', 'italic', 'underline', 'color', 'align', 'rotation', 'background', 'border', 'opacity', 'line_spacing'],
+  icon: ['x', 'y', 'w', 'icon', 'rotation', 'flip_h', 'flip_v', 'opacity', 'colors'],
+  line: ['x', 'y', 'x2', 'y2', 'shape', 'head', 'tail', 'bend', 'stroke', 'width', 'dash', 'opacity'],
+  box: ['x', 'y', 'w', 'h', 'shape', 'rotation', 'stroke', 'width', 'dash', 'fill', 'fill_opacity', 'radius', 'opacity'],
+}
+/** An element without its editor-only fields and without embedded image data. */
+function wireElement(e: any) {
+  const { id, locked, group, preview, src, ...rest } = e
+  return rest
+}
+function normalizeElement(raw: any, where: string, lib: { ids: Map<string, any> }): any {
+  if (!raw || typeof raw !== 'object') fail(`${where}: an element is an object with a “kind”.`)
+  const kind = String(raw.kind ?? '')
+  const lines = ['line', 'arrow', 'curve'], boxes = ['rect', 'roundrect', 'ellipse', 'bracket', 'brace']
+  const family = kind === 'text' ? 'text' : kind === 'icon' ? 'icon' : kind === 'shape' ? (lines.includes(raw.shape) ? 'line' : boxes.includes(raw.shape) ? 'box' : '') : ''
+  if (kind === 'image') fail(`${where}: images cannot be added through this action.`)
+  if (!family) fail(`${where}: kind must be "text", "icon" or "shape" (shape: ${[...lines, ...boxes].join(', ')}).`)
+  const allowed = ELEMENT_KEYS[family]
+  const unknown = Object.keys(raw).filter((k) => k !== 'kind' && !allowed.includes(k))
+  if (unknown.length) fail(`${where}: unknown field(s) ${unknown.join(', ')}. Valid for this element: ${allowed.join(', ')}.`)
+  const num = (k: string, lo: number, hi: number, dflt?: number) => {
+    if (raw[k] === undefined || raw[k] === null) { if (dflt === undefined) fail(`${where}: “${k}” is required.`); return dflt as number }
+    const v = Number(raw[k])
+    if (!Number.isFinite(v) || v < lo || v > hi) fail(`${where}: “${k}” must be a number between ${lo} and ${hi}.`)
+    return +v.toFixed(5)
+  }
+  const col = (k: string, dflt: string, empty = false) => {
+    const v = raw[k] === undefined || raw[k] === null ? dflt : String(raw[k])
+    if (!(COLOR.test(v) || (empty && v === ''))) fail(`${where}: “${k}” must be a colour like #1F77B4${empty ? ' or an empty string for none' : ''}.`)
+    return v
+  }
+  const pick = <T extends string>(k: string, choices: readonly T[], dflt: T): T => { const v = (raw[k] ?? dflt) as T; if (!choices.includes(v)) fail(`${where}: “${k}” must be one of ${choices.join(', ')}.`); return v }
+  const base = { id: uid('el'), x: num('x', -1, 3), y: num('y', -1, 6), ...(raw.opacity !== undefined ? { opacity: num('opacity', 0, 1) } : {}) }
+  if (family === 'text') {
+    const text = String(raw.text ?? '')
+    if (!text.trim()) fail(`${where}: “text” is required.`)
+    return { ...base, kind: 'text', text: text.slice(0, 4000), font: String(raw.font ?? ''), size: num('size', 3, 96, 9), bold: !!raw.bold, italic: !!raw.italic, underline: !!raw.underline,
+      color: col('color', '#111111'), align: pick('align', ['left', 'center', 'right'] as const, 'left'), background: col('background', '', true), border: col('border', '', true),
+      line_spacing: num('line_spacing', 0.8, 3, 1.2), ...(raw.rotation ? { rotation: num('rotation', -360, 360) } : {}), ...(raw.w ? { w: num('w', 0.02, 3) } : {}) }
+  }
+  if (family === 'icon') {
+    const icon = lib.ids.get(String(raw.icon)) ?? fail(`${where}: unknown icon “${raw.icon}”. Use search_icons to find icon ids.`)
+    const colors: Record<string, string> = {}
+    for (const [slot, v] of Object.entries(raw.colors ?? {})) {
+      if (!(slot in icon.colors)) fail(`${where}: icon ${icon.id} has no colour slot “${slot}”; its slots are ${Object.keys(icon.colors).join(', ')}.`)
+      if (!COLOR.test(String(v))) fail(`${where}: colour for “${slot}” must look like #1F77B4.`)
+      colors[slot] = String(v)
+    }
+    return { ...base, kind: 'icon', icon: icon.id, w: num('w', 0.005, 3, 0.1), ...(raw.rotation ? { rotation: num('rotation', -360, 360) } : {}), ...(raw.flip_h ? { flip_h: true } : {}), ...(raw.flip_v ? { flip_v: true } : {}), ...(Object.keys(colors).length ? { colors } : {}) }
+  }
+  const stroke = { stroke: col('stroke', '#111111'), width: num('width', 0.1, 20, 1.25), dash: pick('dash', ['solid', 'dashed', 'dotted'] as const, 'solid') }
+  if (family === 'line') {
+    const ends = ['none', 'triangle', 'open', 'tbar', 'circle'] as const
+    return { ...base, kind: 'shape', shape: raw.shape, x2: num('x2', -1, 3), y2: num('y2', -1, 6), head: pick('head', ends, raw.shape === 'line' ? 'none' : 'triangle'), tail: pick('tail', ends, 'none'), bend: num('bend', -2, 2, raw.shape === 'curve' ? 0.2 : 0), ...stroke }
+  }
+  return { ...base, kind: 'shape', shape: raw.shape, w: num('w', 0.002, 3), h: num('h', 0.002, 6), ...stroke, fill: col('fill', '', true), ...(raw.fill_opacity !== undefined ? { fill_opacity: num('fill_opacity', 0, 1) } : {}),
+    ...(raw.rotation ? { rotation: num('rotation', -360, 360) } : {}), ...(raw.shape === 'roundrect' ? { radius: num('radius', 0, 60, 6) } : {}) }
+}
+function figureInfo(l: LayoutItem) {
+  // page height in the unit elements use (fractions of the figure width), read from the composed preview
+  const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(l.svg ?? '')
+  const height = m ? +(Number(m[2]) / Number(m[1])).toFixed(4) : null
+  return {
+    id: l.id, name: l.name, width_in: l.width,
+    page: { width: 1, height, note: 'x, y, x2, y2, w and h of elements are fractions of the figure WIDTH measured from the top-left corner; y runs from 0 to page.height.' + (height === null ? ' The height is not known until the figure has been drawn once.' : '') },
+    elements: (l.elements ?? []).map((e, index) => ({ index, ...wireElement(e) })),
+  }
 }
 
 export async function executeAction(action: string, args: Record<string, any> = {}): Promise<any> {
@@ -263,16 +345,79 @@ export async function executeAction(action: string, args: Record<string, any> = 
       if (['A', 'a', '1', 'none'].includes(args.labels)) patch.labels = args.labels
       let id: string
       if (action === 'create_layout') {
-        if (!patch.graphIds?.length) fail('“graphs” must list at least one graph.')
-        id = s.addLayout(patch.graphIds, patch)
+        if (!patch.graphIds?.length && !(Number(args.blank_panels) > 0)) fail('“graphs” must list at least one graph (or give blank_panels for an empty canvas to draw on).')
+        id = s.addLayout(patch.graphIds ?? [], patch)
       } else {
         id = findLayout(args.layout).id
         s.patchLayout(id, patch)
+      }
+      if (Number(args.blank_panels) > 0) {
+        // empty cells to draw a schematic on with add_figure_elements
+        const cur = S().layouts.find((x) => x.id === id)!
+        const n = Math.min(Math.floor(Number(args.blank_panels)), 12)
+        S().patchLayout(id, { panels: [...layoutPanels(cur), ...Array.from({ length: n }, () => ({ id: uid('pb'), kind: 'blank' as const }))] })
       }
       if (args.name) S().patchLayout(id, { name: uniqueName(String(args.name), S().layouts.filter((l) => l.id !== id).map((l) => l.name)) })
       S().select({ kind: 'layout', id })
       const l = S().layouts.find((x) => x.id === id)!
       return { id, name: l.name, status: 'ok', panels: l.graphIds.length, template: l.template ?? 'grid' }
+    }
+    case 'search_icons': {
+      const lib = await iconLibrary()
+      const q = String(args.query ?? '').trim().toLowerCase()
+      const words = q.split(/[^a-z0-9+]+/).filter(Boolean)
+      const cat = args.category ? String(args.category).toLowerCase() : ''
+      const scored: { score: number; icon: any; category: string }[] = []
+      for (const c of lib.categories) {
+        if (cat && !c.name.toLowerCase().includes(cat) && c.id !== cat) continue
+        for (const icon of c.icons) {
+          const name = icon.name.toLowerCase()
+          const tokens = `${name} ${icon.id.replace(/_/g, ' ')} ${String(icon.keywords).toLowerCase()} ${c.name.toLowerCase()}`.split(/[^a-z0-9+]+/).filter(Boolean)
+          // every query word must start a word of the icon (a one-letter word must match exactly: "t cell")
+          const hit = (w: string) => tokens.some((t) => (w.length === 1 ? t === w : t.startsWith(w)))
+          if (words.length && !words.every(hit)) continue
+          const nameTokens = name.split(/[^a-z0-9+]+/)
+          const inName = words.filter((w) => nameTokens.some((t: string) => (w.length === 1 ? t === w : t.startsWith(w)))).length
+          scored.push({ score: !q ? 0 : (name === q ? 100 : 0) + (name.startsWith(q) ? 40 : 0) + (name.includes(q) ? 20 : 0) + inName * 5 - name.length / 100, icon, category: c.name })
+        }
+      }
+      scored.sort((a, b) => b.score - a.score)
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 60)
+      return {
+        total: scored.length, categories: lib.categories.map((c) => ({ name: c.name, icons: c.icons.length })),
+        icons: scored.slice(0, limit).map(({ icon, category }) => { const [, , w, h] = icon.viewBox.split(/\s+/).map(Number); return { id: icon.id, name: icon.name, category, colors: icon.colors, height_per_width: +(h / w).toFixed(3) } }),
+      }
+    }
+    case 'get_figure': {
+      const l = findLayout(args.layout)
+      return figureInfo(l)
+    }
+    case 'add_figure_elements': {
+      const l = findLayout(args.layout)
+      if (!Array.isArray(args.elements) || !args.elements.length) fail('“elements” must be a non-empty list.')
+      const lib = await iconLibrary()
+      const added = args.elements.map((e: any, i: number) => normalizeElement(e, `elements[${i}]`, lib))
+      const all = [...(l.elements ?? []), ...added]
+      if (all.length > 400) fail('A figure can hold at most 400 free elements.')
+      s.patchLayout(l.id, { elements: all })
+      S().select({ kind: 'layout', id: l.id })
+      return { ...figureInfo(S().layouts.find((x) => x.id === l.id)!), added: added.length, first_index: all.length - added.length }
+    }
+    case 'update_figure_elements': {
+      const l = findLayout(args.layout)
+      const lib = await iconLibrary()
+      let els = [...(l.elements ?? [])]
+      const at = (i: any) => { const n = Number(i); if (!Number.isInteger(n) || n < 0 || n >= els.length) fail(`There is no element with index ${i}; the figure has ${els.length}.`); return n }
+      for (const u of Array.isArray(args.updates) ? args.updates : []) {
+        const i = at(u?.index)
+        if (!u.set || typeof u.set !== 'object') fail('Each update needs {index, set: {…}}.')
+        const { id, locked, group } = els[i] as any
+        els[i] = { ...normalizeElement({ ...wireElement(els[i]), ...u.set }, `updates[index ${i}]`, lib), id, ...(locked ? { locked } : {}), ...(group ? { group } : {}) }
+      }
+      const drop = new Set((Array.isArray(args.remove) ? args.remove : []).map(at))
+      els = els.filter((_, i) => !drop.has(i))
+      s.patchLayout(l.id, { elements: els })
+      return figureInfo(S().layouts.find((x) => x.id === l.id)!)
     }
     case 'get_graph_export': {
       const it = findItem(args.item)

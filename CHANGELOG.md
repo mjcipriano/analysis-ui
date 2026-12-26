@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Claude (through the MCP server, now 38 tools) and the built-in assistant can
+  draw on figures: `search_icons`, `get_figure`, `add_figure_elements` and
+  `update_figure_elements` add free text, icons, arrows and shapes, and
+  `create_layout` accepts `blank_panels` for an empty canvas.
+
 ## 0.7.0
 
 A built-in figure-making tool.

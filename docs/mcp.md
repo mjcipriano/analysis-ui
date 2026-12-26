@@ -113,6 +113,10 @@ Without the console script, use the interpreter directly:
 | `get_item(item)` | Status, options and (for analyses) results of one item. |
 | `exclude_values(table, cells, include)` | Leave values out of analyses and graphs without deleting them, or put them back. |
 | `graph_from_analysis(item)` | Create the graph that matches an analysis, with the same test for its brackets. |
+| `search_icons(query, category, limit)` | Search the built-in biology icon library for icon ids. |
+| `get_figure(layout)` | Page size in element units and the free elements of a figure. |
+| `add_figure_elements(layout, elements)` | Draw on a figure: free text, icons, arrows and shapes. |
+| `update_figure_elements(layout, updates, remove)` | Change or remove free elements by index. |
 | `delete_item(item)` | Delete an analysis or graph. |
 | `apply_style(style, graphs?, set_default=false)` | Give some or all graphs the same look. |
 | `save_style(name, from_graph)` | Save a graph's look as a reusable style. |
