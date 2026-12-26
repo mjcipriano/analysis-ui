@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "analysis-ui"
-version = "0.5.0"
+version = "0.6.0"
 description = "Point-and-click statistics and publication-quality graphs, powered by R and Python"
 requires-python = ">=3.10"
 license = { text = "MIT" }

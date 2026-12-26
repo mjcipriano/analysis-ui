@@ -1,6 +1,6 @@
 # Gap analysis: what biology papers need vs. what Analysis UI does
 
-*Written for release 0.5.0.*
+*Written for release 0.5.0; updated for 0.6.0.*
 
 ## How this was done
 
@@ -64,21 +64,35 @@ Evidence used (retrieved from PubMed):
 | Journal sizing | Figures are rejected or rescaled when built at the wrong width | Width presets in mm for common journals |
 | Pre-submission checks | Tiny text, mixed fonts and low-resolution images are common desk-reject reasons | **Check figure** and a colour-vision preview |
 
-## Gaps that remain
+## Gaps closed in 0.6.0
 
-Not addressed, in rough order of how often they come up:
+| Gap | Added |
+|---|---|
+| Broken (split) axes | Y-axis break on the column, grouped and XY families; X-axis break on XY graphs. Every broken graph carries a note that distances across the break are not to scale |
+| Inset graphs | Zoomed inset with outline and connectors on XY graphs |
+| Annotations on images | Arrows, arrowheads, lines, text, box and ellipse outlines on image panels |
+| Blot and gel labels | Molecular-weight marker column and lane labels |
+| PDF as an image panel | One page of a PDF, kept vector in PDF output |
+| Facets and excluded-value markers on the 0.5.0 graph types | Facets for SuperPlot and dot matrix; excluded markers for SuperPlot and estimation plot |
+| Equivalence | TOST equivalence and non-inferiority test |
+| Circular data | Circular statistics (Rayleigh, V, Watson–Williams) and rose plot |
+| Bayesian alternative | JZS Bayes-factor t test |
+| Genomics result plots | MA plot and Manhattan plot |
+| Sample attrition | CONSORT-style flow diagram |
+
+## Gaps that remain
 
 - **Sequencing-scale pipelines** — differential expression (DESeq2, edgeR,
   limma), single-cell clustering, peak calling. These belong in dedicated
   tools; the app graphs and tests their output tables.
-- **Broken (split) axes and inset graphs.**
-- **Annotations on images** — arrows, kDa markers, regions of interest;
-  PDF files as image panels.
-- **Facets and excluded-value markers** for the graph types added in 0.5.0.
 - **Flow-cytometry gating, image quantification, densitometry** — upstream of
   the app.
-- **Circular statistics** (Rayleigh test, rose plots), **equivalence tests**
-  (TOST), **Manhattan and MA plots**, **Sankey / alluvial** diagrams.
-- **Bayesian alternatives** (Bayes factors, credible intervals).
-- **Flow charts of sample attrition**, which Riedel et al. found in fewer
-  than a quarter of papers.
+- **Sankey / alluvial diagrams.**
+- **Axial circular data** (0–180° orientations) and nonparametric circular
+  tests.
+- **Bayesian analyses beyond the t test** (ANOVA, regression, one-sided or
+  interval hypotheses).
+- **Facets on estimation plots, Venn and UpSet graphs**; a broken axis
+  together with facets, log scales or an inset.
+- **Annotations and blot labels through the assistant / MCP tools** (they can
+  only be added by hand).

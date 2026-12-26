@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0
+
+Closes most of the gaps left open in docs/gap-analysis.md.
+
+**Graphs**
+- Broken (split) axes: Y axis on the column, grouped and XY families, X axis
+  on XY graphs. A broken graph always carries a note that distances across
+  the break are not to scale.
+- Inset: a zoomed region on XY graphs, with outline and connectors.
+- New types (all three engines): rose plot, MA plot, Manhattan plot, flow
+  diagram for sample attrition. 42 graph types in total.
+- SuperPlot and dot matrix can be split into panels; SuperPlot and estimation
+  plot can show excluded values; estimation plot accepts axis limits.
+- Style sets no longer copy axis breaks or inset regions between graphs.
+
+**Analyses (58 in total)**
+- Equivalence and non-inferiority test (TOST).
+- Circular statistics: mean direction, Rayleigh, V and Watson–Williams tests.
+- Bayes-factor t test (JZS).
+
+**Figures**
+- Annotations on image panels: arrows, arrowheads, lines, text, box and
+  ellipse outlines.
+- Molecular-weight marker labels and lane labels for blots and gels.
+- PDF pages as image panels (needs the `office` extra, which now includes
+  pypdfium2).
+- Replace an image keeping its settings; match settings across image panels.
+- Fixed: a project containing only an image figure was lost on reload.
+
+**Known limitations**
+- A broken axis cannot be combined with log or square-root scales, facets,
+  stacked bars or an inset; the graph is then drawn unbroken with a warning.
+- Interactive (Plotly) graphs cannot be zoomed along a broken axis.
+- Circular statistics do not handle axial data (0–180°).
+
 ## 0.5.0
 
 Driven by a gap analysis against what biology papers report and what their
