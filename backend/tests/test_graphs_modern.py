@@ -730,3 +730,189 @@ def test_plotly_panels_of_multi_panel_graphs_do_not_overlap():
     up = plotly_fig("upset", sample("gene_sets"), {"sets": SETS4, "width": 5, "height": 4})["layout"]
     wide = sorted({round(up[k]["domain"][1] - up[k]["domain"][0], 4) for k in up if k.startswith("xaxis")})
     assert len(wide) == 2 and wide[0] < 0.5 * wide[1]                       # narrow set-size column, wide matrix
+
+
+# ================================================= panels, axis limits (0.6)
+def _with(data: dict, name: str, values: list) -> dict:
+    return {"columns": data["columns"] + [{"name": name, "type": "nominal", "values": values}]}
+
+
+def _subset(data: dict, keep: list[bool]) -> dict:
+    return {"columns": [dict(c, values=[v for v, k in zip(c["values"], keep) if k]) for c in data["columns"]]}
+
+
+def test_facets_are_offered_for_superplot_and_dot_matrix_only():
+    def names(gid):
+        return [o["name"] for o in GRAPHS[gid].options]
+    for gid in ("superplot", "dot_matrix"):
+        assert {"facet", "facet_cols", "facet_labels"} <= set(names(gid))
+    assert "facet_axes" in names("superplot") and "facet_axes" not in names("dot_matrix")   # categories are always shared
+    for gid in ("estimation_plot", "venn", "upset"):
+        assert not [n for n in names(gid) if n.startswith("facet")]
+        guide = json.dumps(GRAPHS[gid].public()["guide"])
+        assert "panels" in guide, f"the {gid} guide should say that it cannot be split into panels"
+
+
+def test_superplot_panels_are_prepared_separately():
+    cells = sample("superplot_cells")
+    n = len(cells["columns"][0]["values"])
+    day = ["Day 1" if i % 2 else "Day 2" for i in range(n)]
+    data = _with(cells, "Day", day)
+    opts = {**SUPER, "facet": "Day", "stat_test": "welch", "stat_comparisons": "control"}
+    p, meta = payload("superplot", data, opts)
+    c = p["computed"]
+    assert c["facets"] == ["Day 2", "Day 1"] and c["facet_axes"] == "shared"
+    assert c["replicates"] == ["Rep 1", "Rep 2", "Rep 3"]                # one colour per replicate in every panel
+    for name in ("main", "means", "summary"):
+        assert list(p["frames"][name]["facet"].cat.categories) == c["facets"]
+    assert len(p["frames"]["main"]) == n
+    for lev in c["facets"]:
+        sub, _ = payload("superplot", _subset(cells, [d == lev for d in day]), {k: v for k, v in opts.items() if k != "facet"})
+        for name in ("means", "summary"):
+            got = p["frames"][name][p["frames"][name]["facet"] == lev].drop(columns="facet").reset_index(drop=True)
+            pd.testing.assert_frame_equal(got, sub["frames"][name], check_categorical=False)
+        got = [(b["g1"], b["g2"], b["p"]) for b in c["brackets"] if b["facet"] == lev]
+        assert got == [(b["g1"], b["g2"], b["p"]) for b in sub["computed"]["brackets"]] and len(got) == 2
+    # the notes describe the panels (178 cells each), not the pooled data
+    assert len(meta["warnings"]) == 1 and "not the 178 individual measurements" in meta["warnings"][0]
+    draw_everywhere("superplot", data, {**opts, "facet_axes": "free_y", "show_excluded": True})
+    fig = plotly_fig("superplot", data, {**opts, "width": 6, "height": 3.5})
+    assert {"xaxis", "xaxis2", "yaxis", "yaxis2"} <= set(fig["layout"])
+    assert sum(bool(t.get("showlegend")) for t in fig["data"]) == 3      # one legend for both panels
+
+
+def _two_tissues() -> dict:
+    genes = sample("marker_genes")
+    n = len(genes["columns"][0]["values"])
+    cols = []
+    for c in genes["columns"]:
+        other = [None if v is None else round(v * 0.5, 4) for v in c["values"]] if c["type"] == "continuous" else list(c["values"])
+        cols.append(dict(c, values=list(c["values"]) + other))
+    return {"columns": cols + [{"name": "Tissue", "type": "nominal", "values": ["Lung"] * n + ["Liver"] * n}]}
+
+
+def test_dot_matrix_panels_share_sizes_and_colors():
+    data = _two_tissues()
+    opts = {**DOTS, "facet": "Tissue"}
+    p, meta = payload("dot_matrix", data, opts)
+    c, main = p["computed"], p["frames"]["main"]
+    assert c["facets"] == ["Lung", "Liver"] and not meta["warnings"]     # nothing is averaged across the panels
+    one, _ = payload("dot_matrix", sample("marker_genes"), DOTS)
+    assert c["x_levels"] == one["computed"]["x_levels"] and c["y_levels"] == one["computed"]["y_levels"]
+    assert len(main) == 2 * len(one["frames"]["main"])
+    lung = main[main["facet"] == "Lung"].drop(columns="facet").reset_index(drop=True)
+    pd.testing.assert_frame_equal(lung, one["frames"]["main"], check_categorical=False)     # the full-scale panel is unchanged
+    liver = main[main["facet"] == "Liver"].reset_index(drop=True)
+    # one size scale: half the value -> 1/sqrt(2) of the area-proportional part of the diameter
+    lo, hi, _ = c["size_range"]
+    d_min, d_max = 1.5, 14.0
+    assert lo == 0 and hi == pytest.approx(float(lung["size"].max()))
+    expect = d_min + (d_max - d_min) * np.sqrt(liver["size"].to_numpy() / hi)
+    assert liver["d"].to_numpy() == pytest.approx(expect)
+    assert float(liver["d"].max()) < float(lung["d"].max())
+    # one colour scale over all panels; one size key
+    assert c["vmin"] == pytest.approx(float(main["color"].min())) and c["vmax"] == pytest.approx(float(main["color"].max()))
+    key = p["frames"]["size_key"]
+    a, b = (key[key["facet"] == f].drop(columns="facet").reset_index(drop=True) for f in c["facets"])
+    pd.testing.assert_frame_equal(a, b)
+    pd.testing.assert_frame_equal(a, one["frames"]["size_key"])
+    # without panels, repeated X–Y pairs are still averaged (and reported)
+    _, meta = payload("dot_matrix", data, DOTS)
+    assert meta["warnings"] == ["Some X–Y combinations occur more than once; their values were averaged."]
+
+
+def test_dot_matrix_panels_draw_in_all_engines():
+    data = _two_tissues()
+    opts = {**DOTS, "facet": "Tissue"}
+    draw_everywhere("dot_matrix", data, opts)
+    draw_everywhere("dot_matrix", data, {**opts, "show_colorbar": False, "facet_cols": 1, "facet_labels": False,
+                                         "show_size_legend": False}, ggplot=False)
+    fig = plotly_fig("dot_matrix", data, {**opts, "width": 6, "height": 3.6})
+    lay = fig["layout"]
+    assert {"xaxis", "xaxis2"} <= set(lay) and "xaxis3" not in lay
+    bars = [t for t in fig["data"] if (t.get("marker") or {}).get("showscale")]
+    assert len(bars) == 1                                                # one colour bar for both panels
+    right = max(lay["xaxis"]["domain"][1], lay["xaxis2"]["domain"][1])
+    assert bars[0]["marker"]["colorbar"]["x"] > right                    # ... placed right of the grid
+    assert lay["yaxis2"]["showticklabels"] is False                      # row labels once
+    sizes = {t["xaxis"]: max(t["marker"]["size"]) for t in fig["data"] if isinstance((t.get("marker") or {}).get("size"), list)}
+    assert sizes["x2"] < sizes["x"]
+    from matplotlib import rc_context
+
+    from analysis_ui.core.plotstyle import MPL_LOCK
+    from analysis_ui.graphs.mpl import DRAWERS
+    from analysis_ui.graphs.mpl.base import Plot, build_rc
+    p, _ = payload("dot_matrix", data, {**opts, "width": 6, "height": 3.6})
+    p.update(format="svg", dpi=100, editable_text=False)
+    o = p["options"]
+    with MPL_LOCK, rc_context(rc=build_rc(o["_fonts"], o["_theme"], False)):
+        plot = Plot(p).begin()
+        plot.draw_facets(DRAWERS["dot_matrix"])
+        plot.finish()
+        plot.fig.canvas.draw()
+        assert len(plot.axes) == 2 and len(plot.fig.axes) == 3           # two panels + one colour bar
+        cax = [a for a in plot.fig.axes if a not in plot.axes][0]
+        fig_w = plot.fig.bbox.width
+        assert cax.bbox.x0 > max(a.bbox.x1 for a in plot.axes)
+        assert cax.get_tightbbox(plot.renderer).x1 <= fig_w
+        assert plot.axes[0].get_ylim() == plot.axes[1].get_ylim()
+
+
+def test_estimation_axis_limits_stacked_layout():
+    data = sample("treatment_groups")
+    base = {"layout": "wide", "columns": ["Control", "Drug A", "Drug B"], "resamples": 500, "width": 5, "height": 4}
+    lim = {"y_min": 0, "y_max": 40, "effect_min": -5, "effect_max": 15}
+    for k in lim:                                                        # the options exist and are explained
+        o = next(o for o in GRAPHS["estimation_plot"].public()["options"] if o["name"] == k)
+        assert o["section"] == "Axes" and o["default"] is None and o["help"]
+    p0, _ = payload("estimation_plot", data, base)
+    p1, _ = payload("estimation_plot", data, {**base, **lim})
+    assert p1["computed"] == p0["computed"]                              # limits change the picture, not the numbers
+    fig0, fig1 = plotly_fig("estimation_plot", data, base), plotly_fig("estimation_plot", data, {**base, **lim})
+    assert fig1["layout"]["yaxis"]["range"] == [0, 40] and fig1["layout"]["yaxis2"]["range"] == [-5, 15]
+    assert fig0["layout"]["yaxis"]["range"] != [0, 40] and fig0["layout"]["yaxis2"]["range"] != [-5, 15]
+    one = plotly_fig("estimation_plot", data, {**base, "effect_max": 15})
+    assert one["layout"]["yaxis2"]["range"][1] == 15 and one["layout"]["yaxis2"]["range"][0] == fig0["layout"]["yaxis2"]["range"][0]
+    assert one["layout"]["yaxis"]["range"] == fig0["layout"]["yaxis"]["range"]
+    from matplotlib import rc_context
+
+    from analysis_ui.core.plotstyle import MPL_LOCK
+    from analysis_ui.graphs.mpl import DRAWERS
+    from analysis_ui.graphs.mpl.base import Plot, build_rc
+    p1.update(format="svg", dpi=100, editable_text=False)
+    o = p1["options"]
+    with MPL_LOCK, rc_context(rc=build_rc(o["_fonts"], o["_theme"], False)):
+        plot = Plot(p1).begin()
+        DRAWERS["estimation_plot"](plot)
+        assert plot.axes[0].get_ylim() == (0, 40) and plot.axes[1].get_ylim() == (-5, 15)
+    assert mpl_svg("estimation_plot", data, {**base, **lim}) != mpl_svg("estimation_plot", data, base)
+    gg = lambda o: render_graph({"type": "estimation_plot", "engine": "ggplot2", "options": o}, data, fmt="svg")[0]   # noqa: E731
+    full, top_only, bottom_only = gg({**base, **lim}), gg({**base, "y_min": 0, "y_max": 40}), gg({**base, "effect_min": -5, "effect_max": 15})
+    assert len({full, top_only, bottom_only, gg(base)}) == 4             # each axis follows its own limits
+
+
+def test_estimation_axis_limits_floating_layout_keeps_the_axes_tied():
+    data = sample("treatment_groups")
+    base = {"layout": "wide", "columns": ["Control", "Drug B"], "resamples": 500, "width": 5, "height": 4}
+    p, _ = payload("estimation_plot", data, base)
+    assert p["computed"]["layout"] == "floating"
+    ref, scale = p["computed"]["ref"], p["computed"]["scale"]
+    lim = {"y_min": 60, "y_max": 160}
+    fig = plotly_fig("estimation_plot", data, {**base, **lim})
+    assert fig["layout"]["yaxis"]["range"] == [60, 160] and "yaxis2" not in fig["layout"]
+    # the effect axis is the data axis relabelled: its zero stays level with the control mean
+    ticks = [a for a in fig["layout"]["annotations"] if a.get("xref") == "x domain" and a.get("x") == 1.0 and a.get("yref") == "y"]
+    zero = next(a for a in ticks if a["text"] == "0")
+    assert zero["y"] == pytest.approx(ref)
+    values = sorted(float(a["text"].replace("−", "-")) for a in ticks)
+    assert len(values) >= 3 and values[0] >= (60 - ref) / scale - 1e-9 and values[-1] <= (160 - ref) / scale + 1e-9
+    assert [a["y"] for a in ticks] == pytest.approx([ref + scale * float(a["text"].replace("−", "-")) for a in ticks])
+    # the effect-axis limits belong to the stacked layout: they change nothing here
+    dump = lambda f: json.dumps(f, sort_keys=True, default=str)          # noqa: E731
+    assert dump(plotly_fig("estimation_plot", data, {**base, **lim, "effect_min": -1, "effect_max": 1})) == dump(fig)
+    assert mpl_svg("estimation_plot", data, {**base, **lim, "effect_min": -1, "effect_max": 1}) == \
+        mpl_svg("estimation_plot", data, {**base, **lim}) != mpl_svg("estimation_plot", data, base)
+    gg = lambda o: render_graph({"type": "estimation_plot", "engine": "ggplot2", "options": o}, data, fmt="svg")[0]   # noqa: E731
+    assert gg({**base, **lim, "effect_min": -1, "effect_max": 1}) == gg({**base, **lim}) != gg(base)
+    y_max = next(o for o in GRAPHS["estimation_plot"].public()["options"] if o["name"] == "y_max")
+    assert "limits apply to the data axis" in y_max["info"] and "raw data" in y_max["help"]

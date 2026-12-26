@@ -12,13 +12,15 @@
     "Space concentrations evenly on a log scale (for example half-log steps) and cover at least two orders of magnitude on each side of the expected EC50.",
     "If your X values are already log10 of the concentration, keep the X axis linear and choose the 4-parameter model for log concentrations.",
     "Use the 3-parameter model (Hill slope fixed at 1) when there are too few points to estimate the steepness.",
-    "For the confidence interval of the EC50 and to test whether curves differ, use Nonlinear regression in the Analyze menu."
+    "For the confidence interval of the EC50 and to test whether curves differ, use Nonlinear regression in the Analyze menu.",
+    "A zoomed inset (Inset section) magnifies a crowded region — the first minutes of a time course, the low-dose end of a curve — without hiding the rest of the data. Type the X range to magnify; the Y range then fits the points inside it. Put the inset in a corner without data and keep “Mark the magnified region” on so readers see where it comes from."
   ],
   "avoid": [
     "Do not read the EC50 off a curve that has no clear plateaus; the number is then an extrapolation.",
     "Do not replace the zero-dose control by an arbitrary small concentration without saying so; better to use it to define the baseline.",
     "Technical replicates (wells) show the precision of the assay, not the reproducibility of the experiment; an EC50 should be confirmed in independent experiments.",
-    "Normalizing every curve to 0–100% hides differences in maximal effect (efficacy)."
+    "Normalizing every curve to 0–100% hides differences in maximal effect (efficacy).",
+    "Breaking an axis (Axes → Break the X / Y axis) leaves out a stretch without data, for example a long gap between early and late time points. Lines and fitted curves are interrupted at both edges of the break. A break hides the true size of a difference and the true slope across it — readers cannot compare distances on the two sides. Prefer a log scale, or an inset, when honest comparison matters."
   ],
   "options": {
     "x": {

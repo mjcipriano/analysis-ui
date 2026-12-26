@@ -228,6 +228,8 @@ def xy(p: Plot):
     p.num_axis("x", "x", data=extent(xs_all, log_x), pad=pad)
     p.num_axis("y", "y", data=extent(ys_all, log_y), pad=pad)
     p.axis_titles()
+    if o.get("_inset") and not p.faceted and not p._in_inset:
+        p.draw_inset(xy, o["_inset"])
 
 
 DRAWERS = {"xy": xy}

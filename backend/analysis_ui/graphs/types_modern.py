@@ -7,6 +7,7 @@ engines receive; the engines only draw.
 """
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -17,7 +18,8 @@ from ..core.context import Context
 from ..core.errors import AnalysisError
 from . import compute, style
 from .registry import Prepared, graph
-from .types import COLOR_BY, _kde, _label_text, _point_opts
+from .types import (COLOR_BY, FACET_OPTS, _add_excluded, _kde, _label_text, _on_log, _point_opts, _show_excluded,
+                    _wants_excluded, faceted)
 
 
 def _dark_theme(ctx: Context) -> bool:
@@ -43,6 +45,9 @@ def _prep_superplot(ctx: Context) -> Prepared:
                in that condition), n (number of measurements)
       summary  group, n (number of REPLICATES), center (mean of the replicate means), lo, hi
                (error-bar ends from the replicate means; NaN if none)
+      excluded value, group, replicate   measurements excluded in the data table (only with
+               ``show_excluded``); drawn as grey "×", never part of ``main``, the replicate
+               means, the summary or the tests
     computed
       groups, replicates      display orders
       brackets  [{g1, g2, p, label}]  tests computed on the replicate means
@@ -107,11 +112,19 @@ def _prep_superplot(ctx: Context) -> Prepared:
     warnings.append(note)
     if min(n_rep) < 3 and test != "none":
         warnings.append("With fewer than 3 replicates per condition a test has almost no power.")
-    return Prepared(frames={"main": df, "means": means, "summary": summary},
-                    computed={"groups": groups, "replicates": reps, "brackets": brackets, "connect": connect,
-                              "center": "mean", "error": error, "test": test, "note": note,
-                              "n_measurements": {g: int((df["group"] == g).sum()) for g in groups}},
-                    color_keys=reps, x_label=gv, y_label=dep, legend_title=rv, warnings=warnings)
+    p = Prepared(frames={"main": df, "means": means, "summary": summary},
+                 computed={"groups": groups, "replicates": reps, "brackets": brackets, "connect": connect,
+                           "center": "mean", "error": error, "test": test, "note": note,
+                           "n_measurements": {g: int((df["group"] == g).sum()) for g in groups}},
+                 color_keys=reps, x_label=gv, y_label=dep, legend_title=rv, warnings=warnings)
+    if _wants_excluded(ctx):
+        ex = pd.DataFrame({"value": ctx.excluded_values(dep), "group": gf.astype(object).to_numpy(),
+                           "replicate": rf.astype(object).to_numpy()})
+        ex = ex[ex["group"].isin(groups) & ex["replicate"].notna() & _on_log(ctx, "y", ex["value"])].copy()
+        ex["group"] = pd.Categorical(ex["group"].astype(str), categories=groups)
+        ex["replicate"] = ex["replicate"].astype(str)
+        _add_excluded(p, ex)
+    return p
 
 
 _SUPER_TESTS = [("none", "None"), ("auto", "t test (paired when replicates are connected, otherwise Welch)"),
@@ -121,11 +134,12 @@ _SUPER_TESTS = [("none", "None"), ("auto", "t test (paired when replicates are c
 graph(id="superplot", name="SuperPlot", category="Column",
       description="Every measurement color-coded by biological replicate, with the replicate means on top and "
                   "statistics computed from those means.",
-      features={"axes", "y_num", "x_cat", "palette", "flip", "legend"}, prepare=_prep_superplot,
+      features={"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break"}, prepare=faceted(_prep_superplot, panel_notes=True),
       options=[
           opt.variable("dep", "Values (one row per measurement)", opt.CONTINUOUS, section="Data"),
           opt.variable("group", "Condition", opt.ANY, section="Data"),
           opt.variable("replicate", "Biological replicate", opt.ANY, section="Data"),
+          *copy.deepcopy(FACET_OPTS),
           opt.boolean("show_points", "Show the individual measurements", True, section="Measurements"),
           opt.choice("point_layout", "Arrangement", [("swarm", "Beeswarm (no overlap)"), ("jitter", "Random jitter"),
                                                      ("aligned", "Aligned in a line")], default="swarm",
@@ -133,6 +147,7 @@ graph(id="superplot", name="SuperPlot", category="Column",
           opt.number("jitter", "Spread width", 0.36, min=0, max=0.5, step=0.02, section="Measurements"),
           opt.number("point_size", "Point size (pt)", 3.0, min=0.5, max=30, step=0.5, section="Measurements"),
           opt.number("point_alpha", "Point opacity", 0.45, min=0.05, max=1, step=0.05, section="Measurements"),
+          _show_excluded(section="Measurements"),
           opt.choice("replicate_stat", "Each replicate is summarized by its", [("mean", "Mean"), ("median", "Median")],
                      default="mean", section="Replicate means"),
           opt.number("mean_size", "Marker size (pt)", 9.0, min=2, max=40, step=0.5, section="Replicate means"),
@@ -175,6 +190,8 @@ def _prep_estimation(ctx: Context) -> Prepared:
 
     frames
       main     value (num), group (factor) [, subject (chr) when computed.paired]
+      excluded value, group   values excluded in the data table (only with ``show_excluded``): grey "×"
+               on the raw-data axis; never part of ``main``, the summaries, the bootstrap or the effects
       summary  group, n, center, lo, hi   the gapped line beside the points: mean ± SD
                (median and quartiles when the effect is the median difference)
       effects  group (factor: the test groups, i.e. every group but the control), control (chr),
@@ -191,6 +208,9 @@ def _prep_estimation(ctx: Context) -> Prepared:
       ref, scale    floating layout: the effect value e is drawn at  ref + scale × e  on the data axis
                     (ref = mean/median of the control group, so effect 0 lines up with the control)
       paired        (bool) subjects are joined by lines and the effect is the paired difference
+    Axis limits: options ``y_min`` / ``y_max`` belong to the raw-data axis (in the floating layout the
+    effect axis is tied to it and follows), ``effect_min`` / ``effect_max`` to the effect axis of the
+    stacked layout.
     Colour keys are the groups.
     """
     paired = bool(ctx.opt("paired", False))
@@ -289,6 +309,16 @@ def _prep_estimation(ctx: Context) -> Prepared:
                  color_keys=groups, x_label="" if wide_layout else (ctx.opt("group") or ""),
                  y_label="Value" if wide_layout else (ctx.opt("dep") or ""), warnings=warnings)
     p.single_color = ctx.opt("color_by", "group") == "single"
+    if _wants_excluded(ctx):
+        if wide_layout:
+            parts = [pd.DataFrame({"value": ctx.excluded_values(c), "group": c}) for c in ctx.vars("columns", min=1)]
+        else:
+            parts = [pd.DataFrame({"value": ctx.excluded_values(ctx.var("dep")),
+                                   "group": ctx.factor(ctx.var("group")).astype(object).to_numpy()})]
+        ex = pd.concat(parts, ignore_index=True)
+        ex = ex[ex["group"].isin(groups)].copy()
+        ex["group"] = pd.Categorical(ex["group"].astype(str), categories=groups)
+        _add_excluded(p, ex)
     return p
 
 
@@ -317,7 +347,7 @@ graph(id="estimation_plot", name="Estimation plot", category="Column",
           opt.number("effect_size", "Effect marker size (pt)", 7.0, min=1, max=30, step=0.5, section="Effect size"),
           opt.number("error_width", "Interval and summary line thickness (pt)", 1.6, min=0.1, max=6, step=0.1,
                      section="Effect size"),
-          *_point_opts(toggle=False, size=4.5, alpha=0.85, excluded=False),
+          *_point_opts(toggle=False, size=4.5, alpha=0.85),
           opt.boolean("show_summary", "Show mean ± SD beside the points", True, section="Points",
                       help="A vertical line from mean − SD to mean + SD with a gap at the mean "
                            "(median and quartiles for the median difference)."),
@@ -325,6 +355,18 @@ graph(id="estimation_plot", name="Estimation plot", category="Column",
                      visible={"paired": True}),
           opt.number("line_alpha", "Pairing line opacity", 0.5, min=0.05, max=1, step=0.05, section="Points",
                      visible={"paired": True}),
+          opt.number("y_min", "Data axis minimum", None, section="Axes", placeholder="auto",
+                     help="Lower limit of the axis with the raw data. With two groups on a floating effect axis, "
+                          "the effect axis is tied to the data axis and moves with it."),
+          opt.number("y_max", "Data axis maximum", None, section="Axes", placeholder="auto",
+                     help="Upper limit of the axis with the raw data. In the floating (two-group) layout the limits "
+                          "apply to the data axis; the effect axis follows so that zero stays level with the control mean."),
+          opt.number("effect_min", "Effect axis minimum", None, section="Axes", placeholder="auto",
+                     help="Lower limit of the effect-size axis below the data (stacked layout). Not used in the "
+                          "floating two-group layout, where the effect axis is tied to the data axis."),
+          opt.number("effect_max", "Effect axis maximum", None, section="Axes", placeholder="auto",
+                     help="Upper limit of the effect-size axis below the data (stacked layout). Keep the whole "
+                          "confidence interval inside the limits."),
           COLOR_BY])
 
 
@@ -576,6 +618,9 @@ def _prep_dot_matrix(ctx: Context) -> Prepared:
                 (the plotted numbers; NaN where there is none), d (dot diameter in pt, already scaled)
       size_key  value, d (pt), label     entries of the size legend (empty without a size variable)
     computed
+      size_range  [lo, hi, smallest value] of the size variable: the dot diameters are scaled to
+                  lo–hi (panels of a faceted graph share it, like the colour limits, so that dots
+                  compare across panels); None without a size variable
       x_levels, y_levels
       has_size, has_color (bool);  size_label, color_label  (legend titles)
       vmin, vmax    colour-scale limits
@@ -600,7 +645,9 @@ def _prep_dot_matrix(ctx: Context) -> Prepared:
     if df.empty:
         raise AnalysisError("There are no values to plot yet.")
     warnings = []
-    if df.duplicated(["x", "y"]).any():
+    fv = ctx.var("facet", required=False)
+    split = bool(fv) and ctx.factor(fv).nunique() > 1     # the whole data of a faceted graph: panels are prepared separately
+    if df.duplicated(["x", "y"]).any() and not split:
         warnings.append("Some X–Y combinations occur more than once; their values were averaged.")
         df = df.groupby(["x", "y"], sort=False, as_index=False).mean(numeric_only=True)
     xs = [str(c) for c in xf.cat.categories if (df["x"] == c).any()]
@@ -620,6 +667,10 @@ def _prep_dot_matrix(ctx: Context) -> Prepared:
             lo, hi = 0.0, smax or 1.0
         else:
             lo, hi = smin, smax if smax > smin else smin + 1.0
+        if ctx.options.get("_size_range"):               # a panel of a faceted graph: the scale of the whole graph
+            lo, hi, smin = (float(v) for v in ctx.options["_size_range"])
+            smax = hi
+        size_range = [lo, hi, smin]
 
         def diam(v):
             f = np.sqrt(np.clip((np.asarray(v, dtype=float) - lo) / (hi - lo), 0, 1))
@@ -636,6 +687,7 @@ def _prep_dot_matrix(ctx: Context) -> Prepared:
             key = pd.DataFrame({"value": ticks, "d": [float(diam(t)) for t in ticks], "label": [f"{t:g}" for t in ticks]})
     else:
         df["d"] = d_max * 0.7
+        size_range = None
     vmin, vmax = 0.0, 1.0
     if cv:
         c = df["color"].to_numpy(dtype=float)
@@ -654,19 +706,21 @@ def _prep_dot_matrix(ctx: Context) -> Prepared:
     df = df.sort_values(["y", "x"]).reset_index(drop=True)
     return Prepared(frames={"main": df[["x", "y", "size", "color", "d"]], "size_key": key},
                     computed={"x_levels": xs, "y_levels": ys, "has_size": bool(sv), "has_color": bool(cv),
-                              "size_label": sv or "", "color_label": cv or "", "vmin": vmin, "vmax": vmax},
+                              "size_label": sv or "", "color_label": cv or "", "vmin": vmin, "vmax": vmax,
+                              "size_range": size_range},
                     x_label=xv, y_label=yv, legend_title=cv or "", warnings=warnings)
 
 
 graph(id="dot_matrix", name="Dot plot matrix", category="Matrix",
       description="A grid of dots whose size shows one number and whose color shows another — marker genes "
                   "across clusters, enriched pathways across comparisons.",
-      features={"axes", "x_cat", "colormap"}, prepare=_prep_dot_matrix,
+      features={"axes", "x_cat", "colormap"}, prepare=faceted(_prep_dot_matrix, panel_notes=True),
       options=[
           opt.variable("x", "Columns (X axis categories)", opt.ANY, section="Data"),
           opt.variable("y", "Rows (Y axis categories)", opt.ANY, section="Data"),
           opt.variable("size", "Dot size", opt.CONTINUOUS, required=False, section="Data"),
           opt.variable("color", "Dot color", opt.CONTINUOUS, required=False, section="Data"),
+          *[o for o in copy.deepcopy(FACET_OPTS) if o["name"] != "facet_axes"],
           opt.number("size_max", "Largest dot (pt)", 14, min=2, max=60, step=1, section="Dots"),
           opt.number("size_min", "Smallest dot (pt)", 1.5, min=0, max=30, step=0.5, section="Dots"),
           opt.boolean("dot_outline", "Outline the dots", False, section="Dots"),

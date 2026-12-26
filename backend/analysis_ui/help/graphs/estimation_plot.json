@@ -11,13 +11,17 @@
     "An interval that excludes zero corresponds to P < 0.05; its width tells how precisely the effect is known, which a P value does not.",
     "With two groups the effect is drawn on a floating axis whose zero is level with the control mean; with more groups the effects are on an axis below the data.",
     "Use the paired option for before–after data: each subject is joined by a line and the effect is the mean of the within-subject differences.",
-    "Report the effect with its interval, e.g. “mean difference −16.2 (95% CI −28.6 to −2.9), 5000 bootstrap resamples”. Keep the seed so the figure can be reproduced."
+    "Report the effect with its interval, e.g. “mean difference −16.2 (95% CI −28.6 to −2.9), 5000 bootstrap resamples”. Keep the seed so the figure can be reproduced.",
+    "Axis limits: “Data axis minimum / maximum” set the axis with the raw data. In the two-group floating layout the effect axis is tied to the data axis (its zero stays level with the control mean), so the limits apply to the data axis and the effect axis follows. In the stacked layout the effect axis has its own “Effect axis minimum / maximum”.",
+    "“Show excluded values” marks values you excluded in the data table as grey crosses on the raw-data axis. They never enter the means, the bootstrap or the effect sizes.",
+    "An estimation plot cannot be split into panels. To show several subgroups, make one estimation plot per subgroup (filter the table) and arrange them in a figure layout."
   ],
   "avoid": [
     "With very small groups (n < 5) the bootstrap has too few distinct resamples and its intervals are too narrow; say so, or use a t-based interval.",
     "Comparing many groups with one control gives many intervals, each with 95% coverage; they are not adjusted for multiplicity.",
     "The mean difference is in the units of the data. Use Hedges' g only when you need to compare effects across different measures.",
-    "Pseudoreplicates (cells from one dish) must be averaged first; otherwise the interval is far too narrow."
+    "Pseudoreplicates (cells from one dish) must be averaged first; otherwise the interval is far too narrow.",
+    "Do not cut the effect axis so that part of a confidence interval or the zero line falls outside: the reader needs both to judge the effect."
   ],
   "details": "Mean difference = mean(group) − mean(control); median difference likewise with medians; Hedges' g = mean difference / pooled SD × small-sample correction J (paired: the average SD). The confidence interval is the bias-corrected and accelerated (BCa) bootstrap interval: both groups are resampled with replacement (paired data: the pairs), the bias correction comes from the share of bootstrap estimates below the observed one and the acceleration from the jackknife. The random number generator is seeded, so the same data and seed always give the same interval; all three drawing engines show the same numbers. The gapped vertical line beside each group is mean ± SD (median and quartiles for the median difference).",
   "references": [
@@ -101,6 +105,14 @@
     },
     "color_by": {
       "help": "A different color for every group, or one color for all."
+    },
+    "y_min": {
+      "help": "Lower limit of the axis with the raw data. Leave empty to fit the data automatically.",
+      "info": "With two groups on a floating effect axis, the effect axis is tied to the data axis (its zero is level with the control mean) and moves with it."
+    },
+    "y_max": {
+      "help": "Upper limit of the axis with the raw data. Leave empty to fit the data automatically.",
+      "info": "In the floating (two-group) layout the limits apply to the data axis; the effect axis follows so that zero stays level with the control mean. In the stacked layout the effect axis has its own limits."
     }
   }
 }

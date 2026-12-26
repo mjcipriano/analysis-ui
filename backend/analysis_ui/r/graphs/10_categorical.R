@@ -630,7 +630,9 @@ render_categorical <- function(ctx, kind_fn, grouped) {
     E <- E[on_scale(ax, E$value), , drop = FALSE]
     el <- excluded_layers(ctx, data.frame(x = E$cx + (K$excluded_offset %||% 0), y = E$value))
   }
-  cat_assemble(ctx, S, ax, M, c(K$layers(ax, M), el, bl$layers), legend, keys, key_w, theme_extra = K$extra)
+  cat_assemble(ctx, S, ax, M, c(split_break_layers(K$layers(ax, M), NULL, ax), el, break_layers(ctx, ax), bl$layers),
+               legend, keys, key_w,
+               theme_extra = K$extra)
 }
 
 # Put a categorical-axis graph together: reference lines, the layers, both
@@ -667,7 +669,7 @@ cat_finish <- function(ctx, parts) {
   } else {
     if (free_value) coord_cartesian(xlim = xlim, expand = FALSE) else coord_cartesian(xlim = xlim, ylim = ax$lim, expand = FALSE)
   }
-  ggplot() + ref_lines(ctx, NULL, ax) + parts$layers +
+  plot <- ggplot() + ref_lines(ctx, NULL, ax) + parts$layers +
     scale_x_continuous(breaks = if (show) seq_len(S$n) else NULL, labels = if (show) S$xl else NULL,
                        expand = c(0, 0), trans = if (ctx$flip) "reverse" else "identity") +
     value_scale +
@@ -675,6 +677,7 @@ cat_finish <- function(ctx, parts) {
                   legend = parts$legend, key_w = parts$key_w) +
     coord + (if (!is.null(Fc)) facet_layers(ctx)) +
     gg_labs(ctx) + gg_theme(ctx, legend = parts$legend, x_angle = M$angle, key_w = parts$key_w) + theme_extra
+  with_break_marks(ctx, plot, ax, horizontal = ctx$flip)
 }
 
 categorical <- function(kind_fn, grouped) {

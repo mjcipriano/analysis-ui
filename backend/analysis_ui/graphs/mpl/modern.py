@@ -8,7 +8,7 @@ from matplotlib.cm import ScalarMappable
 
 from .base import (Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_REF, Z_SUMMARY, Z_TEXT, beeswarm, darken, luminance, mix,
                    point_style, rgba)
-from .categorical import Cell, _wrap_up, draw_center_lines, draw_errors, draw_points, edge_color
+from .categorical import Cell, _wrap_up, draw_center_lines, draw_errors, draw_excluded, draw_points, edge_color
 
 MEAN_SHAPES = ["circle", "square", "triangle", "diamond"]
 
@@ -178,6 +178,7 @@ def estimation_plot(p: Plot):
             cell.raise_top(cell.hi)
         if C:
             p.segments(C, V0, C, V1, colors=cols, linewidths=lw, zorder=Z_SUMMARY)
+    draw_excluded(p, cells, False)                   # values excluded in the data table (raw-data axis only)
 
     # ---- effects
     tests = [str(g) for g in eff["group"]]
@@ -221,7 +222,7 @@ def estimation_plot(p: Plot):
         labels[1] += f"\nN = {n_by.get(groups[1], 0)}"
         p.cat_axis(labels, which="x", pad=0.6)
         ax.set_xlim(-0.6, 2.0 + max(width, 0.25) + 0.15)
-        p.num_axis("y", None, pad=0.07)
+        p.num_axis("y", "y", pad=0.07)           # y_min / y_max: the raw-data axis
         sec = ax.secondary_yaxis("right", functions=(lambda y: (np.asarray(y, dtype=float) - ref) / scale,
                                                      lambda v: ref + scale * np.asarray(v, dtype=float)))
         sec.set_ylabel(str(c.get("effect_label") or "Difference"), fontsize=p.fonts["axis_title"], color=p.ink,
@@ -245,7 +246,7 @@ def estimation_plot(p: Plot):
         n_by = {str(r.group): int(r.n) for r in summ.itertuples()}
         p.cat_axis([f"{g}\nN = {n_by.get(g, 0)}" for g in groups], which="x", pad=0.6)
         ax.set_xlim(-0.6, k - 1 + 0.6 + (0.15 if width > 0.3 else 0.0))
-        p.num_axis("y", None, pad=0.07)
+        p.num_axis("y", "y", pad=0.07)           # y_min / y_max: the raw-data axis
         ax.set_xlabel("")
         ax.set_ylabel(p.labels.get("y", ""))
         ax2 = p.new_axes()
@@ -255,7 +256,7 @@ def estimation_plot(p: Plot):
         ax2.set_xlim(ax.get_xlim())
         fin = np.concatenate([e, lo, hi, dist["y"].to_numpy(dtype=float) if len(dist) else [], [0.0]])
         fin = fin[np.isfinite(fin)]
-        p.num_axis("y", None, ax=ax2, data=(float(fin.min()), float(fin.max())), pad=0.08)
+        p.num_axis("y", "effect", ax=ax2, data=(float(fin.min()), float(fin.max())), pad=0.08)   # effect_min / _max
         ax2.set_ylabel(str(c.get("effect_label") or "Difference"))
         ax2.set_xlabel(p.labels.get("x", ""))
         if p.theme.get("grid") in ("x", "both"):
@@ -460,12 +461,18 @@ def dot_matrix(p: Plot):
                       edgecolors=p.ink if outline else "none", linewidths=0.6 if outline else 0.0, zorder=Z_POINT)
     p.cat_axis(xs, which="x", pad=0.6)
     p.cat_axis(ys, which="y", pad=0.6, invert=True)
-    ax.set_xlabel(p.labels.get("x", ""))
-    ax.set_ylabel(p.labels.get("y", ""))
-    dmax = float(d[ok].max()) if ok.any() else 1.0
+    p.axis_titles()
+    d_all = p.full_frames["main"]["d"].to_numpy(dtype=float)       # panels of a faceted graph shrink together
+    d_all = d_all[np.isfinite(d_all) & (d_all > 0)]
+    dmax = float(d_all.max()) if len(d_all) else 1.0
+    if p.faceted:
+        nf = max(len(p.full_frames["main"]["facet"].cat.categories), 1)
+        k_cols = int(np.ceil(np.sqrt(nf)))
+    else:
+        k_cols = 1
     # dots never overlap their neighbours: all shrink together when the largest does not fit its cell. The
     # legend is built before the final size is known, so its markers start from an estimate of that factor.
-    k_est = min(1.0, 0.96 * min(0.5 * p.W * 72 / (nx + 0.2), 0.65 * p.H * 72 / (ny + 0.2)) / max(dmax, 1e-9))
+    k_est = min(1.0, 0.96 * min(0.5 * p.W * 72 / k_cols / (nx + 0.2), 0.65 * p.H * 72 / (ny + 0.2)) / max(dmax, 1e-9))
     key_handles: list = []
 
     def fit():
@@ -478,9 +485,10 @@ def dot_matrix(p: Plot):
     p.hooks[2].append(fit)
 
     cax = None
-    if has_color and o.get("show_colorbar", True):
+    if has_color and o.get("show_colorbar", True) and not (p.faceted and p._grid_side is not None):
         cax = p.fig.add_axes([0.9, 0.2, 0.02, 0.6])
-        p.axes.append(cax)
+        if not p.faceted:
+            p.axes.append(cax)
         cb = p.fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
         cb.outline.set_visible(False)
         cax.tick_params(axis="y", length=2.5, width=0.6, color=p.axis_color, labelcolor=p.ink,
@@ -500,8 +508,19 @@ def dot_matrix(p: Plot):
     else:
         p.legend_auto = "none"
 
+    bar_w, gap = 0.13 * p.dpi, 0.14 * p.dpi
+    if p.faceted:                                    # one colour bar for all panels, right of the grid
+        if cax is not None:
+            def side(l, b, r, t):
+                tb = cax.get_tightbbox(p.renderer)
+                x1 = r - (max(tb.x1 - cax.bbox.x1, 0.0) if tb is not None else 0.0)
+                h = min(t - b, 2.2 * p.dpi)
+                p.set_pos(cax, x1 - bar_w, (b + t) / 2 - h / 2, x1, (b + t) / 2 + h / 2)
+                return x1 - bar_w - gap
+            p._grid_side = side
+        return
+
     def place(l, b, r, t):
-        bar_w, gap = 0.13 * p.dpi, 0.14 * p.dpi
         mr = r - (bar_w + gap if cax is not None else 0)
         p.set_pos(ax, l, b, mr, t)
         if cax is not None:

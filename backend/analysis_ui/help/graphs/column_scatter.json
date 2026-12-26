@@ -17,7 +17,8 @@
   "avoid": [
     "With thousands of values per group the dots merge into a blob; use a violin or box plot.",
     "Do not use it for paired data — the before–after graph shows which values belong together.",
-    "Error bars can extend beyond every data point (for example mean − SD below zero for a concentration); that signals skewed data, for which median and interquartile range are more honest."
+    "Error bars can extend beyond every data point (for example mean − SD below zero for a concentration); that signals skewed data, for which median and interquartile range are more honest.",
+    "An axis break (Axes → Break the Y axis) makes room for a far-off group or a few extreme values, but distances across the break are not to scale and values inside the omitted range disappear. Prefer a log scale when the values span orders of magnitude, and never break an axis to make a difference look larger."
   ],
   "options": {
     "sort_groups": {

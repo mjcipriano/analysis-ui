@@ -16,7 +16,8 @@
   "avoid": [
     "With small groups (fewer than about 20 values) the smooth shape is mostly produced by the smoothing, not by the data. Use a scatter dot plot.",
     "Do not use it for discrete data with few distinct values (scores of 1–5, counts near zero); the smoothing invents values in between.",
-    "Untrimmed violins extend beyond the observed values and can suggest impossible data."
+    "Untrimmed violins extend beyond the observed values and can suggest impossible data.",
+    "An axis break (Axes → Break the Y axis) makes room for a far-off group or a few extreme values, but distances across the break are not to scale and values inside the omitted range disappear. Prefer a log scale when the values span orders of magnitude, and never break an axis to make a difference look larger."
   ],
   "options": {
     "sort_groups": {

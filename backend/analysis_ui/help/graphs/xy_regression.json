@@ -11,13 +11,15 @@
     "The shaded band shows where the true line plausibly lies. It is not expected to contain most of the points.",
     "Check that the points scatter evenly around the line along its whole length; a curved pattern or a fan shape means a straight line with constant scatter is the wrong model.",
     "Decide which variable is X: regression of Y on X differs from regression of X on Y. If both are measured with error and neither is the predictor, consider Deming regression.",
-    "For confidence intervals of the slope, tests and comparison of slopes between groups, run Simple linear regression in the Analyze menu."
+    "For confidence intervals of the slope, tests and comparison of slopes between groups, run Simple linear regression in the Analyze menu.",
+    "A zoomed inset (Inset section) magnifies a crowded region — the first minutes of a time course, the low-dose end of a curve — without hiding the rest of the data. Type the X range to magnify; the Y range then fits the points inside it. Put the inset in a corner without data and keep “Mark the magnified region” on so readers see where it comes from."
   ],
   "avoid": [
     "One or two points far from the rest can determine the line; look for them and report results with and without them if they matter.",
     "A significant slope with a low R² means a real but weak trend with much scatter — do not use it to predict individual values.",
     "Do not extrapolate the line beyond the X range of the data.",
-    "Correlation between two variables does not show that one causes the other."
+    "Correlation between two variables does not show that one causes the other.",
+    "Breaking an axis (Axes → Break the X / Y axis) leaves out a stretch without data, for example a long gap between early and late time points. Lines and fitted curves are interrupted at both edges of the break. A break hides the true size of a difference and the true slope across it — readers cannot compare distances on the two sides. Prefer a log scale, or an inset, when honest comparison matters."
   ],
   "options": {
     "x": {

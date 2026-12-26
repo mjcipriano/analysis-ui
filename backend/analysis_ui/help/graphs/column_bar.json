@@ -12,13 +12,15 @@
     "Keep the value axis starting at zero. The length of a bar is read as the size of the value, so a truncated axis exaggerates differences.",
     "Draw error bars in both directions; an error bar hidden inside the bar conceals half of the uncertainty.",
     "On a log axis bars have no natural starting point — use a scatter dot plot instead.",
-    "Significance brackets are a visual annotation from pairwise two-group tests; for three or more groups run the ANOVA or Kruskal–Wallis analysis and report its results."
+    "Significance brackets are a visual annotation from pairwise two-group tests; for three or more groups run the ANOVA or Kruskal–Wallis analysis and report its results.",
+    "If one group dwarfs the others, “Break the Y axis” leaves out the empty stretch between them: bars that cross the break are interrupted by a gap, the axis line is cut and each segment gets its own ticks. Leave “Break from / to” empty to cut across the widest empty stretch, and say in the legend that the axis is broken."
   ],
   "avoid": [
     "A bar hides the distribution: skewed data, two clusters of responders and non-responders, or a single outlier that carries the whole difference all look the same. Prefer a scatter dot plot, box plot or violin plot when the shape matters.",
     "Do not use bars for paired or repeated measurements; they hide which values belong to the same subject.",
     "Do not use bars when zero is not meaningful (temperatures in °C, pH, log-transformed values).",
-    "SEM bars with small n make data look more precise than they are; say which error bar you show."
+    "SEM bars with small n make data look more precise than they are; say which error bar you show.",
+    "A broken value axis (Axes → Break the Y axis) hides the true size of a difference: the tall bar is no longer drawn to scale and readers still compare bar lengths. When honest comparison matters, prefer a log scale (with a scatter dot plot) or show the data twice — the full range and a zoomed panel."
   ],
   "options": {
     "sort_groups": {

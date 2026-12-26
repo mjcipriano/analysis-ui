@@ -174,6 +174,166 @@ axis_trans <- function(scale) {
          list(name = "identity", tr = identity, inv = identity))
 }
 
+# Broken axis (options$`_x_break` / `_y_break`, see graphs/axes.py): one axis with a
+# piecewise-linear scale. The lower segment [lo, from] takes `share` of the axis
+# (gap excluded), the omitted range (from, to) is squeezed into `gap`, the upper
+# segment [to, hi] takes the rest. Same formula as BreakScale in Python.
+break_trans <- function(b) {
+  lo <- as.numeric(b$lo); a <- as.numeric(b$from); bb <- as.numeric(b$to); hi <- as.numeric(b$hi)
+  gap <- as.numeric(b$gap %||% 0.035)
+  ta <- as.numeric(b$share) * (1 - gap); tb <- ta + gap
+  tr <- function(x) {
+    x <- as.numeric(x)
+    ifelse(x <= a, (x - lo) / (a - lo) * ta,
+           ifelse(x >= bb, tb + (x - bb) / (hi - bb) * (1 - tb), ta + (x - a) / (bb - a) * gap))
+  }
+  inv <- function(t) {
+    t <- as.numeric(t)
+    ifelse(t <= ta, lo + t / ta * (a - lo),
+           ifelse(t >= tb, bb + (t - tb) / (1 - tb) * (hi - bb), a + (t - ta) / gap * (bb - a)))
+  }
+  list(name = scales::trans_new("aui_break", tr, inv), tr = tr, inv = inv,
+       brk = list(a = a, b = bb, ticks = num_vec(b$ticks), style = opt_chr(b, "style", "slashes")))
+}
+
+# The gap band of a broken axis: a rectangle in the panel colour over the omitted
+# range. It interrupts bars and lines that cross the break and hides what lies
+# inside; add it after the data layers and before brackets and labels.
+#   other   the resolved axis across the band when it is numeric (its limits are
+#           used: an infinite edge cannot be transformed on a log or sqrt scale)
+break_layers <- function(ctx, ax, other = NULL) {
+  if (is.null(ax) || is.null(ax$brk)) return(list())
+  fill <- if (ctx$th$transparent) ctx$th$bg else ctx$th$panel_bg
+  span <- if (is.null(other) || other$scale %in% c("linear", "break")) c(-Inf, Inf) else other$lim
+  list(if (ax$which == "x") annotate("rect", xmin = ax$brk$a, xmax = ax$brk$b, ymin = span[1], ymax = span[2], fill = fill, colour = NA)
+       else annotate("rect", xmin = span[1], xmax = span[2], ymin = ax$brk$a, ymax = ax$brk$b, fill = fill, colour = NA))
+}
+
+# Lines get a vertex on each edge of a break they cross, so that their visible
+# parts keep their true direction (ggplot joins transformed points with straight
+# lines, which is only right inside one segment). Handles geom_line and
+# geom_segment layers whose x / y are plain columns; `ax_x` / `ax_y` are the axes
+# of the x / y aesthetics (NULL = categorical).
+split_break_layers <- function(layers, ax_x = NULL, ax_y = NULL) {
+  bx <- ax_x$brk; by <- ax_y$brk
+  if (is.null(bx) && is.null(by)) return(layers)
+  ident <- function(v) v
+  tf <- function(ax, b) if (is.null(b) && !is.null(ax) && ax$scale != "linear") list(ax$tr, ax$inv) else list(ident, ident)
+  tx <- tf(ax_x, bx); ty <- tf(ax_y, by)
+  edges_x <- if (is.null(bx)) numeric(0) else c(bx$a, bx$b)
+  edges_y <- if (is.null(by)) numeric(0) else c(by$a, by$b)
+  col_of <- function(m) {
+    if (is.null(m)) return(NA_character_)
+    s <- sub("^\\.data\\$", "", rlang::as_label(m))          # (as_label already drops the .data pronoun)
+    if (grepl("^[A-Za-z_.][A-Za-z0-9_.]*$", s)) s else NA_character_
+  }
+  cuts <- function(u0, v0, u1, v1) {               # parameters (0-1) where one segment crosses an edge
+    s <- c(vapply(edges_x, function(e) if ((u0 - e) * (u1 - e) < 0) (e - u0) / (u1 - u0) else NA_real_, 0),
+           vapply(edges_y, function(e) if ((v0 - e) * (v1 - e) < 0) (e - v0) / (v1 - v0) else NA_real_, 0))
+    sort(unique(s[!is.na(s)]))
+  }
+  for (l in flatten_layers(layers)) {
+    d <- l$data
+    if (!is.data.frame(d) || !nrow(d)) next
+    xc <- col_of(l$mapping$x); yc <- col_of(l$mapping$y)
+    if (is.na(xc) || is.na(yc) || !all(c(xc, yc) %in% names(d))) next
+    if (inherits(l$geom, "GeomSegment")) {
+      xe <- col_of(l$mapping$xend); ye <- col_of(l$mapping$yend)
+      if (is.na(xe) || is.na(ye) || !all(c(xe, ye) %in% names(d))) next
+      u0 <- tx[[1]](d[[xc]]); u1 <- tx[[1]](d[[xe]]); v0 <- ty[[1]](d[[yc]]); v1 <- ty[[1]](d[[ye]])
+      out <- vector("list", nrow(d)); changed <- FALSE
+      for (i in seq_len(nrow(d))) {
+        s <- if (all(is.finite(c(u0[i], u1[i], v0[i], v1[i])))) cuts(u0[i], v0[i], u1[i], v1[i]) else numeric(0)
+        if (!length(s)) { out[[i]] <- d[i, , drop = FALSE]; next }
+        changed <- TRUE
+        k <- c(0, s, 1)
+        piece <- d[rep(i, length(k) - 1), , drop = FALSE]
+        pu <- u0[i] + k * (u1[i] - u0[i]); pv <- v0[i] + k * (v1[i] - v0[i])
+        px <- tx[[2]](pu); py <- ty[[2]](pv)
+        px[1] <- d[[xc]][i]; px[length(px)] <- d[[xe]][i]; py[1] <- d[[yc]][i]; py[length(py)] <- d[[ye]][i]
+        piece[[xc]] <- px[-length(px)]; piece[[xe]] <- px[-1]; piece[[yc]] <- py[-length(py)]; piece[[ye]] <- py[-1]
+        out[[i]] <- piece
+      }
+      if (changed) {
+        n_old <- nrow(d)
+        idx <- rep(seq_len(n_old), vapply(out, nrow, 1L))
+        l$data <- do.call(rbind, out)
+        for (nm in names(l$aes_params)) {          # constant aesthetics given per row follow their rows
+          if (length(l$aes_params[[nm]]) == n_old && n_old > 1) l$aes_params[[nm]] <- l$aes_params[[nm]][idx]
+        }
+      }
+    } else if (inherits(l$geom, "GeomLine")) {
+      gc <- col_of(l$mapping$group)
+      if (is.na(gc)) gc <- col_of(l$mapping$colour)
+      g <- if (is.na(gc) || !gc %in% names(d)) rep("1", nrow(d)) else as.character(d[[gc]])
+      extra <- list()
+      for (key in unique(g)) {
+        idx <- which(g == key & is.finite(d[[xc]]) & is.finite(d[[yc]]))
+        idx <- idx[order(d[[xc]][idx])]
+        if (length(idx) < 2) next
+        u <- tx[[1]](d[[xc]][idx]); v <- ty[[1]](d[[yc]][idx])
+        for (j in seq_len(length(idx) - 1)) {
+          if (!all(is.finite(c(u[j], u[j + 1], v[j], v[j + 1])))) next
+          s <- cuts(u[j], v[j], u[j + 1], v[j + 1])
+          if (!length(s)) next
+          rows <- d[rep(idx[j], length(s)), , drop = FALSE]
+          rows[[xc]] <- tx[[2]](u[j] + s * (u[j + 1] - u[j])); rows[[yc]] <- ty[[2]](v[j] + s * (v[j + 1] - v[j]))
+          extra <- c(extra, list(rows))
+        }
+      }
+      if (length(extra)) l$data <- rbind(d, do.call(rbind, extra))
+    }
+  }
+  layers
+}
+
+# Remember where the axis line has to be cut open (drawn by break_marks() once the
+# plot is laid out). `horizontal`: the broken axis runs along the bottom of the panel.
+with_break_marks <- function(ctx, plot, ax, horizontal) {
+  if (is.null(ax) || is.null(ax$brk)) return(plot)
+  f <- (ax$tr(c(ax$brk$a, ax$brk$b)) - ax$tlim[1]) / diff(ax$tlim)
+  if (!all(is.finite(f)) || f[1] <= 0 || f[2] >= 1) return(plot)
+  attr(plot, "aui_breaks") <- c(attr(plot, "aui_breaks"),
+                                list(list(horizontal = horizontal, f = f, style = ax$brk$style)))
+  plot
+}
+
+# Cut the axis line(s) open at the break and draw the slashes: a grob on top of
+# the panel cell of the finished plot (not clipped, so it can cover the axis line).
+break_marks <- function(ctx, plot) {
+  marks <- attr(plot, "aui_breaks")
+  th <- ctx$th
+  if (is.null(marks) || !inherits(plot, "ggplot")) return(plot)
+  has_line <- th$axis_width > 0 && th$frame %in% c("L", "box")
+  gt <- ggplotGrob(plot)
+  cell <- gt$layout[gt$layout$name == "panel", , drop = FALSE]
+  if (nrow(cell) != 1) return(plot)
+  lwd <- th$axis_width * 96 / 72
+  k <- max(ctx$f$base / 11, 0.6)
+  u <- grid::unit
+  grobs <- list()
+  for (m in marks) {
+    sides <- if (th$frame == "box" && has_line) c(0, 1) else 0
+    for (s in sides) {                               # (the slashes mark the break even without an axis line)
+      along <- u(m$f, "npc"); across <- u(c(s, s), "npc")
+      if (has_line) grobs <- c(grobs, list(grid::segmentsGrob(
+        x0 = if (m$horizontal) along[1] else across[1], y0 = if (m$horizontal) across[1] else along[1],
+        x1 = if (m$horizontal) along[2] else across[2], y1 = if (m$horizontal) across[2] else along[2],
+        gp = grid::gpar(col = th$bg, lwd = lwd + 2.5, lineend = "butt"))))
+      if (identical(m$style, "slashes")) {
+        d1 <- u(4.5 * k, "pt"); d2 <- u(2.25 * k, "pt")       # half length across / along the axis
+        grobs <- c(grobs, list(grid::segmentsGrob(
+          x0 = if (m$horizontal) along - d2 else across - d1, y0 = if (m$horizontal) across - d1 else along - d2,
+          x1 = if (m$horizontal) along + d2 else across + d1, y1 = if (m$horizontal) across + d1 else along + d2,
+          gp = grid::gpar(col = th$axis, lwd = max(lwd, 0.8 * 96 / 72), lineend = "butt"))))
+      }
+    }
+  }
+  if (!length(grobs)) return(plot)
+  gtable::gtable_add_grob(gt, grid::gTree(children = do.call(grid::gList, grobs)), t = cell$t, l = cell$l,
+                          b = cell$b, r = cell$r, clip = "off", z = Inf, name = "aui-break-marks")
+}
+
 # Resolve one numeric axis.
 #   rng     data range to show (data units)
 #   zero    make sure 0 is included (bars)
@@ -187,6 +347,8 @@ axis_spec <- function(ctx, which, rng, zero = FALSE, flush = FALSE, mult = c(0.0
   scale <- opt_chr(o, paste0(which, "_scale"), "linear")
   if (!scale %in% c("linear", "log10", "log2", "sqrt")) scale <- "linear"
   tf <- axis_trans(scale)
+  brk <- if (scale == "linear" && is.null(ctx$facet)) o[[paste0("_", which, "_break")]]
+  if (!is.null(brk)) { tf <- break_trans(brk); scale <- "break" }
   is_log <- scale %in% c("log10", "log2")
   rng <- suppressWarnings(as.numeric(rng))
   rng <- rng[is.finite(rng)]
@@ -232,7 +394,7 @@ axis_spec <- function(ctx, which, rng, zero = FALSE, flush = FALSE, mult = c(0.0
     if (scale == "sqrt") lo <- max(lo, 0)
   }
   list(which = which, scale = scale, tr = tf$tr, inv = tf$inv, trans = tf$name,
-       lim = tf$inv(c(lo, hi)), tlim = c(lo, hi), user = user, is_log = is_log)
+       lim = tf$inv(c(lo, hi)), tlim = c(lo, hi), user = user, is_log = is_log, brk = tf$brk)
 }
 
 # raise the upper limit (transformed units) unless the user fixed it
@@ -249,6 +411,10 @@ axis_breaks <- function(ctx, ax, minor_ok = TRUE) {
   step <- opt_num(ctx$o, paste0(ax$which, "_tick_step"))
   eps <- diff(ax$tlim) * 1e-6
   inside <- function(b) b[ax$tr(b) >= ax$tlim[1] - eps & ax$tr(b) <= ax$tlim[2] + eps]
+  if (ax$scale == "break") {                         # tick positions of both segments come from the payload
+    br <- inside(ax$brk$ticks)
+    return(list(breaks = br, labels = fmt_num(br)))
+  }
   if (ax$scale == "log10") {
     k <- seq(ceiling(ax$tlim[1] - 1e-9), floor(ax$tlim[2] + 1e-9))
     if (length(k) >= 2 && k[1] <= k[length(k)]) {
@@ -836,6 +1002,7 @@ render <- function(req) {
   dev <- open_device(req, ctx)
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev), add = TRUE)
   plot <- fn(ctx)
+  if (!is.null(attr(plot, "aui_breaks"))) plot <- break_marks(ctx, plot)
   if (inherits(plot, "grob")) grid::grid.draw(plot) else print(plot)
   draw_annotations(ctx)
   grDevices::dev.off(dev)

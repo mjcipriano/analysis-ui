@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..core import options as opt
+from . import axes
 
 SHARED = Path(__file__).resolve().parent.parent / "shared"
 
@@ -65,6 +66,8 @@ def style_options(features: set[str]) -> list[dict]:
     ``legend``             has a legend
     ``palette``            discrete colours per group
     ``colormap``           continuous colour scale
+    ``x_break`` / ``y_break``  the numeric axis can be broken (see ``graphs/axes.py``)
+    ``inset``              a zoomed inset can be added (XY graphs)
     """
     o: list[dict] = []
     s = "Titles & labels"
@@ -106,11 +109,15 @@ def style_options(features: set[str]) -> list[dict]:
                   opt.number("x_max", "X maximum", None, section=s, placeholder="auto"),
                   opt.choice("x_scale", "X scale", scales, default="linear", section=s),
                   opt.number("x_tick_step", "X tick interval", None, min=0, section=s, placeholder="auto")]
+            if "x_break" in features:
+                o += _break_options("x", s)
         if "y_num" in features:
             o += [opt.number("y_min", "Y minimum", None, section=s, placeholder="auto"),
                   opt.number("y_max", "Y maximum", None, section=s, placeholder="auto"),
                   opt.choice("y_scale", "Y scale", scales, default="linear", section=s),
                   opt.number("y_tick_step", "Y tick interval", None, min=0, section=s, placeholder="auto")]
+            if "y_break" in features:
+                o += _break_options("y", s)
         o += [opt.choice("x_tick_angle", "X tick label angle",
                          [("auto", "Automatic"), ("0", "Horizontal"), ("30", "30°"), ("45", "45°"),
                           ("60", "60°"), ("90", "Vertical")], default="auto", section=s),
@@ -129,6 +136,31 @@ def style_options(features: set[str]) -> list[dict]:
         o += [opt.text("hlines", "Horizontal reference lines", section=s, placeholder="e.g. 0, 50",
                        help="Y values separated by commas."),
               opt.text("vlines", "Vertical reference lines", section=s, placeholder="e.g. 10")]
+
+    if "inset" in features:
+        s = "Inset"
+        on = {"inset": True}
+        o += [opt.boolean("inset", "Add a zoomed inset", False, section=s,
+                          help="Draws a small copy of the graph that magnifies one region — for a crowded corner or "
+                               "the first minutes of a time course. Type the X range (or the Y range) to magnify below. "
+                               "Not drawn together with panels or a broken axis."),
+              opt.number("inset_x_from", "Magnify X from", None, section=s, placeholder="auto", visible=on,
+                         help="Left edge of the magnified region, in X axis units. Leave both X fields empty to use "
+                              "the X range of the points that fall inside the Y range."),
+              opt.number("inset_x_to", "Magnify X to", None, section=s, placeholder="auto", visible=on,
+                         help="Right edge of the magnified region, in X axis units."),
+              opt.number("inset_y_from", "Magnify Y from", None, section=s, placeholder="auto", visible=on,
+                         help="Lower edge of the magnified region, in Y axis units. Leave both Y fields empty to fit "
+                              "the points (and curves) inside the X range."),
+              opt.number("inset_y_to", "Magnify Y to", None, section=s, placeholder="auto", visible=on,
+                         help="Upper edge of the magnified region, in Y axis units."),
+              opt.choice("inset_position", "Inset position", axes.INSET_POSITIONS, default="top_right", section=s,
+                         visible=on, help="The corner of the graph that holds the inset. Pick a corner without data."),
+              opt.number("inset_size", "Inset size", 0.4, min=0.15, max=0.7, step=0.05, section=s, visible=on,
+                         help="Width and height of the inset as a fraction of the plot area."),
+              opt.boolean("inset_outline", "Mark the magnified region", True, section=s, visible=on,
+                          help="Draws a rectangle around the magnified region on the main graph and lines that "
+                               "connect it to the inset, so readers see where the inset comes from.")]
 
     if "legend" in features:
         o += [opt.choice("legend_position", "Legend position", [
@@ -154,6 +186,33 @@ def style_options(features: set[str]) -> list[dict]:
     o += [opt.number("width", "Width (inches)", 5.0, min=1.5, max=30, step=0.25, section=s),
           opt.number("height", "Height (inches)", 4.0, min=1.5, max=30, step=0.25, section=s)]
     return o
+
+
+def _break_options(axis: str, section: str) -> list[dict]:
+    """The broken-axis options of one numeric axis (``axis`` = "x" | "y")."""
+    A = axis.upper()
+    linear = {f"{axis}_scale": "linear"}
+    on = {f"{axis}_break": True, **linear}
+    return [
+        opt.boolean(f"{axis}_break", f"Break the {A} axis", False, section=section, visible=linear,
+                    help=f"Leaves out a stretch of the {A} axis so that a few very large values do not flatten "
+                         "everything else. A break hides the true size of a difference: readers compare lengths "
+                         "that are no longer to scale. When honest comparison matters, prefer a log scale or show "
+                         "the data twice (full range and zoomed). Linear axes only; not with panels."),
+        opt.number(f"{axis}_break_from", "Break from", None, section=section, placeholder="auto", visible=on,
+                   help="Where the omitted range starts (the top of the lower segment). Leave empty to cut across "
+                        "the widest empty stretch of the data."),
+        opt.number(f"{axis}_break_to", "Break to", None, section=section, placeholder="auto", visible=on,
+                   help="Where the omitted range ends (the bottom of the upper segment). Values between "
+                        "“from” and “to” are not drawn."),
+        opt.number(f"{axis}_break_ratio", "Length of the lower segment", None, min=0.1, max=0.9, step=0.05,
+                   section=section, placeholder="auto", visible=on,
+                   help="Share of the axis length given to the segment below the break (0.1–0.9). "
+                        "Automatic: in proportion to how many values lie below the break, between 0.3 and 0.7."),
+        opt.choice(f"{axis}_break_style", "Break marks", axes.BREAK_STYLES, default="slashes", section=section,
+                   visible=on, help="How the break is marked on the axis line: two diagonal slashes, or just a gap. "
+                                    "Bars and lines that cross the break are interrupted by the gap either way."),
+    ]
 
 
 def clean_annotations(items) -> list[dict]:

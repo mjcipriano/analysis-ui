@@ -25,7 +25,9 @@ the same proportions as the matplotlib / ggplot2 output.
 Scales: ``log10`` / ``log2`` use Plotly's log axis (log2 with explicit ticks);
 ``sqrt`` has no native axis type, so values are transformed at the very end
 (:meth:`Plot._apply_sqrt`) and the ticks are relabelled; hover texts keep
-showing the original values.
+showing the original values. A broken axis (``graphs/axes.py``) works the same
+way with its piecewise-linear scale; such an axis cannot be zoomed, because
+its gap band and break marks are placed for the range it was drawn with.
 """
 from __future__ import annotations
 
@@ -39,6 +41,8 @@ import numpy as np
 from ..mpl.base import (FALLBACK_COLOR, SHAPE_CYCLE, beeswarm, contrast_text, darken, excluded_color, kde_curve,  # noqa: F401
                         lighten, luminance, mix, point_style as _mpl_point_style, rgb, scale_fwd, scale_inv,
                         tidy_labels)
+
+from ..axes import BreakScale, break_scale, split_polyline
 
 PT = 96.0 / 72.0                                     # pixels per typographic point
 Z_REF, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_SUMMARY, Z_TEXT = 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0
@@ -368,6 +372,8 @@ class Plot:
         self._key_box = (0.0, 0.0)
         self.size_key: dict | None = None             # bubble-size key: {"title", "values", "d" (pt)}
         self._owner = None
+        self.inset: Panel | None = None               # zoomed inset inside the first panel
+        self._in_inset = False                        # True while the inset copy of a graph is drawn
 
     # ------------------------------------------------------------ small helpers
     @property
@@ -782,6 +788,8 @@ class Plot:
         umin = o.get(f"{prefix}_min") if prefix else None
         umax = o.get(f"{prefix}_max") if prefix else None
         step = o.get(f"{prefix}_tick_step") if prefix else None
+        if scale == "linear" and not self.faceted:
+            scale = break_scale(o, prefix) or scale   # broken axis: one axis with a piecewise-linear scale
         is_log = scale in ("log10", "log2")
         if data is not None:
             d0, d1 = data
@@ -817,9 +825,9 @@ class Plot:
         b = t1 + (pad if pad_hi is None else pad_hi) * span
         if zero and not is_log:
             if d0 >= 0:
-                a = 0.0
+                a = float(fwd(0.0))
             if d1 <= 0:
-                b = 0.0
+                b = float(fwd(0.0))
         if lo is not None and pad_lo is None and not (is_log and lo <= 0):
             a = float(fwd(lo))
         if hi is not None and pad_hi is None and not (is_log and hi <= 0):
@@ -989,7 +997,12 @@ class Plot:
                 guess = ticks_between(lo, hi, nice_step(hi - lo, int(np.clip(length / (fs * 2.3), 2, 10))))
                 wl = max((self.measure(_plain(v), fs)[0] for v in guess), default=fs * 2)
                 target = int(np.clip(length / max(fs * 2.3, wl * 1.9), 2, 10))
-            if ax.is_log:
+            if isinstance(ax.scale, BreakScale):     # tick positions of both segments come from the payload
+                eps = 1e-9 * max(abs(lo), abs(hi), 1.0)
+                vals = [v for v in ax.scale.ticks if lo - eps <= v <= hi + eps]
+                labels = [_plain(v) for v in vals]
+                props.update(tickmode="array", tickvals=[float(ax.scale.fwd(v)) for v in vals], ticktext=labels)
+            elif ax.is_log:
                 base = 10 if ax.scale == "log10" else 2
                 span = math.log(hi / lo, base)
                 plain = (lo >= 0.9e-4 and hi <= 1.1e6) if base == 10 else (lo >= 1 / 2048 and hi <= 70000)
@@ -1192,10 +1205,56 @@ class Plot:
                         cx = (rect[0] + rect[2]) / 2
                         rect = (cx - nw / 2, rect[1], cx + nw / 2, rect[3])
                 pn.rect = rect
+        if self.inset is not None:
+            self._place_inset()
         self._frame = (L, B, R, T)
         self._legend_frame = (Lg, Bg, Rg, Tg)
         self._box = (min(p.rect[0] for p in panels), min(p.rect[1] for p in panels),
                      max(p.rect[2] for p in panels), max(p.rect[3] for p in panels))
+
+    # ------------------------------------------------------------------- inset
+    def draw_inset(self, draw, spec: dict):
+        """A zoomed copy of the graph inside the main panel: ``draw`` runs again
+        on a small panel restricted to ``spec["x"]`` × ``spec["y"]``; the legend
+        and the layout of the main graph are left alone. The region is marked
+        on the main graph with a rectangle (connector lines are left to the
+        static engines: they could not follow zooming)."""
+        main = self.panel
+        legend = (list(self.legend_items), self.legend_auto, self.size_key)
+        pn = self.new_panel(main.frames, main.computed)
+        self.panel, self._in_inset = pn, True
+        try:
+            draw(self)
+        finally:
+            self.panel, self._in_inset = main, False
+            self.legend_items, self.legend_auto, self.size_key = legend
+        for which in ("x", "y"):
+            ax = pn.axis(which)
+            ax.lo, ax.hi = (float(v) for v in spec[which])
+            ax.title, ax.step, ax.grid_ok = "", None, False
+            ax._inset_ticks = [float(v) for v in spec.get(which + "_ticks") or []]
+        pn.spec, pn.main = spec, main
+        self.inset = pn
+        # opaque background: a "below" shape on the inset's own axes sits above the traces of the main panel
+        self.shape("rect", pn.x.lo, pn.y.lo, pn.x.hi, pn.y.hi, layer="below", panel=pn,
+                   fill=self.bg if self.theme.get("transparent") else self.panel_bg)
+        if spec.get("outline", True):
+            lw = max(float(self.theme.get("axis_width") or 0) * 0.7, 0.6)
+            (x0, x1), (y0, y1) = spec["x"], spec["y"]
+            self.shape("rect", x0, y0, x1, y1, color=self.axis_color, lw=lw, layer="above", panel=main)
+        return pn
+
+    def _place_inset(self):
+        pn = self.inset
+        l, b, r, t = pn.main.rect
+        x0, y0, x1, y1 = pn.spec["box"]
+        pn.rect = (l + x0 * (r - l), b + y0 * (t - b), l + x1 * (r - l), b + y1 * (t - b))
+        size = self.fpx["tick"] * 0.8
+        for ax in (pn.x, pn.y):
+            vals = [v for v in getattr(ax, "_inset_ticks", []) if min(ax.lo, ax.hi) <= v <= max(ax.lo, ax.hi)]
+            pos = vals if ax.is_log else [float(ax.t(v)) for v in vals]
+            ax.props = {"tickmode": "array", "tickvals": pos, "ticktext": [_plain(v) for v in vals], "tickangle": 0,
+                        "tickfont": {"size": round(size, 2), "color": self.ink}}
 
     # ------------------------------------------------------------------ facets
     def draw_facets(self, draw):
@@ -1432,7 +1491,105 @@ class Plot:
         self._layout()
         for fn in self.hooks[2]:
             fn()
+        self._break_bands()
         return self._figure()
+
+    # ------------------------------------------------------------ broken axes
+    def _break_bands(self):
+        """The gap of a broken axis: a band in the panel colour over the omitted
+        range, drawn as a trace above the data and below brackets and labels. It
+        interrupts bars and lines that cross the break and hides what lies inside."""
+        pn = self.panels[0]
+        if self.grid is not None or pn.polar:
+            return
+        saved, self.panel = self.panel, pn
+        try:
+            for which in ("x", "y"):
+                ax, other = pn.axis(which), pn.axis("y" if which == "x" else "x")
+                sc = ax.scale
+                if ax.kind != "num" or not isinstance(sc, BreakScale):
+                    continue
+                t0, t1 = sorted(other.span_t())
+                inv = scale_inv(other.scale) if other.kind == "num" else (lambda t: t)
+                with np.errstate(all="ignore"):      # far beyond the panel, so that panning never shows an end
+                    o0, o1 = float(inv(t0 - 4 * (t1 - t0))), float(inv(t1 + 4 * (t1 - t0)))
+                if other.is_log:
+                    o0 = max(o0, min(other.lo, other.hi) * 1e-6)
+                across, along = [o0, o1, o1, o0, o0], [sc.a, sc.a, sc.b, sc.b, sc.a]
+                tr = {"type": "scatter", "mode": "lines", "fill": "toself",
+                      "fillcolor": self.bg if self.theme.get("transparent") else self.panel_bg,
+                      "line": {"width": 0, "color": "rgba(0,0,0,0)"}, "hoverinfo": "skip"}
+                tr["x"], tr["y"] = (along, across) if which == "x" else (across, along)
+                self.add(tr, Z_SUMMARY + 0.8)
+        finally:
+            self.panel = saved
+
+    def _break_shapes(self, panels: list[Panel]) -> list[dict]:
+        """The axis line cut open at the break, and the slashes on it (paper
+        coordinates: the broken axis has a fixed range)."""
+        out: list[dict] = []
+        th = self.theme
+        lw = float(th.get("axis_width") or 0) * PT
+        frame = th.get("frame", "L")
+        if self.grid is not None:
+            return out
+        has_line = lw > 0 and frame in ("L", "box")
+        fw, fh = self.fw, self.fh
+        for pn in panels[:1]:
+            if pn.polar:
+                continue
+            l, b, r, t = pn.rect
+            for which in ("x", "y"):
+                ax = pn.axis(which)
+                sc = ax.scale
+                if ax.kind != "num" or not isinstance(sc, BreakScale):
+                    continue
+                line = has_line and ax.show_line
+                off = lw / 2 if line else 0.0
+                t0, t1 = ax.span_t()
+                fa, fb = ((float(sc.fwd(e)) - t0) / (t1 - t0) for e in (sc.a, sc.b))
+                if not (0 < fa < fb < 1):
+                    continue
+                horizontal = which == "x"
+                p0, p1 = (l, r) if horizontal else (b, t)
+                ends = [p0 + fa * (p1 - p0), p0 + fb * (p1 - p0)]
+                sides = ([b - off] + ([t + off] if frame == "box" and line else [])) if horizontal else \
+                        ([l - off] + ([r + off] if frame == "box" and line else []))
+                s_len, s_rise = 4.5 * self.k * PT, 2.25 * self.k * PT
+
+                def seg(a0, c0, a1, c1, color, width):         # (along, across) -> paper line
+                    x0, y0, x1, y1 = (a0, c0, a1, c1) if horizontal else (c0, a0, c1, a1)
+                    return {"type": "line", "xref": "paper", "yref": "paper", "x0": x0 / fw, "y0": y0 / fh,
+                            "x1": x1 / fw, "y1": y1 / fh, "line": {"color": color, "width": round(width, 2)},
+                            "layer": "above"}
+                for c in sides:                      # (the slashes mark the break even without an axis line)
+                    if line:
+                        out.append(seg(ends[0], c, ends[1], c, self.bg, lw + 2.0))
+                    if sc.style == "slashes":
+                        for e in ends:
+                            out.append(seg(e - s_rise, c - s_len, e + s_rise, c + s_len, self.axis_color,
+                                           max(lw, 0.8 * PT)))
+        return out
+
+    def _split_at_breaks(self, tr: dict, pn: Panel):
+        """Plain lines and filled outlines get a vertex on each edge of a break
+        they cross (see :func:`graphs.axes.split_polyline`)."""
+        bx = pn.x.scale if pn.x.kind == "num" and isinstance(pn.x.scale, BreakScale) else None
+        by = pn.y.scale if pn.y.kind == "num" and isinstance(pn.y.scale, BreakScale) else None
+        if (bx is None and by is None) or tr.get("type") != "scatter" or tr.get("mode") != "lines":
+            return
+        if (tr.get("line") or {}).get("shape", "linear") != "linear" or "x" not in tr or "y" not in tr:
+            return
+        if any(isinstance(tr.get(k), (list, tuple)) for k in ("customdata", "text", "hovertext")):
+            return
+        nan = float("nan")
+        x = np.array([nan if v is None else v for v in tr["x"]], dtype=float)
+        y = np.array([nan if v is None else v for v in tr["y"]], dtype=float)
+        tf = {w: ((ax.t, scale_inv(ax.scale)) if ax.kind == "num" and not isinstance(ax.scale, BreakScale)
+                  and ax.scale != "linear" else (None, None)) for w, ax in (("x", pn.x), ("y", pn.y))}
+        x2, y2, _ = split_polyline(x, y, bx, by, tf["x"][0], tf["x"][1], tf["y"][0], tf["y"][1])
+        if len(x2) != len(x):
+            tr["x"], tr["y"] = lst(x2), lst(y2)
 
     def _conv(self, pn: Panel, which: str, v):
         """Data value -> the coordinate Plotly expects (annotations on log
@@ -1445,6 +1602,8 @@ class Plot:
             return math.log10(v) if v > 0 else None
         if ax.scale == "sqrt":
             return math.sqrt(max(v, 0.0))
+        if isinstance(ax.scale, BreakScale):
+            return float(ax.scale.fwd(v))
         return v
 
     def _axis_layout(self, pn: Panel, ax: Axis, horizontal: bool) -> dict:
@@ -1476,6 +1635,10 @@ class Plot:
         elif ax.kind == "num" and ax.scale == "sqrt":
             d["type"] = "linear"
             d["range"] = [math.sqrt(max(ax.lo, 0.0)), math.sqrt(max(ax.hi, 0.0))]
+        elif ax.kind == "num" and isinstance(ax.scale, BreakScale):
+            d["type"] = "linear"
+            d["range"] = [float(ax.scale.fwd(ax.lo)), float(ax.scale.fwd(ax.hi))]
+            d["fixedrange"] = True                   # the gap band and break marks are placed for this range
         else:
             d["type"] = "linear"
             d["range"] = [ax.lo, ax.hi]
@@ -1501,12 +1664,18 @@ class Plot:
             pn = tr.get("_panel")
             if pn is None or pn.polar:
                 continue
+            self._split_at_breaks(tr, pn)
             for which in ("x", "y"):
                 ax = pn.axis(which)
-                if ax.kind != "num" or ax.scale != "sqrt" or which not in tr:
+                if ax.kind != "num" or which not in tr:
+                    continue
+                if isinstance(ax.scale, BreakScale):
+                    f = lambda v, sc=ax.scale: None if v is None else float(sc.fwd(v))      # noqa: E731
+                elif ax.scale == "sqrt":
+                    f = lambda v: None if v is None else math.sqrt(max(v, 0.0))      # noqa: E731
+                else:
                     continue
                 vals = tr[which]
-                f = lambda v: None if v is None else math.sqrt(max(v, 0.0))      # noqa: E731
                 if tr.get("type") == "bar":
                     if (tr.get("orientation") == "h") != (which == "x"):
                         continue
@@ -1574,6 +1743,16 @@ class Plot:
                 ann.append({"xref": "paper", "yref": "paper", "x": (l + r) / 2 / fw, "y": (t + 0.3 * base) / fh,
                             "text": f"<b>{txt}</b>", "showarrow": False, "xanchor": "center", "yanchor": "bottom",
                             "font": {"size": round(size, 2), "color": self.ink}})
+        if self.inset is not None:                   # the zoomed inset: its own boxed axes on an opaque background
+            pn = self.inset
+            lw_i = max(float(th.get("axis_width") or 0) * 0.8, 0.6) * PT
+            for name, ax, horizontal in (("xaxis", pn.x, True), ("yaxis", pn.y, False)):
+                d = self._axis_layout(pn, ax, horizontal)
+                d.update(showline=True, mirror=True, linewidth=round(lw_i, 2), tickwidth=round(lw_i, 2),
+                         ticklen=round(2.5 * self.k * PT, 1), showgrid=False, fixedrange=True, ticklabelstandoff=0)
+                d.pop("minor", None)
+                d.pop("title", None)
+                layout[name + pn.suffix] = d
         # ---- shapes in data / domain coordinates
         for s in self.shapes:
             pn = s["_panel"]
@@ -1592,6 +1771,8 @@ class Plot:
                             skip = True
                         elif ax.kind == "num" and ax.scale == "sqrt":
                             v = math.sqrt(max(float(v), 0.0))
+                        elif ax.kind == "num" and isinstance(ax.scale, BreakScale):
+                            v = float(ax.scale.fwd(float(v)))
                     d[which + end] = v
             if not skip:
                 shapes.append(d)
@@ -1655,6 +1836,7 @@ class Plot:
                         "text": f"<b>{t_}</b>" if bold else t_, "showarrow": False, "xanchor": "left",
                         "yanchor": "middle", "textangle": -90, "font": sup_font, "borderpad": 0})
         ann += self.paper_extra
+        shapes += self._break_shapes(panels)
         # ---- legend
         traces = [t for _, _, t in sorted(self.traces, key=lambda q: (q[0], q[1]))]
         pos = self.legend_pos

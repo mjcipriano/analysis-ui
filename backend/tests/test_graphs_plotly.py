@@ -100,7 +100,7 @@ def test_gallery_case_builds_a_valid_figure(case):
 
 def test_every_render_type_has_a_drawer():
     assert {g.render_type for g in GRAPHS.values()} <= set(pe.DRAWERS)
-    assert len(pe.DRAWERS) == 30
+    assert len(pe.DRAWERS) == 34
 
 
 def test_unknown_type_is_a_friendly_error():

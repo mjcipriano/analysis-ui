@@ -149,11 +149,13 @@ function renameInOptions(items: Item[], catalog: Catalog | null, sheetId: string
 
 const NOT_STYLE = new Set(['title', 'subtitle', 'caption', 'x_label', 'y_label', 'legend_title', 'group_colors', 'annotations',
   'x_min', 'x_max', 'y_min', 'y_max', 'x_tick_step', 'y_tick_step', 'hlines', 'vlines', 'x_scale', 'y_scale', 'flip'])
-const DATA_SECTIONS = new Set(['Data', 'Significance', 'Panels', 'Thresholds', 'Curve fit', 'Annotations'])
+const DATA_SECTIONS = new Set(['Data', 'Significance', 'Panels', 'Thresholds', 'Curve fit', 'Annotations', 'Inset'])
+// axis breaks, insets and axis limits describe one data set, not a look: a style set must not copy them to other graphs
+const DATA_NAME = /^(x|y)_break|^inset|^effect_(min|max)$/
 
 /** Options that describe how a graph looks (not what it shows). */
 export function isStyleOption(o: { name: string; type: string; section?: string }): boolean {
-  return !(DATA_SECTIONS.has(o.section ?? '') || o.type === 'variable' || o.type === 'variables' || o.type === 'level' || NOT_STYLE.has(o.name))
+  return !(DATA_SECTIONS.has(o.section ?? '') || o.type === 'variable' || o.type === 'variables' || o.type === 'level' || NOT_STYLE.has(o.name) || DATA_NAME.test(o.name))
 }
 
 /** Lay a style's options over a graph's options (only options this graph type has). */

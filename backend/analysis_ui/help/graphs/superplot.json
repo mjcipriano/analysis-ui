@@ -11,13 +11,16 @@
     "Replicates that agree lie close together whatever the scatter of the cells: reproducibility is read from the large markers, not from the cloud.",
     "If all conditions of one replicate were prepared and measured together, connect the replicate means and use the paired test — day-to-day shifts then cancel out.",
     "State in the legend what n is (number of experiments) and how many cells contribute to each replicate.",
-    "Use different marker shapes per replicate when the figure may be printed in gray."
+    "Use different marker shapes per replicate when the figure may be printed in gray.",
+    "“Split into panels by” draws one SuperPlot per level of another column (cell line, time point). Replicate means, error bars and tests are computed separately inside each panel; the replicate colors are the same in all panels.",
+    "“Show excluded values” marks measurements you excluded in the data table as grey crosses. They are not part of the replicate means, the error bars or the tests."
   ],
   "avoid": [
     "Do not compute the SEM or a t test from all cells pooled: cells from one dish are not independent, and n in the hundreds makes almost any difference “significant”.",
     "With only one or two replicates there is nothing to test; show the data and say so.",
     "If replicates differ wildly in their number of cells, a replicate mean from five cells counts as much as one from five hundred; consider a mixed-effects model (Analyze menu).",
-    "When the question is about the distribution of single cells (bimodality, subpopulations), a violin or histogram per replicate tells more."
+    "When the question is about the distribution of single cells (bimodality, subpopulations), a violin or histogram per replicate tells more.",
+    "An axis break (Axes → Break the Y axis) makes room for a far-off group or a few extreme values, but distances across the break are not to scale and values inside the omitted range disappear. Prefer a log scale when the values span orders of magnitude, and never break an axis to make a difference look larger."
   ],
   "details": "For every condition × replicate cell the mean (or median) of the measurements is taken. The summary line is the mean of these replicate means; SEM = SD of the replicate means / √n with n = number of replicates; the 95% CI uses the t distribution with n − 1 degrees of freedom. Tests use the replicate means only: Welch's or Student's t test, the paired t test on replicates matched by label, or Tukey / Dunnett comparisons after a one-way ANOVA of the replicate means.",
   "references": [

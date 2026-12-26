@@ -11,7 +11,8 @@
     "Dot area, not diameter, is proportional to the value, starting at zero.",
     "Use a diverging color scale centered on zero for z-scores and log fold changes; a sequential scale for expression levels and −log10 P.",
     "Order rows and columns so that related items are adjacent — the diagonal pattern of marker genes is the message.",
-    "Fix the color limits when one extreme value washes out the rest."
+    "Fix the color limits when one extreme value washes out the rest.",
+    "“Split into panels by” draws one matrix per level of another column (tissue, condition, time point). All panels share the rows, the columns, the dot-size scale and the color scale, so dots can be compared across panels."
   ],
   "avoid": [
     "Sizes are judged imprecisely; do not expect readers to tell 40% from 50%.",

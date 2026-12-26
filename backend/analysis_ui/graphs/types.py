@@ -15,7 +15,10 @@ Conventions for all payloads
   it is on and the plotted columns have values that were excluded in the data
   table: the same key columns as ``main`` (value + group [+ x], or x + y +
   group). Engines draw these rows as grey "×" markers; they are never part of
-  ``main``, ``summary``, brackets or fits.
+  ``main``, ``summary``, brackets or fits;
+* broken axes and zoomed insets are resolved after the preparation, from the
+  frames, by ``graphs/axes.py``: ``options["_y_break"]`` / ``["_x_break"]``
+  (segment limits, tick positions) and ``options["_inset"]`` (region, place).
 """
 from __future__ import annotations
 
@@ -161,7 +164,7 @@ COLOR_BY = opt.choice("color_by", "Color", [("group", "Each group its own color"
                                             ("single", "One color for all groups")],
                       default="group", section="Colors & theme")
 
-COLUMN_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend"}
+COLUMN_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break"}
 
 
 # ================================================================== FACETS
@@ -177,8 +180,12 @@ FACET_OPTS = [
 ]
 
 
-def faceted(prep):
+def faceted(prep, panel_notes: bool = False):
     """Wrap a ``_prep_*`` function so the graph can be split into panels.
+
+    ``panel_notes``: the notes of the whole-data preparation do not describe a
+    split graph (they count or pool across panels), so only the notes of the
+    panels are reported — once when all panels say the same, otherwise per panel.
 
     Without a ``facet`` variable the payload is unchanged. With one:
 
@@ -188,6 +195,9 @@ def faceted(prep):
       ``"facet"`` key — statistics are computed separately inside each panel;
     * ``computed["facet_cols"]`` (int or None = automatic), ``computed["facet_axes"]``
       ("shared" | "free_y" | "free") and ``computed["facet_labels"]`` (bool).
+
+    Everything else in ``computed`` describes the whole graph (level orders,
+    colour limits ...), so panels share categories, colours and scales.
     """
     def wrapped(ctx: Context) -> Prepared:
         fv = ctx.var("facet", required=False)
@@ -200,13 +210,17 @@ def faceted(prep):
             raise AnalysisError(f"“{fv}” would create {len(levels)} panels; the limit is 30.")
         frames: dict[str, list[pd.DataFrame]] = {}
         brackets, fits, used = [], [], []
-        warnings = [w for w in full.warnings if not w.endswith(_EXCLUDED_NOTE)]   # recounted over the panels below
+        warnings = [] if panel_notes else \
+            [w for w in full.warnings if not w.endswith(_EXCLUDED_NOTE)]   # (excluded values: recounted over the panels)
+        notes: dict[str, list[str]] = {}
         for lev in levels:
             mask = (f.astype(object) == lev).to_numpy()
             sub_opts = ctx.options
             if "density" in full.frames and ctx.opt("facet_axes", "shared") != "free":      # same grid when X is shared
                 gx = full.frames["density"]["x"]
                 sub_opts = dict(ctx.options, _grid=(float(gx.min()), float(gx.max())))
+            if full.computed.get("size_range"):      # dot matrix: one dot-size scale for all panels
+                sub_opts = dict(sub_opts, _size_range=full.computed["size_range"])
             sub = Context(ctx.df[mask].reset_index(drop=True), sub_opts,
                           excluded=None if ctx.excluded is None else ctx.excluded[mask].reset_index(drop=True))
             sub._labels = ctx._labels
@@ -229,10 +243,17 @@ def faceted(prep):
                 frames.setdefault(name, []).append(df)
             brackets += [dict(b, facet=lev) for b in part.computed.get("brackets", [])]
             fits += [dict(b, facet=lev) for b in part.computed.get("fits", [])]
-            warnings += [f"{lev}: {w}" for w in part.warnings
-                         if w not in full.warnings and not w.endswith(_EXCLUDED_NOTE)]
+            for w in part.warnings:
+                if w.endswith(_EXCLUDED_NOTE):
+                    continue
+                if panel_notes:
+                    notes.setdefault(w, []).append(lev)
+                elif w not in full.warnings:
+                    warnings.append(f"{lev}: {w}")
         if not used:
             raise AnalysisError(f"None of the panels defined by “{fv}” has enough data to draw.")
+        for w, levs in notes.items():
+            warnings += [w] if len(levs) == len(used) else [f"{lev}: {w}" for lev in levs]
         out = {}
         for name, parts in frames.items():
             df = pd.concat(parts, ignore_index=True)
@@ -508,7 +529,7 @@ def _grouped_data():
             *copy.deepcopy(FACET_OPTS)]
 
 
-GROUPED_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend"}
+GROUPED_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break"}
 _dodge = opt.number("dodge", "Spacing between subgroups", 0.8, min=0.2, max=1, step=0.05, section="Layout",
                     help="Total width used by the subgroups of one category.")
 
@@ -670,7 +691,7 @@ def _prep_xy(ctx: Context) -> Prepared:
     return p
 
 
-XY_FEATURES = {"axes", "x_num", "y_num", "palette", "legend"}
+XY_FEATURES = {"axes", "x_num", "y_num", "palette", "legend", "x_break", "y_break", "inset"}
 _xy_options = [
     opt.variable("x", "X", opt.CONTINUOUS, section="Data"),
     opt.variables("y", "Y (one or more series)", opt.CONTINUOUS, min=1, section="Data"),

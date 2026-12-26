@@ -85,6 +85,16 @@ CASES = [
                                     "color": "Mean expression (scaled)"}),
     ("clustered_heatmap", "biomarker_panel", {"columns": ["IL-6", "TNF-α", "CRP", "IL-10", "IFN-γ", "VEGF"],
                                               "row_annotation": "Subtype"}),
+    ("column_bar", "biomarker_panel", {"layout": "wide", "columns": ["IL-6", "TNF-α", "CRP", "IL-10", "IFN-γ", "VEGF"],
+                                       "show_points": False, "y_break": True, "y_label": "Concentration (pg/mL)"}, "break"),
+    ("xy", "enzyme_kinetics", {"x": "Substrate (mM)", "y": ["Velocity"], "fit": "michaelis_menten", "inset": True,
+                               "inset_x_from": 0, "inset_x_to": 5, "inset_position": "bottom_right"}, "inset"),
+    ("rose", "circadian", {"layout": "long", "dep": "Activity onset (h)", "group": "Genotype", "units": "hours"}),
+    ("rose", "circadian", {"layout": "long", "dep": "Activity onset (h)", "group": "Genotype", "units": "hours",
+                           "arrangement": "panels", "show_ci": True, "bins": 12}, "panels"),
+    ("ma_plot", "deseq_results", {"mean": "baseMean", "effect": "log2FoldChange", "p": "padj", "label": "Gene"}),
+    ("manhattan", "gwas_small", {"chrom": "Chromosome", "pos": "Position", "p": "P value", "label": "rsID"}),
+    ("flow_diagram", "attrition", {"step": "Step", "n": "n", "excluded": "Excluded", "reason": "Reason", "arm": "Arm"}),
 ]
 
 

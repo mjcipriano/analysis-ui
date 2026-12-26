@@ -117,7 +117,14 @@ render_estimation <- function(ctx) {
   n_by <- stats::setNames(summ$n, summ$g)
   tr <- if (floating) function(v) ref + scale * v else identity
   eff_vals <- c(if (has_eff) c(eff$effect, eff$lo, eff$hi), if (has_dist) dist$y)
-  ax <- axis_spec(ctx, "y", finite_range(main$value, summ$lo, summ$hi, if (floating) tr(eff_vals)), mult = c(0.07, 0.07))
+  E <- ctx$frames$excluded                             # values excluded in the data table: raw-data axis only
+  if (has_rows(E)) {
+    E <- data.frame(value = E$value, gi = match(as.character(E$group), groups))
+    E <- E[is.finite(E$value) & !is.na(E$gi), , drop = FALSE]
+  }
+  # y_min / y_max belong to the raw-data axis (the floating effect axis is tied to it and follows)
+  ax <- axis_spec(ctx, "y", finite_range(main$value, summ$lo, summ$hi, if (floating) tr(eff_vals),
+                                         if (has_rows(E)) E$value), mult = c(0.07, 0.07))
   count <- function(g) { v <- n_by[g]; ifelse(is.na(v), 0, v) }
   top_labels <- sprintf("%s\nN = %s", groups, count(groups))
   if (floating) top_labels <- c(top_labels, sprintf("%s\nminus\n%s", groups[2], control))
@@ -149,6 +156,7 @@ render_estimation <- function(ctx) {
   }
   if (nrow(d)) add(marker_layer(spec, data.frame(x = d$gi + off, y = d$value, key = spec$key(d$g)),
                                 show.legend = legend != "none"))
+  if (has_rows(E)) layers <- c(layers, excluded_layers(ctx, data.frame(x = E$gi, y = E$value)))
   if (opt_flag(o, "show_summary", TRUE)) {
     span <- diff(finite_range(main$value))
     gap <- 0.012 * (if (is.finite(span) && span > 0) span else 1)
@@ -212,7 +220,8 @@ render_estimation <- function(ctx) {
                    axis.text.y.right = element_text(margin = margin(l = max(2, f$tick * 0.25)), hjust = 0)))
   }
 
-  ax_e <- axis_spec(ctx, "y", finite_range(eff_vals, 0), mult = c(0.08, 0.08))
+  ax_e <- axis_spec(ctx, "effect", finite_range(eff_vals, 0), mult = c(0.08, 0.08))    # effect_min / effect_max
+  ax_e$which <- "y"
   pad <- max(5, f$base * 0.55)
   clear <- theme(plot.background = element_blank())
   top <- ggplot() + ref_lines(ctx, NULL, ax) + layers +
@@ -370,6 +379,13 @@ render_dot_matrix <- function(ctx) {
   d$px <- match(as.character(d$x), xs)
   d$py <- ny + 1 - match(as.character(d$y), ys)                 # first level at the top
   d <- d[is.finite(d$d) & d$d > 0 & !is.na(d$px) & !is.na(d$py), , drop = FALSE]
+  # split into panels: the categories, the colour scale and the dot sizes are shared
+  levels <- chr_vec(comp$facets)
+  if (length(levels) && !is.null(d$facet)) {
+    ctx$computed$facet_axes <- "shared"
+    ctx$facet <- facet_layout(ctx, levels, free_x_ok = FALSE)
+    d$facet <- factor(as.character(d$facet), levels = levels)
+  }
   has_color <- opt_flag(comp, "has_color"); has_size <- opt_flag(comp, "has_size")
   vmin <- opt_num(comp, "vmin", 0); vmax <- opt_num(comp, "vmax", 1)
   if (!is.finite(vmin) || !is.finite(vmax) || vmax <= vmin) { vmin <- 0; vmax <- 1 }
@@ -431,6 +447,7 @@ render_dot_matrix <- function(ctx) {
     scale_x_continuous(breaks = seq_len(nx), labels = thin(xs, cw), expand = c(0, 0)) +
     scale_y_continuous(breaks = seq_len(ny), labels = rev(thin(ys, ch)), expand = c(0, 0)) +
     coord_cartesian(xlim = c(0.4, nx + 0.6), ylim = c(0.4, ny + 0.6), expand = FALSE, clip = "off") +
+    (if (!is.null(ctx$facet)) facet_layers(ctx)) +
     gg_labs(ctx) + gg_theme(ctx, legend = legend, x_angle = angle) +
     theme(legend.title = element_text(colour = ctx$th$text, size = f$legend, face = "bold",
                                       margin = margin(b = f$legend * 0.4)),

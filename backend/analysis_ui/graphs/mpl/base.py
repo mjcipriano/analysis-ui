@@ -35,6 +35,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.transforms import Bbox
 
+from ..axes import BreakScale, break_scale, connectors, split_polyline
+
 FALLBACK_COLOR = "#3B6FE0"
 Z_REF, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_SUMMARY, Z_TEXT = 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0
 
@@ -121,12 +123,17 @@ def line_marker_kw(st: dict) -> dict:
 
 
 # ------------------------------------------------------------------- scales
-def scale_fwd(scale: str):
+def scale_fwd(scale):
+    """Data -> linear axis position for a scale name or a :class:`BreakScale`."""
+    if isinstance(scale, BreakScale):
+        return scale.fwd
     return {"log10": np.log10, "log2": np.log2,
             "sqrt": lambda v: np.sqrt(np.maximum(v, 0.0))}.get(scale, lambda v: np.asarray(v, dtype=float))
 
 
-def scale_inv(scale: str):
+def scale_inv(scale):
+    if isinstance(scale, BreakScale):
+        return scale.inv
     return {"log10": lambda t: np.power(10.0, t), "log2": lambda t: np.power(2.0, t),
             "sqrt": lambda t: np.square(np.maximum(t, 0.0))}.get(scale, lambda t: np.asarray(t, dtype=float))
 
@@ -307,6 +314,8 @@ class Plot:
         self.tops: list[tuple[float, float]] = []    # (category position, highest drawn value)
         self._texts: dict = {}
         self._inner = None
+        self._in_inset = False                       # True while the inset copy of a graph is drawn
+        self._grid_side = None                       # callable(l, b, r, t) -> r: places axes right of a facet grid
 
     # ------------------------------------------------------------ small helpers
     _STATE = ("ax", "tops", "scales", "_axis_cfg", "frames", "computed")
@@ -543,6 +552,8 @@ class Plot:
         umin = o.get(f"{prefix}_min") if prefix else None
         umax = o.get(f"{prefix}_max") if prefix else None
         step = o.get(f"{prefix}_tick_step") if prefix else None
+        if scale == "linear" and not self.faceted:
+            scale = break_scale(o, prefix) or scale   # broken axis: one axis with a piecewise-linear scale
         is_log = scale in ("log10", "log2")
         if data is not None:
             d0, d1 = data
@@ -580,9 +591,9 @@ class Plot:
         b = t1 + (pad if pad_hi is None else pad_hi) * span
         if zero and not is_log:
             if d0 >= 0:
-                a = 0.0
+                a = float(fwd(0.0))
             if d1 <= 0:
-                b = 0.0
+                b = float(fwd(0.0))
         if lo is not None and pad_lo is None and not (is_log and lo <= 0):
             a = float(fwd(lo))
         if hi is not None and pad_hi is None and not (is_log and hi <= 0):
@@ -607,6 +618,10 @@ class Plot:
             set_scale("log", base=2)
         elif scale == "sqrt":
             set_scale("function", functions=(scale_fwd("sqrt"), scale_inv("sqrt")))
+        elif isinstance(scale, BreakScale):
+            set_scale("function", functions=(scale.fwd, scale.inv))
+            ax._aui_breaks = {**getattr(ax, "_aui_breaks", {}), which: scale}
+            self._break_marks(ax, which, scale)
         (ax.set_xlim if which == "x" else ax.set_ylim)(v0, v1)
         if ax is self.ax:
             self.scales[which] = scale
@@ -621,7 +636,14 @@ class Plot:
                 self.hooks[0].append(lambda: self.rotate_xticks(ax, a))
         return v0, v1
 
-    def _ticks(self, axis, scale: str, lo: float, hi: float, step):
+    def _ticks(self, axis, scale, lo: float, hi: float, step):
+        if isinstance(scale, BreakScale):            # tick positions of both segments come from the payload
+            axis.set_major_locator(mticker.FixedLocator(scale.ticks))
+            fmt = mticker.ScalarFormatter(useOffset=False, useMathText=True)
+            fmt.set_powerlimits((-4, 6))
+            axis.set_major_formatter(fmt)
+            axis.set_minor_locator(mticker.NullLocator())
+            return
         if scale in ("log10", "log2"):
             base = 10 if scale == "log10" else 2
             span = math.log(hi / lo, base)
@@ -658,6 +680,130 @@ class Plot:
     def value_axis(self, **kw):
         """The numeric axis of a categorical graph (options are always ``y_*``)."""
         return self.num_axis(self.vname, "y", **kw)
+
+    def _break_marks(self, ax, which: str, sc: BreakScale):
+        """The gap of a broken axis: a band in the panel colour over the omitted
+        range (it interrupts bars and lines that cross the break and hides what
+        lies inside), the axis line cut open, and the slashes on it. Brackets and
+        labels are drawn above the band."""
+        from matplotlib.patches import Rectangle
+        horizontal = which == "x"                    # the broken axis runs left to right
+        trans = ax.get_xaxis_transform() if horizontal else ax.get_yaxis_transform()
+        xy0, w, h = ((sc.a, 0.0), sc.b - sc.a, 1.0) if horizontal else ((0.0, sc.a), 1.0, sc.b - sc.a)
+        band = Rectangle(xy0, w, h, transform=trans, facecolor=self.panel, edgecolor="none", linewidth=0,
+                         zorder=Z_SUMMARY + 0.8)
+        band.set_in_layout(False)
+        ax.add_artist(band)
+        lw = float(self.theme.get("axis_width") or 0)
+        frame = self.theme.get("frame", "L")
+        lines = {"L": (0.0,), "box": (0.0, 1.0)}.get(frame, ()) if lw > 0 else ()
+        k = max(self.fonts["base"] / 11.0, 0.6)
+        slash = [(-0.5, -1.0), (0.5, 1.0)] if horizontal else [(-1.0, -0.5), (1.0, 0.5)]
+        for f in lines or (0.0,):                    # (the slashes mark the break even without an axis line)
+            ends = ([sc.a, sc.b], [f, f]) if horizontal else ([f, f], [sc.a, sc.b])
+            if f in lines:
+                cut = Line2D(*ends, transform=trans, color=self.bg, linewidth=lw + 1.0, solid_capstyle="butt",
+                             clip_on=False, zorder=Z_SUMMARY + 0.85)
+                cut.set_in_layout(False)
+                ax.add_artist(cut)
+            if sc.style == "slashes":
+                marks = Line2D(*ends, transform=trans, linestyle="none", marker=slash, markersize=9.0 * k,
+                               markeredgecolor=self.axis_color, markeredgewidth=max(lw, 0.8), clip_on=False,
+                               zorder=Z_TEXT)
+                marks.set_in_layout(False)
+                ax.add_artist(marks)
+
+    def _split_at_breaks(self):
+        """Lines get a vertex on each edge of a break they cross, so that their
+        visible parts keep their true direction (see ``axes.split_polyline``)."""
+        from matplotlib.transforms import IdentityTransform
+        none = (None, "None", "none", "", " ")
+        for ax in self.fig.axes:
+            br = getattr(ax, "_aui_breaks", None)
+            if not br:
+                continue
+            bx, by = br.get("x"), br.get("y")
+
+            def other(axis, broken):
+                t = axis.get_transform()
+                if broken is not None or isinstance(t, IdentityTransform):
+                    return None, None
+                return t.transform_non_affine, t.inverted().transform_non_affine
+            fx, ix = other(ax.xaxis, bx)
+            fy, iy = other(ax.yaxis, by)
+            for line in ax.lines:
+                if line.get_transform() != ax.transData or line.get_drawstyle() != "default" \
+                        or line.get_linestyle() in none:
+                    continue
+                x, y = np.asarray(line.get_xdata(orig=False), dtype=float), np.asarray(line.get_ydata(orig=False), dtype=float)
+                x2, y2, src = split_polyline(x, y, bx, by, fx, ix, fy, iy)
+                if len(x2) == len(x):
+                    continue
+                if line.get_marker() not in none:
+                    line.set_markevery([int(i) for i in np.nonzero(src >= 0)[0]])
+                line.set_data(x2, y2)
+            for coll in ax.collections:
+                if not isinstance(coll, LineCollection) or coll.get_transform() != ax.transData:
+                    continue
+                segs = [np.asarray(sg, dtype=float) for sg in coll.get_segments()]
+                new = [np.column_stack(split_polyline(sg[:, 0], sg[:, 1], bx, by, fx, ix, fy, iy)[:2]) if len(sg) else sg
+                       for sg in segs]
+                if any(len(a) != len(b) for a, b in zip(new, segs)):
+                    coll.set_segments(new)
+
+    # ------------------------------------------------------------------ inset
+    def draw_inset(self, draw, spec: dict):
+        """A zoomed copy of the graph inside the main axes: ``draw`` runs again
+        on a small axes restricted to ``spec["x"]`` × ``spec["y"]``; the legend,
+        axis titles and layout of the main graph are left alone."""
+        main = self.ax
+        x0, y0, x1, y1 = spec["box"]
+        iax = main.inset_axes([x0, y0, x1 - x0, y1 - y0], zorder=Z_TEXT + 0.5)
+        self.style_axes(iax)
+        saved = self._state()
+        legend = (list(self.legend_items), self.legend_auto, dict(self.legend_kw))
+        self.ax, self.tops, self.scales, self._axis_cfg = iax, [], {"x": "linear", "y": "linear"}, {}
+        self._in_inset = True
+        try:
+            draw(self)
+        finally:
+            self._in_inset = False
+            self._set_state(saved)
+            self.legend_items, self.legend_auto, self.legend_kw = legend
+        iax.set_xlim(*spec["x"])
+        iax.set_ylim(*spec["y"])
+        iax.set_xlabel("")
+        iax.set_ylabel("")
+        k = max(self.fonts["base"] / 11.0, 0.6)
+        lw = max(float(self.theme.get("axis_width") or 0) * 0.8, 0.6)
+        for axis, ticks in ((iax.xaxis, spec.get("x_ticks")), (iax.yaxis, spec.get("y_ticks"))):
+            axis.set_major_locator(mticker.FixedLocator(list(ticks or [])))
+            axis.set_minor_locator(mticker.NullLocator())
+        iax.tick_params(axis="both", which="major", labelsize=self.fonts["tick"] * 0.8, labelrotation=0,
+                        length=0 if self.theme.get("tick_dir") == "none" else 2.5 * k, width=lw, pad=2.0 * k)
+        iax.grid(False)
+        iax.set_facecolor(self.panel)
+        for sp in iax.spines.values():
+            sp.set_visible(True)
+            sp.set_linewidth(lw)
+            sp.set_color(self.axis_color)
+        if spec.get("outline", True):                # the magnified region and the lines that join it to the inset
+            from matplotlib.patches import ConnectionPatch, Rectangle
+            (rx0, rx1), (ry0, ry1) = spec["x"], spec["y"]
+            kw = dict(edgecolor=self.axis_color, linewidth=max(lw * 0.9, 0.6), zorder=Z_TEXT + 0.4)
+            rect = Rectangle((rx0, ry0), rx1 - rx0, ry1 - ry0, facecolor="none", **kw)
+            rect.set_in_layout(False)
+            main.add_artist(rect)
+            to_axes = main.transScale + main.transLimits                   # data -> axes fractions
+            f = to_axes.transform([(rx0, ry0), (rx1, ry1)])
+            frac = (float(f[0, 0]), float(f[0, 1]), float(f[1, 0]), float(f[1, 1]))
+            for (ax_, ay_), (bx_, by_) in connectors(frac, (x0, y0, x1, y1)):
+                con = ConnectionPatch(xyA=(ax_, ay_), coordsA=main.transAxes, xyB=(bx_, by_), coordsB=main.transAxes,
+                                      color=self.axis_color, linewidth=kw["linewidth"], zorder=Z_TEXT + 0.4,
+                                      clip_on=True)
+                con.set_in_layout(False)
+                main.add_artist(con)
+        return iax
 
     def bar_base(self, values) -> float:
         """Where bars start: 0, or a sensible positive floor on log axes."""
@@ -966,6 +1112,7 @@ class Plot:
                 self._layout()
         for fn in self.hooks[2]:
             fn()
+        self._split_at_breaks()
         self._annotations()
 
     # --------------------------------------------------------------- facets
@@ -1051,6 +1198,8 @@ class Plot:
 
     def _place_grid(self, l, b, r, t):
         g = self._grid
+        if self._grid_side is not None:              # something beside the panels (a shared colour bar)
+            r = self._grid_side(l, b, r, t)
         axes = [st[0] for st in g["panels"]]
         n, ncols, nrows = len(axes), g["ncols"], g["nrows"]
         base = self.fonts["base"] * self.px

@@ -25,7 +25,7 @@ from ..core.context import Context
 from ..core.dataset import excluded_frame, frame_to_r, jsonable, to_frame
 from ..core.errors import AnalysisError
 from ..core.registry import clean_options
-from . import style
+from . import axes, style
 
 log = logging.getLogger("analysis_ui")
 
@@ -134,6 +134,7 @@ def build_payload(spec: dict, data: dict | None) -> tuple[dict, dict]:
         "y": _label(o.get("y_label"), prep.y_label),
         "legend": _label(o.get("legend_title"), prep.legend_title),
     }
+    axes.resolve(d.render_type, o, prep.frames, prep.computed, prep.warnings)   # broken axes, inset
     payload = {"type": d.render_type, "options": o, "frames": prep.frames,
                "computed": prep.computed}
     meta = {"groups": [{"name": n, "color": c}

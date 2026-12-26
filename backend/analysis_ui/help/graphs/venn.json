@@ -10,7 +10,8 @@
     "Each number counts the members that are in exactly the sets overlapping at that spot, so the numbers add up to the total.",
     "With two sets the circle areas and the overlap are proportional to the counts; with three sets the layout is fixed and only the numbers carry the sizes.",
     "Show percentages when the lists differ much in size.",
-    "Whether an overlap is larger than expected by chance needs a test (hypergeometric or Fisher's exact test) and the size of the background list."
+    "Whether an overlap is larger than expected by chance needs a test (hypergeometric or Fisher's exact test) and the size of the background list.",
+    "A Venn diagram cannot be split into panels: it shows one comparison of sets. Make one diagram per comparison and arrange them in a figure layout."
   ],
   "avoid": [
     "Three circles cannot be drawn to scale in general: do not read sizes from areas in a three-set diagram.",

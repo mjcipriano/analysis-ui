@@ -11,13 +11,15 @@
     "Show the individual replicates too (Replicates ▸ Both) when there are only a few.",
     "Use different symbols or line styles as well as colors so the series survive grayscale printing.",
     "Unequal spacing of X values is drawn to scale; that is usually what you want for time.",
-    "A shaded band instead of bars keeps dense time courses clean."
+    "A shaded band instead of bars keeps dense time courses clean.",
+    "A zoomed inset (Inset section) magnifies a crowded region — the first minutes of a time course, the low-dose end of a curve — without hiding the rest of the data. Type the X range to magnify; the Y range then fits the points inside it. Put the inset in a corner without data and keep “Mark the magnified region” on so readers see where it comes from."
   ],
   "avoid": [
     "The line through the means hides individual trajectories: if subjects were measured repeatedly, a mean curve can look unlike any single subject. Consider plotting each subject as its own series.",
     "Do not compare groups time point by time point with many separate t tests; use repeated-measures ANOVA or a mixed-effects model, or a summary such as the area under the curve.",
     "Do not connect points for unordered categories; use a grouped graph.",
-    "More than about five or six lines become unreadable — split into panels."
+    "More than about five or six lines become unreadable — split into panels.",
+    "Breaking an axis (Axes → Break the X / Y axis) leaves out a stretch without data, for example a long gap between early and late time points. Lines and fitted curves are interrupted at both edges of the break. A break hides the true size of a difference and the true slope across it — readers cannot compare distances on the two sides. Prefer a log scale, or an inset, when honest comparison matters."
   ],
   "options": {
     "x": {

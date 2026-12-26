@@ -11,7 +11,8 @@
     "A single filled dot is the part of a set that it shares with no other set.",
     "The horizontal bars at the left give the total size of each set.",
     "Order by number of sets to see single sets first, then pairs, then triples.",
-    "Hide small intersections with the minimum size when there are many combinations."
+    "Hide small intersections with the minimum size when there are many combinations.",
+    "An UpSet plot cannot be split into panels: it already is a multi-panel graph (intersection bars, membership matrix, set sizes). Make one plot per comparison and arrange them in a figure layout."
   ],
   "avoid": [
     "The bars are exclusive intersections: the bar for A ∩ B does not include members that are also in C. To get “in A and B, whatever else”, add the bars of all columns in which A and B are both filled.",

@@ -28,11 +28,12 @@ xy_finish <- function(ctx, parts) {
         else if (free_y) list(free_axis_scale(ctx, ax_y), facet_limits(panel_axes("ax_y"), "y", Fc$levels))
         else axis_scale(ctx, ax_y, breaks = parts$y_breaks, labels = if (!is.null(parts$y_breaks)) fmt_num(parts$y_breaks))
   coord <- parts$coord %||% coord_cartesian(xlim = if (!free_x) ax_x$lim, ylim = if (!free_y) ax_y$lim, expand = FALSE)
-  ggplot() + ref_lines(ctx, ax_x, ax_y) + parts$layers + sx + sy +
+  plot <- ggplot() + ref_lines(ctx, ax_x, ax_y) + parts$layers + sx + sy +
     colour_scales(ctx, keys, labels = parts$key_labels, extra = c(if (parts$dark) dark_extra(ctx, keys), parts$extra_cols),
                   legend = parts$legend, key_w = parts$key_w) + parts$scales +
     coord + (if (!is.null(Fc)) facet_layers(ctx)) +
     gg_labs(ctx) + gg_theme(ctx, legend = parts$legend, x_angle = angle, key_w = parts$key_w) + parts$theme_extra
+  with_break_marks(ctx, with_break_marks(ctx, plot, ax_x, TRUE), ax_y, FALSE)
 }
 
 # panel size for two numeric axes
@@ -194,6 +195,7 @@ render_xy <- function(ctx) {
     }
   }
   if (!is.null(excl)) layers <- c(layers, excluded_layers(ctx, on_xy(excl)))
+  layers <- c(split_break_layers(layers, ax_x, ax_y), break_layers(ctx, ax_x, ax_y), break_layers(ctx, ax_y, ax_x))   # broken axis
   # ---- labels and rug
   if (opt_flag(comp, "has_label") && !is.null(main$label) && mode == "points") {
     ld <- main[!is.na(main$label) & nzchar(main$label), , drop = FALSE]
@@ -236,7 +238,63 @@ render_xy <- function(ctx) {
   extra <- list(
     if (bubbles) theme(legend.title = element_text(colour = ctx$th$text, size = ctx$f$legend, face = "bold")),
     if (!is.null(fit_labels)) theme(legend.spacing.y = grid::unit(ctx$f$legend * 0.45, "pt")))
+  if (!is.null(o[["_inset"]]) && is.null(ctx$facet) && !isTRUE(ctx$is_inset) && !isTRUE(ctx$collect)) {
+    layers <- c(layers, xy_inset_layers(ctx, o[["_inset"]], ax_x, ax_y, P))
+  }
   xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, key_labels = stats::setNames(legend_labels, keys),
-              key_w = key_w, scales = scales, theme_extra = extra)
+              key_w = key_w, scales = scales, theme_extra = extra,
+              x_breaks = ctx$inset_ticks$x, y_breaks = ctx$inset_ticks$y)
+}
+
+# Zoomed inset (options$`_inset`, see graphs/axes.py): the graph is rendered again
+# as a small, boxed figure restricted to the region and placed inside the main
+# panel; the region is outlined on the main graph and joined to the inset.
+#   ax_x, ax_y  the resolved axes of the main graph;  P  its panel size (pt)
+xy_inset_layers <- function(ctx, ins, ax_x, ax_y, P) {
+  box <- num_vec(ins$box); rx <- num_vec(ins$x); ry <- num_vec(ins$y)
+  if (length(box) != 4 || length(rx) != 2 || length(ry) != 2) return(list())
+  ci <- ctx
+  ci$is_inset <- TRUE
+  for (k in c("x_min", "x_max", "y_min", "y_max", "x_tick_step", "y_tick_step", "_x_break", "_y_break")) ci$o[[k]] <- NULL
+  ci$o$legend_position <- "none"; ci$o$x_tick_angle <- "0"
+  ci$labels <- lapply(ci$labels, function(l) "")
+  ci$th$frame <- "box"; ci$th$grid <- "none"; ci$th$axis_width <- max(ctx$th$axis_width * 0.8, 0.6)
+  ci$f$tick <- ctx$f$tick * 0.8
+  ci$hlines <- ctx$hlines; ci$vlines <- ctx$vlines
+  iw <- (box[3] - box[1]) * P$w; ih <- (box[4] - box[2]) * P$h          # size of the inset's panel (pt)
+  left <- ci$f$tick * 2.4 + 6; bottom <- ci$f$tick * 1.2 + 6             # room for its tick labels
+  ci$W <- (iw + left + 4) / 72; ci$H <- (ih + bottom + 4) / 72
+  ci$fixed_axes <- list(x = axis_spec(ci, "x", rx, mult = c(0, 0), fixed = rx),
+                        y = axis_spec(ci, "y", ry, mult = c(0, 0), fixed = ry))
+  ci$inset_ticks <- list(x = num_vec(ins$x_ticks), y = num_vec(ins$y_ticks))
+  sub <- render_xy(ci) + theme(plot.margin = margin(0, 0, 0, 0), plot.background = element_rect(fill = NA, colour = NA),
+                               axis.title = element_blank(), axis.title.x = element_blank(), axis.title.y = element_blank(),
+                               axis.ticks.length = grid::unit(max(2, ci$f$tick * 0.3), "pt"),
+                               legend.position = "none")
+  gt <- ggplotGrob(sub)
+  cell <- gt$layout[gt$layout$name == "panel", , drop = FALSE]
+  pt <- function(u) if (length(u)) grid::convertUnit(sum(u), "pt", valueOnly = TRUE) else 0
+  dl <- pt(gt$widths[seq_len(cell$l - 1)]); dr <- pt(gt$widths[seq_len(length(gt$widths) - cell$r) + cell$r])
+  db <- pt(gt$heights[seq_len(length(gt$heights) - cell$b) + cell$b]); dt <- pt(gt$heights[seq_len(cell$t - 1)])
+  # main panel fractions -> data units
+  fx <- function(f) ax_x$inv(ax_x$tlim[1] + f * diff(ax_x$tlim))
+  fy <- function(f) ax_y$inv(ax_y$tlim[1] + f * diff(ax_y$tlim))
+  out <- list()
+  if (opt_flag(ins, "outline", TRUE)) {
+    lwd <- lw(max(ci$th$axis_width * 0.9, 0.6))
+    rect <- c((ax_x$tr(rx[1]) - ax_x$tlim[1]) / diff(ax_x$tlim), (ax_y$tr(ry[1]) - ax_y$tlim[1]) / diff(ax_y$tlim),
+              (ax_x$tr(rx[2]) - ax_x$tlim[1]) / diff(ax_x$tlim), (ax_y$tr(ry[2]) - ax_y$tlim[1]) / diff(ax_y$tlim))
+    x0 <- rect[1] < box[1]; x1 <- rect[3] < box[3]; y0 <- rect[2] < box[2]; y1 <- rect[4] < box[4]
+    use <- c(xor(x0, y0), x0 == y1, x1 == y0, xor(x1, y1))        # lower left, upper left, lower right, upper right
+    cx <- c(1, 1, 3, 3); cy <- c(2, 4, 2, 4)
+    seg <- data.frame(x = fx(rect[cx]), y = fy(rect[cy]), xend = fx(box[cx]), yend = fy(box[cy]))[use, , drop = FALSE]
+    out <- c(out, list(annotate("rect", xmin = rx[1], xmax = rx[2], ymin = ry[1], ymax = ry[2], fill = NA,
+                                colour = ctx$th$axis, linewidth = lwd)))
+    if (nrow(seg)) out <- c(out, list(geom_segment(
+      aes(x = .data$x, y = .data$y, xend = .data$xend, yend = .data$yend), data = seg, colour = ctx$th$axis,
+      linewidth = lwd, show.legend = FALSE, inherit.aes = FALSE)))
+  }
+  c(out, list(annotation_custom(gt, xmin = fx(box[1] - dl / P$w), xmax = fx(box[3] + dr / P$w),
+                                ymin = fy(box[2] - db / P$h), ymax = fy(box[4] + dt / P$h))))
 }
 register("xy", function(ctx) with_facets(ctx, render_xy, xy_finish))

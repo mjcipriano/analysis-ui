@@ -13,7 +13,8 @@
   ],
   "avoid": [
     "With hundreds of values per subgroup the points overlap; use grouped box or violin plots.",
-    "Do not use it when the same subjects appear in every category and you want to show their trajectories — a line graph per subject or a repeated-measures analysis fits better."
+    "Do not use it when the same subjects appear in every category and you want to show their trajectories — a line graph per subject or a repeated-measures analysis fits better.",
+    "An axis break (Axes → Break the Y axis) makes room for a far-off group or a few extreme values, but distances across the break are not to scale and values inside the omitted range disappear. Prefer a log scale when the values span orders of magnitude, and never break an axis to make a difference look larger."
   ],
   "options": {
     "layout": {

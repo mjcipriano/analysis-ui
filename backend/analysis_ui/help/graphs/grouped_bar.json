@@ -11,13 +11,15 @@
     "Keep the individual points on when there are only a few replicates per bar.",
     "Say in the legend what the center line and error bars are (for example “mean ± SD, n = 8”). SD shows how much the values scatter; SEM and the 95% CI show how precisely the mean is known and shrink as n grows.",
     "Keep the value axis starting at zero.",
-    "A two-factor design is analyzed with two-way ANOVA, which also tests the interaction; the brackets on the graph are simple pairwise tests within each category."
+    "A two-factor design is analyzed with two-way ANOVA, which also tests the interaction; the brackets on the graph are simple pairwise tests within each category.",
+    "If a few bars dwarf the others, “Break the Y axis” leaves out the empty stretch between them: bars that cross the break are interrupted by a gap, the axis line is cut and each segment gets its own ticks. Leave “Break from / to” empty to cut across the widest empty stretch, and say in the legend that the axis is broken. Not available for stacked bars."
   ],
   "avoid": [
     "Bars hide the distribution of the replicates; with skewed data or outliers use a grouped box plot or grouped scatter.",
     "More than about four subgroups per category, or many categories, become unreadable — split the graph into panels.",
     "Stacked bars show no error bars or points, and only the bottom segment and the total can be compared accurately.",
-    "Do not stack averages that are not parts of a whole (for example mean expression of unrelated genes)."
+    "Do not stack averages that are not parts of a whole (for example mean expression of unrelated genes).",
+    "A broken value axis (Axes → Break the Y axis) hides the true size of a difference: the tall bar is no longer drawn to scale and readers still compare bar lengths. When honest comparison matters, prefer a log scale (with a scatter dot plot) or show the data twice — the full range and a zoomed panel."
   ],
   "options": {
     "layout": {

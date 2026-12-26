@@ -16,7 +16,8 @@
   "avoid": [
     "With fewer than about 5 values a box is five numbers computed from five numbers; plot the points.",
     "A box plot cannot show two peaks: a bimodal group looks like a wide, ordinary box. Use a violin or raincloud plot when the shape matters.",
-    "Points beyond the whiskers are flagged by a plotting rule, not by a statistical test; they are not grounds for excluding data."
+    "Points beyond the whiskers are flagged by a plotting rule, not by a statistical test; they are not grounds for excluding data.",
+    "An axis break (Axes → Break the Y axis) makes room for a far-off group or a few extreme values, but distances across the break are not to scale and values inside the omitted range disappear. Prefer a log scale when the values span orders of magnitude, and never break an axis to make a difference look larger."
   ],
   "options": {
     "sort_groups": {

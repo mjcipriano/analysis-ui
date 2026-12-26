@@ -6,7 +6,7 @@ import numpy as np
 
 from .base import (PT, Panel, Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_REF, Z_SUMMARY, beeswarm, darken, esc, fmt,
                    luminance, mix, nice_step, point_style, rgba, ticks_between)
-from .categorical import Cell, _wrap_up, draw_center_lines, draw_errors, draw_points, edge_color
+from .categorical import Cell, _wrap_up, draw_center_lines, draw_errors, draw_excluded, draw_points, edge_color
 
 MEAN_SHAPES = ["circle", "square", "triangle", "diamond"]
 
@@ -187,6 +187,7 @@ def estimation_plot(p: Plot):
         if C:
             p.segments(C, V0, C, V1, p.ink, lw, z=Z_SUMMARY)
             p.hover_spots(HX, HY, HT)
+    draw_excluded(p, cells, False)                   # values excluded in the data table (raw-data axis only)
 
     # ---- effects
     tests = [str(g) for g in eff["group"]]
@@ -231,7 +232,7 @@ def estimation_plot(p: Plot):
         ax = p.cat_axis(labels, which="x", pad=0.6)
         ax.hi = 2.0 + max(width, 0.25) + 0.15
         ax.grid_ok = False
-        p.num_axis("y", None, pad=0.07)
+        p.num_axis("y", "y", pad=0.07)           # y_min / y_max: the raw-data axis
         pn = p.panel
         pn.x.title, pn.y.title = p.labels.get("x", ""), p.labels.get("y", "")
         fs = p.fonts["tick"]
@@ -264,7 +265,7 @@ def estimation_plot(p: Plot):
         ax = p.cat_axis([f"{g}\nN = {n_by.get(g, 0)}" for g in groups], which="x", pad=0.6)
         ax.hi = k - 1 + 0.6 + (0.15 if width > 0.3 else 0.0)
         ax.grid_ok = False
-        p.num_axis("y", None, pad=0.07)
+        p.num_axis("y", "y", pad=0.07)           # y_min / y_max: the raw-data axis
         main_pn.y.title = p.labels.get("y", "")
         pn2 = p.new_panel()
         p.panel = pn2
@@ -277,7 +278,7 @@ def estimation_plot(p: Plot):
         ax2.matches = "x" + main_pn.suffix
         fin = np.concatenate([e, lo, hi, dy, [0.0]])
         fin = fin[np.isfinite(fin)]
-        p.num_axis("y", None, data=(float(fin.min()), float(fin.max())), pad=0.08)
+        p.num_axis("y", "effect", data=(float(fin.min()), float(fin.max())), pad=0.08)    # effect_min / effect_max
         pn2.y.title = name
         pn2.x.title = p.labels.get("x", "")
         p.panel = main_pn
@@ -494,27 +495,36 @@ def dot_matrix(p: Plot):
     colored = ok & np.isfinite(col) if has_color else np.zeros(len(d), dtype=bool)
     plain = ok & ~colored
     tr_c = None
+    # a faceted graph has one colour bar, carried by the first panel that has coloured dots
+    own_bar = bool(o.get("show_colorbar", True)) and not (p.faceted and getattr(p, "_dm_bar", False))
     if colored.any():
         tr_c = p.scatter(xi[colored], yi[colored], st, size=list(d[colored]), note=False, hovertext=texts(colored),
                          hover="%{hovertext}<extra></extra>")
         tr_c["marker"].update(color=[float(v) for v in col[colored]], colorscale=cscale, cmin=vmin, cmax=vmax,
-                              showscale=bool(o.get("show_colorbar", True)))
+                              showscale=own_bar)
         traces.append((tr_c, d[colored]))
     if plain.any():
         st2 = dict(st, fc=mix(p.ink, p.panel_bg, 0.7) if has_color else neutral)
         tr_p = p.scatter(xi[plain], yi[plain], st2, size=list(d[plain]), note=False, hovertext=texts(plain),
                          hover="%{hovertext}<extra></extra>")
         traces.append((tr_p, d[plain]))
-    ax = p.cat_axis(xs, which="x", pad=0.6)
-    ay = p.cat_axis(ys, which="y", pad=0.6, invert=True)
-    ax.title, ay.title = p.labels.get("x", ""), p.labels.get("y", "")
-    showscale = tr_c is not None and bool(o.get("show_colorbar", True))
+    p.cat_axis(xs, which="x", pad=0.6)
+    p.cat_axis(ys, which="y", pad=0.6, invert=True)
+    p.axis_titles()
+    showscale = tr_c is not None and own_bar
     bar_w, bar_gap = 0.13 * 96, 0.14 * 96
     if showscale:
         tick_fs = p.fpx["tick"] * 0.9
         tick_w = max(p.measure(fmt(v, 3), tick_fs)[0] for v in (vmin, vmax, (vmin + vmax) / 2)) + 8
-        pn.extra_r = bar_gap + bar_w + tick_w + 6 + (p.fpx["legend"] * 1.35 if clab else 0)
-    dmax = float(d[ok].max()) if ok.any() else 1.0
+        room = bar_gap + bar_w + tick_w + 6 + (p.fpx["legend"] * 1.35 if clab else 0)
+        if p.faceted:                                # the room is reserved beside the last column of the grid
+            p._dm_bar = True
+            p.hooks[0].append(lambda: setattr(p.grid["panels"][p.grid["ncols"] - 1], "extra_r", room))
+        else:
+            pn.extra_r = room
+    d_all = p.full_frames["main"]["d"].to_numpy(dtype=float)       # panels of a faceted graph shrink together
+    d_all = d_all[np.isfinite(d_all) & (d_all > 0)]
+    dmax = float(d_all.max()) if len(d_all) else 1.0
     key_d = [float(v) for v in key["d"]] if key is not None and len(key) else []
     if has_size and o.get("show_size_legend", True) and key_d:
         # the key is laid out before the final cell size is known: start from an estimate of the shrink factor
@@ -532,6 +542,8 @@ def dot_matrix(p: Plot):
         if p.size_key:
             p.size_key["d"] = [v * kf for v in key_d]
         if showscale:
+            if p.faceted:                            # right of the whole grid, centred on it
+                _, b, r, t = p._box
             h = min(t - b, 2.2 * 96)
             tr_c["marker"]["colorbar"] = {
                 "x": (r + bar_gap) / p.fw, "xanchor": "left", "y": (b + t) / 2 / p.fh, "yanchor": "middle",

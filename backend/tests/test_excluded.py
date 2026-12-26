@@ -98,7 +98,7 @@ def test_malformed_excluded_entries_are_ignored():
 # ----------------------------------------------------------- option schema
 def test_option_is_offered_where_it_is_drawn():
     have = {gid for gid, d in GRAPHS.items() if any(o["name"] == "show_excluded" for o in d.options)}
-    assert have == set(CATEGORICAL + GROUPED + XY + ["bubble"])
+    assert have == set(CATEGORICAL + GROUPED + XY + ["bubble", "superplot", "estimation_plot"])
     for gid in have:
         o = next(o for o in GRAPHS[gid].public()["options"] if o["name"] == "show_excluded")
         assert o["type"] == "bool" and o["default"] is False and o["label"] == "Show excluded values"
@@ -314,3 +314,85 @@ def ggplot():
 @pytest.mark.parametrize("gid,extra", GG_CASES, ids=[g + ("-opts" if e else "") for g, e in GG_CASES])
 def test_ggplot_draws_excluded_values(ggplot, gid, extra):
     _check_engine("ggplot2", gid, extra)
+
+
+# ------------------------------------------------- SuperPlot, estimation plot
+SUPER = {"dep": "A", "group": "G", "replicate": "H"}
+ESTIMATION = dict(WIDE, resamples=500)
+
+
+@pytest.mark.parametrize("gid,opts", [("superplot", dict(SUPER, stat_test="welch")), ("estimation_plot", ESTIMATION),
+                                      ("estimation_plot", dict(ESTIMATION, est_layout="stacked", effect="median_diff"))])
+def test_superplot_and_estimation_statistics_do_not_change(gid, opts):
+    plain, meta0 = payload(gid, opts, without_key(DATA))
+    off, meta1 = payload(gid, opts)
+    on, meta2 = payload(gid, dict(opts, show_excluded=True))
+    for p in (plain, off, payload(gid, dict(opts, show_excluded=True), without_key(DATA))[0]):
+        assert "excluded" not in p["frames"]
+        same_statistics(plain, p)
+    same_statistics(plain, on)                      # replicate means, bootstrap, tests: exactly the same numbers
+    ex = on["frames"]["excluded"]
+    if gid == "superplot":
+        assert [(v, str(g), r) for v, g, r in ex[["value", "group", "replicate"]].itertuples(index=False)] == [(25.0, "u", "p")]
+        assert 25.0 not in on["frames"]["main"]["value"].tolist()
+        assert float(on["frames"]["means"]["value"].max()) < 25.0
+        note = "1 excluded value shown as ×; not included in statistics."
+    else:
+        assert [(v, str(g)) for v, g in ex[["value", "group"]].itertuples(index=False)] == [(25.0, "A"), (3.5, "B")]
+        assert list(ex["group"].cat.categories) == ["A", "B"]
+        assert on["computed"]["comparisons"] == plain["computed"]["comparisons"]
+        note = "2 excluded values shown as ×; not included in statistics."
+    assert meta2["warnings"] == meta0["warnings"] + [note] and meta1["warnings"] == meta0["warnings"]
+
+
+def test_superplot_excluded_rows_need_a_group_a_replicate_and_a_drawable_value():
+    data = copy.deepcopy(DATA)
+    data["columns"][1]["excluded"] = [[5, 3.5]]                          # row 5 has no replicate label (H is missing)
+    p, _ = payload("superplot", dict(SUPER, dep="B", show_excluded=True), data)
+    assert "excluded" not in p["frames"]
+    data["columns"][0]["excluded"] = [[2, -4.0]]
+    p, _ = payload("superplot", dict(SUPER, show_excluded=True, y_scale="log10"), data)
+    assert "excluded" not in p["frames"]                                 # −4 cannot be shown on a log axis
+    # panels: the excluded value goes to the panel of its row
+    p, meta = payload("superplot", dict(SUPER, group="H", replicate="G", facet="G", show_excluded=True))
+    ex = p["frames"]["excluded"]
+    assert [(v, str(g), str(f)) for v, g, f in ex[["value", "group", "facet"]].itertuples(index=False)] == [(25.0, "p", "u")]
+    assert meta["warnings"][-1] == "1 excluded value shown as ×; not included in statistics."
+
+
+@pytest.mark.parametrize("gid,opts", [("superplot", SUPER), ("superplot", dict(SUPER, flip=True, stat_test="welch")),
+                                      ("estimation_plot", ESTIMATION),
+                                      ("estimation_plot", dict(ESTIMATION, est_layout="stacked"))])
+def test_superplot_and_estimation_draw_excluded_values(gid, opts):
+    opts = dict(opts, **SMALL)
+    # matplotlib: differs with the option on; unchanged without excluded values or with the option off
+    off = _render("matplotlib", gid, opts)
+    on = _render("matplotlib", gid, dict(opts, show_excluded=True))
+    assert on != off
+    assert _render("matplotlib", gid, dict(opts, show_excluded=True), without_key(DATA)) == off
+    assert _render("matplotlib", gid, opts, without_key(DATA)) == off
+    # Plotly: one cross trace on the raw-data axis, inside the automatic range, not in the legend
+    f_off, f_on = _figure(gid, opts), _figure(gid, dict(opts, show_excluded=True))
+    assert not _crosses(f_off)
+    marks = _crosses(f_on)
+    assert len(marks) == 1
+    t = marks[0]
+    want = [25.0] if gid == "superplot" else [3.5, 25.0]
+    assert sorted(t["customdata"]) == want and not t.get("showlegend")
+    assert t["xaxis"] == "x" and t["yaxis"] == "y"                      # never on the effect axis
+    value_axis = "xaxis" if opts.get("flip") else "yaxis"
+    assert f_on["layout"][value_axis]["range"][1] >= 25.0 > f_off["layout"][value_axis]["range"][1]
+    dump = lambda f: json.dumps(f, sort_keys=True, default=str)          # noqa: E731
+    assert dump(_figure(gid, dict(opts, show_excluded=True), without_key(DATA))) == dump(f_off)
+    if gid == "estimation_plot":                                        # the effects are drawn from the same numbers
+        effects = lambda f: [tr["hovertext"] for tr in f["data"] if tr.get("hovertext") and "bootstrap" in str(tr["hovertext"][0])]   # noqa: E731
+        assert effects(f_on) == effects(f_off) and effects(f_on)
+
+
+def test_ggplot_draws_excluded_values_of_superplot_and_estimation(ggplot):
+    for gid, opts in (("superplot", SUPER), ("estimation_plot", ESTIMATION),
+                      ("estimation_plot", dict(ESTIMATION, est_layout="stacked"))):
+        opts = dict(opts, **SMALL)
+        off = _render("ggplot2", gid, opts)
+        assert _render("ggplot2", gid, dict(opts, show_excluded=True)) != off
+        assert _render("ggplot2", gid, dict(opts, show_excluded=True), without_key(DATA)) == off
