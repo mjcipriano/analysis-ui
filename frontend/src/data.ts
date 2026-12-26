@@ -152,7 +152,15 @@ const NAME_HINTS: Record<string, RegExp> = {
   lower: /lower|low|lcl|\bci.?l/i,
   upper: /upper|high|ucl|\bci.?u/i,
   p: /^p$|p.?val|pvalue|padj|fdr|q.?val/i,
-  effect: /log2|fold|fc|effect|diff/i,
+  effect: /log2|fold|fc|effect|diff|\brr\b|\bor\b|\bhr\b|smd|estimate/i,
+  // qPCR, replicate-aware plots, meta-analysis
+  ct: /^(ct|cq|cp)\b|threshold/i,
+  gene: /gene|target|transcript|primer|probe/i,
+  sample: /sample|replicate|culture|animal|mouse|donor|well|\bid\b/i,
+  replicate: /replicate|experiment|batch|\brun\b|\bday\b|animal|mouse|donor/i,
+  group: /group|treat|condition|genotype|arm|cohort/i,
+  study: /study|trial|author|paper/i,
+  se: /^se$|std.?err|\bsem?\b/i,
 }
 
 /**
