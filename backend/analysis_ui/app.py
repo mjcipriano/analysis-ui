@@ -176,6 +176,33 @@ def layout_export(req: LayoutRequest):
     return Response(content=img, media_type=graph_registry.FORMATS.get(req.format, "application/octet-stream"))
 
 
+@app.get("/api/icons")
+def icon_library():
+    """The icon library for figures: categories with their icons (inner SVG markup with {{slot}} colour tokens)."""
+    from . import icons
+    return JSONResponse(icons.catalog(), headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/api/fonts")
+def font_families():
+    """Font families that text in figures can use (the ones installed here, as for graphs)."""
+    from . import elements
+    return {"fonts": elements.font_list()}
+
+
+@app.get("/api/fonts/file")
+def font_face(family: str, bold: bool = False, italic: bool = False):
+    """The font file of an installed family, so that the on-screen preview uses the same font as the exports."""
+    from fastapi.responses import FileResponse
+
+    from . import elements
+    path = elements.font_file(family, bold, italic) if family in elements.families() else None
+    if not path:
+        return JSONResponse({"status": "error", "message": "This font is not installed."}, status_code=404)
+    kind = {"ttf": "font/ttf", "otf": "font/otf", "ttc": "font/collection"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+    return FileResponse(path, media_type=kind, headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.post("/api/layouts/check")
 def layout_check(req: LayoutCheck):
     """Pre-submission checks of a figure (text sizes, consistent styling, image resolution, page height)."""

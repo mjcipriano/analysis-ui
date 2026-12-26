@@ -198,6 +198,8 @@ export interface BuiltLayout {
   panels: LayoutPanel[]
   /** rectangles of the panels in inches (w, h) */
   sizes: { w: number; h: number }[]
+  /** rectangles of the panels on the page in inches */
+  rects: { x: number; y: number; w: number; h: number }[]
   rows: number
   heightIn: number
   /** panels that are skipped or not fully drawn, with the reason */
@@ -241,9 +243,14 @@ export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; c
       },
     }
   })
-  const spec = { panels: out, cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '' }
+  // Free elements are drawn by the app itself on top of the preview (so that dragging them is immediate);
+  // the server draws them in every export.
+  const elements = mode === 'full' && l.elements?.length ? l.elements.map(({ id: _id, locked: _l, group: _g, ...e }) => { const { preview: _p, ...rest } = e as any; return rest }) : undefined
+  const spec = { panels: out, cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '', ...(elements ? { elements } : {}) }
   const heightIn = rows * l.panelHeight + (rows - 1) * l.gap + (l.title ? 16 * 1.6 / 72 : 0)
-  return { spec, panels, sizes, rows, heightIn, problems }
+  const top = l.title ? 16 * 1.6 / 72 : 0
+  const rects = cells.map((c, i) => ({ x: c.col * (cw + l.gap), y: top + c.row * (l.panelHeight + l.gap), w: sizes[i].w, h: sizes[i].h }))
+  return { spec, panels, sizes, rects, rows, heightIn, problems }
 }
 
 /** Panel letters as the backend assigns them: text and blank panels do not use one up. */

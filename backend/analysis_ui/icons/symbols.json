@@ -1,0 +1,457 @@
+{
+ "category": "Symbols & shapes",
+ "order": 90,
+ "icons": [
+  {
+   "id": "sym_plus",
+   "name": "Plus",
+   "keywords": "add positive increase charge cation",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M40 12 H60 V40 H88 V60 H60 V88 H40 V60 H12 V40 H40 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_minus",
+   "name": "Minus",
+   "keywords": "subtract negative decrease charge anion",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<rect x=\"12\" y=\"40\" width=\"76\" height=\"20\" rx=\"3\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\"/>"
+  },
+  {
+   "id": "sym_arrow_activation",
+   "name": "Activation arrow",
+   "keywords": "activate stimulate promote leads to pathway arrow right",
+   "viewBox": "0 0 100 40",
+   "colors": {
+    "fill": "#3D405B"
+   },
+   "svg": "<rect x=\"4\" y=\"16\" width=\"62\" height=\"8\" fill=\"{{fill}}\"/><polygon points=\"62,4 96,20 62,36\" fill=\"{{fill}}\"/>"
+  },
+  {
+   "id": "sym_inhibition",
+   "name": "Inhibition T-bar",
+   "keywords": "inhibit repress block suppress blunt arrow tbar pathway",
+   "viewBox": "0 0 100 40",
+   "colors": {
+    "fill": "#E07A5F"
+   },
+   "svg": "<rect x=\"4\" y=\"16\" width=\"84\" height=\"8\" fill=\"{{fill}}\"/><rect x=\"86\" y=\"2\" width=\"10\" height=\"36\" rx=\"2\" fill=\"{{fill}}\"/>"
+  },
+  {
+   "id": "sym_arrow_up",
+   "name": "Up arrow (increase)",
+   "keywords": "increase upregulated higher more induce",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M50 6 L86 46 H64 V94 H36 V46 H14 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_arrow_down",
+   "name": "Down arrow (decrease)",
+   "keywords": "decrease downregulated lower less reduce",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M50 94 L86 54 H64 V6 H36 V54 H14 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_reversible",
+   "name": "Reversible arrows",
+   "keywords": "equilibrium reversible reaction binding exchange double",
+   "viewBox": "0 0 100 60",
+   "colors": {
+    "fill": "#3D405B"
+   },
+   "svg": "<path d=\"M6 16 H72 V6 L96 20 H6 Z\" fill=\"{{fill}}\"/><path d=\"M94 44 H28 V54 L4 40 H94 Z\" fill=\"{{fill}}\"/>"
+  },
+  {
+   "id": "sym_cycle",
+   "name": "Cycle arrows",
+   "keywords": "cycle recycle loop feedback turnover repeat circular",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#5B8DEF"
+   },
+   "svg": "<path d=\"M50 14 A36 36 0 0 1 84 38 L94 34 L88 60 L66 44 L76 41 A28 28 0 0 0 50 22 Z\" fill=\"{{fill}}\"/><path d=\"M50 86 A36 36 0 0 1 16 62 L6 66 L12 40 L34 56 L24 59 A28 28 0 0 0 50 78 Z\" fill=\"{{fill}}\"/>"
+  },
+  {
+   "id": "sym_phosphate",
+   "name": "Phosphate (P)",
+   "keywords": "phosphorylation phospho kinase PTM modification P",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F2CC8F",
+    "accent": "#3D405B",
+    "outline": "#3D405B"
+   },
+   "svg": "<circle cx=\"50\" cy=\"50\" r=\"42\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\"/><path d=\"M36 24 H54 A17 17 0 0 1 54 58 H47 V76 H36 Z M47 34 V48 H53 A7 7 0 0 0 53 34 Z\" fill=\"{{accent}}\" fill-rule=\"evenodd\"/>"
+  },
+  {
+   "id": "sym_ubiquitin",
+   "name": "Ubiquitin (Ub)",
+   "keywords": "ubiquitination Ub PTM degradation proteasome modification",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#B8A1E3",
+    "accent": "#3D405B",
+    "outline": "#3D405B"
+   },
+   "svg": "<circle cx=\"50\" cy=\"50\" r=\"42\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\"/><path d=\"M22 30 V54 A12 12 0 0 0 46 54 V30\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"7\" stroke-linecap=\"butt\" stroke-linejoin=\"round\"/><path d=\"M58 26 V66\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"7\" stroke-linecap=\"butt\" stroke-linejoin=\"round\"/><path d=\"M58 50 A10 10 0 1 1 58 62\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"7\" stroke-linecap=\"butt\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_lightning",
+   "name": "Lightning bolt",
+   "keywords": "energy electricity stimulation shock ATP power electroporation",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F4C430",
+    "outline": "#3D405B"
+   },
+   "svg": "<polygon points=\"58,4 18,56 44,56 36,96 82,40 54,40\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_clock",
+   "name": "Clock",
+   "keywords": "time timepoint incubation hours duration circadian timer",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#FFFFFF",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<circle cx=\"50\" cy=\"50\" r=\"42\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"5\"/><line x1=\"50.0\" y1=\"16.0\" x2=\"50.0\" y2=\"12.0\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"84.0\" y1=\"50.0\" x2=\"88.0\" y2=\"50.0\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"50.0\" y1=\"84.0\" x2=\"50.0\" y2=\"88.0\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"16.0\" y1=\"50.0\" x2=\"12.0\" y2=\"50.0\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M50 24 V50 L68 60\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"{{accent}}\"/>"
+  },
+  {
+   "id": "sym_thermometer",
+   "name": "Thermometer",
+   "keywords": "temperature heat cold fever incubate degrees",
+   "viewBox": "0 0 60 100",
+   "colors": {
+    "fill": "#FFFFFF",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M22 12 A8 8 0 0 1 38 12 V58 A17 17 0 1 1 22 58 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"74\" r=\"11\" fill=\"{{accent}}\"/><rect x=\"27\" y=\"30\" width=\"6\" height=\"40\" fill=\"{{accent}}\"/><line x1=\"44\" y1=\"20\" x2=\"52\" y2=\"20\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"44\" y1=\"32\" x2=\"52\" y2=\"32\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"44\" y1=\"44\" x2=\"52\" y2=\"44\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_magnifier",
+   "name": "Magnifying glass",
+   "keywords": "search zoom inspect detail microscopy look screen",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#DCEBFA",
+    "accent": "#8D6E63",
+    "outline": "#3D405B"
+   },
+   "svg": "<line x1=\"62\" y1=\"62\" x2=\"90\" y2=\"90\" stroke=\"{{outline}}\" stroke-width=\"14\" stroke-linecap=\"round\"/><line x1=\"64\" y1=\"64\" x2=\"89\" y2=\"89\" stroke=\"{{accent}}\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"40\" cy=\"40\" r=\"30\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"6\"/><path d=\"M22 38 A18 18 0 0 1 38 22\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_warning",
+   "name": "Warning triangle",
+   "keywords": "caution hazard danger alert toxic attention",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F4C430",
+    "accent": "#3D405B",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M50 8 L94 88 H6 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M45 34 H55 L53 62 H47 Z\" fill=\"{{accent}}\"/><circle cx=\"50\" cy=\"74\" r=\"5\" fill=\"{{accent}}\"/>"
+  },
+  {
+   "id": "sym_prohibited",
+   "name": "Prohibited sign",
+   "keywords": "no forbidden blocked absent knockout stop",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#E07A5F"
+   },
+   "svg": "<path d=\"M50 6 A44 44 0 1 0 50 94 A44 44 0 1 0 50 6 Z M50 18 A32 32 0 0 1 76 68 L32 24 A32 32 0 0 1 50 18 Z M24 32 L68 76 A32 32 0 0 1 24 32 Z\" fill=\"{{fill}}\" fill-rule=\"evenodd\"/>"
+  },
+  {
+   "id": "sym_check",
+   "name": "Check mark",
+   "keywords": "yes tick ok done correct positive pass",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#3FA34D"
+   },
+   "svg": "<path d=\"M12 54 L38 80 L88 22\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_cross",
+   "name": "Cross mark",
+   "keywords": "no x wrong fail negative delete knockout",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#D64545"
+   },
+   "svg": "<path d=\"M18 18 L82 82 M82 18 L18 82\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"14\" stroke-linecap=\"round\"/>"
+  },
+  {
+   "id": "sym_question",
+   "name": "Question mark",
+   "keywords": "unknown query hypothesis uncertain",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#5B8DEF",
+    "accent": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<circle cx=\"50\" cy=\"50\" r=\"42\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\"/><path d=\"M36 40 A14 14 0 1 1 56 52 Q50 56 50 64\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"50\" cy=\"78\" r=\"5\" fill=\"{{accent}}\"/>"
+  },
+  {
+   "id": "sym_star",
+   "name": "Star",
+   "keywords": "highlight significant favourite hit asterisk",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F4C430",
+    "outline": "#3D405B"
+   },
+   "svg": "<polygon points=\"50.0,7.0 61.2,37.6 93.7,38.8 68.1,58.9 77.0,90.2 50.0,72.0 23.0,90.2 31.9,58.9 6.3,38.8 38.8,37.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_heart",
+   "name": "Heart",
+   "keywords": "love cardiac health like symbol",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#E5566D",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M50 88 C20 66 6 48 6 32 A22 22 0 0 1 50 26 A22 22 0 0 1 94 32 C94 48 80 66 50 88 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_droplet",
+   "name": "Droplet",
+   "keywords": "drop water liquid blood buffer solution fluid",
+   "viewBox": "0 0 80 100",
+   "colors": {
+    "fill": "#6CB4EE",
+    "accent": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M40 6 C56 30 72 46 72 64 A32 32 0 0 1 8 64 C8 46 24 30 40 6 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M20 64 A20 20 0 0 0 34 84\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_flame",
+   "name": "Flame",
+   "keywords": "fire heat burn bunsen inflammation hot",
+   "viewBox": "0 0 80 100",
+   "colors": {
+    "fill": "#F28C28",
+    "accent": "#FFD23F",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M42 4 C46 26 70 36 70 64 A30 30 0 0 1 10 64 C10 50 18 42 24 32 C28 42 32 44 36 44 C32 30 34 14 42 4 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M40 52 C44 62 54 66 54 76 A14 14 0 0 1 26 76 C26 68 34 62 40 52 Z\" fill=\"{{accent}}\"/>"
+  },
+  {
+   "id": "sym_snowflake",
+   "name": "Snowflake",
+   "keywords": "cold freeze frozen cryo ice minus80 storage",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#4FA3E0"
+   },
+   "svg": "<g transform=\"rotate(0 50 50)\"><path d=\"M50 6 V94 M38 14 L50 26 L62 14 M38 86 L50 74 L62 86\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"rotate(60 50 50)\"><path d=\"M50 6 V94 M38 14 L50 26 L62 14 M38 86 L50 74 L62 86\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"rotate(120 50 50)\"><path d=\"M50 6 V94 M38 14 L50 26 L62 14 M38 86 L50 74 L62 86\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "sym_sun",
+   "name": "Sun",
+   "keywords": "light day UV radiation circadian illumination",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F9C74F",
+    "outline": "#E08E0B"
+   },
+   "svg": "<line x1=\"50.0\" y1=\"18.0\" x2=\"50.0\" y2=\"6.0\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"72.6\" y1=\"27.4\" x2=\"81.1\" y2=\"18.9\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"82.0\" y1=\"50.0\" x2=\"94.0\" y2=\"50.0\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"72.6\" y1=\"72.6\" x2=\"81.1\" y2=\"81.1\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50.0\" y1=\"82.0\" x2=\"50.0\" y2=\"94.0\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"27.4\" y1=\"72.6\" x2=\"18.9\" y2=\"81.1\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"18.0\" y1=\"50.0\" x2=\"6.0\" y2=\"50.0\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"27.4\" y1=\"27.4\" x2=\"18.9\" y2=\"18.9\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"22\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\"/>"
+  },
+  {
+   "id": "sym_moon",
+   "name": "Moon",
+   "keywords": "night dark sleep circadian",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F2E8A0",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M62 8 A44 44 0 1 0 92 62 A34 34 0 0 1 62 8 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_male",
+   "name": "Male symbol",
+   "keywords": "sex gender mars man",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#3E7CB1"
+   },
+   "svg": "<circle cx=\"38\" cy=\"62\" r=\"26\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"9\"/><path d=\"M57 43 L88 12 M64 12 H88 V36\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_female",
+   "name": "Female symbol",
+   "keywords": "sex gender venus woman",
+   "viewBox": "0 0 80 100",
+   "colors": {
+    "fill": "#C2528B"
+   },
+   "svg": "<circle cx=\"40\" cy=\"32\" r=\"24\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"9\"/><path d=\"M40 56 V94 M24 76 H56\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"9\" stroke-linecap=\"round\"/>"
+  },
+  {
+   "id": "sym_receptor_y",
+   "name": "Receptor (Y)",
+   "keywords": "receptor generic membrane antibody binding Y shape ligand",
+   "viewBox": "0 0 84 100",
+   "colors": {
+    "fill": "#5B8DEF",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M34 96 V54 L10 18 L24 9 L42 36 L60 9 L74 18 L50 54 V96 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_lock",
+   "name": "Lock",
+   "keywords": "locked secure closed blocked private",
+   "viewBox": "0 0 80 100",
+   "colors": {
+    "fill": "#F2B544",
+    "accent": "#3D405B",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M22 44 V30 A18 18 0 0 1 58 30 V44\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"8\" y=\"42\" width=\"64\" height=\"50\" rx=\"7\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\"/><circle cx=\"40\" cy=\"62\" r=\"7\" fill=\"{{accent}}\"/><rect x=\"37\" y=\"64\" width=\"6\" height=\"16\" rx=\"2\" fill=\"{{accent}}\"/>"
+  },
+  {
+   "id": "sym_key",
+   "name": "Key",
+   "keywords": "unlock access key-lock specificity enzyme",
+   "viewBox": "0 0 100 52",
+   "colors": {
+    "fill": "#F2B544",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M44 20 H92 V32 H84 V44 H74 V32 H66 V40 H56 V32 H44 A22 22 0 1 1 44 20 Z M18 20 A6 6 0 1 0 18 32 A6 6 0 1 0 18 20 Z\" fill=\"{{fill}}\" fill-rule=\"evenodd\" stroke=\"{{outline}}\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_scissors",
+   "name": "Scissors",
+   "keywords": "cut cleave cleavage restriction CRISPR nuclease protease edit",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#B0B7C3",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M30 30 L92 74 L84 80 L24 40 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M30 70 L92 26 L84 20 L24 60 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"18\" cy=\"26\" r=\"12\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"7\"/><circle cx=\"18\" cy=\"74\" r=\"12\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"7\"/><circle cx=\"52\" cy=\"50\" r=\"3.5\" fill=\"{{outline}}\"/>"
+  },
+  {
+   "id": "sym_target",
+   "name": "Target",
+   "keywords": "bullseye aim goal targeting specific hit",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#FFFFFF",
+    "accent": "#D64545",
+    "outline": "#3D405B"
+   },
+   "svg": "<circle cx=\"50\" cy=\"50\" r=\"44\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"3\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"{{fill}}\"/><circle cx=\"50\" cy=\"50\" r=\"20\" fill=\"{{accent}}\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"{{fill}}\"/>"
+  },
+  {
+   "id": "sym_speech_bubble",
+   "name": "Speech bubble",
+   "keywords": "comment note signal communication message callout",
+   "viewBox": "0 0 100 90",
+   "colors": {
+    "fill": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M14 8 H86 A8 8 0 0 1 94 16 V56 A8 8 0 0 1 86 64 H46 L24 84 V64 H14 A8 8 0 0 1 6 56 V16 A8 8 0 0 1 14 8 Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_curly_brace",
+   "name": "Curly brace",
+   "keywords": "bracket group brace span annotate",
+   "viewBox": "0 0 36 100",
+   "colors": {
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M30 4 C16 4 18 16 18 28 C18 40 16 48 6 50 C16 52 18 60 18 72 C18 84 16 96 30 96\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_square_bracket",
+   "name": "Square bracket",
+   "keywords": "bracket group span annotate concentration",
+   "viewBox": "0 0 32 100",
+   "colors": {
+    "outline": "#3D405B"
+   },
+   "svg": "<path d=\"M26 4 H8 V96 H26\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_hexagon",
+   "name": "Hexagon",
+   "keywords": "shape polygon sugar ring glucose node",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#BFE3D0",
+    "outline": "#3D405B"
+   },
+   "svg": "<polygon points=\"72.5,11.0 95.0,50.0 72.5,89.0 27.5,89.0 5.0,50.0 27.5,11.0\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_diamond",
+   "name": "Diamond",
+   "keywords": "shape rhombus decision node",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#F7D9C4",
+    "outline": "#3D405B"
+   },
+   "svg": "<polygon points=\"50,5 95,50 50,95 5,50\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_triangle",
+   "name": "Triangle",
+   "keywords": "shape delta change node gradient",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#C9D7F8",
+    "outline": "#3D405B"
+   },
+   "svg": "<polygon points=\"50,8 94,88 6,88\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\" stroke-linejoin=\"round\"/>"
+  },
+  {
+   "id": "sym_circle_number",
+   "name": "Step marker",
+   "keywords": "step circle badge bullet number node dot",
+   "viewBox": "0 0 100 100",
+   "colors": {
+    "fill": "#3D405B",
+    "outline": "#3D405B"
+   },
+   "svg": "<circle cx=\"50\" cy=\"50\" r=\"42\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"4\"/>"
+  },
+  {
+   "id": "sym_gradient_wedge",
+   "name": "Gradient wedge",
+   "keywords": "concentration dose increasing gradient titration ramp",
+   "viewBox": "0 0 100 38",
+   "colors": {
+    "fill": "#C9CCD6",
+    "outline": "#3D405B"
+   },
+   "svg": "<polygon points=\"4,34 96,4 96,34\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>"
+  }
+ ]
+}

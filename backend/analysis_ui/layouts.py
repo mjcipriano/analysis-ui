@@ -10,6 +10,10 @@ A panel has a ``kind``: "graph" (the default, as above), "image", "text" or
 "blank"; see ``figures`` for the image and text panel options. Text and blank
 panels get no panel letter unless they carry ``"label": true``.
 
+``spec["elements"]`` is an optional list of free elements (text boxes, icons,
+shapes, small images) drawn above all panels anywhere on the page; see
+``elements``.
+
 Every graph panel is re-rendered at the size of its cell, so fonts and line
 widths are identical across panels. SVG and PDF output are vector compositions (PDF
 needs ``pypdf``; without it the page is a raster image inside a PDF); raster
@@ -22,7 +26,7 @@ import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from . import figures
+from . import elements, figures
 from .core.errors import AnalysisError
 from .graphs.registry import render_graph
 
@@ -489,7 +493,7 @@ def _merge_svg_picture(page, q, H: float) -> None:
         q.x * 72 - cl * kx, H - (q.y + q.h) * 72 - cb * ky))
 
 
-def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink, transparent, dpi) -> bytes:
+def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink, transparent, dpi, els=()) -> bytes:
     """Every panel is rendered as its own PDF and placed on one page, so lines
     and text stay vector; the title and panel labels are real text on top."""
     from pypdf import PdfReader, PdfWriter, Transformation
@@ -544,6 +548,8 @@ def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink
         page.merge_page(PdfReader(io.BytesIO(_prims_pdf(width, height, over, max(dpi, 600)))).pages[0])
     if texts:
         page.merge_page(PdfReader(io.BytesIO(_text_overlay_pdf(width, height, texts))).pages[0])
+    if els:                                 # free elements: above everything, in their own order
+        elements.merge_pdf(page, els, width, height)
     page.mediabox.upper_right = (W, H)
     writer.add_metadata({"/Producer": "Analysis UI"})
     out = io.BytesIO()
@@ -565,6 +571,7 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
     plans = figures.plan_panels(panels, rects)          # reads the images: fails early with a clear reason
     labels = panel_labels(panels, style)
     spots = label_spots(panels, plans, rects, size, ink)
+    els = elements.resolve(spec, width)                 # free text, icons, shapes and images above the panels
     if fmt == "svg":
         parts = _render_panels(panels, rects, "svg", dpi)
         W, H = width * 72, height * 72
@@ -587,6 +594,7 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
                 x, y, color = spots[i][0] * 72, spots[i][1] * 72, spots[i][2]
                 out.append(f'<text x="{x + 3:.2f}" y="{y + size * 0.95:.2f}" font-family="{family}" '
                            f'font-weight="700" font-size="{size:.2f}" fill="{color}">{lab}</text>')
+        out.extend(elements.svg(els))
         out.append("</svg>")
         return "\n".join(out).encode("utf-8")
 
@@ -595,7 +603,7 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
         # output ...) falls back to the raster page below
         try:
             return _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink, transparent,
-                               int(min(max(dpi, 50), 1200)))
+                               int(min(max(dpi, 50), 1200)), els)
         except Exception:
             pass
     from matplotlib import font_manager
@@ -634,6 +642,8 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
         if lab:
             x, y = round(spots[i][0] * dpi), round(spots[i][1] * dpi)
             draw.text((x + round(3 * dpi / 72), y + round(1 * dpi / 72)), lab, font=lf, fill=spots[i][2])
+    if els:
+        elements.draw(page, els, dpi)
     buf = io.BytesIO()
     if fmt == "png":
         page.save(buf, "PNG", dpi=(dpi, dpi))

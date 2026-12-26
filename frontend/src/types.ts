@@ -250,6 +250,31 @@ export interface TextPanel {
   valign: 'top' | 'middle'
 }
 
+/** Free elements of a figure, drawn above all panels (see backend/analysis_ui/elements.py: the stored form is
+ *  the wire form). x, y, x2, y2, w and h are fractions of the figure WIDTH from the top-left corner of the page;
+ *  sizes of text and lines are points; rotation is in degrees, clockwise. */
+interface ElementBase { id: string; x: number; y: number; rotation?: number; opacity?: number; locked?: boolean; group?: string }
+export interface TextElement extends ElementBase {
+  kind: 'text'; text: string; font: string; size: number; bold: boolean; italic: boolean; underline: boolean; color: string
+  align: 'left' | 'center' | 'right'; background: string; border: string; border_width?: number; padding?: number; line_spacing: number
+}
+export interface IconElement extends ElementBase { kind: 'icon'; icon: string; w: number; flip_h?: boolean; flip_v?: boolean; colors?: Record<string, string> }
+export type LineEnd = 'none' | 'triangle' | 'open' | 'tbar' | 'circle'
+export type Dash = 'solid' | 'dashed' | 'dotted'
+export interface LineElement extends ElementBase {
+  kind: 'shape'; shape: 'line' | 'arrow' | 'curve'; x2: number; y2: number; head: LineEnd; tail: LineEnd; head_size?: number; bend: number
+  stroke: string; width: number; dash: Dash
+}
+export interface BoxElement extends ElementBase {
+  kind: 'shape'; shape: 'rect' | 'roundrect' | 'ellipse' | 'bracket' | 'brace'; w: number; h: number; flip_h?: boolean; radius?: number
+  stroke: string; width: number; dash: Dash; fill: string; fill_opacity?: number
+}
+export interface FreeImageElement extends ElementBase { kind: 'image'; name: string; src: string; preview?: string; px: number; py: number; w: number; flip_h?: boolean; flip_v?: boolean }
+export type FigElement = TextElement | IconElement | LineElement | BoxElement | FreeImageElement
+
+export interface IconDef { id: string; name: string; keywords: string; viewBox: string; colors: Record<string, string>; svg: string }
+export interface IconCategory { id: string; name: string; icons: IconDef[] }
+
 /** Graphs, images and text arranged on one page with panel labels. */
 export interface LayoutItem {
   id: string
@@ -267,6 +292,8 @@ export interface LayoutItem {
   /** arrangement of the panels, see layoutCells() */
   template?: string
   title?: string
+  /** free text, icons, shapes and small images above the panels, bottom first */
+  elements?: FigElement[]
   status: RunStatus
   svg?: string
   message?: string

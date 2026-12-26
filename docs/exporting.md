@@ -152,6 +152,15 @@ Image files stay on `/api/graphs/export` and `/api/layouts/export`
 
 ### Figure layouts with images and text
 
+A layout may also carry `elements`: free text boxes, icons of the built-in
+library, arrows, shapes and small images drawn above all panels. They are
+exported in every format — vector shapes and real text (in the chosen font)
+in SVG and PDF, pixels in PNG/TIFF, and separate objects in PowerPoint
+(editable text boxes, native lines and shapes, icons as pictures that carry
+their SVG drawing). The list is described at the top of
+`backend/analysis_ui/elements.py`; `GET /api/icons` lists the icons and
+`GET /api/fonts` the font families.
+
 A layout is `{panels, cols, width, panel_height, gap, labels, label_size,
 title, background, transparent}` (inches and points). Each panel has a
 `kind`, default `"graph"`, so existing payloads are unchanged:

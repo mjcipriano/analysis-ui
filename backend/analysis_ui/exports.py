@@ -34,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 from . import figures as _figures
+from . import elements as _elements
 from . import layouts as _layouts
 from .core.dataset import frame_to_wire, to_frame
 from .core.errors import AnalysisError
@@ -1882,8 +1883,228 @@ class _Deck:
         if title:
             textbox(ox, oy + tsize * 0.15 / 72 * scale, width * scale, tsize * 1.35 / 72 * scale, title, tsize,
                     PP_ALIGN.CENTER, "Figure title")
+        els = _elements.resolve(spec, width)
+        if els:
+            self._free_elements(slide, els, lambda x, y: (self._emu(ox + x / 72 * scale), self._emu(oy + y / 72 * scale)),
+                                scale, dpi)
         self._notes(slide, notes or [])
         return slide
+
+    # -- free elements of a figure: every one its own object, above the panels
+    def _free_elements(self, slide, els: list[dict], at, scale: float, dpi: int) -> None:
+        """``at(x, y)`` turns page points into slide EMU; ``scale`` is the enlargement of the figure on the slide."""
+        from pptx.enum.dml import MSO_LINE
+        from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
+        from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
+        from pptx.oxml.ns import qn
+        from pptx.util import Pt
+        from lxml import etree
+
+        def length(v):
+            return self._emu(v / 72 * scale)
+
+        def flat(shp):
+            shp.shadow.inherit = False
+            for ref in shp._element.iter(qn("a:effectRef")):
+                ref.set("idx", "0")
+
+        def alpha(fill_owner, value):
+            """Transparency of a solid fill or line colour."""
+            if value >= 1:
+                return
+            for clr in fill_owner.iter(qn("a:srgbClr")):
+                for old in clr.findall(qn("a:alpha")):
+                    clr.remove(old)
+                etree.SubElement(clr, qn("a:alpha")).set("val", str(int(round(value * 100000))))
+
+        def stroke(shp, e, opacity=1.0):
+            shp.line.color.rgb = self._rgb(e["stroke"])
+            shp.line.width = Pt(e["width"] * scale)
+            if e["dash"] != "solid":
+                shp.line.dash_style = MSO_LINE.DASH if e["dash"] == "dashed" else MSO_LINE.ROUND_DOT
+            ln = shp._element.find(".//" + qn("a:ln"))
+            if ln is not None:
+                alpha(ln, opacity)
+            return ln
+
+        def line_end(ln, where, style):
+            """A native line end: ``where`` is headEnd (start of the line) or tailEnd (its end)."""
+            kind = {"triangle": "triangle", "open": "arrow", "circle": "oval"}.get(style)
+            if ln is None or kind is None:
+                return
+            for old in ln.findall(qn(f"a:{where}")):
+                ln.remove(old)
+            end = etree.SubElement(ln, qn(f"a:{where}"))
+            end.set("type", kind)
+            end.set("w", "med")
+            end.set("len", "med")
+            # the schema wants headEnd before tailEnd, both after the dash and join
+            for name in ("headEnd", "tailEnd"):
+                el = ln.find(qn(f"a:{name}"))
+                if el is not None:
+                    ln.remove(el)
+                    ln.append(el)
+
+        def turn(shp, e):
+            if e["rotation"]:
+                shp.rotation = e["rotation"]
+
+        def flip(shp, e):
+            xfrm = shp._element.find(".//" + qn("a:xfrm"))
+            if xfrm is not None:
+                if e.get("flip_h"):
+                    xfrm.set("flipH", "1")
+                if e.get("flip_v"):
+                    xfrm.set("flipV", "1")
+
+        for e in els:
+            who = e["n"]
+            if e["kind"] == "text":
+                x, y, w, h = e["box"]
+                if not (e["background"] or e["border"]):         # a little room, so that PowerPoint does not wrap or clip
+                    extra = e["size"] * 0.25
+                    x, w = x - {"left": 0.0, "center": extra / 2, "right": extra}[e["align"]], w + extra
+                cx, cy = _elements._rot((x + w / 2, y + h / 2), e["pivot"], e["rotation"])
+                left, top = at(cx - w / 2, cy - h / 2)
+                box = slide.shapes.add_textbox(left, top, length(w), length(h))
+                box.name = f"Text {who}: {e['label']}"
+                turn(box, e)
+                if e["background"]:
+                    box.fill.solid()
+                    box.fill.fore_color.rgb = self._rgb(e["background"])
+                    alpha(box._element.spPr, e["opacity"])
+                if e["border"]:
+                    box.line.color.rgb = self._rgb(e["border"])
+                    box.line.width = Pt(e["border_width"] * scale)
+                tf = box.text_frame
+                tf.margin_left = tf.margin_right = length(e["padding"])
+                tf.margin_top = tf.margin_bottom = length(e["padding"])
+                tf.word_wrap = False
+                tf.auto_size = MSO_AUTO_SIZE.NONE
+                tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+                for i, ln in enumerate(e["lines"]):
+                    par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+                    par.alignment = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}[e["align"]]
+                    par.line_spacing = Pt(round(e["size"] * e["spacing"] * scale, 2))
+                    merged: list[dict] = []                      # PowerPoint substitutes missing glyphs itself
+                    for r in ln["runs"]:
+                        if merged and merged[-1]["script"] == r["script"]:
+                            merged[-1]["text"] += r["text"]
+                        else:
+                            merged.append({"text": r["text"], "script": r["script"]})
+                    for r in merged or [{"text": "", "script": 0}]:
+                        run = par.add_run()
+                        run.text = r["text"]
+                        f = run.font
+                        f.size, f.bold, f.italic, f.name = Pt(round(e["size"] * scale, 1)), e["bold"], e["italic"], e["font"]
+                        f.underline = True if e["underline"] else None
+                        f.color.rgb = self._rgb(e["color"])
+                        rpr = run._r.get_or_add_rPr()
+                        if r["script"]:
+                            rpr.set("baseline", "30000" if r["script"] > 0 else "-25000")
+                        for tag in ("a:ea", "a:cs"):             # the same typeface for every script
+                            el = etree.SubElement(rpr, qn(tag))
+                            el.set("typeface", e["font"])
+                        alpha(rpr, e["opacity"])
+            elif e["kind"] == "icon":
+                png = _elements.icon_png(e, max(dpi, 600))
+                cx, cy = e["x"] + e["w"] / 2, e["y"] + e["h"] / 2
+                left, top = at(cx - e["w"] / 2, cy - e["h"] / 2)
+                pic = slide.shapes.add_picture(io.BytesIO(png), left, top, length(e["w"]), length(e["h"]))
+                pic.name = f"Icon {who}: {e['label']}"
+                turn(pic, e)
+                self._svg_blip(slide, pic, _elements.icon_svg(e))
+            elif e["kind"] == "image":
+                q = e["picture"]
+                left, top = at(e["x"], e["y"])
+                if q.vector:
+                    from PIL import Image as _PIL
+                    k = max(dpi, 300) * e["w"] / 72 / q.ref_w
+                    im = _figures.pdf_raster(q, min(k, 12000 / max(q.ref_w, q.ref_h))) if q.pdf \
+                        else _layouts._svg_raster(q, e["w"] / 72 / q.ref_w, max(dpi, 300))
+                    buf = io.BytesIO()
+                    im.save(buf, "PNG")
+                    data = buf.getvalue()
+                else:
+                    data = q.data
+                pic = slide.shapes.add_picture(io.BytesIO(data), left, top, length(e["w"]), length(e["h"]))
+                pic.name = f"Image {who}: {e['label']}"
+                turn(pic, e)
+                flip(pic, e)
+                if e["opacity"] < 1:
+                    blip = pic._element.find(".//" + qn("a:blip"))
+                    etree.SubElement(blip, qn("a:alphaModFix")).set("amt", str(int(round(e["opacity"] * 100000))))
+            elif e["shape"] in _elements.LINES:
+                g = _elements.line_geometry(e)
+                name = f"{e['label']} {who}"
+                bars = [v for what, v in g["ends"] if what == "polyline" and len(v) == 2]       # T-bars
+                group = slide.shapes.add_group_shape() if bars else None
+                shapes = group.shapes if group is not None else slide.shapes
+                # the full line: PowerPoint's own line ends sit on its end points
+                full = dict(e, head="none", tail="none")
+                pts = _elements.curve_points(_elements.line_geometry(full)["path"])
+                if len(pts) == 2:
+                    shp = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *at(*pts[0]), *at(*pts[1]))
+                else:
+                    fb = shapes.build_freeform(*at(*pts[0]))
+                    fb.add_line_segments([at(*pt) for pt in pts[1:]], close=False)
+                    shp = fb.convert_to_shape()
+                    shp.fill.background()
+                flat(shp)
+                ln = stroke(shp, e, e["opacity"])
+                line_end(ln, "tailEnd", e["head"])
+                line_end(ln, "headEnd", e["tail"])
+                shp.name = f"{name} line" if group is not None else name
+                for k, bar in enumerate(bars):
+                    con = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *at(*bar[0]), *at(*bar[1]))
+                    flat(con)
+                    stroke(con, dict(e, dash="solid"), e["opacity"])
+                    con.name = f"{name} bar" + (f" {k + 1}" if len(bars) > 1 else "")
+                if group is not None:
+                    group.name = name
+            else:
+                auto = {"rect": MSO_SHAPE.RECTANGLE, "roundrect": MSO_SHAPE.ROUNDED_RECTANGLE, "ellipse": MSO_SHAPE.OVAL,
+                        "bracket": MSO_SHAPE.LEFT_BRACKET, "brace": MSO_SHAPE.LEFT_BRACE}[e["shape"]]
+                left, top = at(e["x"], e["y"])
+                shp = slide.shapes.add_shape(auto, left, top, length(e["w"]), length(e["h"]))
+                shp.name = f"{e['label']} {who}"
+                flat(shp)
+                if e["shape"] == "roundrect":
+                    short = min(e["w"], e["h"])
+                    shp.adjustments[0] = min(0.5, e["radius"] / short) if short > 0 else 0.0
+                if e["fill"]:
+                    shp.fill.solid()
+                    shp.fill.fore_color.rgb = self._rgb(e["fill"])
+                    fill = shp._element.spPr.find(qn("a:solidFill"))
+                    if fill is not None:
+                        alpha(fill, e["fill_opacity"] * e["opacity"])
+                else:
+                    shp.fill.background()
+                stroke(shp, e, e["opacity"])
+                turn(shp, e)
+                flip(shp, e)
+
+    def _svg_blip(self, slide, pic, svg: bytes) -> None:
+        """Attach the SVG original to a PNG picture (PowerPoint 2016 and later show the SVG, which can be
+        converted to shapes there; other programs use the PNG)."""
+        try:
+            from lxml import etree
+            from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+            from pptx.opc.package import Part
+            from pptx.opc.packuri import PackURI
+            from pptx.oxml.ns import qn
+            n = self._svg_count = getattr(self, "_svg_count", 0) + 1
+            part = Part(PackURI(f"/ppt/media/icon{n}.svg"), "image/svg+xml", slide.part.package, svg)
+            rid = slide.part.relate_to(part, RT.IMAGE)
+            blip = pic._element.find(".//" + qn("a:blip"))
+            ext_lst = etree.SubElement(blip, qn("a:extLst"))
+            ext = etree.SubElement(ext_lst, qn("a:ext"))
+            ext.set("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+            ns = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
+            svg_blip = etree.SubElement(ext, f"{{{ns}}}svgBlip", nsmap={"asvg": ns})
+            svg_blip.set(qn("r:embed"), rid)
+        except Exception:       # the PNG alone is a complete picture
+            pass
 
     def save(self) -> bytes:
         buf = io.BytesIO()
@@ -1936,6 +2157,11 @@ def _layout_notes(spec: dict) -> list[str]:
                             if (p.get("image") or {}).get("markers") or (p.get("image") or {}).get("lanes") else ""))
         elif kind == "text":
             lines.append(f"Panel {who}: text box.")
+    if spec.get("elements"):
+        lines.append("Free elements: every text is an editable text box in its own font; lines, arrows, rectangles, "
+                     "ellipses, brackets and braces are PowerPoint shapes (an inhibition arrow is a group of a line "
+                     "and its bar); icons are pictures that carry their SVG drawing (PowerPoint 2016 or later: "
+                     "Graphics Format → Convert to Shape makes them editable).")
     return lines
 
 

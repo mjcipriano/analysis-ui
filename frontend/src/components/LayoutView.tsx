@@ -5,7 +5,11 @@ import { buildLayout, CVD, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, markerLis
 import { addImagesToLayout, replaceImageInLayout, useImagesImporting } from '../figureImport'
 import { layoutCells, layoutRows, TEMPLATES } from '../layoutCells'
 import { useStore } from '../store'
-import type { Corner, GraphItem, ImageAnnotation, ImagePanel, LayoutItem, LayoutPanel, TextPanel } from '../types'
+import type { Corner, FigElement, GraphItem, IconDef, ImageAnnotation, ImagePanel, LayoutItem, LayoutPanel, TextPanel } from '../types'
+import { commitElements, DEFAULT_STYLE, elementsOf, newIcon, newText, patchElements, rememberIcon, useFonts, useIconLibrary, type ElementStyle, type ElementTool } from '../elements'
+import { ElementLayer, type LayerHandle } from './ElementLayer'
+import { ElementPanel } from './ElementPanel'
+import { ICON_DRAG, IconPicker } from './IconPicker'
 import { ImageAnnoLayer, type AnnoStyle, type ImageTool } from './ImageAnnoLayer'
 import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
@@ -41,7 +45,7 @@ function ExportLayout({ layout, onClose }: { layout: LayoutItem; onClose: () => 
     finally { setBusy(false) }
   }
   const formats = [['png', 'PNG', 'Slides, documents, web'], ['pdf', 'PDF', 'Vector — journals and print'], ['svg', 'SVG', 'Vector — edit in Illustrator / Inkscape'], ['tiff', 'TIFF', 'Journal submission'],
-    ['pptx', 'PowerPoint', 'Each panel, label, scale bar, annotation and text is a separate object you can move']]
+    ['pptx', 'PowerPoint', 'Each panel, label, scale bar, annotation, text, shape and icon is a separate object you can move']]
   return (
     <Modal title="Export figure" onClose={onClose} width={520}
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={go}>{busy ? <Spinner /> : <Icon name="download" />} Export</button></>}>
@@ -389,7 +393,7 @@ function FigureCheck({ layout, specKey, heightIn, cvd, setCvd }: { layout: Layou
 export function LayoutView({ layout }: { layout: LayoutItem }) {
   const graphs = useStore((s) => s.items).filter((i): i is GraphItem => i.kind === 'graph')
   const { patchLayout, deleteLayout, select } = useStore.getState()
-  const { spec, key, count, panels, sizes, heightIn: hIn, problems } = useLayoutSpec(layout)
+  const { spec, key, count, panels, sizes, rects, heightIn: hIn, problems } = useLayoutSpec(layout)
   const [exporting, setExporting] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const importing = useImagesImporting()
@@ -404,6 +408,19 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [box, setBox] = useState({ w: 800, h: 600 })
   const drag = useRef<number | null>(null)
+  // free elements (text, icons, shapes) above the panels
+  const lib = useIconLibrary()
+  const { fonts } = useFonts()
+  const catalog = useStore((s) => s.catalog)
+  const layer = useRef<LayerHandle>(null)
+  const freeImageInput = useRef<HTMLInputElement>(null)
+  const [elTool, setElToolRaw] = useState<ElementTool>(null)
+  const [elSelRaw, setElSelRaw] = useState<string[]>([])
+  const [elEditing, setElEditing] = useState<string | null>(null)
+  const [snap, setSnap] = useState(true)
+  const [elStyle, setElStyle] = useState<ElementStyle>(DEFAULT_STYLE)
+  const [iconsOpen, setIconsOpen] = useState<null | { replace?: string }>(null)
+  const placed = useRef(0)
 
   useLayoutEffect(() => {
     const el = stage.current
@@ -454,7 +471,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const imagePanels = panels.filter((p): p is ImagePanel => p.kind === 'image')
   /** where each picture is on the page, read from the composed preview (only while it matches the panel list) */
   const frames = useMemo(() => { const f = pictureFrames(layout.svg); return f.length === imagePanels.length ? f : [] }, [layout.svg, imagePanels.length])
-  const pick = (id: string | null) => { if (id !== picked) { setTool(null); setAnnoSel(null); setAnnoStyle((st) => ({ ...st, color: undefined })) } setPicked(id) }
+  const pick = (id: string | null) => { if (id) setElToolRaw(null); if (id !== picked) { setTool(null); setAnnoSel(null); setAnnoStyle((st) => ({ ...st, color: undefined })) } setPicked(id) }
   // a new annotation is white on a dark picture and black on a light one, until a colour is chosen
   useEffect(() => {
     const p = pickedPanel
@@ -500,6 +517,61 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const title = (p: LayoutPanel) => (p.kind === 'graph' ? graphs.find((g) => g.id === p.graphId)?.name ?? 'Graph' : p.kind === 'image' ? p.name : p.kind === 'text' ? p.title || p.body.split('\n')[0] || 'Text' : 'Blank space')
   const filter = CVD.find((c) => c.id === cvd)?.matrix ? `url(#cvd-${cvd})` : undefined
 
+  const elements = layout.elements ?? []
+  const elSel = elSelRaw.filter((id) => elements.some((e) => e.id === id))
+  const setElSel = (ids: string[]) => { setElSelRaw(ids); if (ids.length) { setAnnoSel(null); setTool(null) } }
+  const setElTool = (t: ElementTool) => { setElToolRaw(t); if (t) { setTool(null); setElSelRaw([]) } }
+  const newStyleEl: ElementStyle = { ...elStyle, font: elStyle.font || fonts[0]?.id || 'Liberation Sans' }
+  const pageH = hIn / layout.width                       // page height in units of its width
+  const addElement = (e: FigElement) => { commitElements(layout.id, [...elementsOf(layout.id), e]); setElSel([e.id]) }
+  const placeIcon = (icon: IconDef, at?: { x: number; y: number }) => {
+    const def = lib?.byId.get(icon.id)
+    if (!def) return
+    const k = placed.current++ % 6
+    addElement(newIcon(def, at?.x ?? 0.5 + k * 0.02, at?.y ?? pageH / 2 + k * 0.02))
+    rememberIcon(icon.id)
+  }
+  const pickIcon = (icon: IconDef) => {
+    const target = iconsOpen?.replace
+    if (!target) { placeIcon(icon); return }
+    const def = lib?.byId.get(icon.id)
+    // the icon keeps its place, width and the colours of slots that the new icon has too
+    patchElements(layout.id, [target], (e) => (e.kind !== 'icon' || !def ? e : { ...e, icon: icon.id, colors: Object.fromEntries(Object.entries(e.colors ?? {}).filter(([slot]) => slot in def.colors)) }))
+    rememberIcon(icon.id)
+    setIconsOpen(null)
+  }
+  const addFreeImage = async (file: File) => {
+    try {
+      const res = await api.importImage(file)
+      if (res.status !== 'ok') { toast(res.message, 'error'); return }
+      const img = res.image, w = 0.15
+      addElement({ id: uid('el'), kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height,
+        x: 0.5 - w / 2, y: Math.max(0, pageH / 2 - w * img.height / img.width / 2), w })
+    } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be added.`, 'error') }
+  }
+  const figurePalette = useMemo(() => {
+    const out: string[] = []
+    for (const g of graphs) {
+      if (!chosenGraphs.includes(g.id)) continue
+      const pal = catalog?.palettes.find((p) => p.id === (g.options.palette ?? 'vivid'))
+      for (const c of pal?.colors ?? []) { const up = c.toUpperCase(); if (/^#[0-9A-F]{6}$/.test(up) && !out.includes(up)) out.push(up) }
+    }
+    return out
+  }, [graphs.map((g) => `${g.id}:${g.options.palette}`).join('|'), chosenGraphs.join('|'), catalog])   // eslint-disable-line react-hooks/exhaustive-deps
+  const onPaperDown = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement
+    if (t.closest('.el-edit')) return
+    if (elEditing) return                                  // the click finishes typing (blur)
+    layer.current?.paperDown(e)
+  }
+  const onPaperDoubleClick = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement
+    if (elTool || tool || t.closest('.panel-frame') || t.closest('.el') || t.closest('.el-edit') || !layer.current) return
+    const p = layer.current.pointAt(e.clientX, e.clientY)
+    const el = newText(p.x, p.y - newStyleEl.size * 0.6 / (layout.width * 72), newStyleEl)
+    addElement(el); setElEditing(el.id)
+  }
+
   return (
     <div className="split graph-split">
       <section className="content">
@@ -522,8 +594,11 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
             <div className="error-box"><Icon name="warn" size={18} /><div><div className="error-title">This figure could not be composed</div><p>{layout.message}</p></div></div>
           )}
           {count > 0 && layout.svg && layout.status !== 'error' && (
-            <div className={`graph-paper ${layout.status === 'running' ? 'stale' : ''}`} style={{ width: natW * scale, height: natH * scale }}>
-              <img src={svgUrl(layout.svg)} alt={layout.name} draggable={false} style={{ width: '100%', height: '100%', filter }} />
+            <div className={`graph-paper figure-paper ${layout.status === 'running' ? 'stale' : ''}`} style={{ width: natW * scale, height: natH * scale, filter }} data-testid="figure-paper"
+              onMouseDown={onPaperDown} onDoubleClick={onPaperDoubleClick}
+              onDragOver={(e) => { if (e.dataTransfer.types.includes(ICON_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
+              onDrop={(e) => { const id = e.dataTransfer.getData(ICON_DRAG); const icon = id && lib?.byId.get(id); if (icon && layer.current) { e.preventDefault(); e.stopPropagation(); placeIcon(icon, layer.current.pointAt(e.clientX, e.clientY)) } }}>
+              <img src={svgUrl(layout.svg)} alt={layout.name} draggable={false} style={{ width: '100%', height: '100%' }} />
               {imagePanels.map((p, i) => {
                 const f = frames[i]
                 if (!f) return null
@@ -536,6 +611,9 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
                   </div>
                 )
               })}
+              <ElementLayer ref={layer} layoutId={layout.id} elements={elements} W={layout.width * 72} H={hIn * 72} ptPx={scale * 96 / 72} tool={elTool} setTool={setElTool}
+                selected={elSel} onSelect={setElSel} editing={elEditing} setEditing={setElEditing} snap={snap} style={newStyleEl} lib={lib}
+                panelRects={rects.map((r) => ({ x: r.x * 72, y: r.y * 72, w: r.w * 72, h: r.h * 72 }))} />
             </div>
           )}
           {count > 0 && !layout.svg && layout.status !== 'error' && <div className="empty-state"><Spinner size={22} /><p>Composing…</p></div>}
@@ -587,6 +665,10 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
               <div className="field-help">Images are stored inside the project. Very large images are reduced to 4000 px on the long side. A PDF file gives one page (the first; another page can be chosen in the panel's settings).</div>
             </div>
           </div></div>
+          {count > 0 && <ElementPanel layout={layout} U={layout.width * 72} lib={lib} selected={elSel} onSelect={setElSel} tool={elTool} setTool={setElTool} snap={snap} setSnap={setSnap}
+            setStyle={(patch) => setElStyle((st) => ({ ...st, ...patch }))} openIcons={(replace) => setIconsOpen(iconsOpen && !replace ? null : { replace })} iconsOpen={!!iconsOpen}
+            onAddImage={() => freeImageInput.current?.click()} onEditText={(id) => { setElSel([id]); setElEditing(id) }} palette={figurePalette} />}
+          <input ref={freeImageInput} type="file" accept={IMAGE_ACCEPT} hidden data-testid="free-image-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFreeImage(f) }} />
           {pickedPanel?.kind === 'image' && <ImageEditor key={pickedPanel.id} panel={pickedPanel} size={sizes[pickedIndex]} problem={problems.find((x) => x.id === pickedPanel.id)?.text} set={(patch) => patchPanel(pickedPanel.id, patch)}
             anno={{ tool, setTool, selected: annoSel, setSelected: setAnnoSel, setStyle: (patch) => setAnnoStyle((st) => ({ ...st, ...patch })) }}
             others={imagePanels.filter((p) => p.id !== pickedPanel.id)} onMatch={() => setMatching(true)}
@@ -643,6 +725,8 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
           {count > 0 && <FigureCheck layout={layout} specKey={key} heightIn={hIn} cvd={cvd} setCvd={setCvd} />}
         </div>
       </aside>
+      {iconsOpen && <IconPicker lib={lib} replacing={iconsOpen.replace ? (() => { const e = elements.find((x) => x.id === iconsOpen.replace); return e?.kind === 'icon' ? lib?.byId.get(e.icon)?.name ?? e.icon : undefined })() : undefined}
+        onPick={pickIcon} onClose={() => setIconsOpen(null)} />}
       {exporting && <ExportLayout layout={layout} onClose={() => setExporting(false)} />}
       {matching && pickedPanel?.kind === 'image' && <MatchSettings source={pickedPanel} others={imagePanels.filter((p) => p.id !== pickedPanel.id)} onApply={applyMatch} onClose={() => setMatching(false)} />}
     </div>
