@@ -33,7 +33,7 @@ dependencies = [
 dev = ["pytest>=8"]
 mcp = ["mcp>=1.2"]
 export = ["kaleido>=1.0"]      # static images (PNG/PDF/SVG) of interactive Plotly graphs
-office = ["python-pptx>=1.0", "python-docx>=1.1", "pypdf>=4", "cairosvg>=2.7"]   # PowerPoint / Word exports, vector figure PDFs
+office = ["python-pptx>=1.0", "python-docx>=1.1", "pypdf>=4", "cairosvg>=2.7", "pypdfium2>=4.30"]   # PowerPoint / Word exports, vector figure PDFs, PDF pages as image panels
 embed = ["umap-learn>=0.5"]     # UMAP for the t-SNE / UMAP embedding analysis
 
 [project.scripts]
