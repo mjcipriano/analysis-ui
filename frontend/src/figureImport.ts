@@ -1,10 +1,10 @@
 /** Adding image files to a figure layout (the "Add image" button and files dropped on the figure). */
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
-import { layoutPanels, newImagePanel, panelsPatch } from './figure'
+import { layoutPanels, newImagePanel, panelsPatch, replaceImage } from './figure'
 import { useStore } from './store'
 
-const IMAGE_FILE = /\.(png|jpe?g|tiff?|gif|webp|bmp|svgz?)$/i
+const IMAGE_FILE = /\.(png|jpe?g|tiff?|gif|webp|bmp|svgz?|pdf)$/i
 
 export function isImageFile(f: File): boolean {
   return IMAGE_FILE.test(f.name) || (f.type.startsWith('image/') && !/\.(csv|tsv|txt|xlsx?)$/i.test(f.name))
@@ -33,10 +33,29 @@ export async function addImagesToLayout(layoutId: string, files: File[]): Promis
       const panel = newImagePanel(res.image)
       patchLayout(layoutId, panelsPatch([...layoutPanels(layout), panel]))
       added.push(panel.id)
-      if (res.image.downscaled) toast(`“${file.name}” was ${res.image.original_width} × ${res.image.original_height} px and has been reduced to ${res.image.width} × ${res.image.height} px to keep the project small.`)
+      if (res.image.pdf && res.image.pages > 1) toast(`“${file.name}” has ${res.image.pages} pages; page 1 is used. Choose another page in the image panel's settings.`)
+      else if (res.image.downscaled) toast(`“${file.name}” was ${res.image.original_width} × ${res.image.original_height} px and has been reduced to ${res.image.width} × ${res.image.height} px to keep the project small.`)
       else if (res.image.calibration) toast(`“${file.name}”: calibration read from the file (${res.image.calibration.pixels_per_unit} px per ${res.image.calibration.unit}).`)
     } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be added.`, 'error') }
     finally { bump(-1) }
   }
   return added
+}
+
+/** Swap the file of an image panel and keep its crop, scale bar, annotations and labels. `page` picks the page of a PDF. */
+export async function replaceImageInLayout(layoutId: string, panelId: string, file: File, page = 1): Promise<boolean> {
+  const { toast, patchLayout } = useStore.getState()
+  bump(1)
+  try {
+    const res = await api.importImage(file, page)
+    if (res.status !== 'ok') { toast(res.message, 'error'); return false }
+    const layout = useStore.getState().layouts.find((l) => l.id === layoutId)
+    const old = layout && layoutPanels(layout).find((p) => p.id === panelId)
+    if (!layout || !old || old.kind !== 'image') return false
+    const { panel, notes } = replaceImage(old, res.image)
+    patchLayout(layoutId, panelsPatch(layoutPanels(layout).map((p) => (p.id === panelId ? panel : p))))
+    toast([`Image replaced with “${file.name}”; crop, scale bar, annotations and labels were kept.`, ...notes].join(' '))
+    return true
+  } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be read.`, 'error'); return false }
+  finally { bump(-1) }
 }

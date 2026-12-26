@@ -18,6 +18,7 @@ formats are composed at the requested dpi.
 from __future__ import annotations
 
 import io
+import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -169,10 +170,22 @@ def _esc(text: str) -> str:
     return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _svg_prims(plan) -> list[str]:
-    """SVG elements (page coordinates in pt) of an image or text panel."""
+def _svg_prims(plan, index: int = 0) -> list[str]:
+    """SVG elements (page coordinates in pt) of an image or text panel.
+    Clipped elements (annotations on a picture) are grouped under one clip path."""
     out = []
+    clipped = False
     for q in plan.prims:
+        clip = getattr(q, "clip", None)
+        if clip and not clipped:
+            cid = f"panel{index}-frame"
+            out.append(f'<clipPath id="{cid}"><rect x="{clip[0] * 72:.3f}" y="{clip[1] * 72:.3f}" '
+                       f'width="{clip[2] * 72:.3f}" height="{clip[3] * 72:.3f}"/></clipPath>')
+            out.append(f'<g data-role="annotations" clip-path="url(#{cid})">')
+            clipped = True
+        elif clipped and not clip:
+            out.append("</g>")
+            clipped = False
         if isinstance(q, figures.Rect):
             paint = f'fill="{q.fill}"' if q.fill else 'fill="none"'
             if q.stroke:
@@ -185,12 +198,32 @@ def _svg_prims(plan) -> list[str]:
                        f'height="{q.h * 72:.3f}" viewBox="{q.sx:.4f} {q.sy:.4f} {q.sw:.4f} {q.sh:.4f}" '
                        f'preserveAspectRatio="none" overflow="hidden">'
                        f'<image width="{pic.ref_w:.4f}" height="{pic.ref_h:.4f}" preserveAspectRatio="none" '
-                       f'xlink:href="{pic.data_url()}"/></svg>')
+                       f'xlink:href="{pic.data_url(q.w / q.sw)}"/></svg>')
+        elif isinstance(q, figures.Line):
+            shaft, tri = q.parts()
+            parts = []
+            if shaft:
+                parts.append(f'<line x1="{shaft[0] * 72:.3f}" y1="{shaft[1] * 72:.3f}" x2="{shaft[2] * 72:.3f}" '
+                             f'y2="{shaft[3] * 72:.3f}" stroke="{q.color}" stroke-width="{q.width:.2f}"/>')
+            if tri:
+                pts = " ".join(f"{x * 72:.3f},{y * 72:.3f}" for x, y in tri)
+                parts.append(f'<polygon points="{pts}" fill="{q.color}"/>')
+            if len(parts) == 1:
+                out.append(parts[0].replace(" ", f' data-role="{q.role}" ', 1))
+            else:
+                out.append(f'<g data-role="{q.role}">' + "".join(parts) + "</g>")
+        elif isinstance(q, figures.Ellipse):
+            out.append(f'<ellipse data-role="{q.role}" cx="{(q.x + q.w / 2) * 72:.3f}" cy="{(q.y + q.h / 2) * 72:.3f}" '
+                       f'rx="{q.w * 36:.3f}" ry="{q.h * 36:.3f}" fill="none" stroke="{q.stroke}" '
+                       f'stroke-width="{q.stroke_width:.2f}"/>')
         else:
             anchor = {"left": "start", "center": "middle", "right": "end"}[q.anchor]
+            turn = f' transform="rotate({-q.rotate:g} {q.x * 72:.2f} {q.y * 72:.2f})"' if q.rotate else ""
             out.append(f'<text data-role="{q.role}" x="{q.x * 72:.2f}" y="{q.y * 72:.2f}" text-anchor="{anchor}" '
                        f'font-family="{figures.FAMILY}" font-weight="{700 if q.bold else 400}" '
-                       f'font-size="{q.size:.2f}" fill="{q.color}">{_esc(q.text)}</text>')
+                       f'font-size="{q.size:.2f}" fill="{q.color}"{turn}>{_esc(q.text)}</text>')
+    if clipped:
+        out.append("</g>")
     return out
 
 
@@ -217,7 +250,10 @@ def _visible_pixels(q, dpi: float, size: tuple[int, int] | None = None, cap: flo
     pixels (at most ``cap`` per inch)."""
     from PIL import Image
     pic = q.picture
-    im = _svg_raster(pic, q.w / q.sw, dpi) if pic.vector else pic.pil()
+    if pic.pdf:
+        im = figures.pdf_raster(pic, min(q.w / q.sw * dpi, 12000 / max(pic.ref_w, pic.ref_h)))
+    else:
+        im = _svg_raster(pic, q.w / q.sw, dpi) if pic.vector else pic.pil()
     kx, ky = im.width / pic.ref_w, im.height / pic.ref_h
     box = (q.sx * kx, q.sy * ky, (q.sx + q.sw) * kx, (q.sy + q.sh) * ky)
     if size is None:
@@ -237,10 +273,116 @@ def _pil_font(pt: float, dpi: float, bold: bool):
         return ImageFont.load_default()
 
 
+def _stamp(page, mask, x0: int, y0: int, color: str) -> None:
+    """Paint ``color`` through a greyscale mask whose top-left corner is at (x0, y0) px."""
+    from PIL import Image
+    if x0 < 0 or y0 < 0:
+        mask = mask.crop((max(0, -x0), max(0, -y0), mask.width, mask.height))
+        x0, y0 = max(0, x0), max(0, y0)
+    if mask.width < 1 or mask.height < 1:
+        return
+    if page.mode == "RGBA":
+        layer = Image.new("RGBA", mask.size, color)
+        layer.putalpha(mask)
+        w, h = min(mask.width, page.width - x0), min(mask.height, page.height - y0)
+        if w > 0 and h > 0:
+            page.alpha_composite(layer.crop((0, 0, w, h)), (x0, y0))
+    else:
+        page.paste(Image.new(page.mode, mask.size, color), (x0, y0), mask)
+
+
+def _clip_px(clip, dpi):
+    if not clip:
+        return None
+    return (round(clip[0] * dpi), round(clip[1] * dpi), round((clip[0] + clip[2]) * dpi), round((clip[1] + clip[3]) * dpi))
+
+
+def _draw_shape(page, q, dpi: int) -> None:
+    """A line, arrow, outlined rectangle or ellipse: anti-aliased (drawn
+    4× larger, then reduced) and cut off at the element's clip rectangle."""
+    from PIL import Image, ImageDraw
+    if isinstance(q, figures.Line):
+        shaft, tri = q.parts()
+        pts = list(tri or []) + ([shaft[:2], shaft[2:]] if shaft else [])
+        half = q.width / 144
+    else:
+        pts = [(q.x, q.y), (q.x + q.w, q.y + q.h)]
+        half = q.stroke_width / 144
+    box = [math.floor((min(p[0] for p in pts) - half) * dpi) - 1, math.floor((min(p[1] for p in pts) - half) * dpi) - 1,
+           math.ceil((max(p[0] for p in pts) + half) * dpi) + 1, math.ceil((max(p[1] for p in pts) + half) * dpi) + 1]
+    clip = _clip_px(q.clip, dpi) or (0, 0, page.width, page.height)
+    box = [max(box[0], clip[0], 0), max(box[1], clip[1], 0), min(box[2], clip[2], page.width), min(box[3], clip[3], page.height)]
+    w, h = box[2] - box[0], box[3] - box[1]
+    if w < 1 or h < 1:
+        return
+    ss = 4 if w * h <= 4_000_000 else 2 if w * h <= 16_000_000 else 1
+    mask = Image.new("L", (w * ss, h * ss), 0)
+    d = ImageDraw.Draw(mask)
+    k = dpi * ss
+
+    def at(x, y):
+        return (x * k - box[0] * ss, y * k - box[1] * ss)
+    if isinstance(q, figures.Line):
+        if shaft:
+            (ax, ay), (bx, by) = at(*shaft[:2]), at(*shaft[2:])
+            n = math.hypot(bx - ax, by - ay) or 1.0
+            ox, oy = -(by - ay) / n * half * k, (bx - ax) / n * half * k
+            d.polygon([(ax + ox, ay + oy), (bx + ox, by + oy), (bx - ox, by - oy), (ax - ox, ay - oy)], fill=255)
+        if tri:
+            d.polygon([at(*p) for p in tri], fill=255)
+    else:
+        (ax, ay), (bx, by) = at(q.x, q.y), at(q.x + q.w, q.y + q.h)
+        hw = half * k
+        line = max(1, round(2 * hw))
+        outer = [ax - hw, ay - hw, bx + hw, by + hw]
+        if isinstance(q, figures.Ellipse):
+            d.ellipse(outer, outline=255, width=line)
+        else:
+            d.rectangle(outer, outline=255, width=line)
+    if ss > 1:
+        mask = mask.resize((w, h), Image.BOX)             # an exact area average: no ringing inside thick lines
+    _stamp(page, mask, box[0], box[1], q.color if isinstance(q, figures.Line) else q.stroke)
+
+
+def _draw_text(page, q, dpi: int) -> None:
+    """A rotated and/or clipped line of text."""
+    from PIL import Image, ImageDraw
+    font = _pil_font(q.size, dpi, q.bold)
+    tw = font.getlength(q.text)
+    try:
+        asc, desc = font.getmetrics()
+    except Exception:       # pragma: no cover
+        asc, desc = round(q.size * dpi / 72), round(q.size * dpi / 288)
+    pad = 2
+    tile = Image.new("L", (math.ceil(tw) + 2 * pad, asc + desc + 2 * pad), 0)
+    ImageDraw.Draw(tile).text((pad, pad + asc), q.text, font=font, fill=255, anchor="ls")
+    ax, ay = pad + {"left": 0.0, "center": tw / 2, "right": tw}[q.anchor], pad + asc
+    if q.rotate:
+        cx, cy = tile.width / 2, tile.height / 2
+        tile = tile.rotate(q.rotate, resample=Image.BICUBIC, expand=True)
+        t = math.radians(q.rotate)
+        dx, dy = ax - cx, ay - cy
+        ax = tile.width / 2 + dx * math.cos(t) + dy * math.sin(t)
+        ay = tile.height / 2 - dx * math.sin(t) + dy * math.cos(t)
+    x0, y0 = round(q.x * dpi - ax), round(q.y * dpi - ay)
+    clip = _clip_px(q.clip, dpi)
+    if clip:
+        l, t, r, b = max(x0, clip[0]), max(y0, clip[1]), min(x0 + tile.width, clip[2]), min(y0 + tile.height, clip[3])
+        if r <= l or b <= t:
+            return
+        tile = tile.crop((l - x0, t - y0, r - x0, b - y0))
+        x0, y0 = l, t
+    _stamp(page, tile, x0, y0, q.color)
+
+
 def _draw_prims(page, draw, plan, dpi: int) -> None:
     """Draw an image or text panel onto the raster page."""
     for q in plan.prims:
-        if isinstance(q, figures.Rect):
+        if isinstance(q, (figures.Line, figures.Ellipse)) or (isinstance(q, figures.Rect) and q.clip):
+            _draw_shape(page, q, dpi)
+        elif isinstance(q, figures.Text) and (q.rotate or q.clip):
+            _draw_text(page, q, dpi)
+        elif isinstance(q, figures.Rect):
             x0, y0, x1, y1 = round(q.x * dpi), round(q.y * dpi), round((q.x + q.w) * dpi), round((q.y + q.h) * dpi)
             x1, y1 = max(x1, x0 + 1), max(y1, y0 + 1)
             if q.fill:
@@ -269,19 +411,41 @@ def _prims_pdf(width, height, prims, dpi: int) -> bytes:
     import numpy as np
     from matplotlib import font_manager, rc_context
     from matplotlib.figure import Figure
-    from matplotlib.patches import Rectangle
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Ellipse, Polygon, Rectangle
+    from matplotlib.transforms import Bbox, TransformedBbox
 
     from .core.plotstyle import MPL_LOCK
     have = {f.name for f in font_manager.fontManager.ttflist}
     family = [f for f in ("Liberation Sans", "Arial", "Helvetica") if f in have] + ["DejaVu Sans"]
     with MPL_LOCK, rc_context(rc={"pdf.fonttype": 42, "font.family": family, "image.composite_image": False}):
         fig = Figure(figsize=(width, height))
+
+        def put(artist, q):
+            fig.add_artist(artist)
+            clip = getattr(q, "clip", None)
+            if clip:
+                artist.set_clip_box(TransformedBbox(Bbox.from_bounds(
+                    clip[0] / width, 1 - (clip[1] + clip[3]) / height, clip[2] / width, clip[3] / height), fig.transFigure))
+                artist.set_clip_on(True)
+            return artist
         for q in prims:
             if isinstance(q, figures.Rect):
-                fig.add_artist(Rectangle((q.x / width, 1 - (q.y + q.h) / height), q.w / width, q.h / height,
-                                         transform=fig.transFigure, facecolor=q.fill or "none",
-                                         edgecolor=q.stroke or "none", linewidth=q.stroke_width if q.stroke else 0,
-                                         joinstyle="miter"))
+                put(Rectangle((q.x / width, 1 - (q.y + q.h) / height), q.w / width, q.h / height,
+                              transform=fig.transFigure, facecolor=q.fill or "none",
+                              edgecolor=q.stroke or "none", linewidth=q.stroke_width if q.stroke else 0,
+                              joinstyle="miter"), q)
+            elif isinstance(q, figures.Line):
+                shaft, tri = q.parts()
+                if shaft:
+                    put(Line2D([shaft[0] / width, shaft[2] / width], [1 - shaft[1] / height, 1 - shaft[3] / height],
+                               transform=fig.transFigure, color=q.color, linewidth=q.width, solid_capstyle="butt"), q)
+                if tri:
+                    put(Polygon([(x / width, 1 - y / height) for x, y in tri], closed=True, transform=fig.transFigure,
+                                facecolor=q.color, edgecolor="none", linewidth=0), q)
+            elif isinstance(q, figures.Ellipse):
+                put(Ellipse(((q.x + q.w / 2) / width, 1 - (q.y + q.h / 2) / height), q.w / width, q.h / height,
+                            transform=fig.transFigure, facecolor="none", edgecolor=q.stroke, linewidth=q.stroke_width), q)
             elif isinstance(q, figures.Image):
                 ax = fig.add_axes([q.x / width, 1 - (q.y + q.h) / height, q.w / width, q.h / height])
                 ax.set_axis_off()
@@ -290,9 +454,14 @@ def _prims_pdf(width, height, prims, dpi: int) -> bytes:
                 ax.set_xlim(0, 1)
                 ax.set_ylim(0, 1)
             else:
-                fig.text(q.x / width, 1 - q.y / height, q.text, fontsize=q.size,
-                         fontweight="bold" if q.bold else "normal", color=q.color, ha=q.anchor, va="baseline",
-                         parse_math=False)
+                t = fig.text(q.x / width, 1 - q.y / height, q.text, fontsize=q.size,
+                             fontweight="bold" if q.bold else "normal", color=q.color, ha=q.anchor, va="baseline",
+                             parse_math=False, rotation=q.rotate, rotation_mode="anchor")
+                if q.clip:
+                    t.set_clip_box(TransformedBbox(Bbox.from_bounds(
+                        q.clip[0] / width, 1 - (q.clip[1] + q.clip[3]) / height, q.clip[2] / width, q.clip[3] / height),
+                        fig.transFigure))
+                    t.set_clip_on(True)
         buf = io.BytesIO()
         fig.savefig(buf, format="pdf", transparent=True, facecolor="none", edgecolor="none", dpi=dpi,
                     metadata={"CreationDate": None})
@@ -300,11 +469,14 @@ def _prims_pdf(width, height, prims, dpi: int) -> bytes:
 
 
 def _merge_svg_picture(page, q, H: float) -> None:
-    """Place an SVG picture on the PDF page as vector artwork, clipped to its frame."""
-    import cairosvg
+    """Place an SVG picture or a PDF page on the PDF page as vector artwork, clipped to its frame."""
     from pypdf import PdfReader, Transformation
     from pypdf.generic import RectangleObject
-    src = PdfReader(io.BytesIO(cairosvg.svg2pdf(bytestring=q.picture.data))).pages[0]
+    if q.picture.pdf:
+        src = PdfReader(io.BytesIO(q.picture.data)).pages[0]
+    else:
+        import cairosvg
+        src = PdfReader(io.BytesIO(cairosvg.svg2pdf(bytestring=q.picture.data))).pages[0]
     box = src.mediabox
     left, bottom, pw, ph = float(box.left), float(box.bottom), float(box.width), float(box.height)
     ux, uy = pw / q.picture.ref_w, ph / q.picture.ref_h
@@ -357,8 +529,17 @@ def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink
         if lab:
             lx, ly, color = spots[i]
             texts.append((lx * 72 + 3, ly * 72 + size * 0.95, lab, size, color, "left"))
+    failed = []
     for q in vectors:
-        _merge_svg_picture(page, q, H)
+        if q.picture.pdf:               # an unusual PDF that cannot be merged is placed as pixels instead
+            try:
+                _merge_svg_picture(page, q, H)
+            except Exception:
+                failed.append(q)
+        else:
+            _merge_svg_picture(page, q, H)
+    if failed:
+        page.merge_page(PdfReader(io.BytesIO(_prims_pdf(width, height, failed, max(dpi, 600)))).pages[0])
     if over:
         page.merge_page(PdfReader(io.BytesIO(_prims_pdf(width, height, over, max(dpi, 600)))).pages[0])
     if texts:
@@ -398,7 +579,7 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
         for i, (svg, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
             x, y = rx * 72, ry * 72
             if svg is None:
-                out.extend(_svg_prims(plans[i]))
+                out.extend(_svg_prims(plans[i], i))
             else:
                 out.append(_embed_svg(svg.decode("utf-8"), f"p{i}-", x, y, rw * 72, rh * 72))
             lab = labels[i]

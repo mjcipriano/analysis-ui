@@ -740,7 +740,7 @@ export function projectSnapshot(includeOutputs = true): Project & { format: stri
 export async function restoreSession() {
   try {
     const saved = await idbGet<any>('session')
-    if (saved?.sheets?.length) {
+    if (saved?.sheets?.length || saved?.layouts?.length) {       // a figure of images alone is a project too
       useStore.getState().loadProject(saved)
       if (saved.selection) useStore.setState({ selection: saved.selection })
     }

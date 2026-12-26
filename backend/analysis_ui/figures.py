@@ -6,7 +6,7 @@ A layout panel has a ``kind`` (default ``"graph"``):
 
     {"kind": "graph", "graph": {...}, "data": {...}}                (unchanged)
     {"kind": "image", "image": {
-        "src": "data:image/png;base64,...",       PNG, JPEG, GIF, WebP, TIFF or SVG
+        "src": "data:image/png;base64,...",       PNG, JPEG, GIF, WebP, TIFF, SVG or PDF (one page; "page": 1)
         "px_width": 2048, "px_height": 1536,      reference pixel size (default: the real size of ``src``);
                                                   crop and calibration are expressed in these pixels, so a
                                                   smaller preview copy of the image lays out identically
@@ -16,7 +16,17 @@ A layout panel has a ``kind`` (default ``"graph"``):
         "scale_bar": {"show": true, "length": 50, "unit": "µm", "pixels_per_unit": 3.2,
                       "position": "bottom-right", "color": "#FFFFFF", "thickness": 2.0,
                       "label": true, "label_size": 7},
-        "caption": {"text": "DAPI", "position": "bottom-left", "color": "#FFFFFF", "size": 8, "bold": true}}}
+        "caption": {"text": "DAPI", "position": "bottom-left", "color": "#FFFFFF", "size": 8, "bold": true},
+        "annotations": [                          drawn on the picture, clipped to its frame
+            {"kind": "arrow" | "line", "x": 0.2, "y": 0.3, "x2": 0.4, "y2": 0.5, "color": "#FFFFFF", "width": 1.5},
+            {"kind": "arrowhead", "x": 0.2, "y": 0.3, "x2": 0.4, "y2": 0.5, "color": "#FFFFFF", "size": 8},
+            {"kind": "rect" | "ellipse", "x": 0.1, "y": 0.1, "x2": 0.3, "y2": 0.4, "color": "#FFE600", "width": 1},
+            {"kind": "text", "x": 0.5, "y": 0.2, "text": "nucleus", "size": 8, "color": "#FFFFFF", "bold": true,
+             "align": "left" | "center" | "right"}],
+        "markers": {"side": "left" | "right", "labels": [{"text": "250", "y": 0.08}, ...], "unit": "kDa",
+                    "size": 7, "color": "#111111", "tick": true},
+        "lanes": {"labels": ["Ctrl", "KO", ...], "left": 0.05, "right": 0.95, "rotation": 0 | 45 | 90,
+                  "size": 7, "color": "#111111"}}}
     {"kind": "text", "text": {"title": "", "body": "", "size": 8, "title_size": 9, "align": "left",
                               "valign": "top", "color": "#111111", "background": "none"}}
     {"kind": "blank"}
@@ -27,6 +37,17 @@ images, false for text and blank panels) and ``label_color``. The letter of
 an image panel is drawn on the picture (its top-left corner), white on a
 dark picture unless ``label_color`` says otherwise.
 
+Coordinates of annotations, marker labels and lane bounds are fractions of
+the WHOLE image (0, 0 = its top-left corner, 1, 1 = its bottom-right corner),
+not of the visible part: they stay on the same feature of the picture when the
+panel is resized, cropped or zoomed, and whatever falls outside the visible
+part is cut off (annotations) or left out (marker and lane labels). Line
+widths and text sizes are points on the page. An arrow points from (x, y) to
+its tip (x2, y2); an arrowhead is only the tip at (x2, y2), aimed away from
+(x, y). Marker labels (a column beside the picture) and lane labels (a row
+above it) are drawn outside the picture, inside the panel's cell: the picture
+is inset to make room.
+
 ``plan_panel`` turns one such panel and its rectangle into drawing
 primitives in page coordinates (inches from the top-left corner; text sizes
 and line widths in points), which ``layouts`` draws as SVG, pixels or PDF and
@@ -36,9 +57,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import io
 import math
 import re
+import threading
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -54,7 +77,13 @@ POSITIONS = ("top-left", "top-right", "bottom-left", "bottom-right")
 FAMILY = "Liberation Sans, Arial, Helvetica, sans-serif"
 RASTER_MIME = {"PNG": "image/png", "JPEG": "image/jpeg", "GIF": "image/gif", "WEBP": "image/webp",
                "TIFF": "image/tiff", "BMP": "image/bmp", "MPO": "image/jpeg"}
-IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif", ".webp", ".bmp", ".svg"]
+IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif", ".webp", ".bmp", ".svg", ".pdf"]
+MAX_ANNOTATIONS = 200                    # per image panel
+MAX_MARKERS = 40
+MAX_LANES = 60
+ANNOTATION_KINDS = ("arrow", "arrowhead", "line", "rect", "ellipse", "text")
+PDF_RASTER_DPI = 600                     # PDF pages drawn as pixels (SVG output) use this resolution
+MAX_PDF_SIDE = 6000                      # px on the long side of a rasterised PDF page
 
 
 def panel_kind(p: dict) -> str:
@@ -110,6 +139,7 @@ class Picture:
     ref_w: float
     ref_h: float
     _pil: object = field(default=None, repr=False)
+    pdf: bool = False                   # a PDF page (``vector`` is True as well)
 
     def pil(self):
         """An RGB or RGBA PIL image (rasters only)."""
@@ -117,7 +147,15 @@ class Picture:
             self._pil = _to_display(_open_raster(self.data))[0]
         return self._pil
 
-    def data_url(self) -> str:
+    def data_url(self, scale: float | None = None) -> str:
+        """The picture for an ``<image>`` element. A PDF page cannot be shown
+        by SVG viewers, so it is drawn as pixels: ``scale`` is its size on the
+        page in inches per reference pixel."""
+        if self.pdf:
+            k = (scale or 1 / 96) * PDF_RASTER_DPI
+            buf = io.BytesIO()
+            pdf_raster(self, k).save(buf, "PNG")
+            return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
         return f"data:{self.mime};base64," + base64.b64encode(self.data).decode("ascii")
 
 
@@ -249,9 +287,11 @@ def load_picture(spec: dict) -> Picture:
     if not isinstance(spec, dict):
         raise AnalysisError("the image is missing.")
     mime, data = _decode_data_url(spec.get("src"))
-    if mime == "application/pdf" or data[:5] == b"%PDF-":
-        raise AnalysisError("PDF files cannot be used as image panels; export the page as PNG, TIFF or SVG first.")
-    if mime == "image/svg+xml" or _looks_like_svg(data):
+    if mime == "application/pdf" or _looks_like_pdf(data):
+        one, w, h, _n = pdf_page(data, spec.get("page"))
+        w, h = w * 96 / 72, h * 96 / 72
+        pic = Picture(True, one, "application/pdf", max(1, round(w)), max(1, round(h)), w, h, pdf=True)
+    elif mime == "image/svg+xml" or _looks_like_svg(data):
         if len(data) > MAX_SVG_BYTES:
             raise AnalysisError(f"the SVG file is larger than {MAX_SVG_BYTES // (1024 * 1024)} MB.")
         w, h = _svg_size(data)
@@ -276,7 +316,7 @@ def load_picture(spec: dict) -> Picture:
     return pic
 
 
-def import_image(filename: str, content: bytes) -> dict:
+def import_image(filename: str, content: bytes, page: int | None = None) -> dict:
     """Normalise an uploaded image file for storing in a project: PNG or JPEG
     (or the SVG itself), at most ``MAX_IMAGE_SIDE`` px on the long side, plus
     a small preview copy. Returns what the web app keeps in the panel."""
@@ -286,9 +326,8 @@ def import_image(filename: str, content: bytes) -> dict:
         raise AnalysisError("The file is empty.")
     if len(content) > MAX_IMAGE_BYTES:
         raise AnalysisError(f"“{name}” is larger than {MAX_IMAGE_BYTES // (1024 * 1024)} MB.")
-    if content[:5] == b"%PDF-" or name.lower().endswith(".pdf"):
-        raise AnalysisError("PDF files cannot be used as image panels yet; export the page as PNG, TIFF or SVG "
-                            "and add that file.")
+    if _looks_like_pdf(content) or name.lower().endswith(".pdf"):
+        return _import_pdf(name, content, page)
     notes: list[str] = []
     if name.lower().endswith((".svg", ".svgz")) or _looks_like_svg(content):
         if content[:2] == b"\x1f\x8b":
@@ -384,6 +423,140 @@ def _calibration(im) -> dict | None:
         return None
 
 
+# --------------------------------------------------------------------- PDF
+_PDFIUM_LOCK = threading.Lock()          # pdfium is not thread-safe
+_PDF_HELP = "save it as a PNG, TIFF or SVG file and add that instead."
+
+
+def _looks_like_pdf(data: bytes) -> bool:
+    return b"%PDF-" in data[:1024]
+
+
+def _pdf_modules():
+    try:
+        import pypdf
+        import pypdfium2
+    except ImportError:
+        raise AnalysisError("PDF image panels need the pypdf and pypdfium2 packages "
+                            "(pip install 'analysis-ui[office]'); or " + _PDF_HELP) from None
+    return pypdf, pypdfium2
+
+
+def pdf_page(data: bytes, page=None) -> tuple[bytes, float, float, int]:
+    """One page of a PDF as a clean single-page PDF (rotation applied, the
+    crop box made the page), its size in points and the number of pages of
+    the file. ``page`` counts from 1."""
+    try:
+        number = int(page) if page not in (None, "") else 1
+    except (TypeError, ValueError):
+        raise AnalysisError("the PDF page must be a whole number.") from None
+    return _pdf_page(hashlib.sha1(data).digest(), number, _Bytes(data))
+
+
+class _Bytes:
+    """Keeps large byte strings out of the lru_cache key (the digest is the key)."""
+    def __init__(self, data: bytes):
+        self.data = data
+
+    def __hash__(self):
+        return 0
+
+    def __eq__(self, other):
+        return True
+
+
+@lru_cache(maxsize=6)
+def _pdf_page(_digest: bytes, number: int, holder: _Bytes) -> tuple[bytes, float, float, int]:
+    pypdf, _ = _pdf_modules()
+    from pypdf.generic import RectangleObject
+    data = holder.data
+    if len(data) > MAX_IMAGE_BYTES:
+        raise AnalysisError(f"the PDF is larger than {MAX_IMAGE_BYTES // (1024 * 1024)} MB.")
+    broken = AnalysisError("the file could not be read as a PDF (it may be damaged or incomplete); " + _PDF_HELP)
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            try:
+                ok = reader.decrypt("")
+            except Exception:
+                ok = 0
+            if not ok:
+                raise AnalysisError("the PDF is password-protected. Save a copy without the password (for example "
+                                    "print it to a new PDF) and add that, or " + _PDF_HELP)
+        n = len(reader.pages)
+        if n < 1:
+            raise broken
+        if not 1 <= number <= n:
+            raise AnalysisError(f"the PDF has {n} page{'s' if n != 1 else ''}; there is no page {number}.")
+        src = reader.pages[number - 1]
+        writer = pypdf.PdfWriter()
+        pg = writer.add_page(src)
+        if pg.rotation % 360:
+            pg.transfer_rotation_to_content()
+        box = pg.cropbox
+        left, bottom, right, top = (float(v) for v in (box.left, box.bottom, box.right, box.top))
+        w, h = right - left, top - bottom
+        if not (w > 1 and h > 1 and math.isfinite(w) and math.isfinite(h)):
+            raise broken
+        for name in ("/CropBox", "/TrimBox", "/BleedBox", "/ArtBox"):
+            if name in pg:
+                del pg[name]
+        pg.mediabox = RectangleObject([left, bottom, right, top])
+        out = io.BytesIO()
+        writer.write(out)
+        return out.getvalue(), w, h, n
+    except AnalysisError:
+        raise
+    except Exception:
+        raise broken from None
+
+
+def pdf_raster(pic: "Picture", k: float):
+    """A PDF picture as an RGBA PIL image with a transparent page: ``k``
+    pixels per reference pixel (limited to ``MAX_PDF_SIDE`` px on the long side)."""
+    _, pdfium = _pdf_modules()
+    k = max(min(k, MAX_PDF_SIDE / max(pic.ref_w, pic.ref_h)), 4 / min(pic.ref_w, pic.ref_h))
+    try:
+        with _PDFIUM_LOCK:
+            doc = pdfium.PdfDocument(pic.data)
+            try:
+                page = doc[0]
+                pw, _ph = page.get_size()
+                im = page.render(scale=k * pic.ref_w / pw, fill_color=(255, 255, 255, 0)).to_pil()
+                im = im.convert("RGBA")
+                im.load()
+            finally:
+                doc.close()
+    except AnalysisError:
+        raise
+    except Exception as exc:
+        raise AnalysisError(f"the PDF page could not be drawn ({type(exc).__name__}); " + _PDF_HELP) from None
+    return im
+
+
+def _import_pdf(name: str, content: bytes, page=None) -> dict:
+    try:
+        one, w, h, n = pdf_page(content, page)
+        number = int(page) if page not in (None, "") else 1
+        wpx, hpx = w * 96 / 72, h * 96 / 72
+        pic = Picture(True, one, "application/pdf", max(1, round(wpx)), max(1, round(hpx)), wpx, hpx, pdf=True)
+        small = pdf_raster(pic, PREVIEW_SIDE / max(wpx, hpx))
+    except AnalysisError as exc:
+        raise AnalysisError(f"“{name}”: {exc}") from None
+    buf = io.BytesIO()
+    small.save(buf, "PNG")
+    notes = ["PDF page: it stays vector artwork in PDF exports and is drawn as pixels "
+             f"({PDF_RASTER_DPI} dpi at the panel size, at most {MAX_PDF_SIDE} px) in SVG, PNG/TIFF and PowerPoint "
+             "exports."]
+    if n > 1:
+        notes.append(f"The file has {n} pages; page {number} is used.")
+    return {"name": name, "format": "pdf", "vector": True, "pdf": True, "page": number, "pages": n,
+            "src": "data:application/pdf;base64," + base64.b64encode(one).decode("ascii"),
+            "preview": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii"),
+            "width": round(wpx), "height": round(hpx), "original_width": round(wpx), "original_height": round(hpx),
+            "downscaled": False, "bytes": len(one), "calibration": None, "notes": notes}
+
+
 # ------------------------------------------------------------------- fonts
 @lru_cache(maxsize=8)
 def font_path(bold: bool) -> str | None:
@@ -443,6 +616,7 @@ class Rect:
     fill: str | None = None
     stroke: str | None = None
     stroke_width: float = 0.0          # pt
+    clip: tuple | None = None          # (x, y, w, h) inches: nothing is drawn outside it
 
 
 @dataclass
@@ -455,6 +629,55 @@ class Text:
     color: str = "#111111"
     anchor: str = "left"                # left | center | right
     bold: bool = False
+    rotate: float = 0.0                 # degrees counter-clockwise about the anchor point
+    clip: tuple | None = None
+
+
+@dataclass
+class Line:
+    """A straight line from (x1, y1) to (x2, y2), inches. With ``head`` (pt)
+    it ends in a filled triangular arrowhead of that length whose tip is
+    (x2, y2); without ``shaft`` only the arrowhead is drawn."""
+    role: str
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    color: str = "#111111"
+    width: float = 1.0                  # pt
+    head: float = 0.0                   # pt
+    shaft: bool = True
+    clip: tuple | None = None
+
+    def parts(self):
+        """((x1, y1, x2, y2) of the shaft or None, the three corners of the head or None)."""
+        if self.head <= 0:
+            return (self.x1, self.y1, self.x2, self.y2), None
+        dx, dy = self.x2 - self.x1, self.y2 - self.y1
+        d = math.hypot(dx, dy)
+        ux, uy = (dx / d, dy / d) if d > 1e-9 else (math.sqrt(0.5), math.sqrt(0.5))
+        length = self.head / 72
+        half = length * HEAD_ASPECT / 2
+        bx, by = self.x2 - ux * length, self.y2 - uy * length
+        tri = [(self.x2, self.y2), (bx - uy * half, by + ux * half), (bx + uy * half, by - ux * half)]
+        if not self.shaft or d <= length * 0.9:
+            return None, tri
+        return (self.x1, self.y1, self.x2 - ux * length * 0.9, self.y2 - uy * length * 0.9), tri
+
+
+HEAD_ASPECT = 0.8                       # width of an arrowhead / its length
+
+
+@dataclass
+class Ellipse:
+    role: str
+    x: float                            # the bounding box, inches
+    y: float
+    w: float
+    h: float
+    stroke: str = "#111111"
+    stroke_width: float = 1.0           # pt
+    clip: tuple | None = None
 
 
 @dataclass
@@ -521,7 +744,19 @@ def scale_bar_text(length: float, unit: str) -> str:
 def plan_image(o: dict, rect) -> Plan:
     pic = load_picture(o)
     plan = Plan("image", rect)
-    (fx, fy, fw, fh), s, (sx, sy, sw, sh) = image_frame(o, rect, pic.ref_w, pic.ref_h)
+    markers, lanes = _markers(o.get("markers")), _lanes(o.get("lanes"))
+    left, right, top = label_insets(markers, lanes)
+    for _ in range(4):                              # wide or slanted lane labels may need room at the sides
+        inner = (rect[0] + left, rect[1] + top, rect[2] - left - right, rect[3] - top)
+        if inner[2] < 0.2 or inner[3] < 0.2:
+            raise AnalysisError("the marker and lane labels leave no room for the image; make the panel larger or "
+                                "the labels smaller.")
+        (fx, fy, fw, fh), s, (sx, sy, sw, sh) = image_frame(o, inner, pic.ref_w, pic.ref_h)
+        lo, hi = _lane_reach(lanes, pic, fx, fw, s, sx)
+        more_left, more_right = max(0.0, rect[0] - lo), max(0.0, hi - rect[0] - rect[2])
+        if more_left < 1e-4 and more_right < 1e-4:
+            break
+        left, right = left + more_left, right + more_right
     bg = _fill(o.get("background"))
     if bg:
         plan.prims.append(Rect("background", *rect, fill=bg))
@@ -563,7 +798,315 @@ def plan_image(o: dict, rect) -> Plan:
         y = fy + margin + size * 0.78 / 72 if pos.startswith("top") else fy + fh - margin - size * 0.22 / 72
         plan.prims.append(Text("caption", x, y, text[:200], size, _color(cap.get("color"), "#FFFFFF"),
                                "left" if pos.endswith("left") else "right", cap.get("bold", True) is not False))
+    frame = (fx, fy, fw, fh)
+
+    def px(u):
+        return fx + (u * pic.ref_w - sx) * s
+
+    def py(v):
+        return fy + (v * pic.ref_h - sy) * s
+    plan.prims += _annotation_prims(o.get("annotations"), px, py, frame)
+    plan.prims += _label_prims(markers, lanes, px, py, frame)
     return plan
+
+
+def _frac(v, default=0.5):
+    return _num(v, default, -1.0, 2.0)
+
+
+def _annotation_prims(items, px, py, frame) -> list:
+    """Arrows, lines, regions and text on the picture, clipped to its frame."""
+    if not isinstance(items, list):
+        return []
+    if len(items) > MAX_ANNOTATIONS:
+        raise AnalysisError(f"an image panel can hold at most {MAX_ANNOTATIONS} annotations.")
+    fx, fy, fw, fh = frame
+    out = []
+    for a in items:
+        if not isinstance(a, dict):
+            continue
+        kind = str(a.get("kind") or "").lower()
+        if kind not in ANNOTATION_KINDS:
+            raise AnalysisError(f"unknown annotation kind “{kind}”. Use " + ", ".join(ANNOTATION_KINDS) + ".")
+        color = _color(a.get("color"), "#FFFFFF")
+        x, y = px(_frac(a.get("x"))), py(_frac(a.get("y")))
+        if kind == "text":
+            text = str(a.get("text") or "").strip()[:200]
+            if not text:
+                continue
+            size = _num(a.get("size"), 8.0, 3.0, 72.0)
+            align = str(a.get("align") or "center").lower()
+            align = align if align in ("left", "center", "right") else "center"
+            bold = a.get("bold", True) is not False
+            tw = text_width(text, size, bold) / 72
+            x0 = x - {"left": 0.0, "center": tw / 2, "right": tw}[align]
+            box = (x0, y - size * 0.6 / 72, x0 + tw, y + size * 0.6 / 72)
+            prim = Text("annotation text", x, y + size * 0.35 / 72, text, size, color, align, bold, clip=frame)
+        else:
+            x2, y2 = px(_frac(a.get("x2"))), py(_frac(a.get("y2")))
+            width = _num(a.get("width"), 1.0, 0.1, 20.0)
+            pad = width / 144
+            if kind in ("rect", "ellipse"):
+                x, x2 = min(x, x2), max(x, x2)
+                y, y2 = min(y, y2), max(y, y2)
+                if x2 - x < 1e-6 or y2 - y < 1e-6:
+                    continue
+                if kind == "rect":
+                    prim = Rect("annotation rect", x, y, x2 - x, y2 - y, stroke=color, stroke_width=width, clip=frame)
+                else:
+                    prim = Ellipse("annotation ellipse", x, y, x2 - x, y2 - y, color, width, clip=frame)
+                box = (x - pad, y - pad, x2 + pad, y2 + pad)
+            else:
+                head = 0.0
+                if kind == "arrow":
+                    head = _num(a.get("size"), 3.5 * width + 2.5, 1.0, 100.0)
+                elif kind == "arrowhead":
+                    head = _num(a.get("size"), 8.0, 1.0, 100.0)
+                elif math.hypot(x2 - x, y2 - y) < 1e-6:
+                    continue
+                prim = Line(f"annotation {kind}", x, y, x2, y2, color, width, head, kind != "arrowhead", clip=frame)
+                shaft, tri = prim.parts()
+                pts = list(tri or []) + ([shaft[:2], shaft[2:]] if shaft else [])
+                box = (min(p[0] for p in pts) - pad, min(p[1] for p in pts) - pad,
+                       max(p[0] for p in pts) + pad, max(p[1] for p in pts) + pad)
+        if box[2] < fx or box[0] > fx + fw or box[3] < fy or box[1] > fy + fh:
+            continue                                   # entirely in the cropped-away part
+        out.append(prim)
+    return out
+
+
+TICK = 4.0          # pt: length of a marker tick
+LABEL_GAP = 2.0     # pt: between a label and the picture (or its tick)
+LANE_RISE = 3.0     # pt: lane labels sit this far above the picture
+
+
+def _markers(m) -> dict | None:
+    if not isinstance(m, dict) or not isinstance(m.get("labels"), list):
+        return None
+    raw = m["labels"]
+    if len(raw) > MAX_MARKERS:
+        raise AnalysisError(f"at most {MAX_MARKERS} marker labels fit on one image panel.")
+    items = []
+    for i, it in enumerate(raw):
+        if isinstance(it, dict):
+            text, v = it.get("text"), it.get("y")
+        else:
+            text, v = it, None
+        text = str(text if text is not None else "").strip()[:40]
+        if isinstance(it, (int, float)) and not isinstance(it, bool):
+            text = f"{it:g}"
+        if not text:
+            continue
+        items.append((text, _frac(v, (i + 1) / (len(raw) + 1))))
+    if not items:
+        return None
+    side = "right" if str(m.get("side") or "left").lower() == "right" else "left"
+    return {"side": side, "items": items, "unit": str(m.get("unit") or "").strip()[:20],
+            "size": _num(m.get("size"), 7.0, 3.0, 40.0), "color": _color(m.get("color"), "#111111"),
+            "tick": m.get("tick", True) is not False}
+
+
+def _lanes(m) -> dict | None:
+    if not isinstance(m, dict) or not isinstance(m.get("labels"), list):
+        return None
+    labels = [str(t if t is not None else "").strip()[:60] for t in m["labels"]]
+    if len(labels) > MAX_LANES:
+        raise AnalysisError(f"at most {MAX_LANES} lane labels fit on one image panel.")
+    if not any(labels):
+        return None
+    left, right = _num(m.get("left"), 0.0, 0.0, 1.0), _num(m.get("right"), 1.0, 0.0, 1.0)
+    if right < left:
+        left, right = right, left
+    try:
+        rot = int(round(float(m.get("rotation") or 0)))
+    except (TypeError, ValueError):
+        rot = 0
+    rot = min((0, 45, 90), key=lambda r: abs(r - rot))
+    return {"labels": labels, "left": left, "right": right, "rotation": rot,
+            "size": _num(m.get("size"), 7.0, 3.0, 40.0), "color": _color(m.get("color"), "#111111")}
+
+
+def lane_centres(n: int, left: float, right: float) -> list[float]:
+    """Image-fraction x of the middle of each of ``n`` equal lanes between the two bounds."""
+    return [left + (i + 0.5) * (right - left) / n for i in range(n)]
+
+
+def label_insets(markers: dict | None, lanes: dict | None) -> tuple[float, float, float]:
+    """Room (inches) the marker column and the lane row take from the cell: left, right, top."""
+    left = right = top = 0.0
+    if markers:
+        size = markers["size"]
+        widest = max(text_width(t, size) for t in [t for t, _ in markers["items"]] + [markers["unit"]])
+        col = (widest + LABEL_GAP + (TICK if markers["tick"] else 0.0) + 1.0) / 72
+        if markers["side"] == "left":
+            left = col
+        else:
+            right = col
+        top = (size * 1.3 + LANE_RISE) / 72 if markers["unit"] else size * 0.45 / 72
+    if lanes:
+        size = lanes["size"]
+        widest = max(text_width(t, size) for t in lanes["labels"])
+        rot = lanes["rotation"]
+        tall = size * 1.2 if rot == 0 else widest + 1 if rot == 90 else (widest + size * 0.9) * math.sqrt(0.5) + 1
+        top = max(top, (tall + LANE_RISE) / 72)
+    return left, right, top
+
+
+def _lane_reach(lanes, pic, fx, fw, s, sx) -> tuple[float, float]:
+    """Leftmost and rightmost point (inches) the lane labels reach."""
+    lo, hi = fx, fx + fw
+    if not lanes or lanes["rotation"] == 90:
+        return lo, hi
+    for text, u in zip(lanes["labels"], lane_centres(len(lanes["labels"]), lanes["left"], lanes["right"])):
+        x = fx + (u * pic.ref_w - sx) * s
+        if text and fx - 1e-9 <= x <= fx + fw + 1e-9:
+            tw = text_width(text, lanes["size"]) / 72
+            if lanes["rotation"] == 0:
+                lo, hi = min(lo, x - tw / 2), max(hi, x + tw / 2)
+            else:
+                hi = max(hi, x + tw * math.sqrt(0.5) + 1 / 72)
+    return lo, hi
+
+
+def _label_prims(markers, lanes, px, py, frame) -> list:
+    """Molecular-weight markers beside the picture and lane labels above it."""
+    fx, fy, fw, fh = frame
+    out = []
+    eps = 0.5 / 72
+    if markers:
+        size, color, left = markers["size"], markers["color"], markers["side"] == "left"
+        tick = TICK / 72 if markers["tick"] else 0.0
+        edge = fx if left else fx + fw
+        sign = -1 if left else 1
+        tx = edge + sign * (tick + LABEL_GAP / 72)
+        anchor = "right" if left else "left"
+        if markers["unit"]:
+            out.append(Text("marker unit", tx, fy - LANE_RISE / 72, markers["unit"], size, color, anchor))
+        for text, v in markers["items"]:
+            y = py(v)
+            if not fy - eps <= y <= fy + fh + eps:
+                continue                               # in the cropped-away part
+            if tick:
+                out.append(Line("marker tick", edge + sign * tick, y, edge, y, color, 0.75))
+            out.append(Text("marker label", tx, y + size * 0.35 / 72, text, size, color, anchor))
+    if lanes:
+        size, color, rot = lanes["size"], lanes["color"], lanes["rotation"]
+        base = fy - LANE_RISE / 72
+        for text, u in zip(lanes["labels"], lane_centres(len(lanes["labels"]), lanes["left"], lanes["right"])):
+            x = px(u)
+            if not text or not fx - eps <= x <= fx + fw + eps:
+                continue
+            if rot == 0:
+                out.append(Text("lane label", x, base, text, size, color, "center"))
+            elif rot == 90:
+                out.append(Text("lane label", x + size * 0.35 / 72, base, text, size, color, "left", rotate=90.0))
+            else:
+                out.append(Text("lane label", x + size * 0.1 / 72, base, text, size, color, "left", rotate=45.0))
+    return out
+
+
+# --- cutting shapes at a rectangle, for outputs that cannot clip (PowerPoint)
+def clip_segment(a, b, box):
+    """The part of the segment a–b inside ``box`` = (x0, y0, x1, y1), or None (Liang–Barsky)."""
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, ax - box[0]), (dx, box[2] - ax), (-dy, ay - box[1]), (dy, box[3] - ay)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return None
+            continue
+        t = q / p
+        if p < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return None
+    return (ax + t0 * dx, ay + t0 * dy), (ax + t1 * dx, ay + t1 * dy)
+
+
+def clip_outline(points, box) -> list[list[tuple[float, float]]]:
+    """The visible stretches of a closed outline: a list of open polylines."""
+    runs: list[list[tuple[float, float]]] = []
+    n = len(points)
+    for i in range(n):
+        seg = clip_segment(points[i], points[(i + 1) % n], box)
+        if not seg or math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) < 1e-9:
+            continue
+        if runs and math.hypot(runs[-1][-1][0] - seg[0][0], runs[-1][-1][1] - seg[0][1]) < 1e-7:
+            runs[-1].append(seg[1])
+        else:
+            runs.append([seg[0], seg[1]])
+    if len(runs) > 1 and math.hypot(runs[-1][-1][0] - runs[0][0][0], runs[-1][-1][1] - runs[0][0][1]) < 1e-7:
+        runs[0] = runs.pop()[:-1] + runs[0]
+    return runs
+
+
+def clip_polygon(points, box) -> list[tuple[float, float]]:
+    """A convex or simple polygon cut at ``box`` (Sutherland–Hodgman); [] when nothing is left."""
+    out = list(points)
+    for axis, bound, keep_less in ((0, box[0], False), (0, box[2], True), (1, box[1], False), (1, box[3], True)):
+        src, out = out, []
+        for i, cur in enumerate(src):
+            prev = src[i - 1]
+            cin = cur[axis] <= bound if keep_less else cur[axis] >= bound
+            pin = prev[axis] <= bound if keep_less else prev[axis] >= bound
+            if cin != pin:
+                t = (bound - prev[axis]) / (cur[axis] - prev[axis])
+                out.append((prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])))
+            if cin:
+                out.append(cur)
+        if not out:
+            return []
+    return out
+
+
+def ellipse_points(q: "Ellipse", n: int = 180) -> list[tuple[float, float]]:
+    cx, cy = q.x + q.w / 2, q.y + q.h / 2
+    return [(cx + q.w / 2 * math.cos(2 * math.pi * i / n), cy + q.h / 2 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def replace_image(image: dict, imported: dict) -> tuple[dict, list[str]]:
+    """Swap the file of an image panel (``image``: its ``image`` object;
+    ``imported``: what ``import_image`` returned for the new file) and keep
+    everything else: fit, crop, border, scale bar, caption, annotations and
+    labels. Returns the new ``image`` object and notes for the user.
+
+    Annotations and labels are fractions of the image, so they keep their
+    relative positions; when the new picture has another shape the notes say
+    so. A scale-bar calibration is in pixels of the original file: it is kept
+    when the pixel size is unchanged, replaced when the new file carries its
+    own calibration, and otherwise kept with a warning."""
+    out = {k: v for k, v in (image or {}).items() if k not in ("src", "px_width", "px_height", "page")}
+    out["src"] = imported["src"]
+    nw, nh = imported.get("original_width") or imported["width"], imported.get("original_height") or imported["height"]
+    out["px_width"], out["px_height"] = nw, nh
+    notes = []
+    ow, oh = (image or {}).get("px_width"), (image or {}).get("px_height")
+    if not (ow and oh):
+        try:
+            old = load_picture(image)
+            ow, oh = old.ref_w, old.ref_h
+        except AnalysisError:
+            ow = oh = None
+    same_shape = bool(ow and oh) and abs(nw / nh - ow / oh) <= 0.01 * (ow / oh)
+    same_pixels = bool(ow and oh) and round(ow) == round(nw) and round(oh) == round(nh)
+    marked = bool(out.get("annotations")) or bool(out.get("markers")) or bool(out.get("lanes"))
+    if ow and oh and not same_shape and marked:
+        notes.append(f"The new image has a different shape ({nw:g} × {nh:g} px instead of {ow:g} × {oh:g} px): "
+                     "annotations and labels kept their relative positions — check them.")
+    bar = out.get("scale_bar") if isinstance(out.get("scale_bar"), dict) else None
+    cal = imported.get("calibration")
+    if bar is not None:
+        if cal and cal.get("pixels_per_unit"):
+            bar = dict(bar, pixels_per_unit=cal["pixels_per_unit"], unit=cal.get("unit") or bar.get("unit"))
+            out["scale_bar"] = bar
+            notes.append(f"The scale-bar calibration was read from the new file ({cal['pixels_per_unit']:g} px per "
+                         f"{cal.get('unit') or 'unit'}).")
+        elif not same_pixels and bar.get("pixels_per_unit"):
+            notes.append("The new image has a different pixel size: check the scale-bar calibration.")
+    return out, notes
 
 
 def plan_text(o: dict, rect) -> Plan:
@@ -830,7 +1373,7 @@ def check_layout(spec: dict, min_pt: float = 5.0, min_dpi: float = 300.0, max_he
         add("ok", "resolution", "All image panels have at least "
             f"{min_dpi:g} dpi at print size (lowest: {min(r['dpi'] for r in rasters)} dpi).")
     if any(r["kind"] == "image" and r.get("vector") for r in rows):
-        add("info", "resolution_vector", "Vector (SVG) image panels have no pixel resolution and were not checked.")
+        add("info", "resolution_vector", "Vector (SVG, PDF) image panels have no pixel resolution and were not checked.")
 
     # --- page size
     hmm, wmm = height * 25.4, width * 25.4

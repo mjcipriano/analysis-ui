@@ -650,3 +650,20 @@ kbd { font: 600 10.500px var(--font); padding: 1px 5px; border-radius: 4px; bord
 .sel-stats { display: flex; gap: 18px; flex-wrap: wrap; padding: 5px 16px; font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .sel-stats b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .btn.small { height: 26px; padding: 0 9px; font-size: 12px; gap: 5px; }
+
+/* ------------------------------------------------- image panels: annotations */
+.panel-frame { position: absolute; cursor: pointer; }
+.panel-frame:not(.on):hover { outline: 1.5px dashed rgba(79, 70, 229, 0.7); outline-offset: 1px; }
+.panel-frame.on { cursor: default; outline: 1.5px solid rgba(79, 70, 229, 0.85); outline-offset: 1px; }
+.image-anno .anno-guide.thin { stroke-width: 1; }
+.image-anno .anno-hit { cursor: move; }
+.image-anno .anno-handle.dot.selected { background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.image-anno .anno-handle.marker, .image-anno .anno-handle.lane { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #4f46e5; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.image-anno .anno-handle.marker { cursor: ns-resize; border-radius: 50%; }
+.image-anno .anno-handle.lane { cursor: ew-resize; border-radius: 2px; transform: rotate(45deg); }
+.image-anno .anno-handle.marker:hover, .image-anno .anno-handle.lane:hover { background: #312e81; }
+.tool-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.tool-row .btn.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent, #4f46e5); font-weight: 600; }
+.pdf-page { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; flex-wrap: wrap; }
+.pdf-page input { width: 64px; flex: none; }
+.match-list { max-height: 220px; overflow: auto; margin-bottom: 10px; }

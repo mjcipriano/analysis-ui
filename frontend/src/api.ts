@@ -75,10 +75,11 @@ export const api = {
   checkLayout: (layout: object, maxHeightMm: number | null, signal?: AbortSignal) =>
     post<Reply<{ report: any }>>('/api/layouts/check', { layout, max_height_mm: maxHeightMm }, signal),
 
-  /** Prepare an image file for an image panel (PNG/JPEG/SVG data URL, downscaled when very large). */
-  importImage: async (file: File): Promise<Reply<{ image: any }>> => {
+  /** Prepare an image file for an image panel (PNG/JPEG/SVG data URL, downscaled when very large; one page of a PDF). */
+  importImage: async (file: File, page = 1): Promise<Reply<{ image: any }>> => {
     const form = new FormData()
     form.append('file', file)
+    form.append('page', String(page))
     const res = await fetch('/api/layouts/image', { method: 'POST', body: form })
     if (!res.ok && res.headers.get('content-type')?.includes('json') !== true) throw new Error(`The server returned an error (${res.status}).`)
     return res.json()

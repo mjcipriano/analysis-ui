@@ -175,11 +175,43 @@ export type LayoutPanel =
   | TextPanel
   | { id: string; kind: 'blank' }
 
+/** Something drawn on the picture of an image panel. All positions are fractions of the WHOLE image
+ *  (0,0 = its top-left corner, 1,1 = its bottom-right corner), so they stay on the same feature when the
+ *  panel is resized, cropped or zoomed. Line widths and sizes are points on the page. */
+export type ImageAnnotation =
+  /** arrow: from (x, y) to the tip (x2, y2); arrowhead: only the tip at (x2, y2), aimed away from (x, y) */
+  | { kind: 'arrow' | 'line'; x: number; y: number; x2: number; y2: number; color: string; width: number }
+  | { kind: 'arrowhead'; x: number; y: number; x2: number; y2: number; color: string; size: number }
+  /** outline of a region of interest; (x, y) and (x2, y2) are opposite corners */
+  | { kind: 'rect' | 'ellipse'; x: number; y: number; x2: number; y2: number; color: string; width: number }
+  /** (x, y) is the middle of the text's height at its left / centre / right */
+  | { kind: 'text'; x: number; y: number; text: string; size: number; color: string; bold: boolean; align: 'left' | 'center' | 'right' }
+
+/** Molecular-weight markers beside a blot or gel: `y` is the fraction of the image height of each band. */
+export interface MarkerLabels {
+  side: 'left' | 'right'
+  labels: { text: string; y: number }[]
+  unit: string
+  size: number
+  color: string
+  tick: boolean
+}
+
+/** Lane labels above a blot or gel, evenly spaced between two bounds (fractions of the image width). */
+export interface LaneLabels {
+  labels: string[]
+  left: number
+  right: number
+  rotation: 0 | 45 | 90
+  size: number
+  color: string
+}
+
 export interface ImagePanel {
   id: string
   kind: 'image'
   name: string
-  /** the stored image as a data URL (PNG, JPEG or SVG; at most 4000 px on the long side) */
+  /** the stored image as a data URL (PNG, JPEG, SVG or a one-page PDF; rasters at most 4000 px on the long side) */
   src: string
   /** a smaller copy used for the on-screen preview of large images */
   preview?: string
@@ -201,6 +233,11 @@ export interface ImagePanel {
   /** colour of the panel letter on this panel ('' = the figure's label colour) */
   labelColor?: string
   notes?: string[]
+  annotations?: ImageAnnotation[]
+  markers?: MarkerLabels
+  lanes?: LaneLabels
+  /** a PDF page: which page of how many the file had */
+  pdf?: { page: number; pages: number }
 }
 
 export interface TextPanel {

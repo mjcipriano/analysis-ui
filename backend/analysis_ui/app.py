@@ -186,13 +186,14 @@ def layout_check(req: LayoutCheck):
 
 
 @app.post("/api/layouts/image")
-async def layout_image(file: UploadFile = File(...)):
+async def layout_image(file: UploadFile = File(...), page: int = Form(1)):
     """Prepare an image file for an image panel: PNG/JPEG (or the SVG itself) as a data URL, downscaled to at
-    most ``figures.MAX_IMAGE_SIDE`` px, with a small preview copy."""
+    most ``figures.MAX_IMAGE_SIDE`` px, with a small preview copy. A PDF file gives one page (``page``, from 1)
+    as a single-page PDF with a PNG preview."""
     content = await file.read()
     try:
         from starlette.concurrency import run_in_threadpool
-        return {"status": "ok", "image": await run_in_threadpool(figures.import_image, file.filename or "image", content)}
+        return {"status": "ok", "image": await run_in_threadpool(figures.import_image, file.filename or "image", content, page)}
     except AnalysisError as exc:
         return JSONResponse(_error(exc), status_code=400)
     except Exception as exc:

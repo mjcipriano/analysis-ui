@@ -1663,11 +1663,18 @@ class _Deck:
         def place(x, y, w, h):
             return (self._emu(ox + x * scale), self._emu(oy + y * scale), self._emu(w * scale), self._emu(h * scale))
 
+        def flat(shp):
+            """No shadow: an empty effect list, and no theme effect either (not every program honours the former)."""
+            from pptx.oxml.ns import qn
+            shp.shadow.inherit = False
+            for ref in shp._element.iter(qn("a:effectRef")):
+                ref.set("idx", "0")
+
         def rectangle(q, name):
             from pptx.enum.shapes import MSO_SHAPE
             shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, *place(q.x, q.y, q.w, q.h))
             shp.name = name
-            shp.shadow.inherit = False
+            flat(shp)
             if q.fill:
                 shp.fill.solid()
                 shp.fill.fore_color.rgb = self._rgb(q.fill)
@@ -1680,11 +1687,104 @@ class _Deck:
                 shp.line.fill.background()
             return shp
 
+        def box_of(q):
+            c = q.clip
+            return (c[0], c[1], c[0] + c[2], c[1] + c[3]) if c else None
+
+        def within(q, x0, y0, x1, y1):
+            b = box_of(q)
+            return b is None or (x0 >= b[0] - 1e-6 and y0 >= b[1] - 1e-6 and x1 <= b[2] + 1e-6 and y1 <= b[3] + 1e-6)
+
+        def emu(pt):
+            return (self._emu(ox + pt[0] * scale), self._emu(oy + pt[1] * scale))
+
+        def polyline(shapes, pts, color, width):
+            fb = shapes.build_freeform(*emu(pts[0]))
+            fb.add_line_segments([emu(pt) for pt in pts[1:]], close=False)
+            shp = fb.convert_to_shape()
+            flat(shp)
+            shp.fill.background()
+            shp.line.color.rgb = self._rgb(color)
+            shp.line.width = Pt(width * scale)
+            return shp
+
+        def outline(q, name, points):
+            """The visible part of an outline that the crop cuts: PowerPoint cannot clip shapes."""
+            runs = _figures.clip_outline(points, box_of(q))
+            if not runs:
+                return
+            group = slide.shapes.add_group_shape() if len(runs) > 1 else None
+            for k, run in enumerate(runs):
+                shp = polyline(group.shapes if group is not None else slide.shapes, run, q.stroke, q.stroke_width)
+                shp.name = f"{name} part {k + 1}" if group is not None else name
+            if group is not None:
+                group.name = name
+
+        def ellipse(q, name):
+            from pptx.enum.shapes import MSO_SHAPE
+            if not within(q, q.x, q.y, q.x + q.w, q.y + q.h):
+                return outline(q, name, _figures.ellipse_points(q))
+            shp = slide.shapes.add_shape(MSO_SHAPE.OVAL, *place(q.x, q.y, q.w, q.h))
+            shp.name = name
+            flat(shp)
+            shp.fill.background()
+            shp.line.color.rgb = self._rgb(q.stroke)
+            shp.line.width = Pt(q.stroke_width * scale)
+            return shp
+
+        def region(q, name):
+            if not within(q, q.x, q.y, q.x + q.w, q.y + q.h):
+                return outline(q, name, [(q.x, q.y), (q.x + q.w, q.y), (q.x + q.w, q.y + q.h), (q.x, q.y + q.h)])
+            return rectangle(q, name)
+
+        def line(q, name):
+            """A line, an arrow (line and head grouped) or an arrowhead as editable shapes,
+            cut at the picture's frame where the crop cuts them."""
+            from pptx.enum.shapes import MSO_CONNECTOR
+            shaft, tri = q.parts()
+            b = box_of(q)
+            if b and shaft:
+                cut = _figures.clip_segment(shaft[:2], shaft[2:], b)
+                shaft = (*cut[0], *cut[1]) if cut else None
+            if b and tri:
+                tri = _figures.clip_polygon(tri, b) or None
+            group = slide.shapes.add_group_shape() if shaft and tri else None
+            shapes = group.shapes if group is not None else slide.shapes
+            made = []
+            if shaft:
+                con = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *emu(shaft[:2]), *emu(shaft[2:]))
+                con.line.color.rgb = self._rgb(q.color)
+                con.line.width = Pt(q.width * scale)
+                flat(con)
+                made.append(con)
+            if tri:
+                pts = [emu(pt) for pt in tri]
+                fb = shapes.build_freeform(pts[0][0], pts[0][1])
+                fb.add_line_segments(pts[1:], close=True)
+                head = fb.convert_to_shape()
+                head.fill.solid()
+                head.fill.fore_color.rgb = self._rgb(q.color)
+                head.line.fill.background()
+                flat(head)
+                made.append(head)
+            if group is not None:
+                made[0].name, made[1].name, group.name = f"{name} line", f"{name} head", name
+            elif made:
+                made[0].name = name
+
         def line_box(q, name):
             """One line of text as its own text box; the anchor point and baseline are kept."""
             w = (_figures.text_width(q.text, q.size, q.bold) * 1.12 + 4) / 72
             x = q.x - {"left": 0.0, "center": w / 2, "right": w}[q.anchor]
-            box = slide.shapes.add_textbox(*place(x, q.y - q.size * 0.95 / 72, w, q.size * 1.3 / 72))
+            top, h = q.y - q.size * 0.95 / 72, q.size * 1.3 / 72
+            if q.rotate:                               # PowerPoint turns a box about its centre: keep the anchor in place
+                t = math.radians(q.rotate)
+                dx, dy = x + w / 2 - q.x, top + h / 2 - q.y
+                cx, cy = q.x + dx * math.cos(t) + dy * math.sin(t), q.y - dx * math.sin(t) + dy * math.cos(t)
+                x, top = cx - w / 2, cy - h / 2
+            box = slide.shapes.add_textbox(*place(x, top, w, h))
+            if q.rotate:
+                box.rotation = -q.rotate
             box.name = name
             tf = box.text_frame
             tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
@@ -1741,8 +1841,22 @@ class _Deck:
                 if plan.text["title"] or plan.text["body"]:
                     text_panel(plan, f"Text {who}")
             elif plan.kind == "image":
+                count = 0
                 for q in plan.prims:
-                    if isinstance(q, _figures.Image):
+                    if q.role.startswith("annotation "):
+                        count += 1
+                        name = f"Annotation {who}-{count} ({q.role[11:]})"
+                        if isinstance(q, _figures.Line):
+                            line(q, name)
+                        elif isinstance(q, _figures.Ellipse):
+                            ellipse(q, name)
+                        elif isinstance(q, _figures.Rect):
+                            region(q, name)
+                        else:
+                            line_box(q, name)
+                    elif isinstance(q, _figures.Line):
+                        line(q, f"Marker tick {who}")
+                    elif isinstance(q, _figures.Image):
                         if q.picture.vector:           # PowerPoint has no SVG pictures here: the visible part as pixels
                             buf = io.BytesIO()
                             _layouts._visible_pixels(q, max(dpi, 300)).save(buf, "PNG")
@@ -1756,8 +1870,9 @@ class _Deck:
                         rectangle(q, {"background": f"Panel {who} background", "border": f"Border {who}",
                                       "scale bar": f"Scale bar {who}"}.get(q.role, f"{q.role} {who}"))
                     else:
-                        line_box(q, {"scale bar label": f"Scale bar label {who}", "caption": f"Caption {who}"}
-                                 .get(q.role, f"{q.role} {who}"))
+                        line_box(q, {"scale bar label": f"Scale bar label {who}", "caption": f"Caption {who}",
+                                     "marker label": f"Marker {who} {q.text}", "marker unit": f"Marker unit {who}",
+                                     "lane label": f"Lane {who} {q.text}"}.get(q.role, f"{q.role} {who}"))
             labels.append((lab, *spots[i]))
         for lab, rx, ry, color in labels:          # after the pictures, so the labels stay on top
             if lab:
@@ -1812,7 +1927,13 @@ def _layout_notes(spec: dict) -> list[str]:
         elif kind == "image":
             lines.append(f"Panel {who}: image. The picture is cropped with PowerPoint's own crop (Picture Format → "
                          "Crop shows the rest); scale bar, its label and the caption are separate shapes — keep the "
-                         "scale bar grouped with the picture when you resize it.")
+                         "scale bar grouped with the picture when you resize it."
+                         + (" Arrows, lines, regions and text on the image are separate shapes too (an arrow is a "
+                            "group of a line and its head). Where the crop cuts a shape, only its visible part "
+                            "is drawn (as a freeform line); text is never cut."
+                            if (p.get("image") or {}).get("annotations") else "")
+                         + (" Marker and lane labels are separate text boxes."
+                            if (p.get("image") or {}).get("markers") or (p.get("image") or {}).get("lanes") else ""))
         elif kind == "text":
             lines.append(f"Panel {who}: text box.")
     return lines

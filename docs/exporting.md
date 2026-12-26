@@ -33,9 +33,9 @@ for what, what exactly is editable in each file, and where the limits are.
 | Results → Excel | All numbers are real numbers with a number format that mirrors the app (`0.0312`, `<0.0001`, `1,500`, `25.6%`), so they can be used in formulas. An *Index* sheet links to every analysis | Diagnostic plots (PNG below the tables) |
 | Graph → PowerPoint | Slide 2: native chart with the graph's colours, axis titles, chart title, legend, log axes and **custom error bars**; the numbers sit in the chart's embedded workbook. Speaker notes describe the graph (type, columns, what the error bars mean, n per group) | Slide 1: the graph exactly as drawn (PNG; the resolution is raised automatically when the picture is enlarged on the slide) |
 | Graph → Excel | Sheets *Data* (the tidy plotted data), *Summary* (group, n, center, lower, upper), one sheet per computed curve (fit, bins, survival …), *Chart data* and *Chart* with a native Excel chart whose series and error bars reference *Chart data* | Only for graph types without a native equivalent: a picture on the *Chart* sheet |
-| Figure → PowerPoint | Position and size of every panel, panel labels, title (text boxes), slide background. Image panels: the original picture with PowerPoint's own crop, the scale bar (a rectangle), its label and the caption (text boxes), the border. Text panels: one wrapping text box | Graph panels (PNG); SVG image panels (PNG of the visible part) |
-| Figure → PDF / SVG | Graphs are vector; labels, title, captions, scale-bar labels and text panels are text; scale bars and borders are vector shapes. SVG image panels stay vector in PDF | Raster image panels: embedded at their own pixels (PDF: at most 600 dpi; SVG: the stored image, cropped by a clip) |
-| Figure → PNG / TIFF | – | Everything, at the chosen dpi; image panels are resampled (Lanczos when reduced, bicubic when enlarged) |
+| Figure → PowerPoint | Position and size of every panel, panel labels, title (text boxes), slide background. Image panels: the original picture with PowerPoint's own crop, the scale bar (a rectangle), its label and the caption (text boxes), the border; annotations as separate shapes (lines, rectangles, ovals, freeform arrowheads; an arrow is a group of a line and its head; text as text boxes); marker and lane labels as text boxes (rotated where needed) and ticks as lines. Text panels: one wrapping text box | Graph panels (PNG); SVG and PDF image panels (PNG of the visible part). Shapes cut by the crop are exported as freeform lines of their visible part |
+| Figure → PDF / SVG | Graphs are vector; labels, title, captions, scale-bar labels, text annotations, marker and lane labels and text panels are text; scale bars, borders, arrows, lines, boxes and ellipses are vector shapes (annotations are clipped to the picture). SVG and PDF image panels stay vector in PDF | Raster image panels: embedded at their own pixels (PDF: at most 600 dpi; SVG: the stored image, cropped by a clip). A PDF image panel in SVG output: a 600-dpi PNG (at most 6000 px) |
+| Figure → PNG / TIFF | – | Everything, at the chosen dpi; image panels are resampled (Lanczos when reduced, bicubic when enlarged); annotations are anti-aliased |
 | Graph → SVG / PDF / EPS | Vector. With *editable text*, text is stored as text (SVG `<text>`, PDF TrueType fonts) instead of outlines | – |
 | Graph → PNG / TIFF / JPG | – | Raster at the chosen dpi |
 
@@ -159,13 +159,23 @@ title, background, transparent}` (inches and points). Each panel has a
 ```jsonc
 {"kind": "graph", "graph": {...}, "data": {"columns": [...]}, "cell": {...}}
 {"kind": "image", "cell": {...}, "label_color": "#FFFFFF",        // optional; default: automatic
- "image": {"src": "data:image/png;base64,…",                      // PNG, JPEG, GIF, WebP, TIFF, BMP or SVG
+ "image": {"src": "data:image/png;base64,…",                      // PNG, JPEG, GIF, WebP, TIFF, BMP, SVG or PDF
            "px_width": 2048, "px_height": 1536,                   // optional reference size for crop + calibration
            "fit": "contain", "zoom": 1, "offset_x": 0, "offset_y": 0,
            "border": false, "border_color": "#000000", "border_width": 0.75, "background": "none",
            "scale_bar": {"length": 50, "unit": "µm", "pixels_per_unit": 3.2, "position": "bottom-right",
                          "color": "#FFFFFF", "thickness": 2, "label": true, "label_size": 7},
-           "caption": {"text": "DAPI", "position": "bottom-left", "color": "#FFFFFF", "size": 8, "bold": true}}}
+           "caption": {"text": "DAPI", "position": "bottom-left", "color": "#FFFFFF", "size": 8, "bold": true},
+           "annotations": [                                       // on the picture, clipped to it; at most 200
+             {"kind": "arrow", "x": 0.2, "y": 0.3, "x2": 0.4, "y2": 0.5, "color": "#FFFFFF", "width": 1.5},   // tip at (x2, y2); "size": head length, pt
+             {"kind": "arrowhead", "x": 0.2, "y": 0.3, "x2": 0.4, "y2": 0.5, "color": "#FFFFFF", "size": 8}, // only the tip, aimed away from (x, y)
+             {"kind": "line", "x": 0.1, "y": 0.9, "x2": 0.9, "y2": 0.9, "color": "#FFFFFF", "width": 1},
+             {"kind": "rect", "x": 0.1, "y": 0.1, "x2": 0.3, "y2": 0.4, "color": "#FFE600", "width": 1},     // outline; also "ellipse"
+             {"kind": "text", "x": 0.5, "y": 0.2, "text": "nucleus", "size": 8, "color": "#FFFFFF", "bold": true, "align": "center"}],
+           "markers": {"side": "left", "labels": [{"text": "250", "y": 0.08}, {"text": "150", "y": 0.21}],
+                       "unit": "kDa", "size": 7, "color": "#111111", "tick": true},
+           "lanes": {"labels": ["Ctrl", "KO", "Rescue"], "left": 0.05, "right": 0.95, "rotation": 0,        // 0, 45 or 90
+                     "size": 7, "color": "#111111"}}}
 {"kind": "text", "cell": {...},
  "text": {"title": "Key", "body": "Bars: mean ± SD.", "size": 8, "title_size": 9,
           "align": "left", "valign": "top", "color": "#111111", "background": "none"}}
@@ -176,11 +186,42 @@ title, background, transparent}` (inches and points). Each panel has a
 overrides whether it gets a letter. Errors name the panel
 (`Panel 2: the scale bar … is wider than the visible part of the image`).
 
+**Coordinates on images.** `x`, `y`, `x2`, `y2` of annotations, `y` of marker
+labels and `left` / `right` of the lanes are **fractions of the whole image**
+(0, 0 = its top-left corner; 1, 1 = its bottom-right corner) — not of the
+panel and not of the visible crop. They therefore stay on the same feature
+when the panel is resized, the fit changes or the image is cropped or zoomed,
+and the preview and every export use the same mapping. Annotations are
+clipped to the picture's frame (one wholly outside the visible part is
+skipped); marker and lane labels whose band or lane is cropped away are left
+out. `width` and `size` are points on the page. A text annotation is anchored
+at the middle of its height. Marker labels (a column left or right of the
+picture, each centred on its `y`, with an optional 4-pt tick) and lane labels
+(a row above it, centred on `n` equal lanes between `left` and `right`) are
+drawn outside the picture inside the panel's cell: the picture is fitted into
+what is left. Layouts without these keys render exactly as before.
+
+**PDF as an image.** `src` may be `data:application/pdf;base64,…` with
+`"page": 1` (default). The page (crop box and rotation applied) is merged as
+vector artwork into PDF output with the same crop as any image; SVG, PNG,
+TIFF and PowerPoint get pixels (pdfium; transparent page; SVG: 600 dpi at the
+panel size, at most 6000 px). `/api/layouts/image` returns a single-page PDF
+as `src` plus a PNG `preview` of the same aspect ratio, so the preview copy
+lays out identically. Needs `pypdf` and `pypdfium2` (both in the `office`
+extra); encrypted (password needed to open) and unreadable PDFs give a 400
+with the reason. If an unusual PDF cannot be merged, that panel alone falls
+back to a 600-dpi picture inside the PDF.
+
+`figures.replace_image(image, imported)` (Python) swaps the file of an image
+panel and keeps fit, crop, border, scale bar, caption, annotations and
+labels; it returns the new `image` object and notes (different shape,
+calibration to check or read from the new file).
+
 | Endpoint | Body | Returns |
 |---|---|---|
 | `/api/layouts/render` | `{layout}` | `{status, svg}` |
 | `/api/layouts/export` | `{layout, format, dpi}` | the file (`svg` `png` `pdf` `tiff` `jpg`); 400 + `{status: "error", message}` on a bad panel |
-| `/api/layouts/image` | multipart `file` | `{status, image: {src, preview, width, height, original_width, original_height, downscaled, vector, calibration, notes}}` — the file normalised for a project (≤ 4000 px, PNG/JPEG/SVG) |
+| `/api/layouts/image` | multipart `file`, optional `page` (PDF, from 1) | `{status, image: {src, preview, width, height, original_width, original_height, downscaled, vector, calibration, notes}}` — the file normalised for a project (≤ 4000 px, PNG/JPEG/SVG; a PDF: one page as PDF, plus `pdf`, `page`, `pages`) |
 | `/api/layouts/check` | `{layout, min_pt?: 5, min_dpi?: 300, max_height_mm?: 247}` | `{status, report: {width_mm, height_mm, smallest_text_pt, panels: [...], findings: [{level, code, text, panels}]}}` |
 
 ## Excluded values

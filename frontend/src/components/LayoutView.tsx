@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, exportFile } from '../api'
 import { download, safeName, svgUrl, uid } from '../format'
-import { buildLayout, CVD, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, MAX_HEIGHT_MM, MM, newTextPanel, panelLetters, panelsPatch } from '../figure'
-import { addImagesToLayout, useImagesImporting } from '../figureImport'
+import { buildLayout, CVD, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, markerList, matchImageSettings, MAX_HEIGHT_MM, MM, newLanes, newMarkers, newTextPanel, panelLetters, panelsPatch, pictureFrames, splitList } from '../figure'
+import { addImagesToLayout, replaceImageInLayout, useImagesImporting } from '../figureImport'
 import { layoutCells, layoutRows, TEMPLATES } from '../layoutCells'
 import { useStore } from '../store'
-import type { Corner, GraphItem, ImagePanel, LayoutItem, LayoutPanel, TextPanel } from '../types'
+import type { Corner, GraphItem, ImageAnnotation, ImagePanel, LayoutItem, LayoutPanel, TextPanel } from '../types'
+import { ImageAnnoLayer, type AnnoStyle, type ImageTool } from './ImageAnnoLayer'
 import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
 
@@ -40,7 +41,7 @@ function ExportLayout({ layout, onClose }: { layout: LayoutItem; onClose: () => 
     finally { setBusy(false) }
   }
   const formats = [['png', 'PNG', 'Slides, documents, web'], ['pdf', 'PDF', 'Vector — journals and print'], ['svg', 'SVG', 'Vector — edit in Illustrator / Inkscape'], ['tiff', 'TIFF', 'Journal submission'],
-    ['pptx', 'PowerPoint', 'Each panel, label, scale bar and text is a separate object you can move']]
+    ['pptx', 'PowerPoint', 'Each panel, label, scale bar, annotation and text is a separate object you can move']]
   return (
     <Modal title="Export figure" onClose={onClose} width={520}
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={go}>{busy ? <Spinner /> : <Icon name="download" />} Export</button></>}>
@@ -74,13 +75,13 @@ function Num({ label, value, min, max, step, onChange }: { label: string; value:
 
 const CORNERS: [Corner, string][] = [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']]
 
-function Color({ label, value, onChange, allowNone }: { label: string; value: string; onChange: (v: string) => void; allowNone?: string }) {
+function Color({ label, value, onChange, allowNone, swatches = ['#FFFFFF', '#000000', '#FFE600'] }: { label: string; value: string; onChange: (v: string) => void; allowNone?: string; swatches?: string[] }) {
   return (
     <div className="field">
       <div className="field-label">{label}</div>
       <div className="color-row">
         <input type="color" value={value || '#FFFFFF'} onChange={(e) => onChange(e.target.value.toUpperCase())} aria-label={label} />
-        {['#FFFFFF', '#000000', '#FFE600'].map((c) => <button key={c} className={`swatch ${value === c ? 'on' : ''}`} style={{ background: c }} title={c} onClick={() => onChange(c)} />)}
+        {swatches.map((c) => <button key={c} className={`swatch ${value === c ? 'on' : ''}`} style={{ background: c }} title={c} onClick={() => onChange(c)} />)}
         {allowNone !== undefined && <button className={`btn small ${value === '' ? 'on' : ''}`} onClick={() => onChange('')}>{allowNone}</button>}
       </div>
     </div>
@@ -110,7 +111,131 @@ function Free({ label, value, onChange, min = 0, help }: { label: string; value:
   )
 }
 
-function ImageEditor({ panel, size, problem, set }: { panel: ImagePanel; size: { w: number; h: number }; problem?: string; set: (patch: Partial<ImagePanel>) => void }) {
+/** A comma-separated list typed freely: the text is kept as typed, the parsed list is what is stored. */
+function ListInput({ label, value, onChange, placeholder, help, parse, testid }: { label: string; value: string[]; onChange: (v: string[]) => void; placeholder: string; help?: string; parse: (t: string) => string[]; testid?: string }) {
+  const [text, setText] = useState(value.join(', '))
+  useEffect(() => { if (parse(text).join('\u0001') !== value.join('\u0001')) setText(value.join(', ')) }, [value])   // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="field">
+      <div className="field-label">{label}</div>
+      <input type="text" value={text} placeholder={placeholder} aria-label={label} data-testid={testid} onChange={(e) => { setText(e.target.value); onChange(parse(e.target.value)) }} />
+      {help && <div className="field-help">{help}</div>}
+    </div>
+  )
+}
+
+/** lane labels: an empty entry ("Ctrl,,KO") leaves a lane without a label */
+const laneList = (t: string) => { const out = t.split(/[,;\n]/).map((x) => x.trim()); while (out.length && !out[out.length - 1]) out.pop(); return out }
+
+const TOOLS: [Exclude<ImageTool, null>, string, string][] = [
+  ['arrow', 'Arrow', 'Drag from the tail to the tip'], ['arrowhead', 'Arrowhead', 'Click where the tip goes, or drag towards the tip to aim it'],
+  ['line', 'Line', 'Drag from one end to the other'], ['text', 'Text', 'Click where the text goes'],
+  ['rect', 'Box', 'Drag from corner to corner'], ['ellipse', 'Ellipse', 'Drag from corner to corner of its bounding box'],
+]
+
+interface AnnoProps {
+  tool: ImageTool; setTool: (t: ImageTool) => void
+  selected: number | null; setSelected: (i: number | null) => void
+  /** remember the look of the last edited annotation for the next one */
+  setStyle: (patch: Partial<AnnoStyle>) => void
+}
+
+function AnnotationEditor({ panel, set, tool, setTool, selected, setSelected, setStyle }: AnnoProps & { panel: ImagePanel; set: (patch: Partial<ImagePanel>) => void }) {
+  const list = panel.annotations ?? []
+  const a = selected !== null ? list[selected] : undefined
+  const patch = (p: Partial<ImageAnnotation>, remember?: Partial<AnnoStyle>) => {
+    set({ annotations: list.map((x, i) => (i === selected ? ({ ...x, ...p } as ImageAnnotation) : x)) })
+    if (remember) setStyle(remember)
+  }
+  const names: Record<string, string> = { arrow: 'Arrow', arrowhead: 'Arrowhead', line: 'Line', text: 'Text', rect: 'Box', ellipse: 'Ellipse' }
+  return <>
+    <div className="sub-head">Annotations on the image</div>
+    <div className="tool-row" data-testid="anno-tools">
+      {TOOLS.map(([id, label, hint]) => <button key={id} className={`btn small ${tool === id ? 'on' : ''}`} data-tool={id} title={hint} onClick={() => setTool(tool === id ? null : id)}>{label}</button>)}
+    </div>
+    <div className="field-help">{tool ? `${TOOLS.find((t) => t[0] === tool)![2]} — on the image. Esc cancels.`
+      : 'Choose a tool, then draw on the image. Click an annotation to select it; drag it to move it, drag its handles to resize or re-aim it; Delete removes it.'}</div>
+    {a && <div className="anno-item" data-testid="anno-props">
+      <div className="anno-item-row"><b>{names[a.kind]}</b><span style={{ flex: 1 }} />
+        <button className="btn small" onClick={() => { set({ annotations: list.filter((_, i) => i !== selected) }); setSelected(null) }}><Icon name="trash" size={12} /> Delete</button></div>
+      {a.kind === 'text' && <div className="field"><input type="text" value={a.text} aria-label="Annotation text" onChange={(e) => patch({ text: e.target.value })} /></div>}
+      <Color label="Colour" value={a.color} onChange={(v) => patch({ color: v }, { color: v })} swatches={['#FFFFFF', '#000000', '#FFE600', '#FF2D2D']} />
+      {a.kind === 'text' && <>
+        <Num label="Size (pt)" value={a.size} min={4} max={36} step={0.5} onChange={(v) => patch({ size: v }, { size: v })} />
+        <div className="field"><div className="segmented">{(['left', 'center', 'right'] as const).map((al) => <button key={al} className={a.align === al ? 'on' : ''} onClick={() => patch({ align: al })}>{al[0].toUpperCase() + al.slice(1)}</button>)}</div></div>
+        <label className="field check"><input type="checkbox" checked={a.bold} onChange={(e) => patch({ bold: e.target.checked })} /><span>Bold</span></label>
+      </>}
+      {a.kind === 'arrowhead' && <Num label="Size (pt)" value={a.size} min={3} max={40} step={0.5} onChange={(v) => patch({ size: v }, { headSize: v })} />}
+      {a.kind !== 'text' && a.kind !== 'arrowhead' && <Num label="Line width (pt)" value={a.width} min={0.25} max={8} step={0.25} onChange={(v) => patch({ width: v }, { width: v })} />}
+    </div>}
+    {list.length > 0 && <div className="field-help">{list.length} annotation{list.length === 1 ? '' : 's'} on this image. They are attached to the image itself, so they stay on the same spot when you crop, zoom or resize the panel; what falls outside the visible part is cut off.
+      {' '}<button className="link" onClick={() => { set({ annotations: [] }); setSelected(null) }}>Remove all</button></div>}
+  </>
+}
+
+function BlotLabels({ panel, set }: { panel: ImagePanel; set: (patch: Partial<ImagePanel>) => void }) {
+  const m = panel.markers ?? newMarkers(), l = panel.lanes ?? newLanes()
+  const setM = (patch: Partial<typeof m>) => set({ markers: { ...m, ...patch } })
+  const setL = (patch: Partial<typeof l>) => set({ lanes: { ...l, ...patch } })
+  const dark = ['#111111', '#000000', '#FFFFFF']
+  return <>
+    <div className="sub-head">Blot / gel labels</div>
+    <ListInput label="Molecular-weight markers" value={m.labels.map((x) => x.text)} placeholder="250, 150, 100, 75, 50, 37" parse={splitList} testid="marker-list"
+      onChange={(v) => setM({ labels: markerList(v, m.labels) })}
+      help="Type the sizes from top to bottom, separated by commas. Then drag the handle of each label, at the edge of the image, onto its band." />
+    {m.labels.length > 0 && <>
+      <div className="pair">
+        <div className="field"><div className="field-label">Unit</div><input type="text" value={m.unit} aria-label="Marker unit" placeholder="none" onChange={(e) => setM({ unit: e.target.value })} /></div>
+        <div className="field"><div className="field-label">Side</div><div className="segmented wide">{(['left', 'right'] as const).map((sd) => <button key={sd} className={m.side === sd ? 'on' : ''} onClick={() => setM({ side: sd })}>{sd[0].toUpperCase() + sd.slice(1)}</button>)}</div></div>
+      </div>
+      <label className="field check"><input type="checkbox" checked={m.tick} onChange={(e) => setM({ tick: e.target.checked })} /><span>Tick marks</span></label>
+      <Num label="Marker size (pt)" value={m.size} min={4} max={24} step={0.5} onChange={(v) => setM({ size: v })} />
+      <Color label="Marker colour" value={m.color} onChange={(v) => setM({ color: v })} swatches={dark} />
+    </>}
+    <ListInput label="Lane labels" value={l.labels} placeholder="Ctrl, KO, Rescue" parse={laneList} testid="lane-list"
+      onChange={(v) => setL({ labels: v })}
+      help="One label per lane, separated by commas, spaced evenly between the two bounds. Drag the two handles on the top edge of the image to the outer edges of the first and last lane." />
+    {l.labels.length > 0 && <>
+      <Num label="Left bound (fraction of the image width)" value={l.left} min={0} max={1} step={0.005} onChange={(v) => setL({ left: Math.min(v, l.right - 0.02) })} />
+      <Num label="Right bound" value={l.right} min={0} max={1} step={0.005} onChange={(v) => setL({ right: Math.max(v, l.left + 0.02) })} />
+      <div className="field"><div className="field-label">Rotation</div><div className="segmented">{([0, 45, 90] as const).map((r) => <button key={r} className={l.rotation === r ? 'on' : ''} onClick={() => setL({ rotation: r })}>{r}°</button>)}</div></div>
+      <Num label="Lane label size (pt)" value={l.size} min={4} max={24} step={0.5} onChange={(v) => setL({ size: v })} />
+      <Color label="Lane label colour" value={l.color} onChange={(v) => setL({ color: v })} swatches={dark} />
+    </>}
+    {(m.labels.length > 0 || l.labels.length > 0) && <div className="field-help">These labels are drawn outside the image, inside the panel: the image is made a little smaller to leave room. Labels of bands or lanes that are cropped away are left out.</div>}
+  </>
+}
+
+/** Copy the look of one image panel to others, so that a row of channels is uniform. */
+function MatchSettings({ source, others, onApply, onClose }: { source: ImagePanel; others: ImagePanel[]; onApply: (ids: string[]) => void; onClose: () => void }) {
+  const differs = (p: ImagePanel) => p.origWidth !== source.origWidth || p.origHeight !== source.origHeight
+  // images of the same pixel size are most likely the other channels of the same field: those are pre-selected
+  const [on, setOn] = useState<string[]>(() => { const same = others.filter((p) => !differs(p)); return (same.length ? same : others).map((p) => p.id) })
+  return (
+    <Modal title="Match image settings" onClose={onClose} width={520}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" data-testid="match-apply" disabled={!on.length} onClick={() => onApply(on)}>Apply to {on.length} panel{on.length === 1 ? '' : 's'}</button></>}>
+      <p style={{ marginTop: 0 }}>Copy the settings of <b>{source.name}</b> to:</p>
+      <div className="match-list">
+        {others.map((p) => (
+          <label key={p.id} className="field check"><input type="checkbox" checked={on.includes(p.id)} onChange={(e) => setOn(e.target.checked ? [...on, p.id] : on.filter((x) => x !== p.id))} />
+            <span>{p.name} <span className="muted small">{p.vector ? 'vector' : `${p.origWidth} × ${p.origHeight} px`}{differs(p) ? ' — different pixel size' : ''}</span></span></label>
+        ))}
+      </div>
+      <div className="field-help">
+        <b>Copied:</b> fit, zoom and position of the crop, border, background, panel-letter colour, the scale bar (shown or hidden, length, unit, position, colour, thickness, label) and the style of the caption.<br />
+        <b>Not copied:</b> the image, its name, the caption text, annotations and blot labels.<br />
+        <b>Calibration</b> (pixels per unit) belongs to each file and is never overwritten. A panel without one receives it only when its image has exactly the same pixel size as “{source.name}”
+        {' '}({source.vector ? 'vector' : `${source.origWidth} × ${source.origHeight} px`}) — as the channels of one acquisition do. Otherwise the same number would draw a bar of the wrong length, so that panel shows no bar until you enter its own calibration.
+      </div>
+    </Modal>
+  )
+}
+
+function ImageEditor({ panel, size, problem, set, anno, others, onReplace, onMatch }: { panel: ImagePanel; size: { w: number; h: number }; problem?: string; set: (patch: Partial<ImagePanel>) => void
+  anno: AnnoProps; others: ImagePanel[]; onReplace: (file: File, page: number) => void; onMatch: () => void }) {
+  const replaceInput = useRef<HTMLInputElement>(null)
+  const [page, setPage] = useState(panel.pdf?.page ?? 1)
+  useEffect(() => { setPage(panel.pdf?.page ?? 1) }, [panel.id, panel.pdf?.page])
   const bar = panel.scaleBar
   const setBar = (patch: Partial<ImagePanel['scaleBar']>) => set({ scaleBar: { ...bar, ...patch } })
   const setCap = (patch: Partial<ImagePanel['caption']>) => set({ caption: { ...panel.caption, ...patch } })
@@ -121,8 +246,20 @@ function ImageEditor({ panel, size, problem, set }: { panel: ImagePanel; size: {
       <div className="field">
         <div className="field-label">Name</div>
         <input type="text" value={panel.name} onChange={(e) => set({ name: e.target.value })} />
-        <div className="field-help">{panel.vector ? 'Vector (SVG)' : `${panel.width} × ${panel.height} px`}{downscaled ? ` — reduced from ${panel.origWidth} × ${panel.origHeight} px` : ''} · cell {(size.w * MM).toFixed(0)} × {(size.h * MM).toFixed(0)} mm</div>
+        <div className="field-help">{panel.pdf ? `PDF page ${panel.pdf.page} of ${panel.pdf.pages} (vector)` : panel.vector ? 'Vector (SVG)' : `${panel.width} × ${panel.height} px`}{downscaled ? ` — reduced from ${panel.origWidth} × ${panel.origHeight} px` : ''} · cell {(size.w * MM).toFixed(0)} × {(size.h * MM).toFixed(0)} mm</div>
         {(panel.notes ?? []).map((n, i) => <div key={i} className="field-help">{n}</div>)}
+      </div>
+      <div className="field">
+        <div className="add-row">
+          <button className="btn small" data-testid="replace-image" onClick={() => replaceInput.current?.click()} title="Swap the file and keep the crop, scale bar, annotations and labels"><Icon name="refresh" size={13} /> Replace image…</button>
+          <button className="btn small" data-testid="match-settings" disabled={!others.length} onClick={onMatch} title={others.length ? 'Copy fit, zoom, border and scale-bar style to other image panels' : 'Needs another image panel in this figure'}><Icon name="copy" size={13} /> Match image settings…</button>
+        </div>
+        <input ref={replaceInput} type="file" accept={IMAGE_ACCEPT} hidden data-testid="replace-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onReplace(f, page) }} />
+        {panel.pdf && panel.pdf.pages > 1 && <div className="pdf-page">
+          <span>PDF page</span>
+          <input type="number" min={1} max={panel.pdf.pages} step={1} value={page} aria-label="PDF page" onChange={(e) => setPage(Math.max(1, Math.round(Number(e.target.value)) || 1))} />
+          <span className="muted small">of {panel.pdf.pages} — to show another page, set the number and choose the PDF again with “Replace image”.</span>
+        </div>}
       </div>
       <div className="field">
         <div className="field-label">Fit</div>
@@ -165,6 +302,8 @@ function ImageEditor({ panel, size, problem, set }: { panel: ImagePanel; size: {
         <Color label="Colour" value={panel.caption.color} onChange={(v) => setCap({ color: v })} />
         <Num label="Size (pt)" value={panel.caption.size} min={4} max={24} step={0.5} onChange={(v) => setCap({ size: v })} />
       </>}
+      <AnnotationEditor panel={panel} set={set} {...anno} />
+      <BlotLabels panel={panel} set={set} />
     </div></div>
   )
 }
@@ -255,6 +394,12 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const [picked, setPicked] = useState<string | null>(null)
   const importing = useImagesImporting()
   const [cvd, setCvd] = useState('none')
+  const [tool, setTool] = useState<ImageTool>(null)
+  const [annoSel, setAnnoSel] = useState<number | null>(null)
+  const [annoStyle, setAnnoStyle] = useState<Partial<AnnoStyle>>({})
+  const [autoColor, setAutoColor] = useState<Record<string, string>>({})
+  const [matching, setMatching] = useState(false)
+  const toast = useStore((s) => s.toast)
   const stage = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [box, setBox] = useState({ w: 800, h: 600 })
@@ -293,19 +438,63 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const current = () => { const l = useStore.getState().layouts.find((x) => x.id === layout.id) ?? layout; return layoutPanels(l) }
   const setPanels = (next: LayoutPanel[]) => set(panelsPatch(next))
   const patchPanel = (id: string, patch: Partial<ImagePanel> | Partial<TextPanel>) => setPanels(current().map((p) => (p.id === id ? ({ ...p, ...patch } as LayoutPanel) : p)))
-  const remove = (id: string) => { setPanels(current().filter((p) => p.id !== id)); if (picked === id) setPicked(null) }
+  const remove = (id: string) => { setPanels(current().filter((p) => p.id !== id)); if (picked === id) pick(null) }
   const move = (from: number, to: number) => {
     const next = [...panels]
     if (to < 0 || to >= next.length || from === to) return
     const [m] = next.splice(from, 1); next.splice(to, 0, m); setPanels(next)
   }
   const addGraph = (id: string) => setPanels([...current(), { id, kind: 'graph', graphId: id }])
-  const addFiles = async (files: File[]) => { const ids = await addImagesToLayout(layout.id, files); if (ids.length) setPicked(ids[ids.length - 1]) }
+  const addFiles = async (files: File[]) => { const ids = await addImagesToLayout(layout.id, files); if (ids.length) pick(ids[ids.length - 1]) }
   const letters = panelLetters(panels, layout.labels)
   const chosenGraphs = panels.filter((p): p is Extract<LayoutPanel, { kind: 'graph' }> => p.kind === 'graph').map((p) => p.graphId)
   const available = graphs.filter((g) => !chosenGraphs.includes(g.id))
   const pickedPanel = panels.find((p) => p.id === picked)
   const pickedIndex = panels.findIndex((p) => p.id === picked)
+  const imagePanels = panels.filter((p): p is ImagePanel => p.kind === 'image')
+  /** where each picture is on the page, read from the composed preview (only while it matches the panel list) */
+  const frames = useMemo(() => { const f = pictureFrames(layout.svg); return f.length === imagePanels.length ? f : [] }, [layout.svg, imagePanels.length])
+  const pick = (id: string | null) => { if (id !== picked) { setTool(null); setAnnoSel(null); setAnnoStyle((st) => ({ ...st, color: undefined })) } setPicked(id) }
+  // a new annotation is white on a dark picture and black on a light one, until a colour is chosen
+  useEffect(() => {
+    const p = pickedPanel
+    if (!p || p.kind !== 'image' || autoColor[p.id]) return
+    const src = p.preview ?? (p.pdf ? '' : p.src)
+    if (!src) return
+    let alive = true
+    const im = new Image()
+    im.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 24
+        const g = c.getContext('2d')!
+        g.fillStyle = '#fff'; g.fillRect(0, 0, 24, 24); g.drawImage(im, 0, 0, 24, 24)
+        const d = g.getImageData(0, 0, 24, 24).data
+        let sum = 0
+        for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+        if (alive) setAutoColor((m) => ({ ...m, [p.id]: sum / (d.length / 4) < 128 ? '#FFFFFF' : '#000000' }))
+      } catch { /* keep the default */ }
+    }
+    im.src = src
+    return () => { alive = false }
+  }, [pickedPanel?.id, (pickedPanel as ImagePanel | undefined)?.src])   // eslint-disable-line react-hooks/exhaustive-deps
+  const newStyle = (id: string): AnnoStyle => ({ color: annoStyle.color ?? autoColor[id] ?? '#FFFFFF', width: annoStyle.width ?? 1.5, size: annoStyle.size ?? 8, headSize: annoStyle.headSize ?? 8 })
+  const applyMatch = (ids: string[]) => {
+    const from = pickedPanel
+    if (!from || from.kind !== 'image') return
+    const missing: string[] = []
+    let copied = 0
+    setPanels(current().map((p) => {
+      if (p.kind !== 'image' || !ids.includes(p.id)) return p
+      const r = matchImageSettings(from, p)
+      if (r.calibration === 'copied') copied++
+      if (r.calibration === 'missing' && from.scaleBar.show) missing.push(p.name)
+      return r.panel
+    }))
+    setMatching(false)
+    toast(`Settings of “${from.name}” copied to ${ids.length} panel${ids.length === 1 ? '' : 's'}.`
+      + (copied ? ` The calibration was copied to ${copied} panel${copied === 1 ? '' : 's'} with the same pixel size.` : '')
+      + (missing.length ? ` No scale bar is drawn on ${missing.join(', ')} until you enter ${missing.length === 1 ? 'its' : 'their'} calibration: the pixel size differs from “${from.name}”, so its calibration does not apply.` : ''))
+  }
   const wMm = layout.width * MM, hMm = hIn * MM
   const preset = JOURNAL_WIDTHS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group }))).find((i) => Math.abs(i.mm - wMm) < 0.06)
   const title = (p: LayoutPanel) => (p.kind === 'graph' ? graphs.find((g) => g.id === p.graphId)?.name ?? 'Graph' : p.kind === 'image' ? p.name : p.kind === 'text' ? p.title || p.body.split('\n')[0] || 'Text' : 'Blank space')
@@ -335,6 +524,18 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
           {count > 0 && layout.svg && layout.status !== 'error' && (
             <div className={`graph-paper ${layout.status === 'running' ? 'stale' : ''}`} style={{ width: natW * scale, height: natH * scale }}>
               <img src={svgUrl(layout.svg)} alt={layout.name} draggable={false} style={{ width: '100%', height: '100%', filter }} />
+              {imagePanels.map((p, i) => {
+                const f = frames[i]
+                if (!f) return null
+                const on = p.id === picked
+                return (
+                  <div key={p.id} className={`panel-frame ${on ? 'on' : ''}`} data-panel={p.id} title={on ? undefined : `${p.name} — click to edit`}
+                    style={{ left: `${f.x * 100}%`, top: `${f.y * 100}%`, width: `${f.w * 100}%`, height: `${f.h * 100}%` }} onMouseDown={on ? undefined : () => pick(p.id)}>
+                    {on && <ImageAnnoLayer panel={p} frame={f} ptPx={scale * 96 / 72} tool={tool} selected={annoSel} onSelect={setAnnoSel} onToolDone={() => setTool(null)}
+                      onChange={(patch) => patchPanel(p.id, patch)} style={newStyle(p.id)} />}
+                  </div>
+                )
+              })}
             </div>
           )}
           {count > 0 && !layout.svg && layout.status !== 'error' && <div className="empty-state"><Spinner size={22} /><p>Composing…</p></div>}
@@ -353,7 +554,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
                 {panels.map((p, i) => (
                   <div key={p.id} className={`layout-row ${picked === p.id ? 'on' : ''}`} data-kind={p.kind} draggable onDragStart={() => { drag.current = i }} onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => { if (e.dataTransfer.files.length) return; const from = drag.current; drag.current = null; if (from !== null) move(from, i) }}
-                    onClick={() => setPicked(p.kind === 'image' || p.kind === 'text' ? p.id : null)}>
+                    onClick={() => pick(p.kind === 'image' || p.kind === 'text' ? p.id : null)}>
                     <span className={`layout-badge ${letters[i] ? '' : 'quiet'}`}>{letters[i] || (p.kind === 'text' ? 'T' : p.kind === 'blank' ? '' : '•')}</span>
                     {p.kind === 'graph'
                       ? <button className="link layout-name" onClick={(e) => { e.stopPropagation(); select({ kind: 'graph', id: p.graphId }) }} title="Open this graph">{title(p)}</button>
@@ -378,15 +579,18 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
             )}
             <div className="field">
               <div className="add-row">
-                <button className="btn small" onClick={() => fileInput.current?.click()} title="PNG, JPEG, TIFF, GIF, WebP, BMP or SVG"><Icon name="upload" size={13} /> Add image</button>
-                <button className="btn small" onClick={() => { const p = newTextPanel(); setPanels([...current(), p]); setPicked(p.id) }}><Icon name="plus" size={13} /> Add text</button>
+                <button className="btn small" onClick={() => fileInput.current?.click()} title="PNG, JPEG, TIFF, GIF, WebP, BMP, SVG or PDF"><Icon name="upload" size={13} /> Add image</button>
+                <button className="btn small" onClick={() => { const p = newTextPanel(); setPanels([...current(), p]); pick(p.id) }}><Icon name="plus" size={13} /> Add text</button>
                 <button className="btn small" onClick={() => setPanels([...current(), { id: uid('pb'), kind: 'blank' }])} title="An empty cell that leaves a gap"><Icon name="plus" size={13} /> Add blank</button>
               </div>
               <input ref={fileInput} type="file" accept={IMAGE_ACCEPT} multiple hidden data-testid="image-input" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) addFiles(files) }} />
-              <div className="field-help">Images are stored inside the project. Very large images are reduced to 4000 px on the long side. PDF pages are not supported — export them as PNG, TIFF or SVG first.</div>
+              <div className="field-help">Images are stored inside the project. Very large images are reduced to 4000 px on the long side. A PDF file gives one page (the first; another page can be chosen in the panel's settings).</div>
             </div>
           </div></div>
-          {pickedPanel?.kind === 'image' && <ImageEditor panel={pickedPanel} size={sizes[pickedIndex]} problem={problems.find((x) => x.id === pickedPanel.id)?.text} set={(patch) => patchPanel(pickedPanel.id, patch)} />}
+          {pickedPanel?.kind === 'image' && <ImageEditor key={pickedPanel.id} panel={pickedPanel} size={sizes[pickedIndex]} problem={problems.find((x) => x.id === pickedPanel.id)?.text} set={(patch) => patchPanel(pickedPanel.id, patch)}
+            anno={{ tool, setTool, selected: annoSel, setSelected: setAnnoSel, setStyle: (patch) => setAnnoStyle((st) => ({ ...st, ...patch })) }}
+            others={imagePanels.filter((p) => p.id !== pickedPanel.id)} onMatch={() => setMatching(true)}
+            onReplace={(file, page) => { replaceImageInLayout(layout.id, pickedPanel.id, file, page) }} />}
           {pickedPanel?.kind === 'text' && <TextEditor panel={pickedPanel} set={(patch) => patchPanel(pickedPanel.id, patch)} />}
           <div className="opt-section"><div className="opt-section-head" style={{ cursor: 'default' }}><span>Arrangement</span></div><div className="opt-section-body">
             <div className="template-grid">
@@ -440,6 +644,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
         </div>
       </aside>
       {exporting && <ExportLayout layout={layout} onClose={() => setExporting(false)} />}
+      {matching && pickedPanel?.kind === 'image' && <MatchSettings source={pickedPanel} others={imagePanels.filter((p) => p.id !== pickedPanel.id)} onApply={applyMatch} onClose={() => setMatching(false)} />}
     </div>
   )
 }

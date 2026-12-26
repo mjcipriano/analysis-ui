@@ -138,7 +138,7 @@ with letters A, B, C. A panel can be
 | Panel | What it is for | How to add it |
 |---|---|---|
 | **Graph** | Any graph of the project, redrawn at the size of its panel | *Add a graph* |
-| **Image** | Micrographs, western blots, gels, photos, schematics | *Add image*, or drop image files on the figure |
+| **Image** | Micrographs, western blots, gels, photos, schematics, PDF pages | *Add image*, or drop image files on the figure |
 | **Text** | A legend, key or note: optional bold heading plus wrapped text | *Add text* |
 | **Blank** | An empty cell, to leave a gap | *Add blank* |
 
@@ -147,13 +147,23 @@ kind of panel can go in any cell. Reorder by dragging a row or with the
 up/down arrows. Text and blank panels do not use up a letter.
 
 **Images.** PNG, JPEG, TIFF (8-, 16- and 32-bit; first page of a stack), GIF,
-WebP, BMP and SVG are accepted, up to 64 MB per file. PDF pages are not —
-export them as PNG, TIFF or SVG first. Images are stored inside the project,
+WebP, BMP, SVG and PDF are accepted, up to 64 MB per file. Images are stored inside the project,
 so they travel with the project file, the autosaved session and *Recent
 projects*. PNG and JPEG files are kept byte-for-byte; other formats are
 converted to PNG (lossless). An image larger than **4000 px** on its long
 side is reduced to 4000 px and you are told so; 16-bit images are stretched
-linearly to 8 bit for display. Click an image panel in the list to edit it:
+linearly to 8 bit for display.
+
+A **PDF** file gives one page — the first; for another page set *PDF page* in
+the panel's settings and choose the file again with *Replace image*. Only that
+page is stored. It stays vector artwork in PDF exports and is drawn as pixels
+(600 dpi at the panel size, at most 6000 px on the long side) in SVG,
+PNG/TIFF and PowerPoint exports, on a transparent page. Password-protected
+and damaged PDFs are refused with the reason. (PDF panels need the `office`
+extra: `pip install "analysis-ui[office]"`.)
+
+Click an image panel in the list — or the image itself in the preview — to
+edit it:
 
 - **Fit** – *Whole image* (letter-boxed in its cell) or *Fill panel* (the
   overhang is cropped). **Zoom** crops further; the two position sliders
@@ -172,7 +182,65 @@ linearly to 8 bit for display. Click an image panel in the list to edit it:
   why. The app cannot know the calibration of a PNG or JPEG: a wrong number
   gives a wrong bar.
 - **Caption** – a short label on the image (DAPI, Merge …) in a corner.
-  Molecular-weight markers and arrows on images are not available yet.
+- **Replace image…** swaps the file and keeps everything else: fit and crop,
+  border, scale bar, caption, annotations and blot labels. If the new file
+  carries its own calibration (ImageJ TIFF) that is used; if its pixel size
+  differs you are asked to check the calibration, and if its shape differs,
+  to check the annotations.
+- **Match image settings…** copies the look of this image panel to the other
+  image panels you tick, so a row of channels is uniform: fit, zoom and crop
+  position, border, background, panel-letter colour, the scale bar (shown or
+  not, length, unit, corner, colour, thickness, label) and the caption style.
+  Not copied: the image, its name, the caption text, annotations and blot
+  labels. **Calibration is never overwritten** — it belongs to each file. A
+  panel that has none receives this panel's calibration only when its image
+  has exactly the same pixel size (as the channels of one acquisition do);
+  otherwise the same number would draw a bar of the wrong length, so that
+  panel shows no bar until you enter its own calibration. Panels with the
+  same pixel size are pre-selected.
+
+**Annotations on an image.** With an image panel selected, choose a tool
+under *Annotations on the image* and draw on the image in the preview:
+
+| Tool | How to place it |
+|---|---|
+| **Arrow** | drag from the tail to the tip |
+| **Arrowhead** (no tail) | click where the tip goes, or drag towards the tip to aim it |
+| **Line** | drag from end to end |
+| **Text** | click, type, Enter |
+| **Box**, **Ellipse** (outlines, for regions of interest) | drag from corner to corner |
+
+Click an annotation to select it; drag it to move it; drag its round handles
+to resize it or re-aim it; double-click text to edit it; **Delete** removes
+it and Esc deselects. The selected annotation's colour, line width (arrowhead:
+size; text: size, alignment, bold) are set in the panel. A new annotation is
+white on a dark image and black on a light one until you pick a colour, which
+is then reused for the next ones on that image.
+
+Annotations are **attached to the image, not to the panel**: positions are
+stored as fractions of the whole image, so an arrow stays on the same cell or
+band when you resize the panel, change the fit, zoom or move the crop — and
+when the crop cuts through an annotation, the part outside the visible image
+is cut off (an annotation wholly outside is not drawn). Line widths and text
+sizes are points on the page and do not change with the panel size.
+
+**Blot and gel labels** (under *Blot / gel labels*) are drawn *outside* the
+image, inside the panel's cell; the image is made slightly smaller to make
+room.
+
+- **Molecular-weight markers** – type the sizes from top to bottom
+  (`250, 150, 100, 75, 50, 37`). Each gets a handle on the edge of the image:
+  drag it onto its band. Options: unit (shown once above the column, e.g.
+  kDa), left or right side, tick marks, size and colour.
+- **Lane labels** – type one label per lane (`Ctrl, KO, Rescue`; an empty
+  entry leaves a lane unlabelled). They are spaced evenly between a left and
+  a right bound: drag the two diamond handles on the top edge of the image to
+  the outer edges of the first and last lane (or use the sliders). Rotation
+  0°, 45° or 90°, size and colour.
+
+Marker positions and lane bounds are fractions of the whole image as well, so
+they follow the bands when you crop; labels of bands or lanes that are cropped
+away are left out.
 
 **Journal sizes.** *Page → Journal width* sets the figure width to typical
 column widths: Nature-style 89 / 120 / 183 mm, Cell 85 / 114 / 174 mm,
@@ -185,9 +253,9 @@ Nature-style page).
 
 | Check | What it looks at | What it cannot see |
 |---|---|---|
-| Smallest text | The text actually drawn in each graph panel, plus captions, scale-bar labels, text panels and panel letters; warns below 5 pt (journals typically want 5–7 pt) | Text inside image files; graphs of the interactive engine are judged from their font settings |
+| Smallest text | The text actually drawn in each graph panel, plus captions, scale-bar labels, text annotations, marker and lane labels, text panels and panel letters; warns below 5 pt (journals typically want 5–7 pt) | Text inside image files; graphs of the interactive engine are judged from their font settings |
 | Consistent styling | Font family and the sizes of axis titles, tick labels, legends and titles across graph panels | Colours, line widths, symbol sizes |
-| Image resolution | Stored pixels per inch at print size after cropping; warns below 300 dpi | Whether an image was enlarged before import; SVG images (no pixels) |
+| Image resolution | Stored pixels per inch at print size after cropping; warns below 300 dpi | Whether an image was enlarged before import; SVG and PDF images (no pixels) |
 | Page height | Against 247 mm | Other journals' limits |
 
 Not checked: colour mode (RGB/CMYK), file size, line weights and image
@@ -199,7 +267,12 @@ severity) or in greyscale; it never changes the exported file.
 embedded, text is text), vector PDF (images keep their own pixels, capped at
 600 dpi; scale bars, captions and text panels are vector and selectable) or
 PowerPoint (every image is its own picture; scale bar, its label, captions
-and text panels are separate, editable objects).
+and text panels are separate, editable objects). Annotations and blot labels
+look the same in every format: vector shapes and real text in SVG and PDF,
+anti-aliased pixels in PNG/TIFF, and separate editable shapes and text boxes
+in PowerPoint (an arrow is a group of a line and its head). PowerPoint cannot
+crop shapes, so where the crop cuts a line, box or ellipse only its visible
+part is exported (as a freeform line); text is never cut there.
 
 ## 5. Working faster
 
