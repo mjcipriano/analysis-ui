@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.5.0
+
+Driven by a gap analysis against what biology papers report and what their
+figures contain (see docs/gap-analysis.md).
+
+**Analyses (7 new, 55 in total)**
+- Estimation statistics: effect sizes with bootstrap confidence intervals.
+- qPCR relative expression (ΔΔCt) with fold change, CI and tests on ΔCt.
+- Adjust P values: Bonferroni, Holm, Hochberg, Benjamini–Hochberg,
+  Benjamini–Yekutieli, Storey q-values.
+- Overlap / enrichment test (hypergeometric).
+- Trend tests: Jonckheere–Terpstra and Cochran–Armitage.
+- t-SNE / UMAP embeddings (UMAP needs the optional `embed` extra).
+- Meta-analysis: fixed and random effects, heterogeneity, forest plot.
+
+**Graphs (6 new, 38 in total; all three engines)**
+- SuperPlot: measurements coloured by biological replicate, with tests on
+  the replicate means.
+- Estimation plot (Gardner–Altman / Cumming).
+- Venn diagram (2–3 sets) and UpSet plot (up to 8 sets).
+- Dot matrix: dot size and colour from two numeric columns.
+- Heat map: dendrograms and a row annotation strip; a "clustered heat map"
+  preset.
+
+**Figures**
+- Figure layouts take image panels (PNG, JPEG, TIFF, GIF, WebP, BMP, SVG)
+  with crop, caption and a calibrated scale bar, plus text and blank panels.
+- Journal width presets in mm; size shown in mm and inches.
+- Check figure: smallest text size, inconsistent fonts, image resolution at
+  print size; colour-vision preview.
+- PowerPoint export keeps each image, scale bar and caption as separate
+  objects.
+
+**Known limitations**
+- The new graph types have no facets and do not show excluded values.
+- PDF files cannot be used as image panels.
+- Images are stored inside the project; many large images slow autosave.
+
 ## 0.4.5
 
 - Graph brackets can reproduce the Bonferroni, Šidák, Holm–Šidák and Fisher's

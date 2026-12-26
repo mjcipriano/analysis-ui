@@ -87,6 +87,7 @@ Word as objects you can keep editing ([details](docs/exporting.md)):
 - [User guide](docs/user-guide.md) — how the app works, data layouts, reading results responsibly
 - [Which analysis should I use?](docs/choosing-an-analysis.md) — a decision guide
 - [Analyses](docs/analyses.md) — when to use each, assumptions, interpretation, options, methods
+- [Gap analysis](docs/gap-analysis.md) — how the feature set compares with what biology papers need
 - [Exporting](docs/exporting.md) — which format to use for journals, slides, Excel, Word, Prism, SPSS, Stata and R
 - [Graph types](docs/graphs.md) · [Glossary](docs/glossary.md) · [MCP server](docs/mcp.md) · [Developer guide](docs/developing.md)
 

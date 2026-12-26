@@ -180,6 +180,9 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
   const fewValues = (c: Column) => new Set(c.values.filter((v) => !isBlank(v))).size <= 12
   const byName = new Map(schema.map((o) => [o.name, o]))
   const used = new Set<string>()
+  // a dot matrix needs a size and a colour column to draw anything
+  const xCat = byName.get('color')?.type === 'variable' && !byName.has('fit')
+  const dotMatrix = (name: string) => xCat && ['size', 'color'].includes(name) && byName.has('size') && byName.has('color')
 
   const layout = byName.get('layout')
   if (layout?.choices) {
@@ -196,8 +199,7 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
     const allowsNum = permitted.includes('continuous')
     const hint = NAME_HINTS[o.name]
     if (o.type === 'variable') {
-      // a dot matrix needs a size and a colour column to draw anything
-      const wanted = ['group', 'subject', 'label'].includes(o.name) || (['size', 'color'].includes(o.name) && byName.has('size') && byName.has('color') && !byName.has('y_scale'))
+      const wanted = ['group', 'subject', 'label'].includes(o.name) || dotMatrix(o.name)
       if (!o.required && !wanted) continue
       let pool: Column[]
       if (o.name === 'subject' || o.name === 'label') pool = cats.filter(isId)
@@ -207,7 +209,7 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
       pool = pool.filter((c) => !used.has(c.name))
       let pick = hint ? pool.find((c) => hint.test(c.name)) : undefined
       if (!pick && hint && (o.name === 'time' || o.name === 'event')) pick = cols.filter((c) => !used.has(c.name)).find((c) => hint.test(c.name))
-      if (!pick && (o.required || (o.name === 'group' && values.layout !== 'wide'))) pick = pool[0]
+      if (!pick && (o.required || dotMatrix(o.name) || (o.name === 'group' && values.layout !== 'wide'))) pick = pool[0]
       if (o.name === 'label' && !pick) continue
       if (pick) { values[o.name] = pick.name; used.add(pick.name) }
     } else if (o.type === 'variables') {

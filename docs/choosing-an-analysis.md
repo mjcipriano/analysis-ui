@@ -19,6 +19,8 @@ Follow the questions; each path ends in a recommendation. The same guide is inte
         - → [Normality & lognormality tests](analyses.md#normality--lognormality-tests): A lognormal distribution produces high values that look like outliers on a linear scale; check this before excluding anything.
       - *Compare one group with a known or theoretical value* (Is the mean different from 100%? From 0?)
         - → [One-sample t test & Wilcoxon](analyses.md#one-sample-t-test--wilcoxon): The one-sample t test compares the group mean with a fixed value (the Wilcoxon signed-rank test does the same for the median without assuming normality).
+      - *Correct a list of P values for multiple testing* (P values for many genes, proteins or comparisons that need FDR or Bonferroni adjustment)
+        - → [Adjust P values (multiple testing)](analyses.md#adjust-p-values-multiple-testing): Adjusts a column of P values (Benjamini–Hochberg FDR, q-values, Holm, Bonferroni …) and counts how many remain discoveries.
   - *Compare groups on a measured value* (Is the mean or typical value different between treatments, genotypes, time points …?)
     - **How many groups or conditions are you comparing?** Count the groups defined by what you varied. Control, low dose and high dose are three groups of one factor; drug or vehicle in males and females are four groups defined by two factors.
       - *One group against a fixed value* (Is the change different from 0? Is the ratio different from 1?)
@@ -91,6 +93,15 @@ Follow the questions; each path ends in a recommendation. The same guide is inte
             - → [Nested t test / nested one-way ANOVA](analyses.md#nested-t-test--nested-one-way-anova): A simpler option when there is a single treatment factor and replicates are nested within subjects.
       - *Two groups compared on many different outcomes* (Control vs treated for each of 30 cytokines or genes)
         - → [Multiple t tests (one per variable)](analyses.md#multiple-t-tests-one-per-variable): Runs one t test per outcome and corrects the P values for the number of tests (false discovery rate, Holm–Šidák or Bonferroni), which separate t tests would not do.
+      - *Ordered groups: is there a trend?* (Increasing doses, disease stages, gene dosage (+/+, +/−, −/−))
+        - → [Test for trend across ordered groups](analyses.md#test-for-trend-across-ordered-groups): The Jonckheere–Terpstra test asks whether values rise or fall steadily along the order of the groups, which is more powerful than a test that ignores the order.
+        - → [One-way ANOVA](analyses.md#one-way-anova): Use it when you also need to know which particular groups differ from the control.
+      - *I want the size of the difference with a confidence interval, not just a P value* (Estimation statistics, estimation plots)
+        - → [Estimation statistics (effect size with bootstrap CI)](analyses.md#estimation-statistics-effect-size-with-bootstrap-ci): Reports mean or median differences (or Cohen's d / Hedges' g) with bootstrap confidence intervals and draws an estimation plot of the data and the effect sizes.
+      - *qPCR Ct values: relative gene expression* (Fold change by the ΔΔCt method, normalized to a reference gene)
+        - → [qPCR relative expression (ΔΔCt)](analyses.md#qpcr-relative-expression-δδct): Normalizes Ct values to the reference gene(s), compares each group with the control on the ΔCt scale and reports fold changes with confidence intervals.
+      - *Combine the results of several studies or repeated experiments* (An effect size with its standard error or confidence interval from each study)
+        - → [Meta-analysis (fixed and random effects)](analyses.md#meta-analysis-fixed-and-random-effects): Pools the estimates with a common-effect or random-effects model, quantifies heterogeneity and draws a forest plot.
   - *Relate two measurements to each other* (Does Y go up when X goes up? How strongly? By how much?)
     - **What do you want to learn about the two measurements?** Correlation asks how strongly two variables go together and treats them symmetrically. Regression asks how much Y changes per unit of X and lets you predict Y; it needs you to decide which variable is X.
       - *How strongly they are associated* (A single number between −1 and +1)
@@ -150,6 +161,11 @@ Follow the questions; each path ends in a recommendation. The same guide is inte
         - → [Logistic regression](analyses.md#logistic-regression): Estimates an odds ratio for each predictor adjusted for the others, which a contingency table cannot do.
       - *Counts of events per subject or unit* (Colonies per plate; lesions per animal)
         - → [Poisson / negative-binomial regression (counts)](analyses.md#poisson--negative-binomial-regression-counts): Compares event rates between groups as rate ratios and allows for overdispersion; a contingency table does not apply because each unit contributes a count, not a category.
+      - *Does a proportion rise or fall across ordered groups?* (Tumor incidence at increasing doses)
+        - → [Test for trend across ordered groups](analyses.md#test-for-trend-across-ordered-groups): The Cochran–Armitage test looks for a steady change in the proportion of events along the order of the groups.
+        - → [Contingency table: chi-square & Fisher's exact](analyses.md#contingency-table-chi-square--fishers-exact): The chi-square test detects any difference between the groups but ignores their order.
+      - *Do two lists share more members than expected by chance?* (Overlap of two gene lists in a Venn diagram; enrichment of a pathway among hits)
+        - → [Overlap / enrichment test (hypergeometric)](analyses.md#overlap--enrichment-test-hypergeometric): The hypergeometric test compares the observed overlap with the overlap expected from the list sizes and the size of the background population.
   - *Analyze time until an event* (Survival, time to relapse or to tumor onset, with some subjects still event-free at the end)
     - **What do you want to do with the time-to-event data?** Use survival methods whenever some subjects have not had the event by the end of observation (censoring). Comparing mean survival times or the percentage alive at the end wastes or distorts that information.
       - *Draw survival curves and compare groups* (Treated vs control; median survival)
@@ -196,6 +212,9 @@ Follow the questions; each path ends in a recommendation. The same guide is inte
         - → [Reliability analysis (Cronbach's alpha)](analyses.md#reliability-analysis-cronbachs-alpha): Once the items of a factor are identified, Cronbach's alpha checks their internal consistency as a scale.
       - *See which variables are related to which* (An overview of all pairwise relationships)
         - → [Correlation](analyses.md#correlation): Computes the matrix of correlations between all pairs of variables with P values; with many pairs, some will be significant by chance unless the P values are adjusted.
+      - *Draw a map in which similar samples sit close together* (t-SNE or UMAP of cells, patients or samples)
+        - → [t-SNE / UMAP embedding](analyses.md#t-sne--umap-embedding): Embeds the samples in two dimensions so that samples with similar profiles are neighbours; good for seeing groups, but distances between groups are not meaningful.
+        - → [Principal component analysis (PCA)](analyses.md#principal-component-analysis-pca): Gives a map with interpretable axes and distances; try it first.
   - *Plan an experiment* (How many subjects do I need? What power does my design have?)
     - **What will the main analysis of the experiment compare?** A sample size calculation needs the smallest effect you would care to detect, an estimate of the variability (from pilot data or the literature), the significance level and the power you want — usually 80% or 90%.
       - *The means of two groups, or paired measurements* (Unpaired, paired or one-sample t test)
