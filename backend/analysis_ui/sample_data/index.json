@@ -138,5 +138,33 @@
   "description": "Risk ratios with 95% confidence limits from 13 trials — meta-analysis, forest plot.",
   "file": "meta_analysis.csv",
   "hint": "forest"
+ },
+ {
+  "id": "circadian",
+  "name": "Activity onset by genotype (circular)",
+  "description": "Clock time of activity onset in 24 wild-type and 24 clock-mutant mice, clustered around midnight — circular statistics, rose plot.",
+  "file": "circadian.csv",
+  "hint": "grouped"
+ },
+ {
+  "id": "deseq_results",
+  "name": "Differential expression results (MA plot)",
+  "description": "Mean expression, log2 fold change and adjusted P value of 3,000 genes, as produced by DESeq2 — MA plot, volcano plot.",
+  "file": "deseq_results.csv",
+  "hint": "volcano"
+ },
+ {
+  "id": "gwas_small",
+  "name": "GWAS summary statistics (Manhattan plot)",
+  "description": "P values of 5,000 variants on chromosomes 1–22 and X with two genome-wide significant loci — Manhattan plot.",
+  "file": "gwas_small.csv",
+  "hint": "volcano"
+ },
+ {
+  "id": "attrition",
+  "name": "Trial flow: enrolment to analysis (flow diagram)",
+  "description": "Number of patients at each step of a two-arm trial with the reasons for exclusion — CONSORT-style flow diagram.",
+  "file": "attrition.csv",
+  "hint": "grouped"
  }
 ]

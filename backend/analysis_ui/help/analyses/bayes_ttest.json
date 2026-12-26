@@ -1,0 +1,105 @@
+{
+ "summary": "Quantifies how much more likely the data are if the groups differ than if they do not (or the reverse) — a Bayes factor instead of a P value.",
+ "when": [
+  "You want to express evidence in favour of “no difference”, which a P value cannot do.",
+  "You want a graded measure of evidence (weak, moderate, strong) rather than a significant / not significant verdict.",
+  "The design is a t-test design: two independent groups, paired measurements, or one sample against a fixed value.",
+  "The values (or paired differences) are roughly bell-shaped."
+ ],
+ "data": "As for a t test: one column per group, or values plus a grouping column; for paired data each row is one subject (or add a subject column in the long layout); for the one-sample design a single column.",
+ "assumptions": [
+  {
+   "text": "Independent observations (or independent pairs).",
+   "check": "A matter of design; average technical replicates first."
+  },
+  {
+   "text": "Approximately normal values in each group (or normal paired differences).",
+   "check": "QQ plot or normality test. With strongly skewed data, transform (for example logarithms) first."
+  },
+  {
+   "text": "Two independent groups: equal standard deviations (the Bayes factor is built on the pooled-variance t statistic).",
+   "check": "Compare the SDs in the descriptive table. If they differ several-fold, treat the result with caution or transform the data."
+  },
+  {
+   "text": "The prior on the effect size is reasonable for your field.",
+   "check": "Look at the robustness table: if the conclusion is the same for narrow, medium and wide priors, the choice does not matter."
+  }
+ ],
+ "alternatives": [
+  {
+   "analysis": "ttest_unpaired",
+   "when": "you want the classical test and confidence interval for two independent groups"
+  },
+  {
+   "analysis": "ttest_paired",
+   "when": "you want the classical paired test"
+  },
+  {
+   "analysis": "equivalence_test",
+   "when": "you can name the largest difference that would not matter and want to show the groups are the same within it"
+  },
+  {
+   "analysis": "estimation_stats",
+   "when": "you mainly want the size of the effect with a confidence interval"
+  }
+ ],
+ "interpret": [
+  "BF₁₀ is how many times more likely the observed data are under “there is a difference” than under “there is no difference”. BF₀₁ = 1/BF₁₀ is the same ratio the other way round.",
+  "Values near 1 mean the data do not discriminate between the two hypotheses — the experiment was not informative, which is different from showing no effect.",
+  "Conventional labels: 1–3 anecdotal, 3–10 moderate, 10–30 strong, 30–100 very strong, above 100 extreme evidence. They are labels of convenience, not thresholds.",
+  "The Bayes factor is not the probability that a hypothesis is true. That also depends on how plausible each hypothesis was beforehand; the table shows the posterior probability only for the case that both were equally plausible.",
+  "The robustness table shows the Bayes factor for other prior widths. Report it when the label changes across them.",
+  "The posterior median and credible interval describe the standardized effect size given that there is an effect."
+ ],
+ "report": "A Bayesian two-sample t test (JZS prior, r = 0.707) indicated moderate evidence for a difference between groups (BF₁₀ = 6.3; t(19) = 2.9, d = 1.27).",
+ "pitfalls": [
+  "Reading BF₁₀ = 0.5 as evidence for no effect: it is barely different from 1.",
+  "Trying several prior widths and reporting the most favourable one. Choose the prior first; show the others as a robustness check.",
+  "Mixing up BF₁₀ and BF₀₁ when reporting.",
+  "Treating the labels as cut-offs in the way P < 0.05 is misused."
+ ],
+ "details": "JZS Bayes factor of Rouder, Speckman, Sun, Morey & Iverson (2009). H0: δ = 0; H1: δ ~ Cauchy(0, r), with a Jeffreys prior on the variance under both. With t the t statistic, ν its degrees of freedom and N the effective sample size (n for one-sample and paired designs, n1·n2/(n1 + n2) for two groups, where t is the pooled-variance Student statistic): BF₁₀ = ∫₀^∞ (1 + N g r²)^(−1/2) (1 + t²/((1 + N g r²)ν))^(−(ν+1)/2) (2π)^(−1/2) g^(−3/2) e^(−1/(2g)) dg ÷ (1 + t²/ν)^(−(ν+1)/2). The integral is evaluated numerically (adaptive quadrature on log g, in log space so that very large t does not overflow). Two-sided only. The default scale r = √2/2 is the “medium” prior of the R package BayesFactor and of JASP; r = 1 is the scale used in the 2009 paper. The posterior of δ under H1 is obtained on a grid from the noncentral t likelihood of t times the Cauchy prior. Values agree with BayesFactor::ttest.tstat / ttestBF and with the example in Rouder et al. (t = 2.03, N = 80, r = 1: BF₀₁ = 1.56).",
+ "references": [
+  "Rouder JN, Speckman PL, Sun D, Morey RD, Iverson G (2009). Bayesian t tests for accepting and rejecting the null hypothesis. Psychon Bull Rev 16:225–237.",
+  "Jeffreys H (1961). Theory of Probability, 3rd ed. Oxford University Press.",
+  "Lee MD, Wagenmakers E-J (2013). Bayesian Cognitive Modeling: A Practical Course. Cambridge University Press.",
+  "Morey RD, Rouder JN (2011). Bayes factor approaches for testing interval null hypotheses. Psychol Methods 16:406–419.",
+  "Keysers C, Gazzola V, Wagenmakers E-J (2020). Using Bayes factor hypothesis testing in neuroscience to establish evidence of absence. Nat Neurosci 23:788–799."
+ ],
+ "sample": "treatment_groups",
+ "options": {
+  "design": {
+   "help": "How the values relate to each other.",
+   "choices": {
+    "two": "Two separate groups of subjects.",
+    "paired": "Two measurements of the same subjects; the differences are analyzed.",
+    "one": "One group compared with a fixed value (the first selected column or group is used)."
+   }
+  },
+  "mu": {
+   "help": "The value the mean is compared with, for example 0 or 100."
+  },
+  "prior": {
+   "help": "How large an effect the “difference” hypothesis expects before seeing the data: the scale r of a Cauchy distribution on the standardized effect size.",
+   "info": "Half of the prior probability lies between −r and +r standard deviations. Wider priors expect bigger effects; when the observed effect is small they favour “no difference” more strongly.",
+   "choices": {
+    "medium": "r = 0.707. The default in JASP and the BayesFactor R package; suits most experiments.",
+    "wide": "r = 1. The scale of the original 2009 paper; expects larger effects.",
+    "ultrawide": "r = 1.414. For fields where very large effects are the rule.",
+    "custom": "Type any scale below."
+   }
+  },
+  "r_custom": {
+   "help": "The Cauchy scale r, in standard-deviation units. Smaller values expect smaller effects."
+  },
+  "robustness": {
+   "help": "Shows the Bayes factor for narrow, medium, wide and ultrawide priors, so you can see whether the conclusion depends on the prior."
+  },
+  "show_descriptives": {
+   "help": "Adds n, mean, SD and confidence interval of each group."
+  },
+  "show_plot": {
+   "help": "Plots the Bayes factor against the prior width, with your choice marked."
+  }
+ }
+}

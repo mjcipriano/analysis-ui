@@ -1,0 +1,63 @@
+{
+  "summary": "A flow chart of how many samples, animals or patients remained at each step of a study, with the numbers and reasons for exclusion (CONSORT style).",
+  "when": [
+    "You need to report sample attrition: enrolment, allocation, follow-up and analysis of a trial (CONSORT), or screening and inclusion of studies in a review (PRISMA).",
+    "You filtered cells, animals, samples or sequencing reads in several steps and want to show how many passed each one.",
+    "The study splits into two to four parallel arms after an allocation step."
+  ],
+  "data": "A small table with one row per box, in order from top to bottom: a step label, the number at that step, and optionally the number excluded before the step, the reason(s) and an arm name. Rows with an empty arm are drawn in the central column; rows that name an arm are drawn in that arm's column. Common steps must come before the first or after the last arm row.",
+  "tips": [
+    "Exclusions are shown in a box to the right of the arrow that leads into the step. If you give no exclusion count, it is computed from the drop in n between consecutive steps.",
+    "Separate several reasons with semicolons — “Lost to follow-up (n = 5); Withdrew consent (n = 3)” — to put each on its own line.",
+    "The counts are checked: a warning appears when the previous n minus the excluded number does not equal the n of the step, or when the arms do not add up to the step before the split.",
+    "All text stays real text in SVG and PDF exports, so journals' production staff can restyle it.",
+    "Rows after the last arm row with an empty arm are drawn as a merged box below the arms (for example a pooled analysis).",
+    "The text is drawn at the base font size and shrinks automatically when the diagram would not fit; enlarge the figure rather than squeezing a long flow into a small one."
+  ],
+  "avoid": [
+    "This is a single top-to-bottom flow with one optional split; it is not a general diagram editor.",
+    "More than four arms or more than about a dozen steps become unreadable on one figure.",
+    "Do not hide exclusions: reviewers expect every drop in n to be explained."
+  ],
+  "details": "The layout is computed in em units (1 em = the text size): labels are wrapped to the chosen number of characters, counts such as “(n = 19)” are never split, boxes of one column share a width, and the vertical gap grows to hold the exclusion box beside the arrow. The first box of each arm follows an allocation, so no exclusion is computed for it automatically (an explicit count is shown). The three engines draw the same polygons, arrows and texts; the text size is min(chosen size, size at which the diagram fits the figure).",
+  "references": [
+    "Schulz KF, Altman DG, Moher D, for the CONSORT Group (2010). CONSORT 2010 statement: updated guidelines for reporting parallel group randomised trials. BMJ 340:c332.",
+    "Page MJ, McKenzie JE, Bossuyt PM, et al. (2021). The PRISMA 2020 statement: an updated guideline for reporting systematic reviews. BMJ 372:n71.",
+    "Percie du Sert N, Hurst V, Ahluwalia A, et al. (2020). The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol 18:e3000410."
+  ],
+  "options": {
+    "step": {
+      "help": "The column with the text of each box, one row per step from top to bottom (for example “Assessed for eligibility”, “Randomized”, “Analyzed”)."
+    },
+    "n": {
+      "help": "The column with the number of samples, animals or patients at each step. Shown in the box as (n = …)."
+    },
+    "excluded": {
+      "help": "Optional column with the number excluded before each step. Leave it out to have the drop in n computed automatically."
+    },
+    "reason": {
+      "help": "Optional column with the reasons for exclusion before each step. Separate several reasons with semicolons to put each on its own line."
+    },
+    "arm": {
+      "help": "Optional column naming the arm of each row (for example Treatment, Placebo). Rows with an arm are drawn in parallel columns; leave it empty for steps common to all."
+    },
+    "auto_excluded": {
+      "help": "When a row has no exclusion count, shows the drop in n since the previous step as the number excluded."
+    },
+    "excluded_word": {
+      "help": "The word that starts each exclusion box, for example “Excluded”, “Removed” or “Filtered out”."
+    },
+    "box_chars": {
+      "help": "Maximum number of characters per line in a box; longer labels wrap. Smaller values give narrower, taller boxes."
+    },
+    "box_fill": {
+      "help": "Boxes as plain outlines (the classic CONSORT look) or filled with a light tint of the palette color."
+    },
+    "line_width": {
+      "help": "Thickness of the box outlines and arrows, in points."
+    },
+    "text_size": {
+      "help": "Size of the text, in points. Leave empty to use the base font size. The text shrinks automatically if the diagram would not fit the figure."
+    }
+  }
+}

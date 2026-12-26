@@ -161,6 +161,13 @@ const NAME_HINTS: Record<string, RegExp> = {
   group: /group|treat|condition|genotype|arm|cohort/i,
   study: /study|trial|author|paper/i,
   se: /^se$|std.?err|\bsem?\b/i,
+  // flow diagrams, Manhattan and MA plots
+  excluded: /exclu|removed|dropped|lost/i,
+  reason: /reason|why|cause/i,
+  arm: /\barm\b|allocation/i,
+  chrom: /^chr|chrom/i,
+  pos: /^pos|position|^bp$|base.?pair/i,
+  mean: /basemean|aveexpr|logcpm|mean/i,
 }
 
 /**
@@ -199,7 +206,7 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
     const allowsNum = permitted.includes('continuous')
     const hint = NAME_HINTS[o.name]
     if (o.type === 'variable') {
-      const wanted = ['group', 'subject', 'label'].includes(o.name) || dotMatrix(o.name)
+      const wanted = ['group', 'subject', 'label'].includes(o.name) || dotMatrix(o.name) || (['excluded', 'reason', 'arm'].includes(o.name) && byName.has('step'))
       if (!o.required && !wanted) continue
       let pool: Column[]
       if (o.name === 'subject' || o.name === 'label') pool = cats.filter(isId)
@@ -208,6 +215,11 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
       else pool = numeric
       pool = pool.filter((c) => !used.has(c.name))
       let pick = hint ? pool.find((c) => hint.test(c.name)) : undefined
+      if (!pick && hint && ['chrom', 'excluded', 'reason', 'arm'].includes(o.name)) {
+        pick = cols.filter((c) => !used.has(c.name) && permitted.includes(c.type)).find((c) => hint.test(c.name))
+      }
+      // with both a raw and an adjusted P column, significance colouring wants the adjusted one
+      if (o.name === 'p' && byName.has('mean')) pick = pool.find((c) => /padj|adj|fdr|q.?val/i.test(c.name)) ?? pick
       if (!pick && hint && (o.name === 'time' || o.name === 'event')) pick = cols.filter((c) => !used.has(c.name)).find((c) => hint.test(c.name))
       if (!pick && (o.required || dotMatrix(o.name) || (o.name === 'group' && values.layout !== 'wide'))) pick = pool[0]
       if (o.name === 'label' && !pick) continue

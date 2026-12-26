@@ -1,0 +1,64 @@
+{
+  "summary": "Shows the log fold change of every gene against its mean expression, with the significantly changed genes highlighted.",
+  "when": [
+    "You have differential expression results (DESeq2, edgeR, limma) with a mean expression, a log fold change and an adjusted P value per gene.",
+    "You want to check that fold changes are centred on zero across the whole expression range (a normalization check) and see where the significant genes lie.",
+    "You want to show that large fold changes of weakly expressed genes are noise, which a volcano plot hides."
+  ],
+  "data": "One row per gene with three numeric columns: mean expression (for example DESeq2 baseMean, edgeR logCPM, limma AveExpr), log fold change, and adjusted P value (padj, FDR). An optional column with gene names is used for labels.",
+  "tips": [
+    "Raw mean counts (baseMean) span several orders of magnitude, so they are shown as log10 by default. If your column is already logarithmic (logCPM, AveExpr), choose “as is”.",
+    "Points are colored by the adjusted P value, not the raw one; add a fold-change cut-off if you only want to highlight changes of a certain size.",
+    "The cloud should be symmetric around the zero line at all expression levels. A tilt or bend points to a normalization problem.",
+    "Genes without an adjusted P value (DESeq2 sets it to NA for low counts and outliers) are drawn as not significant and counted in the note under the graph.",
+    "Pair it with a volcano plot of the same table: the MA plot shows expression level, the volcano plot shows significance."
+  ],
+  "avoid": [
+    "Do not read significance from the height of a point — only from its color.",
+    "Unshrunken fold changes of low-count genes fan out on the left; do not interpret them as large effects.",
+    "Axis limits are in the units shown (log10 of the mean by default)."
+  ],
+  "details": "A gene is “Up” when adjusted P < cut-off, log fold change > 0 and |log fold change| ≥ the fold-change cut-off; “Down” likewise with a negative change; all others, including genes with a missing adjusted P value, are “Not significant”. Rows whose mean is ≤ 0 cannot be placed on a log axis and are left out (reported in the note). Labels go to the significant genes with the smallest adjusted P values (ties: larger absolute fold change first). The Y axis is symmetric around zero unless you set limits. The name comes from M (log ratio) and A (mean average) of two-colour microarrays. With more than 20,000 points the matplotlib engine embeds the point layer as an image in SVG/PDF files and the Plotly engine draws it with WebGL; ggplot2 always draws vectors.",
+  "references": [
+    "Dudoit S, Yang YH, Callow MJ, Speed TP (2002). Statistical methods for identifying differentially expressed genes in replicated cDNA microarray experiments. Stat Sin 12:111–139.",
+    "Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biol 15:550."
+  ],
+  "options": {
+    "mean": {
+      "help": "The column with the average expression of each gene across all samples, for example baseMean (DESeq2), logCPM (edgeR) or AveExpr (limma)."
+    },
+    "mean_transform": {
+      "help": "Mean counts are shown as log10 by default. Choose “as is” when the column is already a log value (logCPM, AveExpr)."
+    },
+    "effect": {
+      "help": "The column with the log fold change (usually log2) between the two conditions."
+    },
+    "p": {
+      "help": "The column with the multiple-testing adjusted P value (padj, FDR, q-value) used to color the points."
+    },
+    "label": {
+      "help": "Optional column with gene names for labelling the top hits."
+    },
+    "p_threshold": {
+      "help": "Genes with an adjusted P value below this are highlighted. 0.05 or 0.1 are common for FDR."
+    },
+    "fc_threshold": {
+      "help": "Additionally require the absolute log fold change to be at least this large (1 = two-fold for log2). 0 colors by significance only, as DESeq2's plotMA does."
+    },
+    "show_thresholds": {
+      "help": "Draws the zero line and, when a fold-change cut-off is set, dashed lines at ± that value."
+    },
+    "label_top": {
+      "help": "Labels this many significant genes with the smallest adjusted P values. Needs a label column; 0 turns labels off."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points."
+    },
+    "point_alpha": {
+      "help": "Opacity of the points; lower values show where points pile up."
+    },
+    "label_size": {
+      "help": "Size of the gene labels, in points. Leave empty for automatic."
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "summary": "Shows the significance of every genetic variant along the genome, chromosome by chromosome; associated regions stand out as towers.",
+  "when": [
+    "You have genome-wide association (GWAS) summary statistics: chromosome, position and P value per variant.",
+    "You have any other genome-wide scan with one P value per position: QTL or eQTL mapping, CRISPR screens ordered by position, differential methylation.",
+    "You want to show which loci pass the genome-wide and the suggestive significance thresholds."
+  ],
+  "data": "One row per variant with a chromosome column (1–22, X, Y, MT, with or without a “chr” prefix, or any contig names), a position in base pairs and a P value. An optional column with variant or gene names is used to label the top loci. Rows need not be sorted.",
+  "tips": [
+    "Chromosomes are ordered naturally (1, 2 … 22, X, Y, MT, then other names) and placed end to end; each one is as long as its last variant.",
+    "The dashed line marks genome-wide significance (P = 5 × 10⁻⁸, the usual threshold for common variants in human studies) and the dotted line the suggestive level (1 × 10⁻⁵). Change them for other species, marker densities or test counts.",
+    "Only the lead variant of each locus is labelled: one label per megabase by default.",
+    "Large data sets stay fast: above 20,000 variants, points below the suggestive line that would be drawn on top of each other are thinned; every point above the line is kept. The note under the graph says how many points are shown.",
+    "Vector files (SVG, PDF) with tens of thousands of points are slow to open, so above 5,000 points the point layer is embedded as an image while axes, lines and labels stay editable vectors."
+  ],
+  "avoid": [
+    "A tower of one single point is usually a genotyping artefact, not an association — true signals bring their neighbours along.",
+    "Do not use the human 5 × 10⁻⁸ threshold blindly for other organisms or for studies with few markers.",
+    "Thinning changes only what is drawn; use the full table for any calculation.",
+    "Check the QQ plot of the P values for inflation before interpreting the peaks."
+  ],
+  "details": "X position = start of the chromosome + position, where the chromosomes follow each other in natural order, each with the length of its largest position, separated by a gap of 0.6% of the genome. Y = −log10(P); P values of exactly 0 are plotted just above the smallest non-zero value. Variants at or above the genome-wide line get the highlight color when highlighting is on. Labels: variants above the genome-wide line (above the suggestive line when none reaches it), most significant first, skipping variants within the label window of one already labelled on the same chromosome. Thinning (more than 20,000 points): the plane below the suggestive line is divided into 800 × 200 cells and the first variant of each occupied cell is kept — deterministic, and invisible at print resolution. Rasterizing: matplotlib embeds the points as an image at the export resolution (at least 300 dpi) inside SVG/PDF; Plotly draws them with WebGL, which exports as an image layer; ggplot2 has no rasterized layer and always draws vectors (thinning keeps their number bounded).",
+  "references": [
+    "Pe'er I, Yelensky R, Altshuler D, Daly MJ (2008). Estimation of the multiple testing burden for genomewide association studies of nearly all common variants. Genet Epidemiol 32:381–385.",
+    "Turner SD (2018). qqman: an R package for visualizing GWAS results using Q-Q and manhattan plots. J Open Source Softw 3(25):731."
+  ],
+  "options": {
+    "chrom": {
+      "help": "The column naming the chromosome of each variant: 1–22, X, Y, MT (a “chr” prefix is fine) or any contig names."
+    },
+    "pos": {
+      "help": "The column with the position of each variant on its chromosome, in base pairs."
+    },
+    "p": {
+      "help": "The column with the P value of each variant."
+    },
+    "p_is_log": {
+      "help": "Turn on when the column already holds −log10(P) values."
+    },
+    "label": {
+      "help": "Optional column with variant IDs or gene names for labelling the top loci."
+    },
+    "show_genome": {
+      "help": "Draws the dashed genome-wide significance line."
+    },
+    "genome_p": {
+      "help": "P value of the genome-wide significance line. 5e-8 is the convention for human GWAS of common variants; use 0.05 divided by the number of independent tests otherwise."
+    },
+    "show_suggestive": {
+      "help": "Draws the dotted suggestive-significance line."
+    },
+    "suggestive_p": {
+      "help": "P value of the suggestive line, 1e-5 by convention."
+    },
+    "highlight": {
+      "help": "Colors the variants above the genome-wide line differently from the rest."
+    },
+    "label_top": {
+      "help": "Labels the lead variant of this many loci, most significant first. Needs a label column; 0 turns labels off."
+    },
+    "label_window": {
+      "help": "Variants closer than this many megabases to an already labelled variant are treated as the same locus and not labelled."
+    },
+    "point_size": {
+      "help": "Diameter of the points, in points."
+    },
+    "point_alpha": {
+      "help": "Opacity of the points."
+    },
+    "thin": {
+      "help": "In data sets with more than 20,000 variants, drops non-significant points that would be hidden behind others. The picture looks the same and draws much faster; points above the suggestive line are never dropped."
+    },
+    "rasterize": {
+      "help": "How the points are stored in SVG and PDF files. As an image, files stay small and open quickly while axes and text remain editable; as vectors, every point is an editable object. Applies to the matplotlib and Plotly engines; ggplot2 always draws vectors."
+    },
+    "label_size": {
+      "help": "Size of the labels, in points. Leave empty for automatic."
+    }
+  }
+}

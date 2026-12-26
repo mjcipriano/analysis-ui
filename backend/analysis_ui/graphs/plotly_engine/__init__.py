@@ -33,7 +33,8 @@ from .base import Plot
 from .export import FORMATS, to_image
 
 DRAWERS: dict = {}
-for _mod in (categorical, xy, distribution, survival, parts, matrix, special, modern):
+from . import extra  # noqa: E402  (rose, ma_plot, manhattan, flow_diagram)
+for _mod in (categorical, xy, distribution, survival, parts, matrix, special, modern, extra):
     DRAWERS.update(_mod.DRAWERS)
 
 

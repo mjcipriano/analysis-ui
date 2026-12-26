@@ -1,0 +1,74 @@
+{
+  "summary": "A histogram wrapped around a circle, for angles or times of day; an arrow shows the mean direction and how concentrated the values are.",
+  "when": [
+    "Your values are directions (cell or cilia orientation, migration angle, compass bearing) or phases of a cycle (time of day of activity onset, circadian peak phase, month of the year).",
+    "The scale wraps around — 359° is next to 1°, 23:30 is next to 00:30 — so an ordinary histogram would split one cluster into two.",
+    "You want to compare the direction and spread of two or more groups, overlaid or side by side."
+  ],
+  "data": "One column per group, or one column of values plus a grouping column. Values are angles in degrees or radians, clock times as decimal hours (18.5 = 18:30), or positions in a cycle whose length you type. Values outside one cycle are wrapped (370° is drawn at 10°).",
+  "tips": [
+    "Bars are area-proportional by default: the radius grows with the square root of the count, so a bin with twice the values has twice the area. The eye reads the area of a wedge, and with length-proportional bars large bins look far bigger than they are.",
+    "The arrow points in the mean direction and its length is the mean resultant length R: an arrow reaching the outer circle means all values are identical, a short arrow means no clear preferred direction.",
+    "For times of day keep zero at the top and clockwise on, like a 24-hour clock; for mathematical angles put zero at the right and turn clockwise off.",
+    "With groups of different sizes show percent instead of counts so that the shapes are comparable.",
+    "Run “Circular statistics” on the same columns for the Rayleigh and Watson–Williams tests and the confidence interval of the mean direction."
+  ],
+  "avoid": [
+    "Do not use a rose plot for ordinary numbers that do not wrap around.",
+    "Orientations that are the same after half a turn (fibre angles 0–180°) need doubled angles first; otherwise opposite bins cancel in the mean.",
+    "Very few bins hide structure and very many make every bin tiny; 12 to 36 suit most data.",
+    "The mean arrow is meaningless when the data have two opposite clusters."
+  ],
+  "details": "Bin k of n holds the values in [k, k + 1)·period/n. The radial scale is shared by all groups and panels: radius = sqrt(value / largest value) for area-proportional bars, value / largest value for length-proportional ones, where value is the count or the percentage of the group. Grid rings are drawn at round values on that scale. Mean direction = atan2(Σ sin θ, Σ cos θ); R = sqrt((Σ cos θ)² + (Σ sin θ)²)/n; the arc shows the 95% confidence interval of the mean direction (Zar 2010, eq. 26.23–26.25) when it exists. All geometry is computed once and drawn identically by the three engines.",
+  "references": [
+    "Zar JH (2010). Biostatistical Analysis, 5th ed. Pearson. Chapter 26.",
+    "Batschelet E (1981). Circular Statistics in Biology. Academic Press."
+  ],
+  "options": {
+    "units": {
+      "help": "What one full turn of the circle is in your data: 360 degrees, 2π radians, 24 hours, or a cycle length you type."
+    },
+    "period": {
+      "help": "The length of one full cycle in the units of the data, for example 12 for months."
+    },
+    "bins": {
+      "help": "Number of equal sectors the circle is divided into. 24 gives one-hour or 15° bins."
+    },
+    "scale": {
+      "help": "Whether the area or the length of a bar is proportional to the value. Area (the default) is the honest choice: wedges get wider as they get longer, so length-proportional bars exaggerate large bins."
+    },
+    "stat": {
+      "help": "Bars show the number of values in each bin, or the percentage of the group — use percent to compare groups of different sizes."
+    },
+    "arrangement": {
+      "help": "Draw all groups in one circle (translucent, overlapping) or give each group its own circle on a shared radial scale."
+    },
+    "fill_alpha": {
+      "help": "Opacity of the bars. Lower values make overlapping groups easier to see."
+    },
+    "outline": {
+      "help": "Color of the thin line around each bar: the background (separates neighbours), the fill color, black, or none."
+    },
+    "show_mean": {
+      "help": "Draws an arrow from the centre in the mean direction of each group. Its length is R, the mean resultant length (the outer circle is R = 1)."
+    },
+    "show_ci": {
+      "help": "Draws an arc just outside the circle spanning the 95% confidence interval of the mean direction. Not drawn when the values are too dispersed for an interval."
+    },
+    "zero": {
+      "help": "Where the value 0 sits on the circle. Top suits clock times and compass bearings; right is the mathematical convention."
+    },
+    "clockwise": {
+      "help": "On: values increase clockwise, as on a clock or compass. Off: counter-clockwise, the mathematical convention."
+    },
+    "direction_labels": {
+      "help": "Labels at the four quarter points: the values themselves (0°, 90° … or 00:00, 06:00 …), compass points, or none."
+    },
+    "show_rings": {
+      "help": "Draws the circular grid with its values and the eight spokes."
+    },
+    "label_size": {
+      "help": "Size of the labels around the circle, in points. Leave empty for automatic."
+    }
+  }
+}

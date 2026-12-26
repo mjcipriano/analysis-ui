@@ -1,0 +1,118 @@
+{
+ "summary": "Tests whether two groups are practically the same — or one is not worse than the other — within a margin you choose.",
+ "when": [
+  "You want to conclude that a treatment, method or genotype makes no relevant difference, rather than merely failing to find one.",
+  "You can say in advance how large a difference would still be irrelevant (the margin), from biology, assay precision or regulation.",
+  "A new method only has to be not worse than the standard one by more than a set amount (non-inferiority).",
+  "The values are roughly bell-shaped in each group, or the groups are large."
+ ],
+ "data": "Either one column per group (Reference | Test), or one column of values plus a column that names the group of each row. For paired data each row is one subject (wide layout), or add a subject column (long layout). Exactly two groups; the difference is always second group − first group.",
+ "assumptions": [
+  {
+   "text": "The margin was chosen before looking at the data and can be defended on scientific grounds.",
+   "check": "State the margin and its justification in the methods. A margin picked after seeing the confidence interval makes the test meaningless."
+  },
+  {
+   "text": "Independent observations (or independent pairs, for the paired design).",
+   "check": "A matter of design. Average technical replicates per biological unit first."
+  },
+  {
+   "text": "The values in each group (or the paired differences) come from an approximately normal distribution.",
+   "check": "Look at a QQ plot or run the normality test. With clearly skewed data, analyze logarithms and set the margin as a ratio."
+  },
+  {
+   "text": "Student's version additionally assumes equal standard deviations in the two groups.",
+   "check": "Welch's version (the default) does not need this; use it unless you have a reason not to."
+  }
+ ],
+ "alternatives": [
+  {
+   "analysis": "ttest_unpaired",
+   "when": "the question is whether the groups differ, not whether they are the same"
+  },
+  {
+   "analysis": "ttest_paired",
+   "when": "the data are paired and the question is whether there is a difference"
+  },
+  {
+   "analysis": "estimation_stats",
+   "when": "you want to report the size of the difference with a confidence interval, without a formal margin"
+  },
+  {
+   "analysis": "bayes_ttest",
+   "when": "you cannot name a margin but want to quantify evidence for no difference at all"
+  },
+  {
+   "analysis": "bland_altman",
+   "when": "you compare two measurement methods on the same samples and want limits of agreement"
+  }
+ ],
+ "interpret": [
+  "Read the confidence interval of the difference against the margins. If the whole 90% interval (for α = 0.05) lies inside the margins, the groups are equivalent; this is exactly what the TOST P value below 0.05 says.",
+  "Two tests are reported: the equivalence test (is the difference inside the margins?) and the ordinary test (is the difference different from zero?). Together they give four outcomes.",
+  "Equivalent: inside the margins and not different from zero. Different: different from zero and not inside the margins. Different but within the margins: a real difference that is too small to matter by your own margin (common with large samples). Inconclusive: neither — the interval is too wide; collect more data.",
+  "For non-inferiority only one margin is tested: the new group is non-inferior when the interval stays on the acceptable side of the margin.",
+  "A large P value of an ordinary t test is never evidence of equivalence; only an interval inside pre-set margins is."
+ ],
+ "report": "Mean response in the test group was equivalent to the reference (difference 0.8, 90% CI −2.1 to 3.7, within the pre-specified margins of ±5; Welch TOST, t(41.3) = 2.43, P = 0.010).",
+ "pitfalls": [
+  "Choosing the margin after seeing the data, or making it so wide that anything is equivalent.",
+  "Concluding “no difference” from a non-significant t test with a small sample.",
+  "Quoting the 95% interval for the equivalence decision: the TOST at α = 0.05 corresponds to the 90% interval.",
+  "Using standardized margins (in SD units) without saying so: they depend on the variability of this particular sample.",
+  "For non-inferiority, getting the direction wrong: say whether higher or lower values are better."
+ ],
+ "details": "Two one-sided t tests (Schuirmann 1987). With difference D = mean(second) − mean(first), standard error SE and df from the chosen design: t_lower = (D − Δ_L)/SE tested against H0: δ ≤ Δ_L (upper tail), t_upper = (D − Δ_U)/SE tested against H0: δ ≥ Δ_U (lower tail). The TOST P value is the larger of the two; it is below α exactly when the (1 − 2α) confidence interval D ± t(1 − α, df)·SE lies inside (Δ_L, Δ_U). Welch: SE = sqrt(s1²/n1 + s2²/n2) with Welch–Satterthwaite df; Student: pooled variance, df = n1 + n2 − 2; paired: one-sample tests on the differences, df = n − 1. Standardized margins are multiplied by an SD to give raw margins: the pooled SD (Student), sqrt((s1² + s2²)/2) (Welch) or the SD of the differences (paired, dz) — the conventions of the R package TOSTER. Non-inferiority is the single one-sided test against one margin. The ordinary two-sided test of D = 0 uses the same SE and df. Equivalent to statsmodels ttost_ind / ttost_paired and to TOSTER::tsum_TOST.",
+ "references": [
+  "Schuirmann DJ (1987). A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability. J Pharmacokinet Biopharm 15:657–680.",
+  "Lakens D (2017). Equivalence tests: a practical primer for t tests, correlations, and meta-analyses. Soc Psychol Personal Sci 8:355–362.",
+  "Lakens D, Scheel AM, Isager PM (2018). Equivalence testing for psychological research: a tutorial. Adv Methods Pract Psychol Sci 1:259–269.",
+  "Piaggio G, Elbourne DR, Pocock SJ, Evans SJW, Altman DG (2012). Reporting of noninferiority and equivalence randomized trials: extension of the CONSORT 2010 statement. JAMA 308:2594–2604."
+ ],
+ "sample": "treatment_groups",
+ "options": {
+  "design": {
+   "help": "How the two sets of values relate to each other.",
+   "choices": {
+    "welch": "Two separate groups; the standard deviations may differ. The safe default.",
+    "student": "Two separate groups assumed to have the same standard deviation.",
+    "paired": "Two measurements of the same subjects (before/after, left/right, matched pairs)."
+   }
+  },
+  "goal": {
+   "help": "What you want to show.",
+   "choices": {
+    "equivalence": "The difference is neither too far below nor too far above zero: it lies between both margins.",
+    "noninferiority": "The second group is not worse than the first by more than the margin; being better is fine."
+   }
+  },
+  "margin_type": {
+   "help": "The units in which you type the margin.",
+   "info": "Margins in the units of the data are easier to justify and do not depend on the sample. Standardized margins are converted with the SD of this sample, which is itself uncertain.",
+   "choices": {
+    "raw": "The measurement units of the data (for example 5 mmHg).",
+    "d": "Multiples of the standard deviation (Cohen's d), for example 0.5."
+   }
+  },
+  "margin": {
+   "help": "The largest difference between the groups that you would still call irrelevant. Must be set before looking at the data.",
+   "info": "For equivalence the margins are −margin and +margin unless you give a different lower margin. For non-inferiority it is how much worse the second group may be."
+  },
+  "margin_low": {
+   "help": "Lower margin (a negative number) when the acceptable range is not symmetric around zero. Leave empty for −margin."
+  },
+  "better": {
+   "help": "Which direction is good, so that “not worse” is tested on the right side.",
+   "choices": {
+    "higher": "Higher values are better: the second group must not be lower than the first by more than the margin.",
+    "lower": "Lower values are better: the second group must not be higher than the first by more than the margin."
+   }
+  },
+  "show_descriptives": {
+   "help": "Adds n, mean, SD and confidence interval of each group."
+  },
+  "show_plot": {
+   "help": "Draws the confidence intervals of the difference against the margins — the picture that decides equivalence."
+  }
+ }
+}

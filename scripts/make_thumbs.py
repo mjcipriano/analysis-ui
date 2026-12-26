@@ -29,6 +29,8 @@ EXTRA = {
     "venn": {"set_labels": "none"}, "upset": {"show_counts": False, "point_size": 5},
     "dot_matrix": {"show_colorbar": False, "show_size_legend": False, "size_max": 9},
     "clustered_heatmap": {"show_colorbar": False, "label": None, "row_annotation": None, "dendrogram_size": 0.3},
+    "rose": {"direction_labels": "none", "show_rings": False}, "ma_plot": {"label_top": 0, "point_size": 2},
+    "manhattan": {"label_top": 0, "point_size": 1.6}, "flow_diagram": {"reason": None, "box_chars": 16},
 }
 
 done = set()

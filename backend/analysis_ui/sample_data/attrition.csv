@@ -1,0 +1,9 @@
+Step,n,Excluded,Reason,Arm
+Assessed for eligibility,248,,,
+Randomized,180,68.0,Not meeting inclusion criteria (n = 41); Declined to participate (n = 19); Other reasons (n = 8),
+Allocated to treatment,90,,,Treatment
+Completed follow-up,82,8.0,Lost to follow-up (n = 5); Withdrew consent (n = 3),Treatment
+Analyzed,80,2.0,Protocol violation (n = 2),Treatment
+Allocated to placebo,90,,,Placebo
+Completed follow-up,85,5.0,Lost to follow-up (n = 5),Placebo
+Analyzed,85,,,Placebo

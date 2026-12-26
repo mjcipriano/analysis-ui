@@ -1,0 +1,96 @@
+{
+ "summary": "Describes angles or times of day — mean direction and how concentrated they are — and tests for a preferred direction and for differences between groups.",
+ "when": [
+  "Your values are directions (orientation of cells, cilia, migration, compass bearings) or phases of a cycle (time of day of activity onset, circadian peak, cell-cycle phase).",
+  "The scale wraps around: 359° is next to 1°, 23:30 is next to 00:30, so ordinary means and t tests give nonsense.",
+  "You want to know whether there is a preferred direction (Rayleigh test), whether it matches a predicted direction (V test), or whether groups differ in mean direction (Watson–Williams test)."
+ ],
+ "data": "One column per group, or one column of values plus a grouping column. Values are angles in degrees or radians, clock times as decimal hours (18.5 = 18:30), or positions in any cycle whose length you give. One group is enough for the descriptive statistics and the Rayleigh test.",
+ "assumptions": [
+  {
+   "text": "The values are positions on a full circle. Axial data (orientations where 0° and 180° are the same, such as fibre angles) must be doubled first.",
+   "check": "If your angles only span 0–180° because the two ends are equivalent, multiply them by 2, analyze, and halve the resulting mean direction."
+  },
+  {
+   "text": "Rayleigh and V tests: under the alternative the values cluster around ONE direction.",
+   "check": "Look at the rose plot. Two opposite clusters cancel out and give a small R and a large P value although the data are not uniform."
+  },
+  {
+   "text": "Watson–Williams test: each group follows a von Mises (circular normal) distribution, all with the same concentration, and the concentration is not too low (pooled R above about 0.45; 0.75 for two small samples).",
+   "check": "Compare R between the groups in the descriptive table (they should be similar) and heed the warnings shown when R is low. With dispersed data the test is not valid; show the rose plots and describe the distributions instead."
+  },
+  {
+   "text": "Independent observations.",
+   "check": "One value per animal, cell or subject. Repeated cycles of the same animal are not independent; average per animal first (use the mean direction, not the arithmetic mean)."
+  }
+ ],
+ "alternatives": [
+  {
+   "analysis": "descriptives",
+   "when": "the values are ordinary numbers that do not wrap around"
+  },
+  {
+   "analysis": "ttest_unpaired",
+   "when": "all values lie in a narrow range far from the wrap-around point and you treat them as linear (rarely advisable)"
+  },
+  {
+   "analysis": "kruskal_wallis",
+   "when": "the scale is not circular and you need a nonparametric comparison of several groups"
+  }
+ ],
+ "interpret": [
+  "Mean direction: the direction of the average arrow when every value is drawn as an arrow of length 1. For times of day it is also shown as a clock time. It is undefined when the values are spread evenly.",
+  "Mean resultant length R: 0 means no preferred direction, 1 means all values identical. Circular variance is 1 − R; the circular SD is the analogue of the standard deviation in the units of the data.",
+  "Confidence interval of the mean direction: it wraps around the circle, so the lower limit can be a larger number than the upper one (22.8 h to 0.4 h). It is not given when the data are too dispersed.",
+  "Rayleigh test: a small P value means the values are not uniformly spread but concentrate around one direction.",
+  "V test: asks whether the values cluster around the direction you predicted; it is more powerful than the Rayleigh test when the prediction was made in advance, but a non-significant result does not show that the mean differs from the prediction.",
+  "Watson–Williams test: a small P value means the mean directions of the groups differ. Check its warnings before trusting it."
+ ],
+ "report": "Activity onset was concentrated around 23:15 in wild-type mice (mean direction, 95% CI 22:50–23:40; R = 0.95; Rayleigh test, z = 21.6, P < 0.0001, n = 24) and occurred later in mutants (02:33; Watson–Williams test, F(1, 46) = 60.1, P < 0.0001).",
+ "pitfalls": [
+  "Averaging angles or clock times arithmetically: the mean of 23:00 and 01:00 is midnight, not noon.",
+  "Selecting the wrong units, for example radians read as degrees; the app warns when all values are at most 2π.",
+  "Reading a non-significant Rayleigh test as “uniform” when the rose plot shows two opposite peaks.",
+  "Using the Watson–Williams test with dispersed data or groups of very different concentration.",
+  "Treating orientations (0–180°) as directions without doubling the angles."
+ ],
+ "details": "Angles θ are converted to radians (θ·2π/period) and wrapped onto [0, 2π). With C = Σcos θ, S = Σsin θ: resultant length Rn = sqrt(C² + S²), mean resultant length R = Rn/n, mean direction atan2(S, C), circular variance 1 − R, circular SD sqrt(−2 ln R) (in radians, converted back to the units of the data). No bias correction for binned data is applied. Confidence interval of the mean direction (Zar 2010, eq. 26.23–26.25, after Upton 1986): half-width arccos(sqrt(2n(2Rn² − nχ²)/(4n − χ²))/Rn) for R ≤ 0.9 and arccos(sqrt(n² − (n² − Rn²)e^(χ²/n))/Rn) for R > 0.9, χ² the critical value with 1 df; undefined when R ≤ sqrt(χ²/2n). κ is the maximum-likelihood von Mises concentration solving I1(κ)/I0(κ) = R (no small-sample correction). Rayleigh test: z = nR², P = exp(sqrt(1 + 4n + 4(n² − Rn²)) − (1 + 2n)) (Zar eq. 27.4). V test: V = Rn·cos(mean − μ0), u = V·sqrt(2/n), one-sided P from the standard normal. Watson–Williams: F = K(N − k)(ΣRj − R)/((k − 1)(N − ΣRj)) on k − 1 and N − k df, K = 1 + 3/(8κ) with κ from r_w = ΣRj/N. Results agree with the worked examples in Zar (26.2, 26.6, 27.1, 27.2, 27.7) and with the CircStat toolbox (circ_mean, circ_r, circ_confmean, circ_rtest, circ_vtest, circ_wwtest; CircStat uses an approximation for κ).",
+ "references": [
+  "Zar JH (2010). Biostatistical Analysis, 5th ed. Pearson. Chapters 26–27.",
+  "Berens P (2009). CircStat: a MATLAB toolbox for circular statistics. J Stat Softw 31(10):1–21.",
+  "Mardia KV, Jupp PE (2000). Directional Statistics. Wiley.",
+  "Batschelet E (1981). Circular Statistics in Biology. Academic Press.",
+  "Watson GS, Williams EJ (1956). On the construction of significance tests on the circle and the sphere. Biometrika 43:344–352."
+ ],
+ "sample": "circadian",
+ "options": {
+  "units": {
+   "help": "What one full turn of the circle is in your data.",
+   "choices": {
+    "degrees": "Angles from 0 to 360.",
+    "radians": "Angles from 0 to 2π (about 6.28).",
+    "hours": "Clock times as decimal hours, 0 to 24 (18.5 = 18:30).",
+    "custom": "Any other cycle; give its length below (12 for months, 7 for weekdays, the cell-cycle length …)."
+   }
+  },
+  "period": {
+   "help": "The length of one full cycle in the units of the data, for example 12 for months of the year."
+  },
+  "rayleigh": {
+   "help": "Tests whether the values are spread evenly around the circle or concentrate around one direction."
+  },
+  "v_direction": {
+   "help": "A direction you predicted in advance (in the units of the data). Adds the V test, which asks whether the values cluster around it. Leave empty to skip."
+  },
+  "watson_williams": {
+   "help": "With two or more groups, tests whether they share the same mean direction — the circular counterpart of a t test or one-way ANOVA.",
+   "info": "Valid only when the values are fairly concentrated and the groups are similarly concentrated; warnings appear otherwise."
+  },
+  "conf_level": {
+   "help": "Confidence level of the interval around the mean direction, usually 95."
+  },
+  "show_plot": {
+   "help": "Draws a rose plot (circular histogram) of each group with the mean direction as an arrow."
+  }
+ }
+}
