@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - Figure tool: text boxes with a width wrap automatically and have resize
   handles; "New schematic" makes a free canvas with no panels; icons placed
