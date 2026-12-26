@@ -1,4 +1,4 @@
-"""Render every graph type with both engines into ./gallery_out/ (PNG).
+"""Render every graph type with the static engines into ./gallery_out/ (PNG).
 
     python scripts/render_gallery.py                 # everything
     python scripts/render_gallery.py matplotlib box  # one engine / ids containing "box"
@@ -69,6 +69,22 @@ CASES = [
     ("qq", "two_way", {"layout": "long", "dep": "Response", "group": "Treatment", "facet": "Sex", "facet_cols": 1}, "facet"),
     ("interaction_line", "two_way", {"layout": "long", "dep": "Response", "x": "Treatment", "facet": "Sex"}, "facet"),
     ("waterfall", "tumor_response", {"value": "Best change (%)", "label": "Patient", "group": "Arm", "hlines": "-30, 20"}),
+    ("superplot", "superplot_cells", {"dep": "Cell speed (µm/h)", "group": "Treatment", "replicate": "Replicate",
+                                      "stat_test": "auto", "stat_comparisons": "control"}),
+    ("superplot", "superplot_cells", {"dep": "Cell speed (µm/h)", "group": "Treatment", "replicate": "Replicate",
+                                      "connect": True, "stat_test": "auto", "mean_shape": "auto", "theme": "dark"},
+     "paired"),
+    ("estimation_plot", "treatment_groups", {**W}),
+    ("estimation_plot", "paired_bp", {"layout": "wide", "columns": ["Before", "After"], "paired": True}, "paired"),
+    ("estimation_plot", "treatment_groups", {"layout": "wide", "columns": ["Control", "Drug B"], "effect": "hedges_g"},
+     "floating"),
+    ("venn", "gene_sets", {"sets": ["Hypoxia up", "Drug up", "Knockout up"]}),
+    ("venn", "gene_sets", {"sets": ["Hypoxia up", "Drug up"], "show_percent": True}, "two"),
+    ("upset", "gene_sets", {"sets": ["Hypoxia up", "Drug up", "Knockout up", "Published signature"]}),
+    ("dot_matrix", "marker_genes", {"x": "Cluster", "y": "Gene", "size": "Percent expressing",
+                                    "color": "Mean expression (scaled)"}),
+    ("clustered_heatmap", "biomarker_panel", {"columns": ["IL-6", "TNF-α", "CRP", "IL-10", "IFN-γ", "VEGF"],
+                                              "row_annotation": "Subtype"}),
 ]
 
 
@@ -79,8 +95,8 @@ def sample(name):
 
 def main():
     args = sys.argv[1:]
-    engines = [a for a in args if a in ("matplotlib", "ggplot2")] or ["matplotlib", "ggplot2"]
-    filt = [a for a in args if a not in ("matplotlib", "ggplot2")]
+    engines = [a for a in args if a in ("matplotlib", "ggplot2", "plotly")] or ["matplotlib", "ggplot2"]
+    filt = [a for a in args if a not in ("matplotlib", "ggplot2", "plotly")]
     OUT.mkdir(exist_ok=True)
     failures = 0
     for case in CASES:

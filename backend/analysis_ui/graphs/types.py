@@ -1191,6 +1191,17 @@ def _prep_heatmap(ctx: Context) -> Prepared:
       vmin, vmax      colour-scale limits
       legend_label    title for the colour bar
     Colours: options["_colormap"] (hex stops from low to high).
+
+    Optional parts of a clustered heat map (absent when not asked for):
+    frames
+      row_tree, col_tree   pos0, h0, pos1, h1 — the dendrogram of the clustered rows / columns
+               as straight segments; ``pos`` is the display position (0 = first row / column,
+               counted like the cells), ``h`` the merge height scaled to 0–1 (1 = root).
+               Present with ``show_dendrogram`` for every clustered dimension.
+      annotation   row (factor, display order), category (factor; NA = no category) — the
+               colour strip beside the rows
+    computed
+      annotation_label (column name), annotation_levels [names] — the colour keys
     """
     cols = ctx.vars("columns", min=2)
     lab = ctx.var("label", required=False)
@@ -1220,11 +1231,19 @@ def _prep_heatmap(ctx: Context) -> Prepared:
             m = (m - np.nanmean(m, axis=0, keepdims=True)) / np.nanstd(m, axis=0, ddof=1, keepdims=True)
             legend = "Column z-score"
     cols = list(cols)
+    annot = None
+    av = ctx.var("row_annotation", required=False)
+    if av:
+        annot = [a for a, k in zip(ctx.factor(av).astype(object).tolist(), keep) if k]
+    method, metric = ctx.opt("linkage", "average"), ctx.opt("distance", "euclidean")
+    trees = {}
     if ctx.opt("cluster_rows", False):
-        order = compute.cluster_order(m)
+        order, trees["row_tree"] = compute.cluster_tree(m, method, metric)
         m, rows = m[order], [rows[i] for i in order]
+        if annot is not None:
+            annot = [annot[i] for i in order]
     if ctx.opt("cluster_cols", False):
-        order = compute.cluster_order(m.T)
+        order, trees["col_tree"] = compute.cluster_tree(m.T, method, metric)
         m, cols = m[:, order], [cols[i] for i in order]
     finite = m[np.isfinite(m)]
     vmin = float(finite.min()) if len(finite) else 0.0
@@ -1242,7 +1261,22 @@ def _prep_heatmap(ctx: Context) -> Prepared:
     text = [[(f"{v:.{digits}f}" if (show and v is not None) else "") for v in row] for row in values]
     cells, comp = _matrix_payload(rows, cols, values, text)
     comp.update(vmin=vmin, vmax=vmax, legend_label=legend)
-    return Prepared(frames={"cells": cells}, computed=comp, legend_title=legend)
+    frames = {"cells": cells}
+    if ctx.opt("show_dendrogram", False):
+        for name, segs in trees.items():
+            if segs:
+                frames[name] = pd.DataFrame(segs, columns=["pos0", "h0", "pos1", "h1"])
+    keys = []
+    if annot is not None:
+        levels = [str(l) for l in ctx.factor(av).cat.categories if any(a == l for a in annot)]
+        if levels:
+            keys = levels
+            frames["annotation"] = pd.DataFrame({
+                "row": pd.Categorical(rows, categories=rows),
+                "category": pd.Categorical([None if (a is None or a != a) else str(a) for a in annot],
+                                           categories=levels)})
+            comp.update(annotation_label=av, annotation_levels=levels)
+    return Prepared(frames=frames, computed=comp, legend_title=legend, color_keys=keys)
 
 
 _matrix_cell_opts = [
@@ -1255,14 +1289,24 @@ _matrix_cell_opts = [
     opt.boolean("show_colorbar", "Show color scale", True, section="Cells"),
 ]
 graph(id="heatmap", name="Heat map", category="Matrix",
-      description="A color-coded table of values, with optional clustering and z-scores.",
-      features={"axes", "x_cat", "colormap"}, prepare=_prep_heatmap,
+      description="A color-coded table of values, with optional clustering, dendrograms and z-scores.",
+      features={"axes", "x_cat", "colormap", "palette"}, prepare=_prep_heatmap,
       options=[opt.variables("columns", "Columns", opt.CONTINUOUS, min=2, section="Data"),
                opt.variable("label", "Row labels", opt.ANY, required=False, section="Data"),
+               opt.variable("row_annotation", "Row annotation (color strip)", opt.ANY, required=False, section="Data",
+                            help="A categorical column, e.g. the group of every row, shown as a strip of colors."),
                opt.choice("scale", "Standardize", [("none", "No"), ("row", "Z-score within rows"),
                                                    ("column", "Z-score within columns")], default="none", section="Data"),
-               opt.boolean("cluster_rows", "Cluster rows", False, section="Data"),
-               opt.boolean("cluster_cols", "Cluster columns", False, section="Data"),
+               opt.boolean("cluster_rows", "Cluster rows", False, section="Clustering"),
+               opt.boolean("cluster_cols", "Cluster columns", False, section="Clustering"),
+               opt.boolean("show_dendrogram", "Draw the dendrograms", False, section="Clustering"),
+               opt.choice("linkage", "Linkage", [("average", "Average (UPGMA)"), ("complete", "Complete"),
+                                                 ("ward", "Ward"), ("single", "Single")], default="average",
+                          section="Clustering"),
+               opt.choice("distance", "Distance", [("euclidean", "Euclidean"), ("correlation", "1 − Pearson correlation")],
+                          default="euclidean", section="Clustering"),
+               opt.number("dendrogram_size", "Dendrogram size (inches)", 0.45, min=0.1, max=3, step=0.05,
+                          section="Clustering"),
                opt.boolean("center_zero", "Center the color scale on zero", False, section="Cells"),
                opt.number("color_min", "Color scale minimum", None, section="Cells", placeholder="auto"),
                opt.number("color_max", "Color scale maximum", None, section="Cells", placeholder="auto"),
@@ -1314,6 +1358,12 @@ def _prep_corr(ctx: Context) -> Prepared:
     name = {"pearson": "Pearson r", "spearman": "Spearman ρ", "kendall": "Kendall τ"}[method]
     comp.update(vmin=-1.0, vmax=1.0, legend_label=name)
     return Prepared(frames={"cells": cells}, computed=comp, legend_title=name)
+
+
+variant(of="heatmap", id="clustered_heatmap", name="Clustered heat map",
+        description="Heat map with rows and columns ordered by hierarchical clustering and the dendrograms in the margins.",
+        defaults={"cluster_rows": True, "cluster_cols": True, "show_dendrogram": True, "scale": "column",
+                  "colormap": "rdbu"})
 
 
 _corr = graph(id="corr_matrix", name="Correlation matrix", category="Matrix",

@@ -1,0 +1,55 @@
+{
+  "summary": "Shows how two or three lists overlap as intersecting circles, with the number of members in every region.",
+  "when": [
+    "You have two or three lists of identifiers — genes changed in different conditions, proteins found by different methods — and want to show what they share.",
+    "The message is about a handful of counts, such as “70% of the hits were found by both screens”.",
+    "With four or more lists, use an UpSet plot instead."
+  ],
+  "data": "One column per set, listing its members; blank cells are ignored and the columns can have different lengths. Choose two or three columns.",
+  "tips": [
+    "Each number counts the members that are in exactly the sets overlapping at that spot, so the numbers add up to the total.",
+    "With two sets the circle areas and the overlap are proportional to the counts; with three sets the layout is fixed and only the numbers carry the sizes.",
+    "Show percentages when the lists differ much in size.",
+    "Whether an overlap is larger than expected by chance needs a test (hypergeometric or Fisher's exact test) and the size of the background list."
+  ],
+  "avoid": [
+    "Three circles cannot be drawn to scale in general: do not read sizes from areas in a three-set diagram.",
+    "More than three sets become unreadable as circles; use an UpSet plot.",
+    "A large overlap alone proves nothing: two long lists drawn from the same genome overlap by chance."
+  ],
+  "details": "Regions are exclusive: a member is counted in the region of exactly those sets that contain it. Percentages refer to the union of all sets. Two sets: radii are proportional to the square root of the set sizes and the distance between the centres is solved numerically so that the lens area is proportional to the intersection; disjoint sets are drawn apart and a subset inside its superset. Three sets: three equal circles in the classic symmetric arrangement.",
+  "references": [
+    "Venn J. On the diagrammatic and mechanical representation of propositions and reasonings. Philos Mag 1880;10:1–18.",
+    "Lex A, Gehlenborg N, Strobelt H, Vuillemot R, Pfister H. UpSet: visualization of intersecting sets. IEEE Trans Vis Comput Graph 2014;20:1983–1992."
+  ],
+  "options": {
+    "sets": {
+      "help": "Two or more columns; each column lists the members of one set (gene symbols, protein IDs, sample names). Blank cells and repeated entries are ignored; the column name is the set name.",
+      "info": "Members are compared as text after trimming spaces, so “TP53” and “tp53” count as different. The columns need not have the same length."
+    },
+    "proportional": {
+      "help": "With two sets, makes the circle areas and their overlap proportional to the counts. Three sets always use a fixed layout."
+    },
+    "fill_alpha": {
+      "help": "Opacity of the circle fills; overlaps appear as mixed colors."
+    },
+    "outline": {
+      "help": "Color of the circle outlines: the fill color, black, or none."
+    },
+    "outline_width": {
+      "help": "Thickness of the circle outlines, in points."
+    },
+    "show_counts": {
+      "help": "Prints the number of members in every region."
+    },
+    "show_percent": {
+      "help": "Prints the share of all members (the union of the sets) in every region."
+    },
+    "set_labels": {
+      "help": "What to write beside each circle: the set name with its size, the name only, or nothing."
+    },
+    "label_size": {
+      "help": "Size of the numbers and set names, in points. Leave empty for automatic."
+    }
+  }
+}

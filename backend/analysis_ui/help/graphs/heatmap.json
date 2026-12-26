@@ -11,7 +11,8 @@
     "Use a sequential color scale for values that run from low to high and a diverging scale, centered on zero, for z-scores, differences and log fold changes.",
     "Always show the color scale, and say in the legend whether the values were standardized.",
     "Clustering puts similar rows and columns next to each other and makes patterns visible; keep a meaningful order (time, dose) instead when there is one.",
-    "Fix the color limits if one extreme cell washes out the rest, and say that the scale is clipped."
+    "Fix the color limits if one extreme cell washes out the rest, and say that the scale is clipped.",
+    "Turn on the dendrograms to show how the clustering arrived at the row and column order; add a color strip to see whether the clusters match known groups."
   ],
   "avoid": [
     "Color is read imprecisely: small differences cannot be judged, and the same cell looks different next to different neighbors. Print the values or use another graph when exact numbers matter.",
@@ -79,6 +80,36 @@
     "show_colorbar": {
       "help": "Shows the key that relates colors to values.",
       "info": "Without the key a heat map cannot be read quantitatively. Hide it only when the values are printed in the cells or when several panels share one key."
+    },
+    "row_annotation": {
+      "help": "Optional categorical column (for example the group or subtype of each row) drawn as a strip of colors beside the rows, with a legend."
+    },
+    "show_dendrogram": {
+      "help": "Draws the clustering trees beside the clustered rows and above the clustered columns.",
+      "info": "A dendrogram shows in which order rows (or columns) were joined: items that merge low in the tree are most alike, and the height of a join is the distance between the two clusters it connects. The left-to-right order of the leaves within a join is arbitrary — only the heights carry information."
+    },
+    "linkage": {
+      "help": "How the distance between two clusters is defined when the tree is built.",
+      "choices": {
+        "average": "Mean distance between all pairs of members (UPGMA). A good default.",
+        "complete": "Largest distance between members: compact clusters of similar size.",
+        "ward": "Joins the clusters that increase the within-cluster variance least; uses Euclidean distance.",
+        "single": "Smallest distance between members; tends to chain items together."
+      }
+    },
+    "distance": {
+      "help": "How the difference between two rows (or columns) is measured.",
+      "choices": {
+        "euclidean": "Straight-line distance: rows are alike when their values are alike.",
+        "correlation": "1 − Pearson correlation: rows are alike when they rise and fall together, whatever their level."
+      }
+    },
+    "dendrogram_size": {
+      "help": "Room given to each dendrogram, in inches."
     }
-  }
+  },
+  "references": [
+    "Eisen MB, Spellman PT, Brown PO, Botstein D. Cluster analysis and display of genome-wide expression patterns. Proc Natl Acad Sci USA 1998;95:14863–14868.",
+    "Gu Z, Eils R, Schlesner M. Complex heatmaps reveal patterns and correlations in multidimensional genomic data. Bioinformatics 2016;32:2847–2849."
+  ]
 }

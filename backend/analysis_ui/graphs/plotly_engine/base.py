@@ -1050,7 +1050,8 @@ class Plot:
             along = 0.0
         elif horizontal:
             rad = math.radians(angle)
-            across = tl + gap + (lh_ if angle == 0 else lw_ * math.sin(rad) + size * 1.1 * math.cos(rad))
+            across = tl + gap + (lh_ if angle == 0 else lw_ * math.sin(rad)
+                                 + max(size * 1.1, lh_ - size * 0.1) * math.cos(rad))      # (several lines when wrapped)
             along = lw_ / 2 if angle == 0 else lw_ * math.cos(rad)       # overhang beyond the first / last tick
         else:
             across = tl + gap + lw_
@@ -1160,7 +1161,10 @@ class Plot:
             if t - b < min_h:
                 b = min(b, fh - pad - min_h)
                 t = max(t, b + min_h)
-            w = max((r - l - hgap * (ncols - 1)) / ncols, 8.0)
+            frac = g.get("col_frac") or [1.0] * ncols        # relative column widths
+            avail = max(r - l - hgap * (ncols - 1), 8.0 * ncols)
+            widths = [avail * f / sum(frac) for f in frac]
+            lefts = [l + sum(widths[:i]) + hgap * i for i in range(ncols)]
             flex = [i for i in range(nrows) if fixed[i] is None]
             free_h = t - b - sum(vgaps) - sum(h for h in fixed if h is not None)
             if free_h < 0.3 * (t - b) and len(flex) < nrows:     # tiny figure: squeeze the fixed rows
@@ -1175,7 +1179,7 @@ class Plot:
                 y -= heights[i] + (vgaps[i] if i < nrows - 1 else 0.0)
             for k, pn in enumerate(panels):
                 row, col = divmod(k, ncols)
-                x0 = l + col * (w + hgap)
+                x0, w = lefts[col], widths[col]
                 rect = (x0, tops[row] - heights[row], x0 + w, tops[row])
                 if pn.aspect:                        # largest box of the wanted shape, centred
                     rw, rh = rect[2] - rect[0], rect[3] - rect[1]

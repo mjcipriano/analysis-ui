@@ -1,0 +1,64 @@
+{
+  "summary": "Draws a grid of dots in which the size of each dot shows one number and its color another — two values for every combination of a row and a column.",
+  "when": [
+    "Marker genes across cell clusters: dot size for the percentage of cells expressing a gene, color for the mean expression.",
+    "Pathway or GO enrichment across comparisons: size for the number of genes or the gene ratio, color for the adjusted P value or enrichment score.",
+    "Any table with two numbers per cell where a heat map could show only one."
+  ],
+  "data": "Long format: one row per dot, with a column for the X category, a column for the Y category, and one or two numeric columns for size and color. The categories appear in the order of the data.",
+  "tips": [
+    "Put the quantity readers should compare precisely on color, and the one that says “how much to trust or weigh it” on size.",
+    "Dot area, not diameter, is proportional to the value, starting at zero.",
+    "Use a diverging color scale centered on zero for z-scores and log fold changes; a sequential scale for expression levels and −log10 P.",
+    "Order rows and columns so that related items are adjacent — the diagonal pattern of marker genes is the message.",
+    "Fix the color limits when one extreme value washes out the rest."
+  ],
+  "avoid": [
+    "Sizes are judged imprecisely; do not expect readers to tell 40% from 50%.",
+    "Very small dots hide their color: a low fraction with a high mean is easy to miss.",
+    "Each dot is a summary; the number of cells or replicates behind it is not shown."
+  ],
+  "details": "Dot diameter = smallest + (largest − smallest) × √(value / maximum) for non-negative size values (area proportional to the value above the smallest dot); with negative values the range from minimum to maximum is used. Repeated row–column combinations are averaged. Colors are mapped linearly between the color limits and clipped beyond them.",
+  "references": [
+    "Hao Y, et al. Integrated analysis of multimodal single-cell data. Cell 2021;184:3573–3587 (Seurat DotPlot).",
+    "Wu T, et al. clusterProfiler 4.0: a universal enrichment tool for interpreting omics data. Innovation 2021;2:100141 (enrichment dot plots)."
+  ],
+  "options": {
+    "x": {
+      "help": "The column whose categories run along the X axis (for example clusters or comparisons)."
+    },
+    "y": {
+      "help": "The column whose categories form the rows (for example genes or pathways)."
+    },
+    "size": {
+      "help": "Numeric column shown as dot size, for example the percentage of cells expressing a gene. Optional when a color column is given."
+    },
+    "color": {
+      "help": "Numeric column shown as dot color, for example mean expression or −log10 adjusted P. Optional when a size column is given."
+    },
+    "size_max": {
+      "help": "Diameter of the dot for the largest value, in points. Dots shrink together if they would not fit their cell."
+    },
+    "size_min": {
+      "help": "Diameter of the dot for a value of zero (or the smallest value), in points."
+    },
+    "dot_outline": {
+      "help": "Draws a thin outline around every dot so that pale dots stay visible."
+    },
+    "show_size_legend": {
+      "help": "Shows a legend that translates dot sizes into values."
+    },
+    "center_zero": {
+      "help": "Makes the color scale symmetric around zero. Use it with a diverging color scale for z-scores and fold changes."
+    },
+    "color_min": {
+      "help": "Value mapped to the low end of the color scale. Leave empty for the smallest value."
+    },
+    "color_max": {
+      "help": "Value mapped to the high end of the color scale. Leave empty for the largest value."
+    },
+    "show_colorbar": {
+      "help": "Shows the color scale beside the graph."
+    }
+  }
+}

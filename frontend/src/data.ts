@@ -196,7 +196,9 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
     const allowsNum = permitted.includes('continuous')
     const hint = NAME_HINTS[o.name]
     if (o.type === 'variable') {
-      if (!o.required && !['group', 'subject', 'label'].includes(o.name)) continue
+      // a dot matrix needs a size and a colour column to draw anything
+      const wanted = ['group', 'subject', 'label'].includes(o.name) || (['size', 'color'].includes(o.name) && byName.has('size') && byName.has('color') && !byName.has('y_scale'))
+      if (!o.required && !wanted) continue
       let pool: Column[]
       if (o.name === 'subject' || o.name === 'label') pool = cats.filter(isId)
       else if (allowsCat && allowsNum) pool = [...grouping, ...(o.required ? numeric.filter(fewValues) : [])]
@@ -211,7 +213,8 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
     } else if (o.type === 'variables') {
       if ((o.min ?? 0) < 1) continue
       // roles that accept categories get grouping columns (plus numeric columns with only a few values)
-      const pool = (allowsCat ? [...grouping, ...(allowsNum ? numeric.filter(fewValues) : [])] : numeric).filter((c) => !used.has(c.name))
+      // lists of identifiers (gene sets) are ID-like columns: exactly what a Venn / UpSet graph wants
+      const pool = (o.name === 'sets' ? cats : allowsCat ? [...grouping, ...(allowsNum ? numeric.filter(fewValues) : [])] : numeric).filter((c) => !used.has(c.name))
       let take = pool
       if (o.max) take = pool.slice(0, o.max)
       else if (o.name === 'columns' && opts.twoGroups) take = pool.slice(0, 2)

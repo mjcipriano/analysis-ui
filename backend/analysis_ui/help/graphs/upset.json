@@ -1,0 +1,63 @@
+{
+  "summary": "Shows the overlaps between several lists as bars — one per combination of sets — above a matrix of dots that tells which sets each bar combines.",
+  "when": [
+    "You compare four or more lists (up to eight here), where a Venn diagram is unreadable.",
+    "You want to rank the intersections by size and read exact counts.",
+    "You ask which combination of conditions shares the most genes, peaks or proteins."
+  ],
+  "data": "One column per set, listing its members; blank cells are ignored and the columns can have different lengths. Choose two to eight columns.",
+  "tips": [
+    "Read a column from the bottom up: the filled dots say which sets are combined, the bar above says how many members are in exactly those sets and in no others.",
+    "A single filled dot is the part of a set that it shares with no other set.",
+    "The horizontal bars at the left give the total size of each set.",
+    "Order by number of sets to see single sets first, then pairs, then triples.",
+    "Hide small intersections with the minimum size when there are many combinations."
+  ],
+  "avoid": [
+    "The bars are exclusive intersections: the bar for A ∩ B does not include members that are also in C. To get “in A and B, whatever else”, add the bars of all columns in which A and B are both filled.",
+    "With two or three sets a Venn diagram is more familiar to most readers.",
+    "As with any overlap, sizes say nothing about statistical significance."
+  ],
+  "details": "Every member of the union is assigned to the one combination of sets that contains it (exclusive, “distinct” mode of UpSet). Combinations are sorted by size (ties: fewer sets first) or by number of sets and then size, and the list is cut at the maximum number shown. Set-size bars show the full size of each set.",
+  "references": [
+    "Lex A, Gehlenborg N, Strobelt H, Vuillemot R, Pfister H. UpSet: visualization of intersecting sets. IEEE Trans Vis Comput Graph 2014;20:1983–1992.",
+    "Conway JR, Lex A, Gehlenborg N. UpSetR: an R package for the visualization of intersecting sets and their properties. Bioinformatics 2017;33:2938–2940."
+  ],
+  "options": {
+    "sets": {
+      "help": "Two or more columns; each column lists the members of one set (gene symbols, protein IDs, sample names). Blank cells and repeated entries are ignored; the column name is the set name.",
+      "info": "Members are compared as text after trimming spaces, so “TP53” and “tp53” count as different. The columns need not have the same length."
+    },
+    "sort_by": {
+      "help": "Order of the bars.",
+      "choices": {
+        "size": "Largest intersection first.",
+        "degree": "Single sets first, then pairs, triples …; largest first within each."
+      }
+    },
+    "max_intersections": {
+      "help": "Only this many bars are drawn (the first ones in the chosen order)."
+    },
+    "min_size": {
+      "help": "Intersections with fewer members than this are left out."
+    },
+    "show_counts": {
+      "help": "Prints the number of members above each bar (when there is room)."
+    },
+    "bar_width": {
+      "help": "Width of the bars, as a fraction of the space of one column."
+    },
+    "sort_sets": {
+      "help": "Order of the rows of the matrix: largest set on top, or the order in which the columns were selected."
+    },
+    "show_set_sizes": {
+      "help": "Shows the total size of every set as horizontal bars at the left."
+    },
+    "point_size": {
+      "help": "Diameter of the dots of the matrix, in points."
+    },
+    "line_width": {
+      "help": "Thickness of the lines that join the dots of one intersection, in points."
+    }
+  }
+}

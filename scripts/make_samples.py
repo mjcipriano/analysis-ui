@@ -126,5 +126,13 @@ chg = np.where(arm == "Combination", rng.normal(-32, 30, 36), rng.normal(-8, 30,
 save("tumor_response", "Best tumor response (waterfall)", "Best percent change in tumor size per patient.",
      pd.DataFrame({"Patient": [f"{i+1:03d}" for i in range(36)], "Best change (%)": chg.round(0), "Arm": arm}), "waterfall")
 
+# samples that were added by hand (their CSV is not generated here) stay registered
+_have = {e["id"] for e in index}
+try:
+    for e in json.loads((OUT / "index.json").read_text(encoding="utf-8")):
+        if e.get("id") not in _have and (OUT / e.get("file", "")).is_file():
+            index.append(e)
+except (OSError, ValueError):
+    pass
 (OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
 print(len(index), "samples")

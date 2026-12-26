@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 from matplotlib import colors as mcolors
 from matplotlib.cm import ScalarMappable
-from matplotlib.collections import PolyCollection
+from matplotlib.collections import LineCollection, PolyCollection
 
 from .base import Plot, Z_FILL, Z_TEXT, contrast_text
 
@@ -94,20 +94,76 @@ def heatmap(p: Plot):
             cb.set_label(label, fontsize=p.fonts["legend"], color=p.ink, labelpad=5)
     square = bool(o.get("square"))
 
+    # ---- clustered heat map: annotation strip and row dendrogram at the right, column dendrogram on top
+    def side_axes():
+        a = p.fig.add_axes([0.9, 0.9, 0.05, 0.05])
+        a.set_axis_off()
+        p.axes.append(a)
+        return a
+    tree_lw = max(0.6, min(float(p.theme.get("axis_width") or 0.8), 1.2))
+    row_tree, col_tree, annot = p.frames.get("row_tree"), p.frames.get("col_tree"), p.frames.get("annotation")
+    rax = tax = sax = None
+    if row_tree is not None and len(row_tree) and nr > 1:
+        rax = side_axes()
+        segs = row_tree[["h0", "pos0", "h1", "pos1"]].to_numpy(dtype=float).reshape(-1, 2, 2)
+        rax.add_collection(LineCollection(segs, colors=p.ink, linewidths=tree_lw, capstyle="projecting"), autolim=False)
+        rax.set_xlim(0.0, 1.03)
+        rax.set_ylim(nr - 0.5, -0.5)
+    if col_tree is not None and len(col_tree) and nc > 1:
+        tax = side_axes()
+        segs = col_tree[["pos0", "h0", "pos1", "h1"]].to_numpy(dtype=float).reshape(-1, 2, 2)
+        tax.add_collection(LineCollection(segs, colors=p.ink, linewidths=tree_lw, capstyle="projecting"), autolim=False)
+        tax.set_xlim(-0.5, nc - 0.5)
+        tax.set_ylim(0.0, 1.03)
+    if annot is not None and len(annot) and nr:
+        sax = side_axes()
+        cats = annot["category"].astype(object).to_numpy()
+        where = {str(r): i for i, r in enumerate(rows)}
+        quads, cols_ = [], []
+        for r_, cat in zip(annot["row"].astype(str), cats):
+            i = where.get(r_)
+            if i is None or cat is None or cat != cat:
+                continue
+            quads.append([(0, i - 0.5), (1, i - 0.5), (1, i + 0.5), (0, i + 0.5)])
+            cols_.append(p.color(cat))
+        if quads:
+            sax.add_collection(PolyCollection(quads, facecolors=cols_, edgecolors="face", linewidths=0.2), autolim=False)
+        sax.set_xlim(0, 1)
+        sax.set_ylim(nr - 0.5, -0.5)
+        for name in [str(v) for v in c.get("annotation_levels") or []]:
+            p.lg_patch(name, p.color(name))
+        p.legend_kw = {"title": str(c.get("annotation_label") or "")}
+        p.legend_auto = "right"
+    tree_px = float(np.clip(p.num("dendrogram_size", 0.45), 0.05, 4.0)) * p.dpi
+
     def place(l, b, r, t):
         bar_w, gap = 0.13 * p.dpi, 0.14 * p.dpi
-        mr = r - (bar_w + gap if cax is not None else 0)
-        box = (l, b, mr, t)
+        strip_w, sgap = (0.11 * p.dpi, 0.03 * p.dpi) if sax is not None else (0.0, 0.0)
+        rw = min(tree_px, 0.35 * (r - l)) if rax is not None else 0.0
+        th = min(tree_px, 0.35 * (t - b)) if tax is not None else 0.0
+        tgap = 0.03 * p.dpi if (rax is not None or tax is not None) else 0.0
+        mr = r - (bar_w + gap if cax is not None else 0) - rw - (tgap if rax is not None else 0) - strip_w - sgap
+        mt = t - th - (tgap if tax is not None else 0)
+        box = (l, b, mr, mt)
         if square and nr and nc:
-            w, h = mr - l, t - b
+            w, h = mr - l, mt - b
             cell = max(min(w / nc, h / nr), 1.0)
-            cx, cy = (l + mr) / 2, (b + t) / 2
+            cx, cy = (l + mr) / 2, (b + mt) / 2
             box = (cx - cell * nc / 2, cy - cell * nr / 2, cx + cell * nc / 2, cy + cell * nr / 2)
         p.set_pos(ax, *box)
+        x = box[2]
+        if sax is not None:
+            p.set_pos(sax, x + sgap, box[1], x + sgap + strip_w, box[3])
+            x += sgap + strip_w
+        if rax is not None:
+            p.set_pos(rax, x + tgap, box[1], x + tgap + rw, box[3])
+            x += tgap + rw
+        if tax is not None:
+            p.set_pos(tax, box[0], box[3] + tgap, box[2], box[3] + tgap + th)
         if cax is not None:
             h = min(box[3] - box[1], 2.6 * p.dpi)
             mid = (box[1] + box[3]) / 2
-            p.set_pos(cax, box[2] + gap, mid - h / 2, box[2] + gap + bar_w, mid + h / 2)
+            p.set_pos(cax, x + gap, mid - h / 2, x + gap + bar_w, mid + h / 2)
     p.placer = place
 
 

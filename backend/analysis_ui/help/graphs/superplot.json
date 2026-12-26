@@ -1,0 +1,136 @@
+{
+  "summary": "Shows every individual measurement, color-coded by biological replicate, together with the mean of each replicate — and computes the summary and the statistics from those replicate means.",
+  "when": [
+    "You measured many cells (or fields, nuclei, synapses …) in each of a few independent experiments, animals or donors.",
+    "You want readers to see both the cell-to-cell variability and whether the experiments agree with each other.",
+    "You need a P value or error bar whose n is the number of independent experiments, not the number of cells."
+  ],
+  "data": "Long format with one row per measurement: a numeric column with the values, a column naming the condition, and a column naming the biological replicate (experiment, animal, day). Use the same replicate labels in every condition when the replicates are matched (same day, same culture).",
+  "tips": [
+    "The small dots are the measurements; the large outlined markers are the means of each replicate; the black line and error bars are the mean and SEM of those replicate means.",
+    "Replicates that agree lie close together whatever the scatter of the cells: reproducibility is read from the large markers, not from the cloud.",
+    "If all conditions of one replicate were prepared and measured together, connect the replicate means and use the paired test — day-to-day shifts then cancel out.",
+    "State in the legend what n is (number of experiments) and how many cells contribute to each replicate.",
+    "Use different marker shapes per replicate when the figure may be printed in gray."
+  ],
+  "avoid": [
+    "Do not compute the SEM or a t test from all cells pooled: cells from one dish are not independent, and n in the hundreds makes almost any difference “significant”.",
+    "With only one or two replicates there is nothing to test; show the data and say so.",
+    "If replicates differ wildly in their number of cells, a replicate mean from five cells counts as much as one from five hundred; consider a mixed-effects model (Analyze menu).",
+    "When the question is about the distribution of single cells (bimodality, subpopulations), a violin or histogram per replicate tells more."
+  ],
+  "details": "For every condition × replicate cell the mean (or median) of the measurements is taken. The summary line is the mean of these replicate means; SEM = SD of the replicate means / √n with n = number of replicates; the 95% CI uses the t distribution with n − 1 degrees of freedom. Tests use the replicate means only: Welch's or Student's t test, the paired t test on replicates matched by label, or Tukey / Dunnett comparisons after a one-way ANOVA of the replicate means.",
+  "references": [
+    "Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: Communicating reproducibility and variability in cell biology. J Cell Biol 2020;219:e202001064. doi:10.1083/jcb.202001064",
+    "Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is ‘N’ in cell culture and animal experiments? PLoS Biol 2018;16:e2005282."
+  ],
+  "options": {
+    "dep": {
+      "help": "The numeric column with one value per measurement (cell, field, nucleus …)."
+    },
+    "group": {
+      "help": "The column that names the condition of each measurement (treatment, genotype …)."
+    },
+    "replicate": {
+      "help": "The column that names the biological replicate — the independent experiment, animal or donor a measurement came from.",
+      "info": "A biological replicate is an independent repeat of the whole experiment. Cells in one dish, or several fields of one coverslip, are not independent of each other: they share the culture, the day and the handling. Use the same label in every condition for replicates that belong together (for example “Experiment 1”)."
+    },
+    "show_points": {
+      "help": "Draws every individual measurement as a small dot in the color of its replicate."
+    },
+    "point_layout": {
+      "help": "How the measurements of one condition are spread sideways.",
+      "choices": {
+        "swarm": "Dots are packed side by side without overlapping; the outline shows the distribution.",
+        "jitter": "Dots get a random sideways offset. Faster, and fine for very many points.",
+        "aligned": "All dots on one vertical line."
+      }
+    },
+    "jitter": {
+      "help": "How far the measurements may spread sideways, as a fraction of the space of one condition."
+    },
+    "point_size": {
+      "help": "Diameter of the dots of the individual measurements, in points."
+    },
+    "point_alpha": {
+      "help": "Opacity of the measurement dots. Keep them faint so the replicate means stand out."
+    },
+    "replicate_stat": {
+      "help": "Whether each replicate is represented by the mean or the median of its measurements.",
+      "info": "Use the median when single cells have a skewed distribution or a few extreme values. The summary line and the tests then work with the replicate medians."
+    },
+    "mean_size": {
+      "help": "Diameter of the large markers that show the mean of each replicate, in points."
+    },
+    "mean_shape": {
+      "help": "Circles for all replicates, or a different shape for each replicate so that they can be told apart without color."
+    },
+    "connect": {
+      "help": "Joins the means of the same replicate across the conditions. Use it when the conditions of a replicate were run side by side.",
+      "info": "Connected replicates describe a paired (matched) design: experiment 1 supplied one value for every condition. The lines show whether the direction of the effect is the same in every experiment even when the baseline shifts from day to day. With the automatic test, connecting switches from Welch's t test to the paired t test."
+    },
+    "line_width": {
+      "help": "Thickness of the lines that join the replicate means, in points."
+    },
+    "show_summary": {
+      "help": "Draws a line at the mean of the replicate means, with error bars."
+    },
+    "error": {
+      "help": "What the error bars show. They are computed from the replicate means, so n is the number of replicates.",
+      "choices": {
+        "sem": "Standard error of the mean of the replicate means: how precisely the mean is known.",
+        "sd": "Standard deviation of the replicate means: how much experiments differ from each other.",
+        "ci95": "95% confidence interval of the mean (t distribution, n − 1 degrees of freedom).",
+        "none": "Only the mean line."
+      }
+    },
+    "summary_width": {
+      "help": "Length of the mean line, as a fraction of the space of one condition."
+    },
+    "error_cap": {
+      "help": "Width of the caps at the ends of the error bars; 0 for none."
+    },
+    "error_width": {
+      "help": "Thickness of the error bars, in points."
+    },
+    "stat_test": {
+      "help": "Draws significance brackets from a test on the replicate means (n = number of replicates).",
+      "info": "The individual measurements never enter the test: each replicate contributes one number per condition. With three replicates the tests have little power, which is the honest answer; a large, consistent effect is still detected.",
+      "choices": {
+        "none": "No brackets.",
+        "auto": "Welch's t test; the paired t test when the replicates are connected.",
+        "welch": "Unpaired t test that does not assume equal SDs.",
+        "t": "Unpaired t test assuming equal SDs.",
+        "paired_t": "Paired t test: replicates with the same label are matched across conditions.",
+        "tukey": "All pairwise comparisons after a one-way ANOVA of the replicate means.",
+        "dunnett": "Each condition against the control after a one-way ANOVA of the replicate means."
+      }
+    },
+    "stat_comparisons": {
+      "help": "Which pairs of conditions get a bracket.",
+      "choices": {
+        "all": "Every condition against every other.",
+        "control": "Every condition against one control condition.",
+        "adjacent": "Each condition against its neighbour on the axis.",
+        "custom": "Only the pairs you type."
+      }
+    },
+    "stat_control": {
+      "help": "The condition every other one is compared with. Empty: the first."
+    },
+    "stat_custom": {
+      "help": "The pairs to compare, written as “A vs B; A vs C”."
+    },
+    "stat_adjust": {
+      "help": "Corrects the P values for the number of comparisons drawn.",
+      "info": "With several comparisons the chance of at least one false positive grows. Holm controls that chance and is never less powerful than Bonferroni. Tukey and Dunnett tests carry their own correction."
+    },
+    "stat_label": {
+      "help": "Print the P value or stars (* P < 0.05, ** < 0.01, *** < 0.001, **** < 0.0001) above the brackets.",
+      "info": "With three or four replicates, exact P values are more honest than stars."
+    },
+    "stat_hide_ns": {
+      "help": "Leaves out brackets of comparisons with P ≥ 0.05."
+    }
+  }
+}

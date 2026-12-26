@@ -24,6 +24,11 @@ EXTRA = {
     "pie": {"slice_labels": "none"}, "donut": {"slice_labels": "none", "label_position": "inside"},
     "count_bar": {"bar_labels": "none"}, "bland_altman": {"show_line_labels": False},
     "xy": {"point_size": 4}, "bubble": {"size_max": 14}, "roc": {"show_auc": False},
+    "superplot": {"stat_test": "none", "point_size": 2, "mean_size": 6},
+    "estimation_plot": {"point_size": 3, "effect_size": 5, "error_width": 1.2},
+    "venn": {"set_labels": "none"}, "upset": {"show_counts": False, "point_size": 5},
+    "dot_matrix": {"show_colorbar": False, "show_size_legend": False, "size_max": 9},
+    "clustered_heatmap": {"show_colorbar": False, "label": None, "row_annotation": None, "dendrogram_size": 0.3},
 }
 
 done = set()

@@ -53,7 +53,7 @@ cat_cells <- function(S) {
 }
 
 # Panel metrics in points (see panel_size) + the resolved tick-label angle.
-cat_metrics <- function(ctx, S, ax, legend, key_w = 1) {
+cat_metrics <- function(ctx, S, ax, legend, key_w = 1, keys = S$gl) {
   f <- ctx$f
   val_w <- max_text_w(ctx, axis_breaks(ctx, ax, minor_ok = FALSE)$labels, f$tick)
   cat_w <- max_text_w(ctx, S$xl, f$tick)
@@ -61,10 +61,10 @@ cat_metrics <- function(ctx, S, ax, legend, key_w = 1) {
   span <- S$n - 1 + 2 * CAT_PAD
   choice <- opt_chr(ctx$o, "x_tick_angle", "auto")
   if (ctx$flip) {
-    ps <- panel_size(ctx, left_w = cat_w, bottom_h = f$tick * 1.1, legend = legend, legend_labels = S$gl, key_w = key_w)
+    ps <- panel_size(ctx, left_w = cat_w, bottom_h = f$tick * 1.1, legend = legend, legend_labels = keys, key_w = key_w)
     angle <- if (choice == "auto") NULL else tick_angle(choice)
   } else {
-    ps0 <- panel_size(ctx, left_w = val_w, legend = legend, legend_labels = S$gl, key_w = key_w)
+    ps0 <- panel_size(ctx, left_w = val_w, legend = legend, legend_labels = keys, key_w = key_w)
     slot_pt <- ps0$w / span
     if (choice == "auto") {
       angle <- if (cat_w <= slot_pt * 0.94) NULL
@@ -74,7 +74,7 @@ cat_metrics <- function(ctx, S, ax, legend, key_w = 1) {
     }
     a <- if (is.null(angle)) 0 else angle$angle
     bottom_h <- if (a == 0) f$tick * 1.15 * n_lines else cat_w * sin(a * pi / 180) + f$tick * cos(a * pi / 180)
-    ps <- panel_size(ctx, left_w = val_w, bottom_h = bottom_h, legend = legend, legend_labels = S$gl, key_w = key_w)
+    ps <- panel_size(ctx, left_w = val_w, bottom_h = bottom_h, legend = legend, legend_labels = keys, key_w = key_w)
   }
   vlen <- if (ctx$flip) ps$w else ps$h
   clen <- if (ctx$flip) ps$h else ps$w
@@ -588,9 +588,10 @@ render_categorical <- function(ctx, kind_fn, grouped) {
   }
   ax <- axis_spec(ctx, "y", K$range, zero = isTRUE(K$zero), flush = isTRUE(K$flush))
   axes_ready(ctx, "base", y = ax)
-  legend <- legend_position(ctx, if (grouped && S$k > 1) "right" else "none")
+  keys <- K$keys %||% S$gl                             # legend keys (SuperPlots: the replicates, not the groups)
+  legend <- legend_position(ctx, K$legend_default %||% (if (grouped && S$k > 1) "right" else "none"))
   key_w <- K$key_w %||% 1
-  M <- cat_metrics(ctx, S, ax, legend, key_w)
+  M <- cat_metrics(ctx, S, ax, legend, key_w, keys)
 
   # significance brackets
   bl <- list(ax = ax, layers = list())
@@ -629,7 +630,7 @@ render_categorical <- function(ctx, kind_fn, grouped) {
     E <- E[on_scale(ax, E$value), , drop = FALSE]
     el <- excluded_layers(ctx, data.frame(x = E$cx + (K$excluded_offset %||% 0), y = E$value))
   }
-  cat_assemble(ctx, S, ax, M, c(K$layers(ax, M), el, bl$layers), legend, S$gl, key_w)
+  cat_assemble(ctx, S, ax, M, c(K$layers(ax, M), el, bl$layers), legend, keys, key_w, theme_extra = K$extra)
 }
 
 # Put a categorical-axis graph together: reference lines, the layers, both

@@ -46,6 +46,10 @@ export function graphForAnalysis(a: AnalysisItem): Suggestion | null {
       return { type: 'before_after', options: { ...groupsOf(o), ...pick(o, ['subject']) }, why: 'one line per subject' }
     case 'descriptives': case 'normality': case 'outliers': case 'one_sample':
       return { type: 'column_scatter', options: groupsOf(o), why: 'every value, by group' }
+    case 'estimation_stats':
+      return { type: 'estimation_plot', options: { ...groupsOf(o), ...pick(o, ['subject', 'control']) }, why: 'estimation plot of the same data' }
+    case 'enrichment':
+      return o.set_a && o.set_b ? { type: 'venn', options: { sets: [o.set_a, o.set_b] }, why: 'Venn diagram of the two lists' } : null
     case 'frequency':
       return { type: 'histogram', options: groupsOf(o), why: 'histogram' }
     case 'anova_factorial': {

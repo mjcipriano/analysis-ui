@@ -22,17 +22,18 @@ survival     Kaplan–Meier curves with risk table
 parts        pie / donut, count_bar
 matrix       heatmap (+ correlation matrix)
 special      bland_altman, roc, volcano, forest, waterfall
+modern       superplot, estimation_plot, venn, upset, dot_matrix
 export       static images through a persistent kaleido (headless Chrome) server
 """
 from __future__ import annotations
 
 from ...core.errors import AnalysisError
-from . import categorical, distribution, matrix, parts, special, survival, xy
+from . import categorical, distribution, matrix, modern, parts, special, survival, xy
 from .base import Plot
 from .export import FORMATS, to_image
 
 DRAWERS: dict = {}
-for _mod in (categorical, xy, distribution, survival, parts, matrix, special):
+for _mod in (categorical, xy, distribution, survival, parts, matrix, special, modern):
     DRAWERS.update(_mod.DRAWERS)
 
 

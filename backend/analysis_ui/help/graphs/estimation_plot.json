@@ -1,0 +1,106 @@
+{
+  "summary": "Shows the raw data of every group and, on its own axis, the size of the difference from the control with a 95% confidence interval obtained by bootstrap resampling.",
+  "when": [
+    "You want to report how large an effect is and how precisely it is known, instead of (or next to) a P value.",
+    "You compare one or several groups with a control, with independent or paired samples.",
+    "Journals or reviewers ask for effect sizes with confidence intervals (“estimation statistics”)."
+  ],
+  "data": "Either one numeric column per group, or a column of values plus a grouping column. For paired data every row is one subject (wide layout), or give a subject / ID column (long layout). Choose which group is the control; every other group is compared with it.",
+  "tips": [
+    "Read the effect axis: the dot is the estimated difference, the thick bar its confidence interval, and the shaded curve the bootstrap distribution of the difference.",
+    "An interval that excludes zero corresponds to P < 0.05; its width tells how precisely the effect is known, which a P value does not.",
+    "With two groups the effect is drawn on a floating axis whose zero is level with the control mean; with more groups the effects are on an axis below the data.",
+    "Use the paired option for before–after data: each subject is joined by a line and the effect is the mean of the within-subject differences.",
+    "Report the effect with its interval, e.g. “mean difference −16.2 (95% CI −28.6 to −2.9), 5000 bootstrap resamples”. Keep the seed so the figure can be reproduced."
+  ],
+  "avoid": [
+    "With very small groups (n < 5) the bootstrap has too few distinct resamples and its intervals are too narrow; say so, or use a t-based interval.",
+    "Comparing many groups with one control gives many intervals, each with 95% coverage; they are not adjusted for multiplicity.",
+    "The mean difference is in the units of the data. Use Hedges' g only when you need to compare effects across different measures.",
+    "Pseudoreplicates (cells from one dish) must be averaged first; otherwise the interval is far too narrow."
+  ],
+  "details": "Mean difference = mean(group) − mean(control); median difference likewise with medians; Hedges' g = mean difference / pooled SD × small-sample correction J (paired: the average SD). The confidence interval is the bias-corrected and accelerated (BCa) bootstrap interval: both groups are resampled with replacement (paired data: the pairs), the bias correction comes from the share of bootstrap estimates below the observed one and the acceleration from the jackknife. The random number generator is seeded, so the same data and seed always give the same interval; all three drawing engines show the same numbers. The gapped vertical line beside each group is mean ± SD (median and quartiles for the median difference).",
+  "references": [
+    "Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A. Moving beyond P values: data analysis with estimation graphics. Nat Methods 2019;16:565–566. doi:10.1038/s41592-019-0470-3",
+    "Gardner MJ, Altman DG. Confidence intervals rather than P values: estimation rather than hypothesis testing. BMJ 1986;292:746–750.",
+    "Cumming G. Understanding the New Statistics. Routledge, 2012.",
+    "Efron B. Better bootstrap confidence intervals. J Am Stat Assoc 1987;82:171–185."
+  ],
+  "options": {
+    "control": {
+      "help": "The reference group. The effect of every other group is its difference from this one. Empty: the first group."
+    },
+    "paired": {
+      "help": "Turn on when the same subjects were measured in every group (before / after, left / right).",
+      "info": "Paired data are joined by a line per subject, and the effect is computed from the within-subject differences, which removes the differences between subjects. In the wide layout each row is one subject; in the long layout choose the subject column."
+    },
+    "effect": {
+      "help": "How the size of the difference is expressed.",
+      "choices": {
+        "mean_diff": "Difference between the means, in the units of the data. The usual choice.",
+        "median_diff": "Difference between the medians; robust to skewed data and outliers.",
+        "hedges_g": "Mean difference divided by the pooled SD, with a small-sample correction: a unit-free effect size (0.2 small, 0.5 medium, 0.8 large by convention)."
+      }
+    },
+    "ci": {
+      "help": "Confidence level of the interval, in percent. 95 is the convention."
+    },
+    "resamples": {
+      "help": "Number of bootstrap resamples. 5000 is the usual choice; more gives smoother intervals and takes longer."
+    },
+    "seed": {
+      "help": "Seed of the random number generator. The same data and seed always give exactly the same interval.",
+      "info": "The bootstrap draws random resamples of your data. Fixing the seed makes the figure reproducible; changing it should move the interval only in the last digit — if it moves more, increase the number of resamples."
+    },
+    "est_layout": {
+      "help": "Where the effect is drawn.",
+      "choices": {
+        "auto": "Floating axis for two groups, an axis below the data for more.",
+        "floating": "Gardner–Altman plot: the effect on an axis at the right whose zero is level with the control mean. Two groups only.",
+        "stacked": "Cumming plot: the effects on their own axis below the data."
+      }
+    },
+    "violin_width": {
+      "help": "Width of the shaded bootstrap distribution, as a fraction of the space of one group; 0 hides it."
+    },
+    "fill_alpha": {
+      "help": "Opacity of the shaded bootstrap distribution."
+    },
+    "effect_size": {
+      "help": "Diameter of the dot that marks the estimated effect, in points."
+    },
+    "error_width": {
+      "help": "Thickness of the confidence-interval bar and of the mean ± SD lines, in points."
+    },
+    "point_layout": {
+      "help": "How the values of one group are spread sideways (not used for paired data, where points are aligned)."
+    },
+    "jitter": {
+      "help": "How far the points may spread sideways, as a fraction of the space of one group."
+    },
+    "point_size": {
+      "help": "Diameter of the data points, in points."
+    },
+    "point_shape": {
+      "help": "Marker shape of the data points."
+    },
+    "point_alpha": {
+      "help": "Opacity of the data points."
+    },
+    "point_color": {
+      "help": "Color of the data points: the group color, a darker shade, or a neutral color."
+    },
+    "show_summary": {
+      "help": "Draws a vertical line from mean − SD to mean + SD beside each group, with a gap at the mean."
+    },
+    "line_width": {
+      "help": "Thickness of the lines that join the values of one subject, in points."
+    },
+    "line_alpha": {
+      "help": "Opacity of the lines that join the values of one subject."
+    },
+    "color_by": {
+      "help": "A different color for every group, or one color for all."
+    }
+  }
+}

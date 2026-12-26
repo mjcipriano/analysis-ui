@@ -396,3 +396,216 @@ def cluster_order(m: np.ndarray) -> list[int]:
         return [int(i) for i in leaves_list(linkage(filled, method="average", optimal_ordering=True))]
     except Exception:
         return list(range(m.shape[0]))
+
+
+def cluster_tree(m: np.ndarray, method: str = "average", metric: str = "euclidean") -> tuple[list[int], list[list[float]]]:
+    """Hierarchical clustering of the rows of ``m`` for a heat map with a dendrogram.
+
+    Returns ``(order, segments)``: the leaf order (row indices) and the tree as
+    straight segments ``[pos0, h0, pos1, h1]`` — ``pos`` in units of the
+    display position (0 = first leaf of ``order``), ``h`` the merge height
+    scaled to 0–1 (1 = root). Fewer than two rows give an empty tree.
+    Missing cells are replaced by the overall mean before distances are taken;
+    ``metric="correlation"`` uses 1 − Pearson r (rows without spread count as r = 0).
+    """
+    from scipy.cluster.hierarchy import dendrogram, linkage
+    from scipy.spatial.distance import pdist
+    n = m.shape[0]
+    if n < 2:
+        return list(range(n)), []
+    fill = np.nanmean(m) if np.isfinite(m).any() else 0.0
+    filled = np.where(np.isfinite(m), m, fill)
+    if method not in ("average", "complete", "single", "ward"):
+        method = "average"
+    try:
+        if metric == "correlation" and method != "ward":
+            with np.errstate(all="ignore"):
+                d = pdist(filled, metric="correlation")
+            d = np.where(np.isfinite(d), d, 1.0)
+        else:
+            d = pdist(filled, metric="euclidean")
+        z = linkage(d, method=method, optimal_ordering=n <= 300)
+        tree = dendrogram(z, no_plot=True)
+    except Exception:
+        return list(range(n)), []
+    top = max((max(row) for row in tree["dcoord"]), default=0.0) or 1.0
+    segs = []
+    for xs, hs in zip(tree["icoord"], tree["dcoord"]):
+        pos = [(x - 5.0) / 10.0 for x in xs]
+        h = [float(v) / top for v in hs]
+        for k in range(3):
+            segs.append([pos[k], h[k], pos[k + 1], h[k + 1]])
+    return [int(i) for i in tree["leaves"]], segs
+
+
+# -------------------------------------------------------- estimation statistics
+EFFECT_LABEL = {"mean_diff": "Mean difference", "median_diff": "Median difference", "hedges_g": "Hedges' g"}
+
+
+def _hedges_correction(df: float) -> float:
+    """Exact small-sample correction factor J (Hedges 1981) for ``df`` degrees of freedom."""
+    from scipy.special import gammaln
+    if df < 2:
+        return 1.0
+    return float(math.exp(gammaln(df / 2) - math.log(math.sqrt(df / 2)) - gammaln((df - 1) / 2)))
+
+
+def effect_statistic(a, b, effect: str = "mean_diff", paired: bool = False, axis: int = -1):
+    """Effect of ``b`` (test) relative to ``a`` (control) along ``axis``.
+
+    mean_diff    mean(b) − mean(a)                 (paired: mean of the differences — the same number)
+    median_diff  median(b) − median(a)             (paired: median of the differences)
+    hedges_g     (mean(b) − mean(a)) / SD × J      SD pooled over both groups (paired: the average
+                 SD, sqrt((sd_a² + sd_b²) / 2)); J = Hedges' small-sample correction for n_a + n_b − 2 df
+    """
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if effect == "median_diff":
+        if paired:
+            return np.median(b - a, axis=axis)
+        return np.median(b, axis=axis) - np.median(a, axis=axis)
+    diff = np.mean(b, axis=axis) - np.mean(a, axis=axis)
+    if effect != "hedges_g":
+        return diff
+    na, nb = a.shape[axis], b.shape[axis]
+    va, vb = np.var(a, axis=axis, ddof=1), np.var(b, axis=axis, ddof=1)
+    if paired:
+        sd = np.sqrt((va + vb) / 2)
+    else:
+        sd = np.sqrt(((na - 1) * va + (nb - 1) * vb) / (na + nb - 2))
+    with np.errstate(all="ignore"):
+        return diff / sd * _hedges_correction(na + nb - 2)
+
+
+def bootstrap_effect(a, b, effect: str = "mean_diff", paired: bool = False, level: float = 0.95,
+                     n_boot: int = 5000, seed: int = 12345) -> dict:
+    """Effect size of ``b`` versus ``a`` with a bias-corrected and accelerated
+    (BCa) bootstrap confidence interval (Efron 1987; as in Ho et al. 2019 and
+    ``scipy.stats.bootstrap(method="BCa")``).
+
+    Unpaired: both groups are resampled independently with replacement.
+    Paired: the pairs (rows) are resampled. The acceleration comes from the
+    jackknife (over both groups when unpaired). Deterministic for a given
+    ``seed``. Returns ``{"effect", "lo", "hi", "dist" (sorted bootstrap
+    statistics), "n_boot", "method" ("bca" | "percentile")}``; ``lo`` / ``hi``
+    are None when no interval can be computed (too few values, no spread).
+    """
+    from scipy.special import ndtr, ndtri
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    a, b = a[np.isfinite(a)] if not paired else a, b[np.isfinite(b)] if not paired else b
+    if paired:
+        ok = np.isfinite(a) & np.isfinite(b)
+        a, b = a[ok], b[ok]
+    na, nb = len(a), len(b)
+    none = {"effect": None, "lo": None, "hi": None, "dist": np.array([]), "n_boot": 0, "method": "none"}
+    if na < 2 or nb < 2:
+        if na and nb and effect != "hedges_g":
+            none["effect"] = float(effect_statistic(a, b, effect, paired))
+        return none
+    with np.errstate(all="ignore"):
+        theta = float(effect_statistic(a, b, effect, paired))
+    if not math.isfinite(theta):
+        return none
+    n_boot = int(min(max(n_boot, 100), 50000))
+    rng = np.random.default_rng(int(seed) % (2 ** 63))
+    chunk = max(1, int(4_000_000 // max(na + nb, 1)))
+    parts = []
+    done = 0
+    with np.errstate(all="ignore"):
+        while done < n_boot:
+            k = min(chunk, n_boot - done)
+            if paired:
+                idx = rng.integers(0, na, size=(k, na))
+                parts.append(effect_statistic(a[idx], b[idx], effect, True))
+            else:
+                ia = rng.integers(0, na, size=(k, na))
+                ib = rng.integers(0, nb, size=(k, nb))
+                parts.append(effect_statistic(a[ia], b[ib], effect, False))
+            done += k
+    dist = np.concatenate(parts)
+    dist = np.sort(dist[np.isfinite(dist)])
+    out = {"effect": theta, "lo": None, "hi": None, "dist": dist, "n_boot": int(len(dist)), "method": "none"}
+    if len(dist) < 50 or dist[0] == dist[-1]:
+        return out
+    alpha = (1 - level) / 2
+    # bias correction: where the observed effect sits in the bootstrap distribution
+    pct = (np.sum(dist < theta) + np.sum(dist <= theta)) / (2 * len(dist))
+    z0 = float(ndtri(pct))
+    # acceleration from the jackknife
+    with np.errstate(all="ignore"):
+        if paired:
+            keep = ~np.eye(na, dtype=bool)
+            jk = [effect_statistic(a[np.where(keep)[1].reshape(na, na - 1)],
+                                   b[np.where(keep)[1].reshape(na, na - 1)], effect, True)]
+        else:
+            ka, kb = ~np.eye(na, dtype=bool), ~np.eye(nb, dtype=bool)
+            ja = a[np.where(ka)[1].reshape(na, na - 1)]
+            jb = b[np.where(kb)[1].reshape(nb, nb - 1)]
+            jk = [effect_statistic(ja, np.broadcast_to(b, (na, nb)), effect, False),
+                  effect_statistic(np.broadcast_to(a, (nb, na)), jb, effect, False)]
+    num = den = 0.0
+    for t in jk:
+        t = np.asarray(t, dtype=float)
+        n = len(t)
+        u = (n - 1) * (np.mean(t) - t)
+        num += float(np.sum(u ** 3)) / n ** 3
+        den += float(np.sum(u ** 2)) / n ** 2
+    acc = num / (6 * den ** 1.5) if den > 0 and math.isfinite(num) else float("nan")
+    method = "bca"
+    if not (math.isfinite(z0) and math.isfinite(acc)):
+        q = [alpha, 1 - alpha]                      # degenerate: fall back to the percentile interval
+        method = "percentile"
+    else:
+        zl, zu = float(ndtri(alpha)), float(ndtri(1 - alpha))
+        q = [float(ndtr(z0 + (z0 + zl) / (1 - acc * (z0 + zl)))), float(ndtr(z0 + (z0 + zu) / (1 - acc * (z0 + zu))))]
+        if not all(math.isfinite(v) for v in q):
+            q, method = [alpha, 1 - alpha], "percentile"
+    lo, hi = (float(v) for v in np.percentile(dist, [100 * q[0], 100 * q[1]]))
+    out.update(lo=lo, hi=hi, method=method)
+    return out
+
+
+# ----------------------------------------------------------------------- sets
+def set_regions(sets: dict[str, set]) -> list[dict]:
+    """Exclusive intersections of named sets: for every combination of sets
+    that has members, ``{"sets": [names], "members": set, "count": int}`` —
+    the elements that belong to exactly those sets and to no other."""
+    names = list(sets)
+    combos: dict[tuple, set] = {}
+    for el in set().union(*sets.values()) if sets else set():
+        key = tuple(n for n in names if el in sets[n])
+        combos.setdefault(key, set()).add(el)
+    return [{"sets": list(k), "members": v, "count": len(v)} for k, v in combos.items()]
+
+
+def _lens_area(r1: float, r2: float, d: float) -> float:
+    """Area of the intersection of two circles with radii r1, r2 and centre distance d."""
+    if d >= r1 + r2:
+        return 0.0
+    if d <= abs(r1 - r2):
+        return math.pi * min(r1, r2) ** 2
+    a1 = r1 * r1 * math.acos((d * d + r1 * r1 - r2 * r2) / (2 * d * r1))
+    a2 = r2 * r2 * math.acos((d * d + r2 * r2 - r1 * r1) / (2 * d * r2))
+    k = 0.5 * math.sqrt(max((-d + r1 + r2) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2), 0.0))
+    return a1 + a2 - k
+
+
+def venn2_geometry(n1: int, n2: int, n12: int) -> tuple[float, float, float]:
+    """Radii and centre distance ``(r1, r2, d)`` of two circles whose areas and
+    overlap are proportional to the set sizes ``n1``, ``n2`` and the size of
+    the intersection ``n12`` (the larger radius is 1). Disjoint sets get a
+    small gap; a set inside the other sits inside its circle."""
+    big = max(n1, n2, 1)
+    r1, r2 = math.sqrt(n1 / big), math.sqrt(n2 / big)
+    if n12 <= 0:
+        return r1, r2, (r1 + r2) * 1.08
+    target = n12 / big * math.pi
+    if n12 >= min(n1, n2):
+        return r1, r2, abs(r1 - r2) * 0.5
+    lo, hi = abs(r1 - r2), r1 + r2
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if _lens_area(r1, r2, mid) > target:
+            lo = mid
+        else:
+            hi = mid
+    return r1, r2, (lo + hi) / 2

@@ -99,7 +99,9 @@ NUMBER_VALUES = {"width": [3.0], "height": [2.5], "font_size": [7], "title_size"
                  "summary_width": [1], "size_max": [50], "loess_span": [0.3], "ridge_overlap": [4],
                  "label_top": [40], "fc_threshold": [0], "p_threshold": [0.001], "label_size": [5],
                  "value_digits": [0], "value_size": [5], "color_min": [-1], "color_max": [1],
-                 "ref_line": [None, 0.8], "x_min": [0.5], "x_max": [1000], "y_min": [1], "y_max": [500]}
+                 "ref_line": [None, 0.8], "x_min": [0.5], "x_max": [1000], "y_min": [1], "y_max": [500],
+                 "mean_size": [20], "violin_width": [0], "effect_size": [14], "ci": [80], "resamples": [800],
+                 "seed": [7], "size_min": [6], "max_intersections": [3], "min_size": [9], "dendrogram_size": [1.2]}
 TEXT_VALUES = {"title": "A fairly long title for this graph", "subtitle": "Subtitle text", "caption": "Source: test",
                "x_label": "Custom X", "y_label": " ", "legend_title": "Legend", "hlines": "0, 50; 100",
                "vlines": "1, 2.5", "background": "#FFF8E7", "stat_custom": "Control vs Drug A; Drug A vs Drug C",
@@ -117,7 +119,8 @@ CRITICAL = {"flip": [True], "legend_position": ["top", "inside_tl"], "theme": ["
 # first type that has the option), a single value on the other types.
 SHARED = {"point_shape", "point_color", "stat_adjust", "stat_test", "stat_comparisons", "stat_label", "error",
           "center", "sort_groups", "outline", "point_layout"}
-VARIANTS = {"xy_regression", "xy_line", "dose_response", "bubble", "donut", "ridgeline"}   # same options as their base
+VARIANTS = {"xy_regression", "xy_line", "dose_response", "bubble", "donut", "ridgeline",
+            "clustered_heatmap"}                     # same options as their base
 
 
 def _values(o: dict, current):
