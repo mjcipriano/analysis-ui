@@ -11,3 +11,7 @@ next to itself for visual review.
 
 See `docs/icons.md` for the format. The icons are original drawings made for
 this project and are released under the project's MIT licence.
+
+`cells.py` uses the shading kit in `cell_art.py` (needs numpy); `therapeutics.py`
+needs cairosvg and Pillow. The scripts in `b/` generate the lab equipment,
+organisms, anatomy and techniques files.

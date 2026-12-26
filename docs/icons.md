@@ -102,3 +102,17 @@ their icons: id, name, keywords, viewBox, colors, svg).
   not cut off.
 - Use round line caps and joins for a consistent look.
 - Keep it generic: no brand logos and nothing copied from other icon sets.
+
+## Conventions used by particular categories
+
+- **Cells** (`cells.json`) are drawn with a shared shading kit
+  (`scripts/icon_sources/cell_art.py`): `fill` is the cell body, `accent` the
+  nucleus, `detail` a third colour, and `fill2` the highlight colour (white by
+  default). A few icons keep an older meaning for a slot (for example the
+  plant cell, muscle fibres and the adipocyte); recolour and look.
+- **Antibodies & engineered formats** (`antibodies.json`): `fill` is the
+  variable domains of binding specificity A, `accent` specificity B, `fill2`
+  specificity C or a payload / fusion partner, `detail` the constant domains
+  and Fc. Heavy-chain domains use the slot at full strength and light-chain
+  domains at half strength. The drawings are schematic: check a format's
+  architecture against its primary reference before publishing.
