@@ -1,0 +1,120 @@
+{
+  "summary": "Draws a two-dimensional map of samples measured on many variables, in which samples with similar profiles are placed close together (t-SNE or UMAP).",
+  "when": [
+    "You have many variables per sample (marker panels, gene expression, morphological features) and want to see whether the samples form groups.",
+    "PCA does not separate groups that you suspect exist, because the structure is not along straight lines.",
+    "You want the familiar single-cell or cytometry style map coloured by cell type, cluster or treatment.",
+    "You want coordinates to draw your own figure in the graph editor."
+  ],
+  "data": "One row per sample (cell, patient, well) and one numeric column per variable; at least 2 variables and 5 complete rows (10 for UMAP), in practice dozens to thousands. Rows with a missing value in any chosen variable are left out. Optionally a categorical column to colour the points and a column with row labels. Variables on very different scales should be standardized (the default).",
+  "assumptions": [
+    {
+      "text": "Similarity between samples is meaningfully measured by the Euclidean distance over the chosen variables.",
+      "check": "Transform skewed variables first (log for expression or concentrations) and keep “standardize” on unless all variables share one unit. Leave out variables that are pure noise or technical (batch, plate position)."
+    },
+    {
+      "text": "There are enough rows for the neighbourhood size you ask for.",
+      "check": "Perplexity (t-SNE) and the number of neighbours (UMAP) must be well below the number of rows; they are reduced automatically and a note tells you when."
+    },
+    {
+      "text": "The map is a picture, not a measurement: it has no unique solution.",
+      "check": "Repeat with two or three perplexities (or numbers of neighbours), and with a random start and different seeds. Trust only the features that persist."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "pca",
+      "when": "you want axes with a meaning (loadings), the share of variance explained, and distances that can be interpreted"
+    },
+    {
+      "analysis": "hclust",
+      "when": "you want a tree showing which samples or variables are most alike at every level"
+    },
+    {
+      "analysis": "kmeans",
+      "when": "you want to assign every sample to one of a chosen number of clusters"
+    }
+  ],
+  "interpret": [
+    "Each point is one row of the table. Points that lie close together have similar values across the variables; that local neighbourhood is what the map preserves.",
+    "Look at whether the colours (your known groups) separate. Well separated colours mean the variables distinguish those groups; intermingled colours mean they do not.",
+    "Do not read anything into the distance between two separate islands, the size or spread of an island, or the orientation of the map. These depend on the settings and on chance.",
+    "The axes have no units and no direction. Unlike PCA, you cannot say which variables drive an axis.",
+    "Use the map to generate ideas, then test them on the original variables (for example compare a marker between the groups)."
+  ],
+  "report": "Samples were embedded in two dimensions with t-SNE (scikit-learn; variables standardized, perplexity 30, PCA initialization).",
+  "pitfalls": [
+    "Interpreting distances between clusters or cluster sizes as biological distances or variability.",
+    "Seeing clusters in what is really a continuum (or in pure noise) because the perplexity is too small.",
+    "Clustering or running statistical tests on the map coordinates instead of the original data.",
+    "Showing the single nicest of many runs without reporting the settings and seed.",
+    "Forgetting that batch effects produce beautiful, meaningless islands; colour the map by batch to check.",
+    "Comparing two maps made separately: the same sample can land anywhere in each."
+  ],
+  "details": "Rows with missing values are dropped; variables are centred and, by default, scaled to unit SD. Optional PCA pre-reduction (automatic: to 50 components when there are more than 50 variables). t-SNE: sklearn.manifold.TSNE with Barnes–Hut gradient approximation (θ = 0.5), Euclidean metric, init = 'pca' (default; the result then does not depend on the seed) or 'random', learning_rate = 'auto', early exaggeration 12, 1000 iterations, random_state = seed; the perplexity is capped at (n − 1)/3. UMAP: umap-learn UMAP(n_components = 2, n_neighbors, min_dist, metric = 'euclidean', random_state = seed), spectral initialization (random for n ≤ 25); n_neighbors is capped at n − 1. UMAP is an optional dependency (pip install \"analysis-ui[embed]\"). With a fixed seed the result is reproducible on one machine; small numerical differences between machines or library versions can change the layout.",
+  "references": [
+    "van der Maaten L, Hinton G (2008). Visualizing data using t-SNE. Journal of Machine Learning Research 9:2579–2605.",
+    "McInnes L, Healy J, Melville J (2018). UMAP: uniform manifold approximation and projection for dimension reduction. arXiv:1802.03426.",
+    "Wattenberg M, Viégas F, Johnson I (2016). How to use t-SNE effectively. Distill. doi:10.23915/distill.00002",
+    "Kobak D, Berens P (2019). The art of using t-SNE for single-cell transcriptomics. Nature Communications 10:5416.",
+    "Chari T, Pachter L (2023). The specious art of single-cell genomics. PLoS Computational Biology 19:e1011288."
+  ],
+  "options": {
+    "variables": {
+      "help": "The numeric columns that describe each sample. Samples with similar values across these are placed together."
+    },
+    "color": {
+      "help": "Optional: a categorical column used to colour the points (cell type, treatment, batch). It does not influence the map."
+    },
+    "label": {
+      "help": "Optional: a column with a name for each row, shown in the coordinates table and next to the points when there are 40 rows or fewer."
+    },
+    "method": {
+      "help": "The algorithm that builds the map.",
+      "info": "Both place similar samples near each other and neither preserves large distances faithfully. t-SNE is the classic choice and tends to give compact, well separated islands. UMAP is faster on large tables and often keeps somewhat more of the overall arrangement.",
+      "choices": {
+        "tsne": "t-distributed stochastic neighbour embedding. Always available; the key setting is the perplexity.",
+        "umap": "Uniform manifold approximation and projection. Requires the optional umap-learn package; the key settings are the number of neighbours and the minimum distance."
+      }
+    },
+    "standardize": {
+      "help": "Rescales every variable to mean 0 and SD 1 so that all count equally. Keep on unless all variables share the same unit and scale.",
+      "info": "Without standardizing, variables with large numbers dominate the distances and therefore the map."
+    },
+    "perplexity": {
+      "help": "Roughly the number of close neighbours each point is compared with. Typical values are 5 to 50.",
+      "info": "Small values emphasise very local structure and can break real groups into fragments; large values give a smoother, more global picture. It must be well below the number of rows and is reduced automatically for small tables. Try a few values: real structure is visible across a range."
+    },
+    "init": {
+      "help": "Where the points start before the map is optimized.",
+      "info": "Starting from a PCA keeps more of the overall arrangement of the groups and gives the same map every time, whatever the seed. A random start gives a different, equally valid map for every seed, which is useful to check which features of the map are stable.",
+      "choices": {
+        "pca": "Start from the first two principal components. Recommended: reproducible, and the large-scale layout is more meaningful.",
+        "random": "Start from random positions set by the seed. Run it with a few seeds to see what stays the same."
+      }
+    },
+    "n_neighbors": {
+      "help": "UMAP: how many neighbours define the local structure around each point. Typical values are 5 to 50.",
+      "info": "Small values show fine detail and many small groups; large values show the broader arrangement."
+    },
+    "min_dist": {
+      "help": "UMAP: how tightly points may be packed in the map (0 to 0.99).",
+      "info": "Small values give dense clumps, useful for seeing clusters; larger values spread the points more evenly."
+    },
+    "pca_dims": {
+      "help": "Optionally compress the variables to this many principal components before embedding. Empty = automatic.",
+      "info": "With many variables (hundreds of genes) a PCA first removes noise and speeds up the calculation; 30 to 50 components is usual. Automatic uses 50 components when there are more than 50 variables and none otherwise."
+    },
+    "seed": {
+      "help": "Starting point of the random number generator. The same seed gives the same map.",
+      "info": "UMAP, and t-SNE with a random start, give a different but equally valid map for every seed. t-SNE started from a PCA does not depend on the seed."
+    },
+    "show_coords": {
+      "help": "Adds a table with the two map coordinates of every row, which you can copy or download to draw your own graph."
+    },
+    "show_plot": {
+      "help": "Draws the map as a scatter plot, coloured by the chosen column."
+    }
+  },
+  "sample": "biomarker_panel"
+}

@@ -1,0 +1,151 @@
+{
+  "summary": "Tests whether an outcome rises or falls steadily across groups that have a natural order, such as increasing doses, disease stages or time points.",
+  "when": [
+    "The groups are ordered (0, 1, 5, 25 mg; wild type, heterozygous, homozygous; stage I to IV) and you expect the outcome to change in one direction along that order.",
+    "The outcome is a measurement or score in independent subjects: use the Jonckheere–Terpstra test.",
+    "The outcome is yes/no (responder, tumor, death) and you compare the proportion of events across the ordered groups: use the Cochran–Armitage test.",
+    "You want more power than a one-way ANOVA, Kruskal–Wallis or chi-square test, which ignore the order of the groups."
+  ],
+  "data": "For a measurement: one column per group, arranged in the intended order, or tidy data with a values column and a grouping column whose level order is the intended order. At least three groups. For a yes/no outcome: one row per subject with a column naming the ordered group and a column with the two outcome categories; or type the number of events and of subjects in each group. Group order is the order of the columns, or the level order of the grouping variable (set it in the data table).",
+  "assumptions": [
+    {
+      "text": "The order of the groups was fixed before seeing the data and reflects the scientific question.",
+      "check": "Check the footnote “group order tested”. Ordering the groups by their observed means and then testing for a trend is circular and invalid."
+    },
+    {
+      "text": "Observations are independent: different subjects in each group, one value per subject.",
+      "check": "A matter of design. For the same subjects measured at every dose or time, use a repeated-measures analysis instead."
+    },
+    {
+      "text": "Jonckheere–Terpstra: the alternative is a monotonic shift (values tend to increase, or to decrease, along the groups). The distributions should otherwise be of similar shape.",
+      "check": "Look at the plot. The test has little power against a rise followed by a fall (an inverted U); use Kruskal–Wallis for that."
+    },
+    {
+      "text": "Cochran–Armitage: the proportion changes roughly linearly with the group scores, and expected counts are not very small.",
+      "check": "See the row “departure from a linear trend”: a small P value means a straight line does not describe the proportions. The sheet warns when expected counts fall below 5."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "kruskal_wallis",
+      "when": "the groups have no natural order, or you expect a pattern that is not monotonic"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "the data are roughly Gaussian and you want group comparisons or a test for linear trend among means"
+    },
+    {
+      "analysis": "correlation",
+      "when": "the predictor is a measured number for each subject rather than a few ordered groups (Spearman or Kendall correlation)"
+    },
+    {
+      "analysis": "contingency",
+      "when": "you compare proportions between groups without an order (chi-square or Fisher's exact test)"
+    },
+    {
+      "analysis": "logistic_regression",
+      "when": "you want to model a yes/no outcome against the actual dose and adjust for other variables"
+    }
+  ],
+  "interpret": [
+    "A small P value means the outcome changes systematically along the order of the groups; the summary says in which direction.",
+    "Jonckheere–Terpstra: “P(later group > earlier group)” is the share of pairs of values, one from an earlier and one from a later group, in which the later value is higher. 50% means no trend, 100% a perfect increase, 0% a perfect decrease. Kendall's τ expresses the same on a −1 to 1 scale.",
+    "Cochran–Armitage: the slope is the estimated change in the proportion of events per unit of the group score. With equally spaced scores it is the change from one group to the next.",
+    "The partition of the chi-square shows whether there is also evidence that the proportions deviate from a straight line (for example a plateau).",
+    "A significant trend does not mean every step is an increase, nor that every group differs from the control. For that, compare groups with a multiple-comparison test."
+  ],
+  "report": "Tumor incidence increased with dose (2/20, 5/20, 9/20 and 14/20 at 0, 1, 5 and 25 mg/kg; Cochran–Armitage test for trend with equally spaced scores, z = 4.13, P < 0.0001).",
+  "pitfalls": [
+    "Choosing the trend test after seeing that the group means happen to line up.",
+    "Testing the groups in the wrong order because columns or levels are sorted alphabetically.",
+    "Using a one-tailed P value without having predicted the direction in advance.",
+    "Concluding from a significant trend that the lowest dose already has an effect.",
+    "Using equally spaced scores when the doses are very unevenly spaced (0, 1, 10, 100) without considering dose or log-dose scores; the conclusion can depend on the scores.",
+    "Applying either test to repeated measurements of the same subjects."
+  ],
+  "details": "Jonckheere–Terpstra: J = Σ over group pairs i < j of the Mann–Whitney counts U_ij = #{x in i < y in j} + ½ #{ties}. Under H0, E(J) = (N² − Σnᵢ²)/4 and the variance is the tie-corrected form of Hollander & Wolfe: [N(N−1)(2N+5) − Σnᵢ(nᵢ−1)(2nᵢ+5) − Σtⱼ(tⱼ−1)(2tⱼ+5)]/72 + [Σnᵢ(nᵢ−1)(nᵢ−2)][Σtⱼ(tⱼ−1)(tⱼ−2)]/[36N(N−1)(N−2)] + [Σnᵢ(nᵢ−1)][Σtⱼ(tⱼ−1)]/[8N(N−1)]; z = (J − E)/√Var without continuity correction, identical to the asymptotic test of Kendall's τ-b between group index and value. “Automatic” reports a Monte Carlo permutation P value (random reassignment of values to groups; P = (b + 1)/(B + 1); two-sided by distance from E(J)) when N ≤ 50 and the normal approximation otherwise; both are shown when the permutation is run. Cochran–Armitage: with events rᵢ of nᵢ subjects, scores sᵢ and overall proportion p̄, T = Σ sᵢ(rᵢ − nᵢp̄), Var(T) = p̄(1 − p̄)[Σ nᵢsᵢ² − (Σ nᵢsᵢ)²/N], z = T/√Var; χ²_trend = z² with 1 df (prop.trend.test in R; equals N·r² where r is the correlation between score and outcome). Departure from linearity = Pearson χ² of the k × 2 table − χ²_trend, with k − 2 df. Slope = T/Σnᵢ(sᵢ − s̄)². Proportion intervals: Wilson score.",
+  "references": [
+    "Jonckheere AR (1954). A distribution-free k-sample test against ordered alternatives. Biometrika 41:133–145.",
+    "Terpstra TJ (1952). The asymptotic normality and consistency of Kendall's test against trend, when ties are present in one ranking. Indagationes Mathematicae 14:327–333.",
+    "Cochran WG (1954). Some methods for strengthening the common χ² tests. Biometrics 10:417–451.",
+    "Armitage P (1955). Tests for linear trends in proportions and frequencies. Biometrics 11:375–386.",
+    "Hollander M, Wolfe DA, Chicken E (2014). Nonparametric Statistical Methods, 3rd ed. Wiley.",
+    "Agresti A (2013). Categorical Data Analysis, 3rd ed. Wiley."
+  ],
+  "options": {
+    "test": {
+      "help": "The kind of outcome decides the test.",
+      "choices": {
+        "jt": "The outcome is a number or score for each subject. Rank-based; no assumption of a Gaussian distribution.",
+        "ca": "The outcome is one of two categories for each subject; the proportion of events is compared across the groups."
+      }
+    },
+    "columns": {
+      "help": "The columns to compare, one per group, in the order of the expected trend. Drag the chips to change the order."
+    },
+    "group": {
+      "help": "The column naming the group of each row. Its level order is the order that is tested.",
+      "info": "Set the order of the levels in the data table (for example low, medium, high). Numeric groups are ordered from the smallest to the largest value."
+    },
+    "ca_form": {
+      "help": "Use a table with one row per subject, or type the counts for each group.",
+      "choices": {
+        "raw": "The data table has one row per subject, with its group and its outcome.",
+        "counts": "You know how many subjects and how many events each group has, for example from a paper."
+      }
+    },
+    "dose": {
+      "help": "The column naming the ordered group (dose, stage, genotype) of each subject. Its level order is the order that is tested."
+    },
+    "outcome": {
+      "help": "The column with the yes/no outcome of each subject. It must have exactly two categories."
+    },
+    "event": {
+      "help": "Which of the two outcome categories counts as the event whose proportion is analysed. Empty = the last category."
+    },
+    "events": {
+      "help": "Number of subjects with the event in each group, in order, separated by commas."
+    },
+    "totals": {
+      "help": "Total number of subjects in each group, in the same order."
+    },
+    "names": {
+      "help": "Optional names for the groups, in the same order, separated by commas."
+    },
+    "scores": {
+      "help": "Numbers that place the groups on a scale, in order (for example the doses 0, 1, 5, 25). Empty = 1, 2, 3 …",
+      "info": "The Cochran–Armitage test looks for a straight-line change of the proportion against these scores. Equally spaced scores test a steady step-by-step change. Use the actual doses, or their logarithms, when the spacing matters. Only the relative spacing counts: 1, 2, 3 and 10, 20, 30 give the same result."
+    },
+    "tails": {
+      "help": "Two-tailed tests for a trend in either direction. Keep it unless the direction was predicted in advance.",
+      "choices": {
+        "two-sided": "Tests for an increase or a decrease. The standard choice.",
+        "increasing": "Tests only for values (or proportions) that rise along the group order. Use only if predicted before the experiment.",
+        "decreasing": "Tests only for values (or proportions) that fall along the group order. Use only if predicted before the experiment."
+      }
+    },
+    "p_method": {
+      "help": "How the P value of the Jonckheere–Terpstra test is obtained.",
+      "info": "The normal approximation is accurate for moderate and large samples. For small samples, or many tied values, a permutation test is more trustworthy.",
+      "choices": {
+        "auto": "Permutation when there are 50 values or fewer in total, normal approximation otherwise.",
+        "permutation": "Shuffles the values among the groups many times and counts how often the trend is as strong as observed. Accurate for small samples.",
+        "normal": "Uses the z statistic with the variance corrected for ties. Fast, and accurate for larger samples."
+      }
+    },
+    "resamples": {
+      "help": "Number of random shuffles used for the permutation P value.",
+      "info": "10,000 gives a P value accurate to about ±0.004 near 0.05. Use more if the result is borderline."
+    },
+    "seed": {
+      "help": "Starting point of the random number generator for the permutation test. The same seed gives exactly the same P value."
+    },
+    "conf_level": {
+      "help": "Confidence level of the intervals of the group proportions (Cochran–Armitage)."
+    },
+    "show_plot": {
+      "help": "Draws the data in the tested order: all points with group medians, or the proportions with confidence intervals and the fitted trend line."
+    }
+  },
+  "sample": "treatment_groups"
+}

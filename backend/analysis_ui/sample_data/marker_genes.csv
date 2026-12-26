@@ -1,0 +1,73 @@
+Gene,Cluster,Percent expressing,Mean expression (scaled)
+CD3E,T cells,83.7,2.4
+CD3E,B cells,11.6,-0.65
+CD3E,NK cells,0.2,-0.8
+CD3E,Monocytes,9.6,-0.62
+CD3E,Dendritic cells,1.9,-0.85
+CD3E,Platelets,13.9,-0.79
+IL7R,T cells,84.0,2.24
+IL7R,B cells,6.6,0.06
+IL7R,NK cells,7.5,-0.85
+IL7R,Monocytes,6.2,-0.07
+IL7R,Dendritic cells,9.6,-0.79
+IL7R,Platelets,4.1,-0.14
+CD79A,T cells,10.6,-0.01
+CD79A,B cells,94.4,2.03
+CD79A,NK cells,6.7,-0.5
+CD79A,Monocytes,12.3,-0.44
+CD79A,Dendritic cells,13.8,-0.06
+CD79A,Platelets,3.8,-0.53
+MS4A1,T cells,4.0,-0.22
+MS4A1,B cells,91.9,2.19
+MS4A1,NK cells,0.3,-0.45
+MS4A1,Monocytes,7.0,-0.27
+MS4A1,Dendritic cells,5.2,-0.51
+MS4A1,Platelets,7.1,-0.46
+NKG7,T cells,51.9,1.12
+NKG7,B cells,10.1,0.1
+NKG7,NK cells,91.4,1.86
+NKG7,Monocytes,1.2,-0.37
+NKG7,Dendritic cells,3.1,-0.89
+NKG7,Platelets,3.6,-0.64
+GNLY,T cells,6.2,-0.22
+GNLY,B cells,5.9,-0.57
+GNLY,NK cells,88.1,1.98
+GNLY,Monocytes,13.2,-0.42
+GNLY,Dendritic cells,8.8,0.03
+GNLY,Platelets,6.0,-0.25
+CD14,T cells,8.3,-0.76
+CD14,B cells,9.6,-0.04
+CD14,NK cells,13.2,-0.48
+CD14,Monocytes,78.5,2.15
+CD14,Dendritic cells,12.0,-0.43
+CD14,Platelets,13.8,0.01
+LYZ,T cells,2.4,-0.61
+LYZ,B cells,5.3,-0.3
+LYZ,NK cells,10.7,-0.84
+LYZ,Monocytes,98.0,1.84
+LYZ,Dendritic cells,44.4,1.03
+LYZ,Platelets,6.0,-0.56
+FCER1A,T cells,13.1,-0.77
+FCER1A,B cells,8.9,-0.17
+FCER1A,NK cells,3.9,-0.78
+FCER1A,Monocytes,1.5,-0.37
+FCER1A,Dendritic cells,97.4,1.83
+FCER1A,Platelets,10.7,-0.15
+CST3,T cells,4.0,0.02
+CST3,B cells,1.9,-0.2
+CST3,NK cells,7.4,-0.73
+CST3,Monocytes,58.1,1.08
+CST3,Dendritic cells,82.7,1.81
+CST3,Platelets,0.6,-0.83
+PPBP,T cells,0.4,-0.79
+PPBP,B cells,9.8,-0.67
+PPBP,NK cells,2.9,-0.23
+PPBP,Monocytes,1.7,-0.8
+PPBP,Dendritic cells,1.6,-0.2
+PPBP,Platelets,82.4,2.28
+PF4,T cells,1.6,-0.41
+PF4,B cells,7.6,0.07
+PF4,NK cells,7.5,-0.33
+PF4,Monocytes,11.2,-0.54
+PF4,Dendritic cells,12.7,-0.06
+PF4,Platelets,78.8,2.12

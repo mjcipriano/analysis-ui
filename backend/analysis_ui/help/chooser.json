@@ -33,7 +33,9 @@
          "results": [{"analysis": "outliers", "why": "Flags values that are improbably extreme for a normal distribution (Grubbs' test, generalized ESD, Tukey fences or a robust rule); a flag is a prompt to investigate, not permission to delete."},
                      {"analysis": "normality", "why": "A lognormal distribution produces high values that look like outliers on a linear scale; check this before excluding anything."}]},
         {"label": "Compare one group with a known or theoretical value", "hint": "Is the mean different from 100%? From 0?",
-         "results": [{"analysis": "one_sample", "why": "The one-sample t test compares the group mean with a fixed value (the Wilcoxon signed-rank test does the same for the median without assuming normality)."}]}
+         "results": [{"analysis": "one_sample", "why": "The one-sample t test compares the group mean with a fixed value (the Wilcoxon signed-rank test does the same for the median without assuming normality)."}]},
+        {"label": "Correct a list of P values for multiple testing", "hint": "P values for many genes, proteins or comparisons that need FDR or Bonferroni adjustment",
+         "results": [{"analysis": "p_adjust", "why": "Adjusts a column of P values (Benjamini–Hochberg FDR, q-values, Holm, Bonferroni …) and counts how many remain discoveries."}]}
       ]
     },
 
@@ -47,7 +49,16 @@
         {"label": "Three or more groups that differ in one factor", "hint": "Several doses; several genotypes; several time points", "next": "multi_design"},
         {"label": "Groups defined by two or more factors", "hint": "Treatment × genotype; treatment × time", "next": "factorial_design"},
         {"label": "Two groups compared on many different outcomes", "hint": "Control vs treated for each of 30 cytokines or genes",
-         "results": [{"analysis": "multiple_ttests", "why": "Runs one t test per outcome and corrects the P values for the number of tests (false discovery rate, Holm–Šidák or Bonferroni), which separate t tests would not do."}]}
+         "results": [{"analysis": "multiple_ttests", "why": "Runs one t test per outcome and corrects the P values for the number of tests (false discovery rate, Holm–Šidák or Bonferroni), which separate t tests would not do."}]},
+        {"label": "Ordered groups: is there a trend?", "hint": "Increasing doses, disease stages, gene dosage (+/+, +/−, −/−)",
+         "results": [{"analysis": "trend_test", "why": "The Jonckheere–Terpstra test asks whether values rise or fall steadily along the order of the groups, which is more powerful than a test that ignores the order."},
+                     {"analysis": "anova_oneway", "why": "Use it when you also need to know which particular groups differ from the control."}]},
+        {"label": "I want the size of the difference with a confidence interval, not just a P value", "hint": "Estimation statistics, estimation plots",
+         "results": [{"analysis": "estimation_stats", "why": "Reports mean or median differences (or Cohen's d / Hedges' g) with bootstrap confidence intervals and draws an estimation plot of the data and the effect sizes."}]},
+        {"label": "qPCR Ct values: relative gene expression", "hint": "Fold change by the ΔΔCt method, normalized to a reference gene",
+         "results": [{"analysis": "qpcr_ddct", "why": "Normalizes Ct values to the reference gene(s), compares each group with the control on the ΔCt scale and reports fold changes with confidence intervals."}]},
+        {"label": "Combine the results of several studies or repeated experiments", "hint": "An effect size with its standard error or confidence interval from each study",
+         "results": [{"analysis": "meta_analysis", "why": "Pools the estimates with a common-effect or random-effects model, quantifies heterogeneity and draws a forest plot."}]}
       ]
     },
 
@@ -228,7 +239,12 @@
         {"label": "A yes/no outcome with several predictors", "hint": "Does response depend on dose, age and sex?",
          "results": [{"analysis": "logistic_regression", "why": "Estimates an odds ratio for each predictor adjusted for the others, which a contingency table cannot do."}]},
         {"label": "Counts of events per subject or unit", "hint": "Colonies per plate; lesions per animal",
-         "results": [{"analysis": "poisson_regression", "why": "Compares event rates between groups as rate ratios and allows for overdispersion; a contingency table does not apply because each unit contributes a count, not a category."}]}
+         "results": [{"analysis": "poisson_regression", "why": "Compares event rates between groups as rate ratios and allows for overdispersion; a contingency table does not apply because each unit contributes a count, not a category."}]},
+        {"label": "Does a proportion rise or fall across ordered groups?", "hint": "Tumor incidence at increasing doses",
+         "results": [{"analysis": "trend_test", "why": "The Cochran–Armitage test looks for a steady change in the proportion of events along the order of the groups."},
+                     {"analysis": "contingency", "why": "The chi-square test detects any difference between the groups but ignores their order."}]},
+        {"label": "Do two lists share more members than expected by chance?", "hint": "Overlap of two gene lists in a Venn diagram; enrichment of a pathway among hits",
+         "results": [{"analysis": "enrichment", "why": "The hypergeometric test compares the observed overlap with the overlap expected from the list sizes and the size of the background population."}]}
       ]
     },
 
@@ -295,7 +311,10 @@
          "results": [{"analysis": "factor_analysis", "why": "Exploratory factor analysis models the correlations among variables by a few latent factors and helps decide how many to keep; it needs a generous sample, commonly at least 5 to 10 subjects per variable."},
                      {"analysis": "reliability", "why": "Once the items of a factor are identified, Cronbach's alpha checks their internal consistency as a scale."}]},
         {"label": "See which variables are related to which", "hint": "An overview of all pairwise relationships",
-         "results": [{"analysis": "correlation", "why": "Computes the matrix of correlations between all pairs of variables with P values; with many pairs, some will be significant by chance unless the P values are adjusted."}]}
+         "results": [{"analysis": "correlation", "why": "Computes the matrix of correlations between all pairs of variables with P values; with many pairs, some will be significant by chance unless the P values are adjusted."}]},
+        {"label": "Draw a map in which similar samples sit close together", "hint": "t-SNE or UMAP of cells, patients or samples",
+         "results": [{"analysis": "tsne", "why": "Embeds the samples in two dimensions so that samples with similar profiles are neighbours; good for seeing groups, but distances between groups are not meaningful."},
+                     {"analysis": "pca", "why": "Gives a map with interpretable axes and distances; try it first."}]}
       ]
     },
 

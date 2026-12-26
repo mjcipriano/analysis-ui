@@ -1,0 +1,134 @@
+{
+  "summary": "Combines the effect sizes of several studies or independent experiments into one pooled estimate, and measures how much the studies disagree.",
+  "when": [
+    "Several studies (or several independent repeats of your own experiment) each estimated the same kind of effect, and you have each estimate with its standard error or confidence interval.",
+    "You want one overall estimate with a confidence interval and a forest plot.",
+    "You want to know whether the studies agree (heterogeneity: Q, I², τ²) and what range of effects a new study might show (prediction interval).",
+    "The effects are differences (mean differences, standardized differences, log ratios) or ratios such as odds ratios, risk ratios, hazard ratios or fold changes."
+  ],
+  "data": "One row per study with a numeric effect size and its precision: either the standard error, or the lower and upper confidence limits. Optionally a column of study labels. All studies must report the same measure in the same units. For ratios (OR, RR, HR) enter the ratio and its confidence limits as published and choose the log scale; a standard error given with a ratio must be that of the log ratio. At least 2 studies; rows with missing values are left out.",
+  "assumptions": [
+    {
+      "text": "Each row is an independent estimate of the same kind of effect.",
+      "check": "Do not enter several results from the same subjects (two outcomes, two time points, two treated groups sharing one control) as separate studies; combine them first or keep one."
+    },
+    {
+      "text": "Each estimate is approximately Gaussian on the analysis scale with a known standard error.",
+      "check": "Ratios must be analysed on the log scale: there, published confidence limits are symmetric around the estimate. The sheet warns when an estimate is not in the middle of its limits."
+    },
+    {
+      "text": "Random-effects model: the true effects of the studies vary around a common mean, roughly following a Gaussian distribution. Common-effect model: all studies share exactly one true effect.",
+      "check": "Look at the heterogeneity table and the forest plot. If I² is clearly above zero, or the studies differ in design and population, use a random-effects model."
+    },
+    {
+      "text": "The studies available are not a biased selection of all the studies done.",
+      "check": "Publication bias cannot be tested reliably with few studies. With ten or more, the funnel plot should look symmetric; a missing lower corner suggests that small negative studies were not published."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "mixed_model",
+      "when": "you have the raw data of every experiment, not just summary estimates; analyse them together with experiment as a random effect"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "you have the raw data of a few repeated experiments and want to treat experiment as a blocking factor"
+    },
+    {
+      "analysis": "p_adjust",
+      "when": "you only have P values from different tests and want to correct them, not to pool effect sizes"
+    }
+  ],
+  "interpret": [
+    "The pooled estimate is a weighted average of the study effects, with more precise studies counting more. Its confidence interval is narrower than those of the single studies.",
+    "In the forest plot each study is a square (bigger = more weight) with its confidence interval; the diamond is the pooled estimate, its width the confidence interval. The dashed vertical line marks no effect (0 for differences, 1 for ratios).",
+    "Q tests whether the studies differ more than chance allows. I² is the share of the variation between study results that reflects real differences rather than sampling error (roughly: 25% low, 50% moderate, 75% high). τ is the SD of the true effects across studies, in the units of the effect.",
+    "With a random-effects model the pooled value estimates the average effect across comparable studies, not a single universal effect. The prediction interval shows where the true effect of a new study would be expected to lie; it is the honest answer to “what will happen in the next setting?” and is much wider than the confidence interval when heterogeneity is large.",
+    "When the common-effect and random-effects estimates differ markedly, small studies report different effects than large ones; treat the result with caution.",
+    "The weights column shows how much each study contributes; random-effects weights are more equal than common-effect weights."
+  ],
+  "report": "A random-effects meta-analysis (REML) of 13 trials gave a pooled risk ratio of 0.49 (95% CI 0.34 to 0.70; P < 0.001), with considerable heterogeneity (Q(12) = 151.7, P < 0.001; I² = 92%; τ² = 0.31; 95% prediction interval 0.13 to 1.78).",
+  "pitfalls": [
+    "Pooling ratios on their natural scale instead of the log scale.",
+    "Entering the standard deviation, or the standard error of the ratio itself, where the standard error of the (log) effect is required.",
+    "Choosing the common-effect model because it gives a narrower interval, despite obvious differences between studies.",
+    "Interpreting the random-effects confidence interval as the range of effects across studies; that is the prediction interval.",
+    "Trusting τ², I² and the ordinary random-effects interval with fewer than about five studies; use the Hartung–Knapp adjustment and state the limitation.",
+    "Combining studies that measured different things, or results that are not independent.",
+    "Reading a funnel plot of a handful of studies."
+  ],
+  "details": "Inverse-variance method on the analysis scale (natural log for ratios; SE from limits as (upper − lower)/(2·z) at the stated level). Common effect: weights wᵢ = 1/vᵢ, μ̂ = Σwᵢyᵢ/Σwᵢ, SE = 1/√Σwᵢ. Q = Σwᵢ(yᵢ − μ̂)², df = k − 1. DerSimonian–Laird: τ² = max(0, (Q − df)/(Σwᵢ − Σwᵢ²/Σwᵢ)). REML: τ² maximising the restricted likelihood, by Fisher scoring from the DL value with step-halving at the boundary (as rma(method = \"REML\") in metafor). Random effects: wᵢ* = 1/(vᵢ + τ²), Wald z interval; with Hartung–Knapp/Sidik–Jonkman, Var(μ̂) = Σwᵢ*(yᵢ − μ̂)²/((k − 1)Σwᵢ*) and a t distribution with k − 1 df (no ad hoc truncation). I² = τ²/(τ² + s²) and H² = (τ² + s²)/s² with the typical within-study variance s² = (k − 1)Σwᵢ/((Σwᵢ)² − Σwᵢ²) (Higgins & Thompson 2002); with the DL estimate this equals max(0, (Q − df)/Q). Prediction interval: μ̂ ± t(k − 2)·√(τ² + SE²) (Higgins, Thompson & Spiegelhalter 2009), needing k ≥ 3. Results are back-transformed by exponentiation for ratios. The funnel plot shows effect against SE with pseudo-confidence limits around the common-effect estimate.",
+  "references": [
+    "DerSimonian R, Laird N (1986). Meta-analysis in clinical trials. Controlled Clinical Trials 7:177–188.",
+    "Higgins JPT, Thompson SG (2002). Quantifying heterogeneity in a meta-analysis. Statistics in Medicine 21:1539–1558.",
+    "Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of random-effects meta-analysis. Journal of the Royal Statistical Society A 172:137–159.",
+    "Hartung J, Knapp G (2001). A refined method for the meta-analysis of controlled clinical trials with binary outcome. Statistics in Medicine 20:3875–3889.",
+    "Viechtbauer W (2010). Conducting meta-analyses in R with the metafor package. Journal of Statistical Software 36(3):1–48.",
+    "IntHout J, Ioannidis JPA, Rovers MM, Goeman JJ (2016). Plea for routinely presenting prediction intervals in meta-analysis. BMJ Open 6:e010247.",
+    "Colditz GA et al. (1994). Efficacy of BCG vaccine in the prevention of tuberculosis: meta-analysis of the published literature. JAMA 271:698–702. (sample data)"
+  ],
+  "options": {
+    "study": {
+      "help": "Optional: the column with a name for each study (author and year, experiment date), used in the table and the forest plot."
+    },
+    "effect": {
+      "help": "The column with the effect size of each study: a difference, or a ratio such as an odds ratio or hazard ratio."
+    },
+    "precision": {
+      "help": "How the uncertainty of each effect size is given in your table.",
+      "choices": {
+        "se": "A column holds the standard error of each effect size (for ratios: the standard error of the log ratio).",
+        "ci": "Two columns hold the lower and upper confidence limits, as usually published. The standard error is derived from their width."
+      }
+    },
+    "se": {
+      "help": "The column with the standard error of each effect size. Not the standard deviation.",
+      "info": "For ratios analysed on the log scale this must be the standard error of the log ratio, which is what statistical software reports alongside the log odds ratio or log hazard ratio. If you only have confidence limits, enter those instead."
+    },
+    "lower": {
+      "help": "The column with the lower confidence limit of each effect size."
+    },
+    "upper": {
+      "help": "The column with the upper confidence limit of each effect size."
+    },
+    "input_level": {
+      "help": "The confidence level of the limits in your table, usually 95%. Needed to convert them into standard errors."
+    },
+    "scale": {
+      "help": "Say whether the effect sizes are differences or ratios. Ratios are pooled on the log scale and shown back as ratios.",
+      "info": "Ratios are not symmetric (0.5 and 2 are equally far from 1), so they must be averaged as logarithms. If your table already contains log ratios, treat them as differences.",
+      "choices": {
+        "asis": "Mean differences, standardized differences, correlations already transformed, or log ratios. Pooled as they are; no effect = 0.",
+        "log": "Odds ratios, risk ratios, hazard ratios or fold changes entered as ratios. Pooled as logarithms and reported as ratios; no effect = 1."
+      }
+    },
+    "model": {
+      "help": "Whether the studies are assumed to share one true effect, or to have true effects that vary.",
+      "info": "A random-effects model is the usual choice in biology and medicine, because studies differ in populations, doses and methods. When the studies agree closely it gives the same answer as the common-effect model. The common-effect result is always shown for comparison.",
+      "choices": {
+        "reml": "Random effects with the between-study variance estimated by restricted maximum likelihood. The recommended default.",
+        "dl": "Random effects with the classical DerSimonian–Laird estimate. Simple and widely reported; tends to underestimate the variance with few studies.",
+        "fixed": "Assumes all studies estimate exactly the same effect. Appropriate for close replications of one experiment."
+      }
+    },
+    "hartung_knapp": {
+      "help": "Makes the random-effects interval and test more reliable when there are few studies, usually by widening the interval.",
+      "info": "The ordinary random-effects interval ignores that the between-study variance is itself estimated, and is too narrow with fewer than about 10 studies. The Hartung–Knapp method corrects this using a t distribution. Occasionally, when studies agree very closely, it gives a narrower interval than the ordinary method."
+    },
+    "conf_level": {
+      "help": "Confidence level of the pooled estimate, the study intervals in the plot and the prediction interval. 95% is usual."
+    },
+    "show_studies": {
+      "help": "Adds a table of every study with its effect, confidence interval, standard error and weight."
+    },
+    "show_forest": {
+      "help": "Draws the forest plot: every study with its interval, and the pooled estimate as a diamond.",
+      "info": "The bar under the diamond of a random-effects model is the prediction interval."
+    },
+    "show_funnel": {
+      "help": "Draws the effect size of each study against its standard error, to look for small-study or publication bias.",
+      "info": "Without bias, the points scatter symmetrically inside the funnel, small (imprecise) studies at the bottom. The plot is not informative with fewer than about 10 studies."
+    }
+  },
+  "sample": "meta_analysis"
+}

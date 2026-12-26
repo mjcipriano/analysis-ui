@@ -103,5 +103,40 @@
   "description": "Best percent change in tumor size per patient.",
   "file": "tumor_response.csv",
   "hint": "waterfall"
+ },
+ {
+  "id": "superplot_cells",
+  "name": "Cell migration, three biological replicates (SuperPlot)",
+  "description": "About 40 cells per condition in each of three independent experiments — SuperPlot, statistics on replicate means.",
+  "file": "superplot_cells.csv",
+  "hint": "grouped"
+ },
+ {
+  "id": "gene_sets",
+  "name": "Four gene lists (Venn / UpSet)",
+  "description": "One column per gene list with overlapping members — Venn diagram, UpSet plot.",
+  "file": "gene_sets.csv",
+  "hint": "multivariate"
+ },
+ {
+  "id": "marker_genes",
+  "name": "Marker genes across cell clusters (dot plot)",
+  "description": "Percent of cells expressing and mean expression of 12 marker genes in 6 clusters — dot plot matrix.",
+  "file": "marker_genes.csv",
+  "hint": "multivariate"
+ },
+ {
+  "id": "qpcr",
+  "name": "qPCR Ct values (ΔΔCt)",
+  "description": "Ct values of three target and two reference genes in control and LPS-treated cultures, three cultures per group in technical triplicate — relative expression by the ΔΔCt method.",
+  "file": "qpcr.csv",
+  "hint": "grouped"
+ },
+ {
+  "id": "meta_analysis",
+  "name": "BCG vaccine trials (meta-analysis)",
+  "description": "Risk ratios with 95% confidence limits from 13 trials — meta-analysis, forest plot.",
+  "file": "meta_analysis.csv",
+  "hint": "forest"
  }
 ]

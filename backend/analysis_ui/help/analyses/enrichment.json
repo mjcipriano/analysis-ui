@@ -1,0 +1,99 @@
+{
+  "summary": "Tests whether two lists drawn from the same population (for example two gene sets) share more, or fewer, members than expected by chance.",
+  "when": [
+    "You have two lists of genes, proteins, cells or other items and want to know whether their overlap in a Venn diagram is meaningful.",
+    "You ask whether your hits are enriched for a known category: a pathway, a published signature, the targets of a transcription factor.",
+    "You know the four numbers (population size, size of each list, overlap) from a paper or another program and want the P value and fold enrichment.",
+    "You want to quantify how similar two lists are (Jaccard index)."
+  ],
+  "data": "Either type four numbers: the population (background) size, the sizes of list A and list B, and the number of items in both. Or provide two columns of identifiers, one list per column (the columns may have different lengths); each identifier is counted once per list and matched as exact text. In both cases you must state the population size: the number of items that could have appeared in the lists, such as all genes detected in the experiment.",
+  "assumptions": [
+    {
+      "text": "Both lists were drawn from the same, known population, and that population is the right background.",
+      "check": "The background must contain only items that could have been selected: genes expressed and tested in your experiment, not all genes in the genome. A background that is too large inflates the enrichment; one that is too small hides it. Both lists must be subsets of it."
+    },
+    {
+      "text": "Under the null hypothesis every item of the population is equally likely to be in a list.",
+      "check": "This fails when selection depends on a property shared by the lists, for example highly expressed or long genes being easier to detect in both experiments. Restrict the background to comparable items or use a method that models the bias."
+    },
+    {
+      "text": "Items are distinct and counted once.",
+      "check": "Convert both lists to the same identifier type and spelling first (gene symbols versus Ensembl IDs, upper and lower case). Repeated identifiers are counted once and reported."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "contingency",
+      "when": "you have a full 2 × 2 table (or the raw categorical columns) and also want relative risk, chi-square and other measures"
+    },
+    {
+      "analysis": "p_adjust",
+      "when": "you tested many categories for enrichment and must correct the resulting list of P values"
+    },
+    {
+      "analysis": "binomial",
+      "when": "you compare the observed share of one category with a fixed expected proportion rather than with a finite population"
+    }
+  ],
+  "interpret": [
+    "Compare the observed overlap with the overlap expected by chance (size A × size B / population). Their ratio is the fold enrichment: 3 means three times as many shared items as chance would give; below 1 means fewer.",
+    "The enrichment P value is the probability of an overlap at least this large if the lists were unrelated. The depletion P value is the probability of an overlap this small or smaller. Use the one that matches your question; with no prior direction, use the two-sided Fisher test.",
+    "The odds ratio expresses the same association: how much the odds of being in list B are multiplied for items in list A. Its confidence interval shows the uncertainty; an interval excluding 1 agrees with a significant test.",
+    "The Jaccard index (overlap / union) measures similarity from 0 (nothing shared) to 1 (identical lists). It does not depend on the population size, but it is small whenever the lists differ greatly in size.",
+    "A highly significant P value with a fold enrichment close to 1 is common for very large lists and may be of little biological interest."
+  ],
+  "report": "The up-regulated genes overlapped the published signature more than expected by chance (25 shared genes versus 7.5 expected among 20,000 expressed genes; 3.3-fold enrichment; hypergeometric test, P = 1.6 × 10⁻⁷).",
+  "pitfalls": [
+    "Using the whole genome as background when only a few thousand genes were detectable. This is the most common error and can make any overlap look significant.",
+    "Leaving the population at the default (the union of the two columns). That background is too small and makes the overlap look depleted.",
+    "Testing many gene sets and reporting the best P value without multiple-testing correction.",
+    "Mixing identifier systems or spellings, so that identical genes fail to match.",
+    "Interpreting a small P value as a large overlap. Report the fold enrichment and the numbers as well.",
+    "Doubling a one-sided P value chosen after seeing the direction of the result."
+  ],
+  "details": "With population N, list sizes a and b and overlap k, the overlap X of two unrelated lists follows a hypergeometric distribution. Expected overlap = a·b/N; fold enrichment (representation factor) = k/(a·b/N). Enrichment P = P(X ≥ k) = hypergeom.sf(k − 1, N, a, b); depletion P = P(X ≤ k). These equal the one-sided Fisher exact tests on the 2 × 2 table [[k, a − k], [b − k, N − a − b + k]]; the two-sided P is Fisher's exact test (sum of tables no more probable than the observed one). Odds ratio: conditional maximum-likelihood estimate with the exact conditional confidence interval (scipy.stats.contingency.odds_ratio, as fisher.test in R); the cross-product sample odds ratio is given in the footnote. Jaccard index = k/(a + b − k). In column mode, identifiers are trimmed and compared as text; N defaults to the size of the union only as a placeholder and a warning is shown.",
+  "references": [
+    "Fisher RA (1922). On the interpretation of χ² from contingency tables, and the calculation of P. Journal of the Royal Statistical Society 85:87–94.",
+    "Rivals I, Personnaz L, Taing L, Potier MC (2007). Enrichment or depletion of a GO category within a class of genes: which test? Bioinformatics 23:401–407.",
+    "Timmons JA, Szkop KJ, Gallagher IJ (2015). Multiple sources of bias confound functional enrichment analysis of global -omics data. Genome Biology 16:186.",
+    "Jaccard P (1912). The distribution of the flora in the alpine zone. New Phytologist 11:37–50."
+  ],
+  "options": {
+    "input": {
+      "help": "Type the four counts, or let the program count them from two columns of identifiers.",
+      "choices": {
+        "numbers": "You know the population size, the two list sizes and the overlap, for example from a Venn diagram.",
+        "columns": "Two columns each hold one list of identifiers (gene names …); sizes and overlap are counted for you."
+      }
+    },
+    "set_a": {
+      "help": "The column holding the first list of identifiers. Each different identifier is counted once."
+    },
+    "set_b": {
+      "help": "The column holding the second list of identifiers. It may be longer or shorter than list A."
+    },
+    "size_a": {
+      "help": "How many items are in list A (for example, the number of up-regulated genes)."
+    },
+    "size_b": {
+      "help": "How many items are in list B (for example, the number of genes in the pathway that were measured)."
+    },
+    "overlap": {
+      "help": "How many items are in both lists (the intersection of the Venn diagram)."
+    },
+    "population": {
+      "help": "The number of items that could have ended up in the lists, both lists included: the background or “universe”.",
+      "info": "For gene lists this is the number of genes detected and tested in the experiment, not the size of the genome. The P values and the fold enrichment depend directly on it. With two columns of identifiers it may be left empty, in which case only the identifiers present in either list are used — a background that is almost always too small, so enter the real one whenever you can."
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval of the odds ratio. 95% is usual."
+    },
+    "show_members": {
+      "help": "Lists the identifiers that occur in both columns."
+    },
+    "show_plot": {
+      "help": "Draws the distribution of overlaps expected by chance, with the observed overlap marked.",
+      "info": "If the marker lies far to the right of the distribution the lists are enriched for each other; far to the left, depleted."
+    }
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "summary": "Turns raw qPCR Ct values into fold changes in gene expression relative to a control group, normalized to reference genes, with confidence intervals and tests.",
+  "when": [
+    "You ran RT-qPCR for one or more genes of interest and at least one reference (housekeeping) gene in every sample, and want expression relative to a control group.",
+    "You have several biological samples (animals, cultures, patients) per group, usually with two or three technical replicate wells each.",
+    "You want the statistics done correctly on the ΔCt (log) scale and the result reported as a fold change with an interval.",
+    "The primers amplify with similar, near-100% efficiency, or you know the efficiency of each primer pair and want it taken into account."
+  ],
+  "data": "Tidy data with one row per well and four columns: the Ct (Cq) value, the gene, the biological sample, and the group of that sample (Ct | Gene | Sample | Group). Technical replicates are simply several rows with the same sample and gene. Every sample needs a Ct for every reference gene; samples without one are left out. Wells without amplification (“undetermined”) must be left empty and are ignored. A plate-shaped table with one column per gene must first be reshaped to this layout (Transform → wide to long).",
+  "assumptions": [
+    {
+      "text": "The reference gene is expressed at the same level in all groups, so that it corrects only for the amount and quality of input RNA.",
+      "check": "Compare the raw Ct of the reference gene between groups (“Every sample” table): it should not differ systematically by more than about half a cycle. Using the mean of two or three validated reference genes is safer than one."
+    },
+    {
+      "text": "Target and reference genes amplify with the stated efficiency, by default a perfect doubling per cycle (2.0, that is 100%).",
+      "check": "Estimate primer efficiency from a dilution series (efficiency = 10^(−1/slope)). Between 1.9 and 2.1 the plain ΔΔCt method is acceptable; otherwise enter the efficiency of each gene, which applies the Pfaffl correction."
+    },
+    {
+      "text": "Each biological sample is independent, and ΔCt values are roughly Gaussian within each group with no severe outliers.",
+      "check": "Technical replicates are averaged first and never counted as samples. Look at the per-sample fold changes in the plot. ΔCt, being a log scale, is usually close to Gaussian; fold changes are not, which is why they are not tested directly."
+    },
+    {
+      "text": "Ct values lie in the reliable range of the assay.",
+      "check": "Ct values above about 35 are close to the detection limit and noisy. The sheet warns when technical replicates disagree by more than 0.5 cycles."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_unpaired",
+      "when": "you already computed ΔCt for each sample yourself and only need to compare two groups"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "you already computed ΔCt and want all pairwise comparisons among three or more groups"
+    },
+    {
+      "analysis": "anova_factorial",
+      "when": "the samples are defined by two factors (for example genotype × treatment); analyse ΔCt as the outcome"
+    },
+    {
+      "analysis": "interpolate_standard_curve",
+      "when": "you quantify absolute amounts against a standard curve rather than relative expression"
+    }
+  ],
+  "interpret": [
+    "The fold change says how many times more (above 1) or less (below 1) of the transcript the group has compared with the control group, after normalizing to the reference gene. A fold change of 0.5 is a halving; 4 is a four-fold increase.",
+    "ΔCt is the Ct of the gene minus the Ct of the reference in the same sample: a lower ΔCt means more transcript. ΔΔCt is the difference in mean ΔCt between the group and the control; fold change = 2^(−ΔΔCt), and log₂ fold change = −ΔΔCt.",
+    "The confidence interval is computed for ΔΔCt and then converted, so it is not symmetric around the fold change. If it excludes 1, the expression differs from the control at that confidence level.",
+    "The P value tests whether the mean ΔCt differs from the control group. It uses one value per biological sample, so n is the number of samples, not wells.",
+    "The row for the control group is 1 by definition; its interval shows how variable the control samples are, which helps to judge the other intervals.",
+    "Use the table of every sample to spot a single sample that drives a result."
+  ],
+  "report": "IL6 mRNA was 7.3-fold higher in LPS-treated than in control cells (2^−ΔΔCt method, normalized to the mean of GAPDH and ACTB; 95% CI 2.8 to 18.7; Welch's t test on ΔCt, P = 0.010; n = 3 independent cultures per group, each measured in technical triplicate).",
+  "pitfalls": [
+    "Running the t test on fold changes (2^−ΔΔCt). They are skewed and the control group has no variance by construction; test ΔCt instead, as done here.",
+    "Counting technical replicate wells as n. Three wells from one culture are one sample.",
+    "Normalizing every control sample to itself so that the control has no scatter. Here the control samples are compared with their group mean and keep their variability.",
+    "Using a single reference gene that responds to the treatment, which creates or hides differences. Check its raw Ct between groups.",
+    "Reporting mean ± SD of fold changes with symmetric error bars; on the fold-change scale errors are asymmetric. Report the back-transformed interval or plot on a log axis.",
+    "Assuming 100% efficiency for primers that were never validated."
+  ],
+  "details": "Technical replicates are combined per sample × gene (mean or median Ct). With efficiency E for a gene, Ct is multiplied by log₂E, so that all computations are on a log₂ scale; with E = 2 this changes nothing. Reference level per sample = arithmetic mean of the (efficiency-corrected) Ct of the reference genes, equivalent to the geometric mean of their relative quantities (Vandesompele et al. 2002). ΔCt = Ct_target − Ct_ref; ΔΔCt = mean ΔCt(group) − mean ΔCt(control); fold change = 2^(−ΔΔCt), which equals E_target^(ΔCt_target, control − sample) / E_ref^(ΔCt_ref, control − sample) of Pfaffl (2001) when efficiencies differ from 2. Tests on ΔCt: Welch's unequal-variance t test against the control (unadjusted), or one-way ANOVA with Dunnett's many-to-one comparisons (scipy.stats.dunnett; pooled variance; multiplicity-adjusted P values and simultaneous intervals). Confidence limits of the fold change are 2^(−limits of ΔΔCt). The control row shows 2^(±t·SEM) of its own ΔCt. No adjustment is made across genes.",
+  "references": [
+    "Livak KJ, Schmittgen TD (2001). Analysis of relative gene expression data using real-time quantitative PCR and the 2^−ΔΔCT method. Methods 25:402–408.",
+    "Schmittgen TD, Livak KJ (2008). Analyzing real-time PCR data by the comparative CT method. Nature Protocols 3:1101–1108.",
+    "Pfaffl MW (2001). A new mathematical model for relative quantification in real-time RT-PCR. Nucleic Acids Research 29:e45.",
+    "Vandesompele J et al. (2002). Accurate normalization of real-time quantitative RT-PCR data by geometric averaging of multiple internal control genes. Genome Biology 3:research0034.",
+    "Bustin SA et al. (2009). The MIQE guidelines: minimum information for publication of quantitative real-time PCR experiments. Clinical Chemistry 55:611–622.",
+    "Yuan JS, Reed A, Chen F, Stewart CN (2006). Statistical analysis of real-time PCR data. BMC Bioinformatics 7:85."
+  ],
+  "options": {
+    "ct": {
+      "help": "The column with the raw Ct (also called Cq or Cp) of each well.",
+      "info": "Use the threshold cycle exported by the instrument, not quantities or fold changes. Leave wells without amplification empty."
+    },
+    "gene": {
+      "help": "The column naming the gene (primer pair) measured in each well, reference genes included."
+    },
+    "sample": {
+      "help": "The column naming the biological sample (animal, culture, patient) each well comes from.",
+      "info": "Wells with the same sample and gene are treated as technical replicates and averaged. The number of different samples per group is the n of the statistical test. A sample must belong to one group only."
+    },
+    "group": {
+      "help": "The column naming the experimental group of each sample (for example Control / Treated)."
+    },
+    "ref_genes": {
+      "help": "Name of the reference (housekeeping) gene, exactly as written in the gene column. Several genes: separate with commas.",
+      "info": "With several reference genes the mean of their Ct values is used for each sample, which is more robust than relying on one gene. If you leave the box empty, well-known housekeeping genes found in the gene column (GAPDH, ACTB, 18S, B2M, HPRT1 …) are used and a note tells you which."
+    },
+    "control": {
+      "help": "The group that defines a fold change of 1 (the calibrator). Empty = the first group.",
+      "info": "Usually the untreated, vehicle or wild-type group. Every other group is expressed relative to its mean ΔCt."
+    },
+    "test": {
+      "help": "The statistical test comparing each group with the control. It is always done on ΔCt, never on fold changes.",
+      "info": "ΔCt values are on a log scale and close to Gaussian, which makes t tests and ANOVA appropriate. Each biological sample contributes one value.",
+      "choices": {
+        "auto": "Welch's t test when there are two groups; one-way ANOVA with Dunnett's test when several groups are compared with the control.",
+        "welch": "Each group against the control with Welch's t test, which does not assume equal variances. P values are not adjusted when there are several groups.",
+        "anova": "One-way ANOVA across all groups, then Dunnett's comparisons with the control, adjusted for the number of groups. Assumes similar scatter in all groups.",
+        "none": "Only fold changes and confidence intervals, without P values."
+      }
+    },
+    "replicates": {
+      "help": "How the technical replicate wells of one sample and gene are combined into a single Ct.",
+      "choices": {
+        "mean": "The average of the replicate Ct values. The standard choice.",
+        "median": "The middle value; with triplicates it ignores one deviating well."
+      }
+    },
+    "efficiency": {
+      "help": "Amplification factor per cycle, applied to all genes: 2 means perfect doubling (100% efficiency), 1.9 means 90%.",
+      "info": "The classical 2^−ΔΔCt method assumes 2. If your dilution series gave a different efficiency (efficiency = 10^(−1/slope)), enter it here or per gene below; the fold changes are then efficiency-corrected as in the Pfaffl method."
+    },
+    "gene_efficiencies": {
+      "help": "Efficiency of individual primer pairs, written as GENE=1.95, separated by commas. Genes not listed use the general efficiency.",
+      "info": "Use this when target and reference primers amplify with different efficiencies. You may also write percentages (GAPDH=97%)."
+    },
+    "conf_level": {
+      "help": "Confidence level of the interval of the fold change. 95% is usual.",
+      "info": "The interval is computed on the ΔCt scale and converted to a fold change, so it is asymmetric."
+    },
+    "show_samples": {
+      "help": "Adds a table with the averaged Ct, reference Ct, ΔCt, ΔΔCt and fold change of every sample and gene."
+    },
+    "show_plot": {
+      "help": "Draws the fold change of every biological sample on a log axis, one panel per gene, with the geometric mean of each group."
+    }
+  },
+  "sample": "qpcr"
+}

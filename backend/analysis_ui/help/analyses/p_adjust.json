@@ -1,0 +1,91 @@
+{
+  "summary": "Corrects a list of P values for the fact that many tests were done, and tells which results survive at a chosen false discovery rate or significance level.",
+  "when": [
+    "You tested many genes, proteins, metabolites, brain regions or time points and have one P value for each.",
+    "A journal or reviewer asks for “adjusted P values”, “FDR” or “q-values”.",
+    "You ran a family of comparisons elsewhere (or in another program) and want to apply Bonferroni, Holm or Benjamini–Hochberg yourself.",
+    "You want to know how many discoveries you can claim while keeping the share of false positives among them low."
+  ],
+  "data": "One column containing the raw (unadjusted) P values, one per test, each between 0 and 1. Optionally a second column with a label for each test (gene name, comparison). Empty cells are ignored. The list must contain every test of the family, not only the ones that looked interesting.",
+  "assumptions": [
+    {
+      "text": "The list contains all the tests that were performed, including the non-significant ones.",
+      "check": "If P values were filtered (“only those below 0.05”), the correction is far too lenient and the result is not valid. Go back to the full list."
+    },
+    {
+      "text": "Each raw P value is valid on its own: when there is truly no effect, it is equally likely to fall anywhere between 0 and 1.",
+      "check": "Look at the histogram. It should be flat on the right with, at most, a peak near zero. A peak near 1, a U shape or a hill in the middle indicates that the underlying tests are miscalibrated."
+    },
+    {
+      "text": "For Benjamini–Hochberg, Hochberg and q-values: the tests are independent or positively correlated (as genes in a pathway usually are).",
+      "check": "This holds in most biological screens. If tests can be strongly negatively correlated, or you want a guarantee under any dependence, use Benjamini–Yekutieli (FDR) or Holm (family-wise)."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "multiple_ttests",
+      "when": "you have the raw data of two groups for many outcomes; it runs the t tests and the correction in one step"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "the P values would come from comparing several groups on one outcome; its post-tests (Tukey, Dunnett) are more powerful than adjusting separate t tests"
+    }
+  ],
+  "interpret": [
+    "The summary says how many tests remain discoveries (or significant) after correction, next to the number of raw P values below the same threshold.",
+    "With a false-discovery-rate method, a discovery list at 5% is expected to contain about 5% false positives. The adjusted P value (or q-value) of a test is the smallest FDR at which that test would still be on the list.",
+    "With a family-wise method (Bonferroni, Holm, Hochberg), the chance that the list contains even a single false positive is kept below the level. This is much stricter and is appropriate for a handful of planned comparisons.",
+    "Adjusted P values are never smaller than the raw ones, and they depend on how many tests are in the list: the same raw P value can be a discovery in a family of 20 tests and not in a family of 20,000.",
+    "For q-values, π₀ is the estimated fraction of tests with no real effect. The smaller it is, the more q-values fall below the Benjamini–Hochberg values."
+  ],
+  "report": "P values were adjusted for multiple testing with the Benjamini–Hochberg procedure; of 1500 genes, 187 were differentially expressed at a false discovery rate of 5%.",
+  "pitfalls": [
+    "Adjusting only the P values that were significant, or leaving out tests that “did not work”.",
+    "Choosing the correction method after seeing which one gives the desired result.",
+    "Reading an FDR-adjusted P value of 0.04 as “a 4% chance this gene is a false positive”. It describes the whole list down to that gene, not the single gene.",
+    "Using Bonferroni for thousands of exploratory tests: it controls the wrong error for screening and discards most real effects.",
+    "Using q-values with a few dozen tests; the estimate of π₀ needs hundreds of P values to be meaningful.",
+    "Entering already adjusted P values, or −log₁₀ P values, as input."
+  ],
+  "details": "With ordered P values p₍₁₎ ≤ … ≤ p₍m₎: Bonferroni p̃ᵢ = min(1, m·pᵢ). Holm p̃₍ᵢ₎ = max over j ≤ i of min(1, (m − j + 1)·p₍ⱼ₎). Hochberg p̃₍ᵢ₎ = min over j ≥ i of min(1, (m − j + 1)·p₍ⱼ₎). Benjamini–Hochberg p̃₍ᵢ₎ = min over j ≥ i of min(1, m·p₍ⱼ₎/j). Benjamini–Yekutieli is the same multiplied by Σ₁..m 1/j. These agree with p.adjust in R and multipletests in statsmodels. Storey q-values: q₍ᵢ₎ = π̂₀ × the Benjamini–Hochberg value, with π̂₀(λ) = #{p ≥ λ}/(m(1 − λ)) evaluated on λ = 0.05, 0.10 … 0.95 and λ chosen to minimise the estimated mean-squared error (bootstrap criterion of Storey, Taylor & Siegmund 2004), capped at 1 — the pi0.method = \"bootstrap\" of the Bioconductor qvalue package (its default smoother method can give slightly different π̂₀). If no P value reaches 0.95, π̂₀ = 1 is used. A test is flagged when its adjusted value is ≤ the chosen level. Ties keep their original order for ranking.",
+  "references": [
+    "Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. Journal of the Royal Statistical Society B 57:289–300.",
+    "Benjamini Y, Yekutieli D (2001). The control of the false discovery rate in multiple testing under dependency. Annals of Statistics 29:1165–1188.",
+    "Holm S (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6:65–70.",
+    "Hochberg Y (1988). A sharper Bonferroni procedure for multiple tests of significance. Biometrika 75:800–802.",
+    "Storey JD, Tibshirani R (2003). Statistical significance for genomewide studies. PNAS 100:9440–9445.",
+    "Storey JD, Taylor JE, Siegmund D (2004). Strong control, conservative point estimation and simultaneous conservative consistency of false discovery rates: a unified approach. Journal of the Royal Statistical Society B 66:187–205."
+  ],
+  "options": {
+    "p": {
+      "help": "The column of raw P values, one per test. Values must lie between 0 and 1."
+    },
+    "label": {
+      "help": "Optional: a column naming each test (gene, protein, comparison), shown next to its adjusted P value."
+    },
+    "method": {
+      "help": "The correction. False-discovery-rate methods suit large screens; family-wise methods suit a few planned comparisons.",
+      "info": "False discovery rate (FDR) methods limit the proportion of false positives among the results you call discoveries. Family-wise methods limit the chance of making even one false positive and are much stricter when there are many tests. Decide before looking at the results.",
+      "choices": {
+        "fdr_bh": "The standard FDR method for omics data and screens. Valid for independent or positively correlated tests.",
+        "fdr_by": "FDR control that holds under any dependence between tests. More conservative than Benjamini–Hochberg.",
+        "qvalue": "FDR method that first estimates what fraction of tests are true nulls, gaining power when many effects are real. Needs hundreds of P values.",
+        "holm": "Family-wise control, valid in every situation and always at least as powerful as Bonferroni. The recommended family-wise method.",
+        "hochberg": "Family-wise control, slightly more powerful than Holm, valid for independent or positively correlated tests.",
+        "bonferroni": "Multiplies every P value by the number of tests. Simple and very conservative."
+      }
+    },
+    "alpha": {
+      "help": "The false discovery rate (for FDR methods) or significance level (for family-wise methods) used to flag results.",
+      "info": "0.05 is conventional for both. For exploratory screens an FDR of 0.1 is also common: one in ten discoveries is then expected to be false. Changing this value changes only the yes/no column, never the adjusted P values."
+    },
+    "sort": {
+      "help": "Lists the tests from the smallest to the largest P value. Turn off to keep the order of the data table."
+    },
+    "show_plot": {
+      "help": "Draws a histogram of the raw P values, a quick check that the tests behave and that some real effects are present.",
+      "info": "If nothing is going on, the bars are level (dashed line). Real effects add a peak near zero. Any other shape suggests a problem with the tests that produced the P values."
+    }
+  },
+  "sample": "volcano"
+}

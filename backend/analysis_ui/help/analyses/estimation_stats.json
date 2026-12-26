@@ -1,0 +1,118 @@
+{
+  "summary": "Shows how large the difference between groups is, with a bootstrap confidence interval and an estimation plot, instead of reducing the comparison to a P value.",
+  "when": [
+    "You want to report the size of an effect and its uncertainty (“the drug lowered the response by 16 units, 95% CI 3 to 29”), as many journals now ask.",
+    "You compare one or more treated groups with a shared control, or all groups with each other, and want one picture that shows the raw data and the effect sizes together.",
+    "The data are skewed or the groups are small-to-moderate, so you prefer an interval that does not assume a Gaussian distribution.",
+    "The same subjects were measured under two or more conditions and you want the mean (or median) change with its interval.",
+    "You want a standardized effect size (Cohen's d or Hedges' g) to compare effects measured in different units."
+  ],
+  "data": "One column per group (Control | Drug A | Drug B), or tidy data with a column of values and a column naming the group. For a paired comparison each row must be one subject (column layout), or you supply a subject column (tidy layout); subjects with a missing value in one condition are dropped from that comparison. Every group needs at least 2 values (3 for Cohen's d and Hedges' g); bootstrap intervals become trustworthy from about 5–10 values per group.",
+  "assumptions": [
+    {
+      "text": "The values are independent observations (unpaired comparison), or the pairs are independent of each other (paired comparison).",
+      "check": "A matter of design. Technical replicates of the same sample are not independent: average them first, so that each value is one animal, culture or experiment."
+    },
+    {
+      "text": "Each sample is a fair picture of the population it comes from. The bootstrap treats the observed values as if they were the population.",
+      "check": "With very small groups (fewer than about 5 values) the sample cannot represent the population and the interval is too narrow; the results sheet warns about this. Collect more data or interpret the interval as a rough guide."
+    },
+    {
+      "text": "No distributional shape is assumed. The interval is valid for skewed data and unequal variances.",
+      "check": "Nothing to check, but with strong skew or outliers prefer the median difference, which a single extreme value cannot move."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "ttest_unpaired",
+      "when": "you compare two independent groups and want the classical t test with a t-based confidence interval of the difference"
+    },
+    {
+      "analysis": "ttest_paired",
+      "when": "you compare two paired measurements and the differences are roughly Gaussian"
+    },
+    {
+      "analysis": "anova_oneway",
+      "when": "you need multiplicity-adjusted comparisons among three or more groups (Tukey, Dunnett)"
+    },
+    {
+      "analysis": "mann_whitney",
+      "when": "you want a rank-based test and the Hodges–Lehmann estimate of the shift between two groups"
+    }
+  ],
+  "interpret": [
+    "Start with the effect size: the difference “group − control” in the units of your measurement (or in SD units for Cohen's d and Hedges' g). Ask whether a difference of that size matters biologically.",
+    "The confidence interval is the range of effect sizes compatible with the data. A narrow interval means the effect is known precisely; a wide one means the experiment cannot distinguish a large effect from a small one. If the interval excludes zero, “no difference” is not compatible with the data at that confidence level.",
+    "In the estimation plot the upper panel shows every data point with the group mean (or median); the lower panel shows each effect size as a dot, its interval as a vertical bar, and the bootstrap distribution as a shaded curve. The curve shows which effect sizes are more and less plausible within the interval.",
+    "The permutation P value answers the classical question (how often would shuffling the group labels produce an effect at least this large?) without assuming a distribution. It is given for completeness; the interval carries more information.",
+    "As a rough guide for standardized effects, d or g around 0.2 is small, 0.5 medium and 0.8 large, but what counts as important depends on the field."
+  ],
+  "report": "Drug A lowered the response relative to control (mean difference −16.2 units, 95% CI −28.6 to −2.9; 5000 bootstrap resamples, bias-corrected and accelerated interval; two-sided permutation P = 0.022; n = 12 per group).",
+  "pitfalls": [
+    "Treating “the interval excludes zero” as just another significance test. The point of estimation statistics is to discuss the size of the effect and the width of the interval.",
+    "Bootstrapping technical replicates or cells from one animal as if they were independent subjects; the interval becomes far too narrow.",
+    "Trusting bootstrap intervals from 3 or 4 values per group. Resampling cannot create information that the sample does not contain.",
+    "Reporting many comparisons and highlighting only the interval that excludes zero. The intervals shown are not adjusted for the number of comparisons.",
+    "Forgetting to state the seed and the number of resamples; without them the interval cannot be reproduced exactly."
+  ],
+  "details": "Effect sizes are test − control. Mean difference: difference of means (paired: mean of within-pair differences). Median difference: difference of medians (paired: median of within-pair differences). Cohen's d: mean difference / pooled SD (paired: / √((s₁² + s₂²)/2)); Hedges' g = d·(1 − 3/(4·df − 1)), df = n₁ + n₂ − 2. Confidence intervals: nonparametric bootstrap (resampling with replacement within each group, or whole pairs when paired), bias-corrected and accelerated (BCa; Efron 1987) with the acceleration from the jackknife, via scipy.stats.bootstrap; when BCa is undefined (degenerate resamples) the percentile interval is reported and flagged. P value: two-sided permutation test of the same statistic (labels shuffled between groups, or the two members of each pair swapped), exact when all permutations number no more than the resamples, otherwise Monte Carlo with P = (b + 1)/(B + 1); the two-sided P value is twice the smaller tail (scipy.stats.permutation_test). Random streams are derived from the seed per comparison, so results are reproducible. Follows the DABEST approach of Ho et al. (2019); intervals are not adjusted for multiple comparisons.",
+  "references": [
+    "Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A (2019). Moving beyond P values: data analysis with estimation graphics. Nature Methods 16:565–566. doi:10.1038/s41592-019-0470-3",
+    "Efron B (1987). Better bootstrap confidence intervals. Journal of the American Statistical Association 82:171–185.",
+    "Gardner MJ, Altman DG (1986). Confidence intervals rather than P values: estimation rather than hypothesis testing. BMJ 292:746–750.",
+    "Cumming G (2014). The new statistics: why and how. Psychological Science 25:7–29.",
+    "Hedges LV (1981). Distribution theory for Glass's estimator of effect size and related estimators. Journal of Educational Statistics 6:107–128."
+  ],
+  "options": {
+    "columns": {
+      "help": "The columns to compare — one per group. For a paired comparison every row must be one subject."
+    },
+    "subject": {
+      "help": "Only used for the paired comparison: the column that identifies each subject, so its values in the different conditions are matched.",
+      "info": "Needed only for tidy (long) data. Leave it empty to match rows by their order within each condition, which is safe only if every condition lists the subjects in the same order. It is ignored for unpaired comparisons."
+    },
+    "comparison": {
+      "help": "Which groups are compared with which, and whether the values are paired.",
+      "info": "Comparing every group with a shared control is the usual design for treatments against a vehicle. “All pairs” gives every pairwise difference. Choose “paired” only when the same subjects (or matched subjects) were measured in every condition.",
+      "choices": {
+        "control": "Each group minus the control group. Use for independent groups with a shared control.",
+        "pairs": "Every pair of groups (later group minus earlier group). The number of comparisons grows quickly with the number of groups.",
+        "paired": "Each condition minus the control condition within the same subjects. Whole subjects are resampled, which respects the pairing."
+      }
+    },
+    "control": {
+      "help": "The group every other group is compared with. Empty = the first group.",
+      "info": "Differences are always “group − control”, so a positive effect means higher values than the control."
+    },
+    "effect": {
+      "help": "The measure used to express how different the groups are.",
+      "info": "Differences in means or medians are in the units of your measurement and are easiest to interpret. Standardized effects (d, g) express the difference in SD units and are useful to compare outcomes measured on different scales.",
+      "choices": {
+        "mean_diff": "Difference between the group means, in your units. For paired data: the mean of the within-subject differences.",
+        "median_diff": "Difference between the group medians; robust to outliers and skew. For paired data: the median of the within-subject differences.",
+        "cohens_d": "Mean difference divided by the pooled SD. Tells how many SDs apart the groups are; slightly too large in small samples.",
+        "hedges_g": "Cohen's d with a correction that removes its upward bias in small samples. Prefer it to d when groups have fewer than about 20 values."
+      }
+    },
+    "conf_level": {
+      "help": "Confidence level of the bootstrap interval. 95% is usual.",
+      "info": "A 95% interval is built by a method that captures the true effect in about 95% of repeated experiments. A higher level gives a wider interval."
+    },
+    "resamples": {
+      "help": "How many bootstrap samples are drawn (and how many random permutations are used for the P value).",
+      "info": "5000 is the usual choice and is enough for a stable 95% interval. More resamples make the second decimal of the limits more reproducible at the cost of time."
+    },
+    "seed": {
+      "help": "Starting point of the random number generator. The same seed always gives exactly the same interval.",
+      "info": "Resampling is random, so two runs with different seeds give slightly different limits. Keep the seed (and report it) to make the analysis reproducible."
+    },
+    "show_descriptives": {
+      "help": "Adds a table with n, mean, SD, SEM, CI of the mean and median of every group."
+    },
+    "show_plot": {
+      "help": "Draws the estimation plot: all data points above, effect sizes with their intervals and bootstrap distributions below.",
+      "info": "This is the Gardner–Altman / Cumming plot popularized by the DABEST package. The lower panel shares no axis with the upper one: it shows differences, not raw values."
+    }
+  },
+  "sample": "treatment_groups"
+}
