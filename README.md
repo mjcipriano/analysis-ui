@@ -25,6 +25,13 @@ Word as objects you can keep editing ([details](docs/exporting.md)):
 
 ## What it does
 
+* **Figures** — combine graphs, images (micrographs, blots, PDF pages) and
+  text into journal-sized multi-panel figures; annotate images; add free
+  text in any font, arrows and shapes; and drop in any of 837 original,
+  recolourable SVG biology icons (cells, antibodies and bispecific formats,
+  signalling, lab equipment, organisms, organs, clinical …) to draw
+  schematics without leaving the app.
+
 * **Data** — a fast spreadsheet (type, paste from Excel, fill, undo/redo).
   Import CSV/TSV, Excel, SPSS, Stata, SAS, R (`.rds`/`.RData`), JSON and
   Parquet, or drop a file on the window. Columns are numeric, categorical or
@@ -87,6 +94,7 @@ Word as objects you can keep editing ([details](docs/exporting.md)):
 - [User guide](docs/user-guide.md) — how the app works, data layouts, reading results responsibly
 - [Which analysis should I use?](docs/choosing-an-analysis.md) — a decision guide
 - [Analyses](docs/analyses.md) — when to use each, assumptions, interpretation, options, methods
+- [Icon library](docs/icons.md) — format, colour slots and how to add icons
 - [Gap analysis](docs/gap-analysis.md) — how the feature set compares with what biology papers need
 - [Exporting](docs/exporting.md) — which format to use for journals, slides, Excel, Word, Prism, SPSS, Stata and R
 - [Graph types](docs/graphs.md) · [Glossary](docs/glossary.md) · [MCP server](docs/mcp.md) · [Developer guide](docs/developing.md)
