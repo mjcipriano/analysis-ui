@@ -86,7 +86,7 @@ add("organelle_intermediate_filament","Intermediate filament","keratin vimentin 
 cp="M40,108 C40,80 28,60 34,36 Q37,22 46,12"
 o,f=tubes([cp],11,sw=2.5)
 add("organelle_cilium","Cilium / flagellum","primary cilium axoneme basal body motile flagella",
-    o+rect(6,110,68,24,rx=8,fill=F2)+f+stroke(cp[:28]+" 34,40",O,1.5,stroke_opacity=.5)+rect(32,107,16,17,rx=3,fill=D,sw=2),vb=(80,140),fill=SKY,fill2=PEACH,detail=CORAL)
+    o+rect(6,110,68,24,rx=8,fill=F2)+f+stroke(cp[:26],O,1.5,stroke_opacity=.5)+rect(32,107,16,17,rx=3,fill=D,sw=2),vb=(80,140),fill=SKY,fill2=PEACH,detail=CORAL)
 add("organelle_vesicle","Vesicle","transport secretory cargo membrane",
     circ(50,50,39)+circ(50,50,31,fill=A,sw=2)+dots([(40,42),(58,40),(50,56),(38,60),(64,58)],4,fill=D),fill=SKY,accent=CREAM,detail=CORAL)
 ev=[(34,38,25),(80,30,15),(77,72,19),(30,82,11)]
