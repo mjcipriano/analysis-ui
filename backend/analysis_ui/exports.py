@@ -1961,7 +1961,8 @@ class _Deck:
             who = e["n"]
             if e["kind"] == "text":
                 x, y, w, h = e["box"]
-                if not (e["background"] or e["border"]):         # a little room, so that PowerPoint does not wrap or clip
+                wrapped = e.get("wrap") is not None
+                if not wrapped and not (e["background"] or e["border"]):     # a little room, so that PowerPoint does not wrap or clip
                     extra = e["size"] * 0.25
                     x, w = x - {"left": 0.0, "center": extra / 2, "right": extra}[e["align"]], w + extra
                 cx, cy = _elements._rot((x + w / 2, y + h / 2), e["pivot"], e["rotation"])
@@ -1979,15 +1980,23 @@ class _Deck:
                 tf = box.text_frame
                 tf.margin_left = tf.margin_right = length(e["padding"])
                 tf.margin_top = tf.margin_bottom = length(e["padding"])
-                tf.word_wrap = False
+                # a text with a width is a wrapping text box of that width: PowerPoint re-flows it when it is edited
+                tf.word_wrap = wrapped
                 tf.auto_size = MSO_AUTO_SIZE.NONE
-                tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-                for i, ln in enumerate(e["lines"]):
+                tf.vertical_anchor = MSO_ANCHOR.TOP if wrapped else MSO_ANCHOR.MIDDLE
+                pars: list[list[dict]] = []                      # one paragraph per typed line; wrapped lines are joined again
+                for ln in e["lines"]:
+                    if ln.get("soft") and pars:
+                        pars[-1].append({"text": " ", "script": 0})
+                        pars[-1].extend(ln["runs"])
+                    else:
+                        pars.append(list(ln["runs"]))
+                for i, runs in enumerate(pars):
                     par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
                     par.alignment = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}[e["align"]]
                     par.line_spacing = Pt(round(e["size"] * e["spacing"] * scale, 2))
                     merged: list[dict] = []                      # PowerPoint substitutes missing glyphs itself
-                    for r in ln["runs"]:
+                    for r in runs:
                         if merged and merged[-1]["script"] == r["script"]:
                             merged[-1]["text"] += r["text"]
                         else:
@@ -2158,6 +2167,10 @@ def _layout_notes(spec: dict) -> list[str]:
         elif kind == "text":
             lines.append(f"Panel {who}: text box.")
     if spec.get("elements"):
+        if any(isinstance(e, dict) and e.get("kind") == "text" and e.get("w") for e in spec["elements"]):
+            lines.append("Text with a set width is a wrapping text box of that width. PowerPoint breaks the lines itself, "
+                         "with the fonts of the computer it runs on, so a line can end one word earlier or later than in "
+                         "the PDF, SVG and image exports.")
         lines.append("Free elements: every text is an editable text box in its own font; lines, arrows, rectangles, "
                      "ellipses, brackets and braces are PowerPoint shapes (an inhibition arrow is a group of a line "
                      "and its bar); icons are pictures that carry their SVG drawing (PowerPoint 2016 or later: "

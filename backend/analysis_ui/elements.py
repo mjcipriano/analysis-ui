@@ -8,7 +8,7 @@ A layout carries them as an ordered list (first = bottom, last = top)::
        "font": "Inter", "size": 9, "bold": false, "italic": false, "underline": false,
        "color": "#111111", "align": "left" | "center" | "right", "rotation": 0,
        "background": "" | "#FFFFFF", "border": "" | "#333333", "border_width": 0.75,
-       "padding": 3, "line_spacing": 1.2, "opacity": 1},
+       "padding": 3, "line_spacing": 1.2, "opacity": 1, "w": 0.3 (optional: wrap to this width)},
       {"kind": "icon", "icon": "cell_animal", "x": 0.55, "y": 0.2, "w": 0.12, "rotation": 0,
        "flip_h": false, "flip_v": false, "opacity": 1, "colors": {"fill": "#FFD0D0"}},
       {"kind": "shape", "shape": "line" | "arrow" | "curve", "x": 0.1, "y": 0.1, "x2": 0.3, "y2": 0.1,
@@ -29,7 +29,12 @@ clockwise, about the centre of the element (text: about the middle of its
 block at its anchor ``x``).
 
 * ``text``: ``x`` is the left edge, centre or right edge of the block
-  (following ``align``), ``y`` its top. Lines break only at "\\n". ``^{…}``
+  (following ``align``), ``y`` its top. Without ``w`` lines break only at
+  "\\n". With ``w`` (the width of the text block, a fraction of the figure
+  width like every other length) the text is also wrapped at spaces to that
+  width — by ``wrap_text``, with the metrics of the real font files, so the
+  line breaks are the same in every export; a word wider than the block is
+  not cut. The preview asks for the same breaks (``wrap_lines``). ``^{…}``
   and ``_{…}`` give superscript and subscript. ``font`` is one of the
   installed families that graphs offer; characters it has no glyph for (Greek
   letters or arrows in some families) are set in a similar font that has them.
@@ -179,13 +184,88 @@ def _choice(v, options, default):
     return v if v in options else default
 
 
+_TOKEN = re.compile(r"(?:[\^_]\{[^{}]*\}|[^ ])+| +")       # words (a ^{…} / _{…} group is never cut) and runs of spaces
+WRAP_SLACK = 0.01                                           # pt
+
+
+def _line_runs(raw: str, font: str, size: float, bold: bool, italic: bool) -> tuple[list[dict], float]:
+    """The runs of one line (markup and font substitution resolved) and its width in points."""
+    runs, cursor = [], 0.0
+    for whole, script in parse_markup(raw):
+        sz = size * (SCRIPT_SIZE if script else 1.0)
+        for t, family, file in split_by_font(whole, font, bold, italic):
+            w = _width(t, sz, file)
+            runs.append({"text": t, "script": script, "size": sz, "dx": cursor, "w": w, "font": family, "path": file,
+                         "dy": -SUP_RISE * size if script > 0 else SUB_DROP * size if script < 0 else 0.0})
+            cursor += w
+    return runs, cursor
+
+
+def wrap_text(text: str, limit: float | None, width_of) -> list[tuple[str, bool]]:
+    """Break a text into lines: at every "\\n" and, with ``limit`` (points), greedily at spaces so that no line is
+    wider than it (a single word that is wider stays whole). ``width_of(line)`` measures. Returns (line, soft):
+    ``soft`` marks a line that continues the paragraph of the line before. The spaces at a soft break are dropped.
+    frontend/src/elements.ts (wrapText) is the same algorithm for the instant preview."""
+    out: list[tuple[str, bool]] = []
+    for para in text.split("\n"):
+        if limit is None:
+            out.append((para, False))
+            continue
+        line, sep, soft = "", "", False
+        for tok in _TOKEN.findall(para):
+            if tok[0] == " ":
+                sep += tok
+                continue
+            cand = line + sep + tok
+            if not line.strip() or width_of(cand) <= limit + WRAP_SLACK:
+                line = cand
+            else:
+                out.append((line, soft))
+                line, soft = tok, True
+            sep = ""
+        out.append((line, soft))
+    return out
+
+
+def _font_of(o: dict) -> str:
+    fams = families()
+    font = str(o.get("font") or "")
+    return font if font in fams else fams[0]
+
+
+def _wrap_width(v, U: float) -> float | None:
+    """The wrap width of a text element in points (None = no wrapping)."""
+    try:
+        w = float(v)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(w) or w <= 0:
+        return None
+    return round(min(max(w, 0.005), 10.0) * U, 2)
+
+
+def wrap_lines(items: list) -> list[list[str]]:
+    """For the preview: the lines of text elements, exactly as the exports break them. ``items`` =
+    [{"text", "font", "size", "bold", "italic", "w" (as in the element), "page_width" (the figure width, inches)}]."""
+    if not isinstance(items, list) or len(items) > MAX_ELEMENTS:
+        raise AnalysisError("Too many texts to wrap at once.")
+    out = []
+    for o in items:
+        if not isinstance(o, dict):
+            raise AnalysisError("A text to wrap is not a description.")
+        font, size = _font_of(o), _num(o.get("size"), 9.0, 2.0, 200.0)
+        bold, italic = bool(o.get("bold")), bool(o.get("italic"))
+        limit = _wrap_width(o.get("w"), _num(o.get("page_width"), 7.0, 0.1, 40.0) * 72.0)
+        out.append([ln for ln, _soft in wrap_text(_clean_text(o.get("text")), limit,
+                                                  lambda s: _line_runs(s, font, size, bold, italic)[1])])
+    return out
+
+
 def _text(o: dict, U: float) -> dict:
     text = _clean_text(o.get("text"))
     if not text.strip():
         return {}
-    fams = families()
-    font = str(o.get("font") or "")
-    font = font if font in fams else fams[0]
+    font = _font_of(o)
     size = _num(o.get("size"), 9.0, 2.0, 200.0)
     bold, italic = bool(o.get("bold")), bool(o.get("italic"))
     align = _choice(o.get("align"), ("left", "center", "right"), "left")
@@ -195,25 +275,22 @@ def _text(o: dict, U: float) -> dict:
     path = font_file(font, bold, italic)
     x, y = _num(o.get("x"), 0.5, -5, 5) * U, _num(o.get("y"), 0.1, -5, 50) * U
     lead = size * spacing
+    wrap = _wrap_width(o.get("w"), U)
     lines, widest = [], 0.0
-    for i, raw in enumerate(text.split("\n")):
-        runs, cursor = [], 0.0
-        for whole, script in parse_markup(raw):
-            sz = size * (SCRIPT_SIZE if script else 1.0)
-            for t, family, file in split_by_font(whole, font, bold, italic):
-                w = _width(t, sz, file)
-                runs.append({"text": t, "script": script, "size": sz, "dx": cursor, "w": w, "font": family, "path": file,
-                             "dy": -SUP_RISE * size if script > 0 else SUB_DROP * size if script < 0 else 0.0})
-                cursor += w
-        lines.append({"runs": runs, "w": cursor, "baseline": y + i * lead + (lead - size) / 2 + 0.8 * size})
+    for i, (raw, soft) in enumerate(wrap_text(text, wrap, lambda s: _line_runs(s, font, size, bold, italic)[1])):
+        runs, cursor = _line_runs(raw, font, size, bold, italic)
+        lines.append({"runs": runs, "w": cursor, "baseline": y + i * lead + (lead - size) / 2 + 0.8 * size, "soft": soft,
+                      "raw": raw})
         widest = max(widest, cursor)
+    if wrap is not None:
+        widest = wrap                       # the block is as wide as asked, whatever the longest line
     for ln in lines:
         ln["x"] = x - {"left": 0.0, "center": ln["w"] / 2, "right": ln["w"]}[align]
     left = x - {"left": 0.0, "center": widest / 2, "right": widest}[align]
     height = len(lines) * lead
     return {"kind": "text", "text": text, "font": font, "path": path, "size": size, "bold": bold, "italic": italic,
             "underline": bool(o.get("underline")), "color": _color(o.get("color"), "#111111"), "align": align,
-            "spacing": spacing, "background": background, "border": border,
+            "spacing": spacing, "background": background, "border": border, "wrap": wrap,
             "border_width": _num(o.get("border_width"), 0.75, 0.1, 20.0), "padding": pad,
             "x": x, "y": y, "lines": lines, "box": (left - pad, y - pad, widest + 2 * pad, height + 2 * pad),
             "pivot": (x, y + height / 2), "label": " ".join(_MARK.sub(lambda m: m.group(2), text).split())[:40]}
@@ -397,6 +474,22 @@ def bounds(e: dict) -> tuple[float, float, float, float]:
         c = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
         pts = [_rot(p, c, e["rotation"]) for p in ((e["x"] - m, e["y"] - m), (e["x"] + e["w"] + m, e["y"] - m),
                                                     (e["x"] + e["w"] + m, e["y"] + e["h"] + m), (e["x"] - m, e["y"] + e["h"] + m))]
+    return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def outline(e: dict) -> tuple[float, float, float, float]:
+    """The box (x0, y0, x1, y1) in points of the element as drawn (turned), without the room ``bounds`` leaves
+    for line widths: what the figure check compares with the page."""
+    if e["kind"] == "text":
+        x, y, w, h = e["box"]
+        pts = [_rot(p, e["pivot"], e["rotation"]) for p in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
+    elif e["kind"] == "shape" and e["shape"] in LINES:
+        a, c, b = line_geometry(dict(e, head="none", tail="none"))["path"]
+        pts = curve_points((a, c, b))
+    else:
+        c = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
+        pts = [_rot(p, c, e["rotation"]) for p in ((e["x"], e["y"]), (e["x"] + e["w"], e["y"]),
+                                                    (e["x"] + e["w"], e["y"] + e["h"]), (e["x"], e["y"] + e["h"]))]
     return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
 
 

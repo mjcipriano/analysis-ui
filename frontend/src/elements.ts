@@ -45,10 +45,22 @@ const RECENT_KEY = 'aui-recent-icons'
 export function recentIcons(): string[] { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') } catch { return [] } }
 export function rememberIcon(id: string) { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentIcons().filter((x) => x !== id)].slice(0, 24))) } catch { /* private mode */ } }
 
-/** Search by name, keywords and category: every word must be found; small typos and letters in order still match. */
+const FAV_KEY = 'aui-fav-icons'
+export function favouriteIcons(): string[] { try { const v = JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } }
+/** Star or un-star an icon (kept in this browser, like the recently used ones). Returns whether it is a favourite now. */
+export function toggleFavouriteIcon(id: string): boolean {
+  const now = favouriteIcons(), on = !now.includes(id)
+  try { localStorage.setItem(FAV_KEY, JSON.stringify(on ? [id, ...now].slice(0, 200) : now.filter((x) => x !== id))) } catch { /* private mode */ }
+  return on
+}
+
+/** Search by name, keywords and category: every word must be found; small typos and letters in order still match.
+ *  Best first: the exact name, then names that start with the query, whole words of the name, whole keywords
+ *  (so a format's trade name such as "BiTE", "CrossMab" or "DuoBody" finds it), then parts of words. */
 export function searchIcons(lib: IconLibrary, query: string, category: string | null): IconDef[] {
   const pool = lib.categories.filter((c) => !category || c.id === category)
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const q = query.toLowerCase().trim().replace(/\s+/g, ' ')
+  const words = q.split(' ').filter(Boolean)
   if (!words.length) return pool.flatMap((c) => c.icons)
   const subseq = (needle: string, hay: string) => { let i = 0; for (const ch of hay) if (ch === needle[i]) i++; return i === needle.length }
   const near = (a: string, b: string) => {            // at most one typo: a wrong, missing, extra or swapped letter
@@ -62,22 +74,29 @@ export function searchIcons(lib: IconLibrary, query: string, category: string | 
     }
     return edits + (a.length - i) + (b.length - j) <= 1
   }
-  const scored: { icon: IconDef; score: number }[] = []
+  const split = (t: string) => t.split(/[^a-z0-9µα-ω+]+/).filter(Boolean)
+  const scored: { icon: IconDef; score: number; n: number }[] = []
+  let n = 0
   for (const c of pool) for (const icon of c.icons) {
+    n++
     const name = icon.name.toLowerCase(), keys = `${icon.keywords} ${icon.id.replace(/_/g, ' ')} ${c.name}`.toLowerCase()
-    const nameTokens = name.split(/[^a-z0-9µα-ω]+/).filter(Boolean)
-    const tokens = `${name} ${keys}`.split(/[^a-z0-9µα-ω]+/).filter(Boolean)
-    let score = 0
+    const nameTokens = split(name), keyTokens = split(keys)
+    const tokens = [...nameTokens, ...keyTokens]
+    const head = (w: string, t: string) => t.slice(0, Math.max(w.length, Math.min(t.length, w.length + 1)))
+    let score = name === q ? 1000 : name.startsWith(q) ? 400 : 0
     for (const w of words) {
-      const s = name.startsWith(w) ? 100 : tokens.some((t) => t.startsWith(w)) && name.includes(w) ? 80 : name.includes(w) ? 70 : tokens.some((t) => t.startsWith(w)) ? 50 : keys.includes(w) ? 40
-        : w.length >= 4 && nameTokens.some((t) => near(w, t.slice(0, Math.max(w.length, Math.min(t.length, w.length + 1))))) ? 30
-          : w.length >= 4 && tokens.some((t) => near(w, t.slice(0, Math.max(w.length, Math.min(t.length, w.length + 1))))) ? 20 : w.length >= 3 && tokens.some((t) => t[0] === w[0] && subseq(w, t)) ? 10 : 0
+      const kw = keyTokens.indexOf(w)
+      const s = name.startsWith(w) ? 100 : nameTokens.includes(w) ? 95 : nameTokens.some((t) => t.startsWith(w)) ? 85
+        : kw >= 0 ? 80 - Math.min(kw, 20) * 0.5                       // a whole keyword; earlier keywords describe the icon best
+          : name.includes(w) ? 60 : keyTokens.some((t) => t.startsWith(w)) ? 50 : keys.includes(w) ? 40
+            : w.length >= 4 && nameTokens.some((t) => near(w, head(w, t))) ? 30
+              : w.length >= 4 && tokens.some((t) => near(w, head(w, t))) ? 20 : w.length >= 3 && tokens.some((t) => t[0] === w[0] && subseq(w, t)) ? 10 : 0
       if (!s) { score = 0; break }
       score += s
     }
-    if (score) scored.push({ icon, score })
+    if (score) scored.push({ icon, score, n })
   }
-  return scored.sort((a, b) => b.score - a.score).map((s) => s.icon)
+  return scored.sort((a, b) => b.score - a.score || a.n - b.n).map((s) => s.icon)
 }
 
 // ------------------------------------------------------------------------- fonts
@@ -128,23 +147,100 @@ export function parseMarkup(line: string): [string, number][] {
   if (pos < line.length) out.push([line.slice(pos), 0])
   return out
 }
+const lineRuns = (raw: string, e: TextElement) => {
+  let cursor = 0
+  const size = e.size
+  const runs = parseMarkup(raw).map(([text, script]) => {
+    const sz = size * (script ? 0.65 : 1), w = measure(text, e.font, sz, e.bold, e.italic)
+    const run = { text, script, size: sz, dx: cursor, w, dy: script > 0 ? -0.36 * size : script < 0 ? 0.14 * size : 0 }
+    cursor += w
+    return run
+  })
+  return { runs, w: cursor }
+}
+
+const TOKEN = /(?:[\^_]\{[^{}]*\}|[^ ])+| +/g
+/** Break a text into lines at every Enter and, with `limit` (points), at spaces so that no line is wider (a word
+ *  that is wider stays whole). The same algorithm as `wrap_text` of backend/analysis_ui/elements.py. */
+export function wrapText(text: string, limit: number | null, widthOf: (line: string) => number): string[] {
+  const out: string[] = []
+  for (const para of text.split('\n')) {
+    if (limit === null) { out.push(para); continue }
+    let line = '', sep = ''
+    for (const tok of para.match(TOKEN) ?? []) {
+      if (tok[0] === ' ') { sep += tok; continue }
+      const cand = line + sep + tok
+      if (!line.trim() || widthOf(cand) <= limit + 0.01) line = cand
+      else { out.push(line); line = tok }
+      sep = ''
+    }
+    out.push(line)
+  }
+  return out
+}
+/** The wrap width of a text element in points (null = it does not wrap). */
+export function wrapWidth(e: TextElement, U: number): number | null {
+  return typeof e.w === 'number' && Number.isFinite(e.w) && e.w > 0 ? Math.round(Math.min(Math.max(e.w, 0.005), 10) * U * 100) / 100 : null
+}
+/** The same as the server's cleaning of a text: its lines are compared with ours. */
+const cleanText = (t: string) => t.replace(/\r\n?/g, '\n').replace(/\t/g, '    ')
+
+// The exports break wrapped text on the server, with the metrics of the real font files. The preview breaks the
+// lines itself at once (same algorithm, same font files, the browser's text measuring) and asks the server for
+// its line breaks in the background; when they arrive they are used, so that what is shown is what is exported.
+const wrapCache = new Map<string, string[]>()
+const wrapQueue = new Map<string, { key: string; item: Record<string, any> }>()
+const wrapAsked = new Set<string>()
+let wrapTimer: number | undefined
+let wrapOff = false
+/** For tests in the browser: compare the preview's own line breaks with the server's. */
+export const wrapDebug = { local: (e: TextElement, U: number) => { const lim = wrapWidth(e, U); return wrapText(cleanText(e.text), lim, (ln) => lineRuns(ln, e).w) }, cache: wrapCache, useServer: (on: boolean) => { wrapOff = !on; bumpFonts() } }
+if (typeof window !== 'undefined') (window as any).__auiWrap = wrapDebug          // like window.__aui: for checks in the browser
+function flushWrap() {
+  wrapTimer = undefined
+  const batch = [...wrapQueue.values()]
+  wrapQueue.clear()
+  if (!batch.length) return
+  fetch('/api/elements/wrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: batch.map((b) => b.item) }) })
+    .then((r) => r.json()).then((d) => {
+      if (d?.status !== 'ok' || !Array.isArray(d.lines)) return
+      batch.forEach((b, i) => { if (Array.isArray(d.lines[i])) wrapCache.set(b.key, d.lines[i]) })
+      while (wrapCache.size > 1500) wrapCache.delete(wrapCache.keys().next().value as string)
+      bumpFonts()
+    }).catch(() => { /* the preview keeps its own line breaks */ }).finally(() => { for (const b of batch) wrapAsked.delete(b.key) })
+}
+function serverLines(e: TextElement, text: string, U: number): string[] | undefined {
+  if (wrapOff || typeof fetch === 'undefined' || typeof window === 'undefined') return undefined
+  const item = { text, font: e.font, size: e.size, bold: !!e.bold, italic: !!e.italic, w: e.w, page_width: U / 72 }
+  const key = JSON.stringify(item)
+  const hit = wrapCache.get(key)
+  if (hit) return hit
+  if (!wrapAsked.has(key)) {
+    wrapAsked.add(key)
+    const slot = e.id || key                              // while an element is being resized only its latest width is asked for
+    const old = wrapQueue.get(slot)
+    if (old) wrapAsked.delete(old.key)
+    wrapQueue.set(slot, { key, item })
+    if (wrapTimer !== undefined) window.clearTimeout(wrapTimer)
+    wrapTimer = window.setTimeout(flushWrap, 70)
+  }
+  return undefined
+}
+
 /** Where every run of a text element goes, in points on the page (`U` = points per unit = the page width). */
 export function textLayout(e: TextElement, U: number): TextLayout {
   const size = e.size, lead = size * (e.line_spacing || 1.2)
   const pad = e.background || e.border ? e.padding ?? 3 : 0
   const x = e.x * U, y = e.y * U
+  const limit = wrapWidth(e, U), text = e.text || ' '
+  const raws = limit === null ? text.split('\n') : serverLines(e, cleanText(text), U) ?? wrapText(cleanText(text), limit, (ln) => lineRuns(ln, e).w)
   let widest = 0
-  const lines = (e.text || ' ').split('\n').map((raw, i) => {
-    let cursor = 0
-    const runs = parseMarkup(raw).map(([text, script]) => {
-      const sz = size * (script ? 0.65 : 1), w = measure(text, e.font, sz, e.bold, e.italic)
-      const run = { text, script, size: sz, dx: cursor, w, dy: script > 0 ? -0.36 * size : script < 0 ? 0.14 * size : 0 }
-      cursor += w
-      return run
-    })
-    widest = Math.max(widest, cursor)
-    return { runs, w: cursor, x: 0, baseline: y + i * lead + (lead - size) / 2 + 0.8 * size }
+  const lines = raws.map((raw, i) => {
+    const { runs, w } = lineRuns(raw, e)
+    widest = Math.max(widest, w)
+    return { runs, w, x: 0, baseline: y + i * lead + (lead - size) / 2 + 0.8 * size }
   })
+  if (limit !== null) widest = limit
   const off = (w: number) => (e.align === 'center' ? w / 2 : e.align === 'right' ? w : 0)
   for (const ln of lines) ln.x = x - off(ln.w)
   const height = lines.length * lead
@@ -278,6 +374,95 @@ export function newIcon(icon: IconDef & { w: number; h: number }, cx: number, cy
   const width = icon.w >= icon.h ? w : w * icon.w / icon.h          // the longer side gets the default size
   return { id: uid('el'), kind: 'icon', icon: icon.id, x: r5(cx - width / 2), y: r5(cy - width * icon.h / icon.w / 2), w: r5(width) }
 }
+/** The size (longer side, in units of the page width) a newly placed icon gets on a page that is `pageH` tall:
+ *  about 12 % of the page width, and never more than 60 % of the page height. */
+export const defaultIconSize = (pageH: number) => Math.max(0.02, Math.min(0.12, pageH * 0.6))
+/** Where to put a new element so that it does not land exactly on one that is already there: `at` (the wanted
+ *  centre) or the next free spot of a cascade that steps down and to the right, and starts again further right
+ *  (and finally at the left) when it would leave the page. `size` is the new element's width and height. */
+export function freeSpot(at: Pt, size: { w: number; h: number }, pageH: number, taken: Pt[], step = 0.025): Pt {
+  const fits = (p: Pt) => p.x + size.w / 2 <= 1 + 1e-9 && p.y + size.h / 2 <= pageH + 1e-9 && p.x - size.w / 2 >= -1e-9 && p.y - size.h / 2 >= -1e-9
+  const free = (p: Pt) => !taken.some((t) => Math.abs(t.x - p.x) < step * 0.45 && Math.abs(t.y - p.y) < step * 0.45)
+  const start = { x: Math.min(Math.max(at.x, size.w / 2), Math.max(size.w / 2, 1 - size.w / 2)), y: Math.min(Math.max(at.y, size.h / 2), Math.max(size.h / 2, pageH - size.h / 2)) }
+  let first: Pt | null = null
+  for (let col = 0; col < 40; col++) {
+    // every new diagonal starts two steps to the right of the one before, wrapping to the left edge
+    let x0 = start.x + col * 2 * step
+    const span = Math.max(step, 1 - size.w)
+    if (x0 + size.w / 2 > 1) x0 = size.w / 2 + ((x0 - size.w / 2) % span)
+    for (let k = 0; k < 60; k++) {
+      const p = { x: r5(x0 + k * step), y: r5(start.y + k * step) }
+      if (!fits(p)) break
+      first ??= p
+      if (free(p)) return p
+    }
+  }
+  return first ?? start
+}
+
+// ----------------------------------------------- transforming several elements together
+/** The centre of an element as it is drawn (turned), in points. */
+export function drawnCentre(e: FigElement, U: number, lib: IconLibrary | null): Pt {
+  const b = elementBox(e, U, lib), c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
+  return e.kind === 'text' && e.rotation ? rotatePoint(c, elementPivot(e, U, lib), e.rotation) : c
+}
+const turnOf = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 10) / 10
+/** A text element turned by `rot` whose drawn centre is at `centre` (points). */
+function textAt(e: TextElement, centre: Pt, rot: number, U: number): TextElement {
+  const L = textLayout(e, U)
+  const d = rotatePoint({ x: L.box.x + L.box.w / 2 - L.pivot.x, y: L.box.y + L.box.h / 2 - L.pivot.y }, { x: 0, y: 0 }, rot)
+  const pivot = { x: centre.x - d.x, y: centre.y - d.y }
+  return { ...e, rotation: rot || undefined, x: r5(pivot.x / U), y: r5((pivot.y - (L.pivot.y - e.y * U)) / U) }
+}
+/** A box, icon or image whose centre is at `c` (points) with width `w` and height `h` (points). */
+function boxAt<T extends FigElement>(e: T, c: Pt, w: number, h: number, U: number): T {
+  return { ...e, x: r5((c.x - w / 2) / U), y: r5((c.y - h / 2) / U), w: r5(w / U), ...(isBox(e) ? { h: r5(h / U) } : {}) }
+}
+/** Scale an element by `k` about the point `A` (points): position and size. Line widths, arrow heads, corner
+ *  radii and paddings stay as they are; the size of text follows only with `fonts`. */
+export function scaleElement(e: FigElement, A: Pt, k: number, U: number, lib: IconLibrary | null, fonts: boolean): FigElement {
+  const sc = (p: Pt) => ({ x: A.x + (p.x - A.x) * k, y: A.y + (p.y - A.y) * k })
+  if (isLine(e)) { const a = sc({ x: e.x * U, y: e.y * U }), b = sc({ x: e.x2 * U, y: e.y2 * U }); return { ...e, x: r5(a.x / U), y: r5(a.y / U), x2: r5(b.x / U), y2: r5(b.y / U) } }
+  if (e.kind === 'text') {
+    const rot = e.rotation ?? 0
+    if (fonts) return textAt({ ...e, size: Math.max(2, Math.min(200, Math.round(e.size * k * 100) / 100)), ...(e.w ? { w: r5(e.w * k) } : {}) }, sc(drawnCentre(e, U, lib)), rot, U)
+    if (!e.w) return textAt(e, sc(drawnCentre(e, U, lib)), rot, U)
+    // a text with a width: its block gets wider or narrower and the lines are broken again; its top-left corner follows the scaling
+    const corner = (t: TextElement) => { const L = textLayout(t, U); return rotatePoint({ x: L.box.x, y: L.box.y }, L.pivot, t.rotation ?? 0) }
+    const next = { ...e, w: r5(e.w * k) }, want = sc(corner(e)), got = corner(next)
+    return moved(next, (want.x - got.x) / U, (want.y - got.y) / U)
+  }
+  const b = elementBox(e, U, lib)
+  return boxAt(e, sc({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), b.w * k, b.h * k, U)
+}
+/** Turn an element by `deg` (clockwise) about the point `C` (points). */
+export function rotateElement(e: FigElement, C: Pt, deg: number, U: number, lib: IconLibrary | null): FigElement {
+  if (isLine(e)) { const a = rotatePoint({ x: e.x * U, y: e.y * U }, C, deg), b = rotatePoint({ x: e.x2 * U, y: e.y2 * U }, C, deg); return { ...e, x: r5(a.x / U), y: r5(a.y / U), x2: r5(b.x / U), y2: r5(b.y / U) } }
+  const rot = turnOf((e.rotation ?? 0) + deg)
+  if (e.kind === 'text') return textAt(e, rotatePoint(drawnCentre(e, U, lib), C, deg), rot, U)
+  const b = elementBox(e, U, lib)
+  return { ...boxAt(e, rotatePoint({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, C, deg), b.w, b.h, U), rotation: rot }
+}
+/** Mirror an element in the vertical (`h`) or horizontal (`v`) line through `C` (points). Text stays readable:
+ *  it moves to the mirrored place and its turn is reversed. */
+export function flipElement(e: FigElement, C: Pt, axis: 'h' | 'v', U: number, lib: IconLibrary | null): FigElement {
+  const mir = (p: Pt) => (axis === 'h' ? { x: 2 * C.x - p.x, y: p.y } : { x: p.x, y: 2 * C.y - p.y })
+  if (isLine(e)) { const a = mir({ x: e.x * U, y: e.y * U }), b = mir({ x: e.x2 * U, y: e.y2 * U }); return { ...e, x: r5(a.x / U), y: r5(a.y / U), x2: r5(b.x / U), y2: r5(b.y / U), bend: -(e.bend || 0) || 0 } }
+  const rot = turnOf(-(e.rotation ?? 0))
+  if (e.kind === 'text') return textAt(e, mir(drawnCentre(e, U, lib)), rot, U)
+  const b = elementBox(e, U, lib)
+  const out: any = { ...boxAt(e, mir({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), b.w, b.h, U), rotation: rot || undefined }
+  if (axis === 'h') out.flip_h = !(e as any).flip_h
+  else if (e.kind === 'icon' || e.kind === 'image') out.flip_v = !e.flip_v            // boxes, brackets and braces are the same upside down
+  return out
+}
+/** Mirror the selected elements together, in the line through the middle of the selection. */
+export function flipElements(layoutId: string, ids: string[], axis: 'h' | 'v', U: number, lib: IconLibrary | null) {
+  const all = elementsOf(layoutId), sel = all.filter((e) => ids.includes(e.id) && !e.locked)
+  if (!sel.length) return
+  const u = unionBounds(sel.map((e) => elementBounds(e, U, lib))), C = { x: (u.x0 + u.x1) / 2, y: (u.y0 + u.y1) / 2 }
+  commitElements(layoutId, all.map((e) => (sel.includes(e) ? flipElement(e, C, axis, U, lib) : e)))
+}
 export function elementName(e: FigElement, lib: IconLibrary | null): string {
   if (e.kind === 'text') return e.text.replace(MARK, '$2').split('\n')[0].slice(0, 28) || 'Text'
   if (e.kind === 'icon') return lib?.byId.get(e.icon)?.name ?? e.icon
@@ -327,7 +512,7 @@ export function patchElements(layoutId: string, ids: string[], patch: (e: FigEle
 export function deleteElements(layoutId: string, ids: string[]) { commitElements(layoutId, elementsOf(layoutId).filter((e) => !ids.includes(e.id))) }
 
 /** Copies with new ids; groups stay together but separate from their originals. */
-function copies(list: FigElement[], dx: number, dy: number): FigElement[] {
+export function copiesOf(list: FigElement[], dx: number, dy: number): FigElement[] {
   const groups = new Map<string, string>()
   return list.map((e) => {
     const c = moved({ ...e, id: uid('el'), locked: undefined } as FigElement, dx, dy)
@@ -336,7 +521,7 @@ function copies(list: FigElement[], dx: number, dy: number): FigElement[] {
   })
 }
 export function duplicateElements(layoutId: string, ids: string[]): string[] {
-  const all = elementsOf(layoutId), fresh = copies(all.filter((e) => ids.includes(e.id)), 0.02, 0.02)
+  const all = elementsOf(layoutId), fresh = copiesOf(all.filter((e) => ids.includes(e.id)), 0.02, 0.02)
   if (fresh.length) commitElements(layoutId, [...all, ...fresh])
   return fresh.map((e) => e.id)
 }
@@ -351,7 +536,7 @@ export const hasClipboard = () => !!clipboard?.items.length
 export function pasteElements(layoutId: string): string[] {
   if (!clipboard?.items.length) return []
   const step = clipboard.from === layoutId ? 0.02 * ++clipboard.pastes : 0
-  const fresh = copies(clipboard.items, step, step)
+  const fresh = copiesOf(clipboard.items, step, step)
   commitElements(layoutId, [...elementsOf(layoutId), ...fresh])
   return fresh.map((e) => e.id)
 }

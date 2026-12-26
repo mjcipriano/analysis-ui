@@ -14,6 +14,11 @@ panels get no panel letter unless they carry ``"label": true``.
 shapes, small images) drawn above all panels anywhere on the page; see
 ``elements``.
 
+A figure without panels is a free canvas for such elements (a schematic):
+``{"panels": [], "width": 7.0, "canvas": {"height": 4.0}, "elements": [...]}``
+is a page of 7 × 4 in; ``background`` (a colour) and ``transparent`` apply as
+for every figure.
+
 Every graph panel is re-rendered at the size of its cell, so fonts and line
 widths are identical across panels. SVG and PDF output are vector compositions (PDF
 needs ``pypdf``; without it the page is a raster image inside a PDF); raster
@@ -39,6 +44,14 @@ def _geometry(spec: dict):
     flow left-to-right, top-to-bottom, one cell each. Returns the panels, the
     page size and one rectangle (x, y, w, h in inches) per panel."""
     panels = spec.get("panels") or []
+    canvas = spec.get("canvas") if isinstance(spec.get("canvas"), dict) else None
+    if not panels and canvas:           # a free canvas: a page of a given size for free elements, without a grid
+        try:
+            width = min(max(float(spec.get("width") or 7.0), 0.5), 40.0)
+            height = min(max(float(canvas.get("height") or 4.0), 0.4), 40.0)
+        except (TypeError, ValueError):
+            raise AnalysisError("The size of the canvas is not a number.") from None
+        return [], width, height, [], "", 16.0
     if not panels:
         raise AnalysisError("Add at least one graph to the layout.")
     if len(panels) > MAX_PANELS:

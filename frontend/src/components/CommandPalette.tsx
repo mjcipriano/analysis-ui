@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { openNewSchematic } from './NewSchematic'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store'
 import { Icon } from './ui'
@@ -31,6 +32,7 @@ export function CommandPalette({ onImport }: { onImport: () => void }) {
     add({ id: 'ai', label: 'AI settings (API key)…', icon: 'sliders', group: 'Actions', run: () => setUi({ aiSettings: true }) })
     add({ id: 'board', label: 'Show all graphs', icon: 'layers', group: 'Actions', run: () => s.select({ kind: 'board' }) })
     add({ id: 'figure', label: 'New multi-panel figure', icon: 'layers', group: 'Actions', disabled: !s.items.some((i) => i.kind === 'graph'), run: () => { s.addLayout() } })
+    add({ id: 'schematic', label: 'New schematic (free canvas)', icon: 'edit', group: 'Actions', run: () => { openNewSchematic() } })
     add({ id: 'help', label: 'Help: getting started', icon: 'info', group: 'Actions', run: () => setUi({ help: { tab: 'start' } }) })
     add({ id: 'choose', label: 'Which analysis should I use?', hint: 'guide', icon: 'wand', group: 'Actions', run: () => setUi({ help: { tab: 'choose' } }) })
     for (const t of s.catalog.glossary ?? []) add({ id: `t:${t.term}`, label: `What is “${t.term}”?`, hint: 'glossary', icon: 'info', group: 'Glossary', run: () => setUi({ help: { tab: 'glossary', id: t.term } }) })

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Figure tool: text boxes with a width wrap automatically and have resize
+  handles; "New schematic" makes a free canvas with no panels; icons placed
+  by click no longer stack; multi-selections can be resized, rotated and
+  flipped; Alt-drag duplicates; right-click menus; picker favourites,
+  keyboard navigation and thumbnail size.
+- Check figure covers free elements: text sizes, more than two font
+  families, elements outside the page, low-resolution free images.
+- Changed: snapping is switched off with Ctrl/Cmd while dragging (Alt now
+  duplicates).
 - Claude (through the MCP server, now 38 tools) and the built-in assistant can
   draw on figures: `search_icons`, `get_figure`, `add_figure_elements` and
   `update_figure_elements` add free text, icons, arrows and shapes, and

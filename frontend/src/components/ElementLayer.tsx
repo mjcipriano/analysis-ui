@@ -1,16 +1,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import {
-  boxPath, commitElements, copyElements, dashArray, deleteElements, duplicateElements, elementBounds, elementBox, elementPivot, elementsOf, ensureFont, genericFamily, groupElements,
-  hasClipboard, isBox, isLine, lineGeometry, moved, newShape, newText, pasteElements, patchElements, redoElements, reorderElements, rotatePoint, rotation, snapMove, textLayout,
-  undoElements, unionBounds, useFonts, withGroup, iconMarkup, type Bounds, type Box, type ElementStyle, type ElementTool, type IconLibrary, type Pt,
+  boxPath, canRedo, canUndo, commitElements, copiesOf, copyElements, dashArray, deleteElements, duplicateElements, elementBounds, elementBox, elementPivot, elementsOf, ensureFont, flipElements, genericFamily, groupElements,
+  hasClipboard, isBox, isLine, lineGeometry, moved, newShape, newText, pasteElements, patchElements, redoElements, reorderElements, rotateElement, rotatePoint, rotation, scaleElement, snapMove, textLayout,
+  undoElements, unionBounds, useFonts, withGroup, wrapWidth, iconMarkup, type Bounds, type Box, type ElementStyle, type ElementTool, type IconLibrary, type Pt,
 } from '../elements'
 import type { BoxElement, FigElement, LineElement, TextElement } from '../types'
+import { Menu, type MenuEntry } from './ui'
 
 export interface LayerHandle {
   /** a press on the page outside every element: starts a selection rectangle */
   paperDown: (e: React.MouseEvent) => void
   /** client coordinates → units of the page width */
   pointAt: (clientX: number, clientY: number) => Pt
+  /** a right-click on the page outside every element */
+  paperMenu: (e: React.MouseEvent) => void
 }
 
 interface Props {
@@ -100,6 +103,7 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
   const [guides, setGuides] = useState<{ gx: number[]; gy: number[] }>({ gx: [], gy: [] })
   const [marquee, setMarquee] = useState<Bounds | null>(null)
   const [draft, setDraft] = useState<FigElement | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; ids: string[]; at: Pt } | null>(null)
   const { version } = useFonts()
   void version                                    // text is measured again once a font file has loaded
   const U = W, px = 1 / ptPx                      // px: one screen pixel in points
@@ -151,20 +155,27 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     }
     const ids = selected.includes(el.id) ? selected : group
     if (ids !== selected) onSelect(ids)
-    const movers = elements.filter((x) => ids.includes(x.id) && !x.locked)
-    if (!movers.length) { ev.stopPropagation(); return }
-    const start = toPt(ev), b0 = unionBounds(movers.map(bounds)), lines = snapLines(ids)
+    focusPaper()
+    // Alt / Option held when the drag starts: copies are dragged and the originals stay where they are
+    const copying = ev.altKey
+    const originals = elements.filter((x) => ids.includes(x.id) && (copying || !x.locked))
+    if (!originals.length) { ev.stopPropagation(); return }
+    const movers = copying ? copiesOf(originals, 0, 0) : originals
+    const base = copying ? [...elements, ...movers] : elements
+    const start = toPt(ev), b0 = unionBounds(originals.map(bounds)), lines = snapLines(copying ? [] : ids)
     track(ev, (p, me) => {
       let dx = p.x - start.x, dy = p.y - start.y
-      if (me.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }
-      if (snap && !me.altKey) {
+      if (me.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }       // straight across or straight down
+      if (snap && !me.ctrlKey && !me.metaKey) {
         const s = snapMove({ x0: b0.x0 + dx, y0: b0.y0 + dy, x1: b0.x1 + dx, y1: b0.y1 + dy }, lines.xs, lines.ys, 5 * px)
-        dx += s.dx; dy += s.dy
-        setGuides({ gx: s.gx, gy: s.gy })
+        if (!me.shiftKey || dx !== 0) dx += s.dx
+        if (!me.shiftKey || dy !== 0) dy += s.dy
+        setGuides({ gx: me.shiftKey && dx === 0 ? [] : s.gx, gy: me.shiftKey && dy === 0 ? [] : s.gy })
       } else setGuides({ gx: [], gy: [] })
-      return elements.map((x) => (movers.includes(x) ? moved(x, dx / U, dy / U) : x))
-    })
+      return base.map((x) => (movers.includes(x) ? moved(x, dx / U, dy / U) : x))
+    }, (active) => { if (active && copying) onSelect(movers.map((x) => x.id)) })
   }
+  const focusPaper = () => { (svg.current?.parentElement as HTMLElement | null)?.focus({ preventScroll: true }) }
 
   const replace = (el: FigElement, patch: Partial<FigElement>) => elements.map((x) => (x.id === el.id ? ({ ...x, ...patch } as FigElement) : x))
   const resize = (ev: React.MouseEvent, el: FigElement, hx: number, hy: number) => {
@@ -177,6 +188,45 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       if (keep || (me.shiftKey && hx && hy)) { const k = hx && hy ? Math.max(w / b.w, h / b.h) : hx ? w / b.w : h / b.h; w = b.w * k; h = b.h * k }
       const c = rotatePoint({ x: A.x + hx * w / 2, y: A.y + hy * h / 2 }, A, rot)
       return replace(el, { x: r5((c.x - w / 2) / U), y: r5((c.y - h / 2) / U), w: r5(w / U), ...(isBox(el) ? { h: r5(h / U) } : {}) } as Partial<FigElement>)
+    })
+  }
+  /** The left or right handle of a text: sets the width it wraps to; the opposite edge stays where it is. */
+  const resizeText = (ev: React.MouseEvent, el: TextElement, hx: number) => {
+    const rot = el.rotation ?? 0, pad = el.background || el.border ? el.padding ?? 3 : 0
+    const edge = (t: TextElement) => { const L = textLayout(t, U); return rotatePoint({ x: hx > 0 ? L.box.x + pad : L.box.x + L.box.w - pad, y: L.box.y + pad }, L.pivot, rot) }
+    const A = edge(el)                                    // the top corner of the edge that stays put, as drawn
+    track(ev, (p) => {
+      const v = rotatePoint(p, A, -rot)
+      const w = Math.max(el.size * 1.5, (v.x - A.x) * hx), left = hx > 0 ? A.x : A.x - w
+      const x = el.align === 'center' ? left + w / 2 : el.align === 'right' ? left + w : left
+      const next: TextElement = { ...el, w: r5(w / U), x: r5(x / U), y: r5(A.y / U) }
+      const got = edge(next)                              // the lines were broken again: keep the fixed corner where it was
+      return replace(el, moved(next, (A.x - got.x) / U, (A.y - got.y) / U))
+    })
+  }
+  const members = () => elements.filter((x) => selected.includes(x.id) && !x.locked)
+  /** A corner handle of a selection of several elements: all of them are scaled about the opposite corner. */
+  const groupResize = (ev: React.MouseEvent, hx: number, hy: number) => {
+    const ms = members()
+    if (!ms.length) return
+    const b0 = unionBounds(ms.map(bounds)), bw = b0.x1 - b0.x0, bh = b0.y1 - b0.y0
+    const A = { x: hx > 0 ? b0.x0 : b0.x1, y: hy > 0 ? b0.y0 : b0.y1 }
+    track(ev, (p, me) => {
+      const k = Math.max(0.05, bw > 1e-6 ? (p.x - A.x) * hx / bw : 0, bh > 1e-6 ? (p.y - A.y) * hy / bh : 0)
+      return elements.map((x) => (ms.includes(x) ? scaleElement(x, A, k, U, lib, me.shiftKey) : x))
+    })
+  }
+  /** The turn handle of a selection of several elements: all of them turn about the middle of the selection. */
+  const groupTurn = (ev: React.MouseEvent) => {
+    const ms = members()
+    if (!ms.length) return
+    const b0 = unionBounds(ms.map(bounds)), C = { x: (b0.x0 + b0.x1) / 2, y: (b0.y0 + b0.y1) / 2 }
+    const angle = (p: Pt) => Math.atan2(p.y - C.y, p.x - C.x) * 180 / Math.PI
+    const a0 = angle(toPt(ev))
+    track(ev, (p, me) => {
+      let d = angle(p) - a0
+      if (me.shiftKey) d = Math.round(d / 15) * 15
+      return elements.map((x) => (ms.includes(x) ? rotateElement(x, C, d, U, lib) : x))
     })
   }
   const turn = (ev: React.MouseEvent, el: FigElement) => {
@@ -195,7 +245,7 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       if (me.shiftKey) {
         const d = Math.hypot(p.x - other.x, p.y - other.y), a = Math.round(Math.atan2(p.y - other.y, p.x - other.x) / (Math.PI / 12)) * (Math.PI / 12)
         q = { x: other.x + d * Math.cos(a), y: other.y + d * Math.sin(a) }
-      } else if (snap && !me.altKey) {
+      } else if (snap && !me.ctrlKey && !me.metaKey) {
         const s = snapMove({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }, lines.xs, lines.ys, 5 * px)
         q = { x: p.x + s.dx, y: p.y + s.dy }
         setGuides({ gx: s.gx, gy: s.gy })
@@ -214,10 +264,18 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
   }
 
   const select = (b: Bounds) => elements.filter((e) => { const eb = bounds(e); return eb.x1 >= b.x0 && eb.x0 <= b.x1 && eb.y1 >= b.y0 && eb.y0 <= b.y1 })
+  const openMenu = (ev: React.MouseEvent, ids: string[]) => {
+    ev.preventDefault(); ev.stopPropagation()
+    if (editing) (document.activeElement as HTMLElement | null)?.blur()
+    const p = toPt(ev)
+    setMenu({ x: ev.clientX, y: ev.clientY, ids, at: { x: p.x / U, y: p.y / U } })
+  }
   useImperativeHandle(ref, () => ({
+    paperMenu: (ev) => { if (!tool && svg.current) { onSelect([]); openMenu(ev, []) } },
     pointAt: (clientX, clientY) => { const p = toPt({ clientX, clientY }); return { x: p.x / U, y: p.y / U } },
     paperDown: (ev) => {
       if (ev.button !== 0 || tool || !svg.current) return
+      focusPaper()
       const start = toPt(ev)
       let box: Bounds | null = null
       const move = (me: MouseEvent) => {
@@ -273,8 +331,20 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
       if (document.querySelector('.modal-backdrop')) return
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase()
-      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redoElements(layoutId); else undoElements(layoutId); return }
-      if (mod && k === 'y') { e.preventDefault(); redoElements(layoutId); return }
+      // undo and redo belong to the elements while the figure is shown and they have a history
+      if (mod && k === 'z') { if (e.shiftKey ? canRedo(layoutId) : canUndo(layoutId)) { e.preventDefault(); if (e.shiftKey) redoElements(layoutId); else undoElements(layoutId) } return }
+      if (mod && k === 'y') { if (canRedo(layoutId)) { e.preventDefault(); redoElements(layoutId) } return }
+      if (e.key === 'Tab' && !mod && !e.altKey && elements.length) {
+        // Tab walks through the elements (bottom to top; Shift: the other way) while the figure, not a control, has the focus
+        const ae = document.activeElement, paper = svg.current?.parentElement
+        if (ae && ae !== document.body && !(paper && paper.contains(ae))) return
+        e.preventDefault()
+        const stops = elements.filter((x, i) => !x.group || elements.findIndex((y) => y.group === x.group) === i)
+        const at = stops.findIndex((x) => selected.includes(x.id) || (x.group && elements.some((y) => y.group === x.group && selected.includes(y.id))))
+        const next = stops[(at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]
+        onSelect(withGroup(elements, next.id)); focusPaper()
+        return
+      }
       if (mod && k === 'v') { if (hasClipboard()) { e.preventDefault(); onSelect(pasteElements(layoutId)) } return }
       if (mod && k === 'a') { if (elements.length) { e.preventDefault(); onSelect(elements.map((x) => x.id)) } return }
       if (e.key === 'Escape') { if (tool) setTool(null); else if (selected.length) onSelect([]); return }
@@ -317,13 +387,13 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     }
     const b = elementBox(e, U, lib), c = elementPivot(e, U, lib), rot = rotation(e)
     const pad = 2 * px, x0 = b.x - pad, y0 = b.y - pad, w = b.w + 2 * pad, h = b.h + 2 * pad
-    const corners = e.kind === 'text' ? [] : isBox(e) ? [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+    const corners = e.kind === 'text' ? [[-1, 0], [1, 0]] : isBox(e) ? [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]
     const cur = (hx: number, hy: number) => (hx && hy ? (hx * hy > 0 ? 'nwse-resize' : 'nesw-resize') : hx ? 'ew-resize' : 'ns-resize')
     return (
       <g key={e.id} transform={rot ? `rotate(${rot} ${c.x} ${c.y})` : undefined}>
         <rect className={`el-outline ${e.locked ? 'locked' : ''}`} x={x0} y={y0} width={w} height={h} strokeWidth={px} />
         {single && !e.locked && !tool && editing !== e.id && <>
-          {corners.map(([hx, hy]) => handle(`r${hx}${hy}`, { x: b.x + b.w / 2 + hx * b.w / 2, y: b.y + b.h / 2 + hy * b.h / 2 }, cur(hx, hy), (ev) => resize(ev, e, hx, hy)))}
+          {corners.map(([hx, hy]) => handle(`r${hx}${hy}`, { x: b.x + b.w / 2 + hx * b.w / 2, y: b.y + b.h / 2 + hy * b.h / 2 }, cur(hx, hy), (ev) => (e.kind === 'text' ? resizeText(ev, e, hx) : resize(ev, e, hx, hy))))}
           <line className="el-outline" x1={b.x + b.w / 2} y1={y0} x2={b.x + b.w / 2} y2={y0 - 16 * px} strokeWidth={px} />
           <circle className="el-handle rotate" data-handle="rotate" cx={b.x + b.w / 2} cy={y0 - 16 * px} r={hs * 0.6} strokeWidth={px * 1.2} style={{ cursor: 'grab' }} onMouseDown={(ev) => turn(ev, e)}><title>Drag to turn (Shift: steps of 15°)</title></circle>
         </>}
@@ -331,23 +401,77 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     )
   })
 
+  // several elements selected: one box around them, with corner handles that scale and a handle that turns them all
+  const free = list.filter((e) => selected.includes(e.id) && !e.locked)
+  let groupBox: JSX.Element | null = null
+  if (selected.length > 1 && free.length && !tool && !editing) {
+    const g = unionBounds(free.map(bounds)), pad = 5 * px
+    const x0 = g.x0 - pad, y0 = g.y0 - pad, x1 = g.x1 + pad, y1 = g.y1 + pad, mx = (x0 + x1) / 2
+    groupBox = (
+      <g data-testid="el-group-box">
+        <rect className="el-outline group" x={x0} y={y0} width={x1 - x0} height={y1 - y0} strokeWidth={px} strokeDasharray={`${4 * px} ${3 * px}`} />
+        {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([hx, hy]) => (
+          <rect key={`g${hx}${hy}`} className="el-handle" data-handle={`g${hx}${hy}`} x={(hx < 0 ? x0 : x1) - hs / 2} y={(hy < 0 ? y0 : y1) - hs / 2} width={hs} height={hs} strokeWidth={px * 1.2}
+            style={{ cursor: hx * hy > 0 ? 'nwse-resize' : 'nesw-resize' }} onMouseDown={(ev) => groupResize(ev, hx, hy)}><title>Drag to scale the selection (Shift: text sizes too)</title></rect>
+        ))}
+        <line className="el-outline" x1={mx} y1={y0} x2={mx} y2={y0 - 16 * px} strokeWidth={px} />
+        <circle className="el-handle rotate" data-handle="group-rotate" cx={mx} cy={y0 - 16 * px} r={hs * 0.6} strokeWidth={px * 1.2} style={{ cursor: 'grab' }} onMouseDown={groupTurn}><title>Drag to turn the selection about its middle (Shift: steps of 15°)</title></circle>
+      </g>
+    )
+  }
+
+  const menuItems = (): MenuEntry[] => {
+    if (!menu) return []
+    const ids = menu.ids, sel = elements.filter((e) => ids.includes(e.id))
+    const paste: MenuEntry = { label: 'Paste', icon: 'copy', hint: 'Ctrl/⌘ V', disabled: !hasClipboard(), onClick: () => onSelect(pasteElements(layoutId)) }
+    if (!sel.length) return [
+      { label: 'Add text here', icon: 'plus', onClick: () => { const t = newText(menu.at.x, menu.at.y, style); commitElements(layoutId, [...elementsOf(layoutId), t]); onSelect([t.id]); setEditing(t.id) } },
+      paste,
+      { label: 'Select all', hint: 'Ctrl/⌘ A', disabled: !elements.length, onClick: () => onSelect(elements.map((e) => e.id)) },
+    ]
+    const unlocked = sel.filter((e) => !e.locked).map((e) => e.id), locked = sel.every((e) => e.locked)
+    const grouped = sel.length > 1 && !!sel[0].group && sel.every((e) => e.group === sel[0].group)
+    const one = sel.length === 1 ? sel[0] : null
+    return [
+      ...(one?.kind === 'text' && !one.locked ? [{ label: 'Edit text', icon: 'edit', hint: 'double-click', onClick: () => { onSelect([one.id]); setEditing(one.id) } }] : []),
+      { label: 'Duplicate', icon: 'copy', hint: 'Ctrl/⌘ D', onClick: () => onSelect(duplicateElements(layoutId, ids)) },
+      { label: 'Copy', hint: 'Ctrl/⌘ C', onClick: () => { copyElements(layoutId, ids) } },
+      { label: 'Cut', hint: 'Ctrl/⌘ X', disabled: !unlocked.length, onClick: () => { copyElements(layoutId, ids); deleteElements(layoutId, unlocked); onSelect([]) } },
+      paste,
+      { divider: true },
+      { label: 'Bring to front', onClick: () => reorderElements(layoutId, ids, 'front') },
+      { label: 'Bring forward', hint: ']', onClick: () => reorderElements(layoutId, ids, 'forward') },
+      { label: 'Send backward', hint: '[', onClick: () => reorderElements(layoutId, ids, 'backward') },
+      { label: 'Send to back', onClick: () => reorderElements(layoutId, ids, 'back') },
+      { divider: true },
+      { label: 'Flip horizontally', disabled: !unlocked.length, onClick: () => flipElements(layoutId, ids, 'h', U, lib) },
+      { label: 'Flip vertically', disabled: !unlocked.length, onClick: () => flipElements(layoutId, ids, 'v', U, lib) },
+      ...(sel.length > 1 ? [{ label: grouped ? 'Ungroup' : 'Group', hint: grouped ? 'Ctrl/⌘ Shift G' : 'Ctrl/⌘ G', onClick: () => groupElements(layoutId, ids, !grouped) }] : []),
+      { label: locked ? 'Unlock' : 'Lock', onClick: () => patchElements(layoutId, ids, (e) => ({ ...e, locked: !locked } as FigElement)) },
+      { divider: true },
+      { label: 'Delete', icon: 'trash', danger: true, hint: 'Del', disabled: !unlocked.length, onClick: () => { deleteElements(layoutId, unlocked); onSelect([]) } },
+    ]
+  }
+
   const edited = editing ? elements.find((e): e is TextElement => e.id === editing && e.kind === 'text') : undefined
   return (
     <>
       <svg ref={svg} className={`el-layer ${tool ? 'drawing' : ''}`} viewBox={`0 0 ${W} ${H}`} data-testid="element-layer">
         {list.map((e) => (
           <g key={e.id} className={`el ${e.locked ? 'locked' : ''}`} data-el={e.id} data-kind={e.kind === 'shape' ? e.shape : e.kind} style={{ opacity: editing === e.id ? 0.15 : undefined }}
-            onMouseDown={(ev) => downOn(ev, e)} onDoubleClick={(ev) => { if (e.kind === 'text' && !e.locked && !tool) { ev.stopPropagation(); onSelect([e.id]); setEditing(e.id) } }}>
+            onMouseDown={(ev) => downOn(ev, e)} onContextMenu={(ev) => { if (tool) return; const ids = selected.includes(e.id) ? selected : withGroup(elements, e.id); if (ids !== selected) onSelect(ids); openMenu(ev, ids) }} onDoubleClick={(ev) => { if (e.kind === 'text' && !e.locked && !tool) { ev.stopPropagation(); onSelect([e.id]); setEditing(e.id) } }}>
             <ElementShape e={e} U={U} lib={lib} hit={10 * px} />
           </g>
         ))}
         {draft && <g opacity={0.7}><ElementShape e={draft} U={U} lib={lib} hit={0} /></g>}
         {tool && <rect className="el-draw" x={0} y={0} width={W} height={H} fill="transparent" onMouseDown={drawDown} />}
         {decorations}
+        {groupBox}
         {guides.gx.map((x) => <line key={`gx${x}`} className="el-guide" x1={x} y1={0} x2={x} y2={H} strokeWidth={px} />)}
         {guides.gy.map((y) => <line key={`gy${y}`} className="el-guide" x1={0} y1={y} x2={W} y2={y} strokeWidth={px} />)}
         {marquee && <rect className="el-marquee" x={marquee.x0} y={marquee.y0} width={marquee.x1 - marquee.x0} height={marquee.y1 - marquee.y0} strokeWidth={px} />}
       </svg>
+      {menu && <Menu at={{ x: menu.x, y: menu.y }} items={menuItems()} onClose={() => setMenu(null)} />}
       {edited && <TextEdit key={edited.id} el={edited} U={U} ptPx={ptPx} onDone={(text) => {
         setEditing(null)
         if (!text.trim()) { deleteElements(layoutId, [edited.id]); onSelect([]) }
@@ -364,12 +488,13 @@ function TextEdit({ el, U, ptPx, onDone }: { el: TextElement; U: number; ptPx: n
   const done = useRef(false)
   useEffect(() => { ref.current?.focus(); ref.current?.select() }, [])
   const L = textLayout({ ...el, text: text || ' ' }, U)
-  const width = Math.max(L.box.w + el.size * 2.5, el.size * 6)
+  const wraps = wrapWidth(el, U) !== null
+  const width = wraps ? L.box.w : Math.max(L.box.w + el.size * 2.5, el.size * 6)
   const left = el.align === 'center' ? L.pivot.x - width / 2 : el.align === 'right' ? L.box.x + L.box.w - width : L.box.x
   const finish = () => { if (!done.current) { done.current = true; onDone(text) } }
   return (
-    <textarea ref={ref} className="el-edit" data-testid="element-edit" value={text} spellCheck={false} rows={text.split('\n').length}
-      style={{ left: left * ptPx, top: L.box.y * ptPx, width: width * ptPx, fontSize: el.size * ptPx, lineHeight: el.line_spacing || 1.2, fontFamily: `"${el.font}", ${genericFamily(el.font)}`,
+    <textarea ref={ref} className="el-edit" data-testid="element-edit" value={text} spellCheck={false} rows={wraps ? L.lines.length : text.split('\n').length}
+      style={{ whiteSpace: wraps ? 'pre-wrap' : undefined, left: left * ptPx, top: L.box.y * ptPx, width: width * ptPx, fontSize: el.size * ptPx, lineHeight: el.line_spacing || 1.2, fontFamily: `"${el.font}", ${genericFamily(el.font)}`,
         fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? 'italic' : 'normal', color: el.color, textAlign: el.align }}
       onChange={(e) => setText(e.target.value)} onBlur={finish} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finish() } }} />

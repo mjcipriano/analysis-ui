@@ -2,6 +2,8 @@
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
 import { layoutPanels, newImagePanel, panelsPatch, replaceImage } from './figure'
+import { commitElements, elementsOf } from './elements'
+import { uid } from './format'
 import { useStore } from './store'
 
 const IMAGE_FILE = /\.(png|jpe?g|tiff?|gif|webp|bmp|svgz?|pdf)$/i
@@ -30,6 +32,14 @@ export async function addImagesToLayout(layoutId: string, files: File[]): Promis
       if (res.status !== 'ok') { toast(res.message, 'error'); continue }
       const layout = useStore.getState().layouts.find((l) => l.id === layoutId)      // the latest: imports are asynchronous
       if (!layout) break
+      if (layout.canvas) {               // a schematic has no panels: the image becomes a free element in the middle of the canvas
+        const img = res.image, pageH = layout.canvas.height / layout.width, n = elementsOf(layoutId).length % 8
+        const w = Math.min(0.3, pageH * 0.6 * img.width / img.height), id = uid('el')
+        commitElements(layoutId, [...elementsOf(layoutId), { id, kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height,
+          x: Math.round((0.5 - w / 2 + n * 0.02) * 1e5) / 1e5, y: Math.round((Math.max(0, pageH / 2 - w * img.height / img.width / 2) + n * 0.02) * 1e5) / 1e5, w: Math.round(w * 1e5) / 1e5 }])
+        added.push(id)
+        continue
+      }
       const panel = newImagePanel(res.image)
       patchLayout(layoutId, panelsPatch([...layoutPanels(layout), panel]))
       added.push(panel.id)

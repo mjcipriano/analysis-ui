@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, exportFile } from '../api'
 import { download, safeName, svgUrl, uid } from '../format'
-import { buildLayout, CVD, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, markerList, matchImageSettings, MAX_HEIGHT_MM, MM, newLanes, newMarkers, newTextPanel, panelLetters, panelsPatch, pictureFrames, splitList } from '../figure'
+import { buildLayout, CANVAS_MAX_MM, CANVAS_MIN_MM, canvasBackground, CVD, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, markerList, matchImageSettings, MAX_HEIGHT_MM, MM, newLanes, newMarkers, newTextPanel, panelLetters, panelsPatch, pictureFrames, splitList } from '../figure'
 import { addImagesToLayout, replaceImageInLayout, useImagesImporting } from '../figureImport'
 import { layoutCells, layoutRows, TEMPLATES } from '../layoutCells'
 import { useStore } from '../store'
 import type { Corner, FigElement, GraphItem, IconDef, ImageAnnotation, ImagePanel, LayoutItem, LayoutPanel, TextPanel } from '../types'
-import { commitElements, DEFAULT_STYLE, elementsOf, newIcon, newText, patchElements, rememberIcon, useFonts, useIconLibrary, type ElementStyle, type ElementTool } from '../elements'
+import { commitElements, DEFAULT_STYLE, defaultIconSize, drawnCentre, elementsOf, freeSpot, newIcon, newText, patchElements, rememberIcon, useFonts, useIconLibrary, type ElementStyle, type ElementTool } from '../elements'
 import { ElementLayer, type LayerHandle } from './ElementLayer'
 import { ElementPanel } from './ElementPanel'
 import { ICON_DRAG, IconPicker } from './IconPicker'
+import { openNewSchematic } from './NewSchematic'
 import { ImageAnnoLayer, type AnnoStyle, type ImageTool } from './ImageAnnoLayer'
 import { StyleMenu } from './StyleMenu'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
@@ -25,7 +26,7 @@ function useLayoutSpec(layout: LayoutItem) {
     const built = buildLayout(layout, state, 'preview')
     const key = JSON.stringify(buildLayout(layout, state, 'key').spec)
     return { ...built, key, count: built.panels.length }
-  }, [layout.graphIds, layout.panels, layout.template, layout.title, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize, items, sheets, catalog])
+  }, [layout.graphIds, layout.panels, layout.template, layout.title, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize, layout.canvas, items, sheets, catalog])
 }
 
 function ExportLayout({ layout, onClose }: { layout: LayoutItem; onClose: () => void }) {
@@ -356,7 +357,7 @@ function FigureCheck({ layout, specKey, heightIn, cvd, setCvd }: { layout: Layou
           {check.report.findings.map((f: any, i: number) => (
             <div key={i} className={`check-item ${f.level}`}><Icon name={icon(f.level)} size={14} /><span>{f.text}</span></div>
           ))}
-          <table className="check-table">
+          {check.report.panels.length > 0 && <table className="check-table">
             <thead><tr><th>Panel</th><th>Size (mm)</th><th>Text (pt)</th><th>Image</th></tr></thead>
             <tbody>
               {check.report.panels.map((p: any) => (
@@ -368,7 +369,22 @@ function FigureCheck({ layout, specKey, heightIn, cvd, setCvd }: { layout: Layou
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>}
+          {check.report.elements?.length > 0 && (
+            <table className="check-table" data-testid="check-elements">
+              <thead><tr><th>Free element</th><th>Text</th><th>Image</th><th>On the page</th></tr></thead>
+              <tbody>
+                {check.report.elements.map((r: any) => (
+                  <tr key={r.n}>
+                    <td>{r.label} <span className="muted">{r.kind}</span></td>
+                    <td>{r.size_pt === undefined ? '–' : `${r.size_pt} pt · ${r.font}`}</td>
+                    <td>{r.kind !== 'image' ? '–' : r.vector ? 'vector' : `${r.dpi} dpi`}</td>
+                    <td>{r.outside === 'all' ? 'outside' : r.outside === 'part' ? 'partly' : 'yes'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
       <details className="check-about">
@@ -378,6 +394,8 @@ function FigureCheck({ layout, specKey, heightIn, cvd, setCvd }: { layout: Layou
           <li><b>Consistent styling</b>: font family and the sizes of axis titles, tick labels, legends and graph titles across graph panels. Colours, line widths and symbol sizes are not compared.</li>
           <li><b>Image resolution</b>: pixels of the stored image per inch at print size (after cropping), against 300 dpi. An image that was enlarged before import still passes; vector images are skipped.</li>
           <li><b>Page height</b>: against {MAX_HEIGHT_MM} mm (a Nature-style page). Limits differ between journals — check the current author guidelines.</li>
+          <li><b>Free elements</b> (text, icons, shapes and images placed on the page): the size of every free text (super- and subscripts, which are 65 % of it, are not counted), the font families used in the whole figure (more than two are flagged), elements that are partly or completely outside the page, and the resolution of free raster images at their size on the page.</li>
+          <li>Not checked: whether free text, icons or shapes overlap or hide the content of a panel or each other — look at the preview.</li>
           <li>Not checked: colour mode (RGB/CMYK), file size, line weights, whether colours are distinguishable (use the preview below), and image-integrity rules.</li>
         </ul>
       </details>
@@ -385,6 +403,46 @@ function FigureCheck({ layout, specKey, heightIn, cvd, setCvd }: { layout: Layou
         <div className="field-label">Colour-vision preview</div>
         <select value={cvd} aria-label="Colour-vision preview" onChange={(e) => setCvd(e.target.value)}>{CVD.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
         <div className="field-help">Simulates how the preview looks with a colour-vision deficiency (Machado et al. 2009, full severity) or in greyscale. Preview only — exports are not changed.</div>
+      </div>
+    </div></div>
+  )
+}
+
+/** Page settings of a schematic canvas: size in millimetres and the page colour. */
+function CanvasPage({ layout, set }: { layout: LayoutItem; set: (patch: Partial<LayoutItem>) => void }) {
+  const c = layout.canvas!
+  const wMm = layout.width * MM, hMm = c.height * MM
+  const preset = JOURNAL_WIDTHS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group }))).find((i) => Math.abs(i.mm - wMm) < 0.06)
+  const inch = (mm: number) => Math.round(mm / MM * 10000) / 10000
+  const bg = c.background ?? ''
+  const mode = bg === 'transparent' ? 'transparent' : /^#[0-9A-Fa-f]{6}$/.test(bg) && bg.toUpperCase() !== '#FFFFFF' ? 'custom' : 'white'
+  return (
+    <div className="opt-section" data-testid="canvas-page"><div className="opt-section-head" style={{ cursor: 'default' }}><span>Canvas</span></div><div className="opt-section-body">
+      <div className="field">
+        <div className="field-label">Journal width</div>
+        <select value={preset ? `${preset.group}|${preset.mm}` : ''} aria-label="Journal width" onChange={(e) => { const mm = Number(e.target.value.split('|')[1]); if (mm) set({ width: inch(mm) }) }}>
+          <option value="">Custom</option>
+          {JOURNAL_WIDTHS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((i) => <option key={i.mm} value={`${g.group}|${i.mm}`}>{i.label} — {i.mm} mm</option>)}</optgroup>)}
+        </select>
+      </div>
+      <div className="pair">
+        <Free label="Width (mm)" value={Math.round(wMm * 10) / 10} min={CANVAS_MIN_MM} onChange={(v) => set({ width: inch(Math.min(v, CANVAS_MAX_MM)) })} />
+        <Free label="Height (mm)" value={Math.round(hMm * 10) / 10} min={CANVAS_MIN_MM} onChange={(v) => set({ canvas: { ...c, height: inch(Math.min(v, CANVAS_MAX_MM)) } })} />
+      </div>
+      <div className="field-help">Elements keep their place relative to the top-left corner and their size relative to the width: a wider canvas enlarges the drawing, a taller one adds room below.</div>
+      <div className={`size-line ${hMm > MAX_HEIGHT_MM ? 'warn' : ''}`} data-testid="page-size">
+        <b>{wMm.toFixed(1)} × {hMm.toFixed(1)} mm</b> ({layout.width.toFixed(2)} × {c.height.toFixed(2)} in)
+        {hMm > MAX_HEIGHT_MM && <div><Icon name="warn" size={13} /> Taller than {MAX_HEIGHT_MM} mm, the usual maximum for a full page (Nature-style).</div>}
+      </div>
+      <div className="field">
+        <div className="field-label">Background</div>
+        <div className="segmented" data-testid="canvas-background">
+          <button className={mode === 'white' ? 'on' : ''} onClick={() => set({ canvas: { ...c, background: '' } })}>White</button>
+          <button className={mode === 'transparent' ? 'on' : ''} onClick={() => set({ canvas: { ...c, background: 'transparent' } })}>Transparent</button>
+          <button className={mode === 'custom' ? 'on' : ''} onClick={() => set({ canvas: { ...c, background: mode === 'custom' ? bg : '#F3F4F6' } })}>Colour</button>
+        </div>
+        {mode === 'custom' && <div className="color-row" style={{ marginTop: 6 }}><input type="color" value={bg} aria-label="Background colour" onChange={(e) => set({ canvas: { ...c, background: e.target.value.toUpperCase() } })} /><span className="muted small">{bg}</span></div>}
+        {mode === 'transparent' && <div className="field-help">The chequered pattern is only shown here. PNG, SVG, PDF and PowerPoint exports have no background; TIFF has no transparency and gets a white page.</div>}
       </div>
     </div></div>
   )
@@ -420,7 +478,12 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const [snap, setSnap] = useState(true)
   const [elStyle, setElStyle] = useState<ElementStyle>(DEFAULT_STYLE)
   const [iconsOpen, setIconsOpen] = useState<null | { replace?: string }>(null)
-  const placed = useRef(0)
+  const paper = useRef<HTMLDivElement>(null)
+  const isCanvas = !!layout.canvas
+  /** there is a page to draw on: at least one panel, or a schematic canvas */
+  const ready = count > 0 || isCanvas
+  const [hints, setHints] = useState(() => { try { return localStorage.getItem('aui-figure-hints') !== 'off' } catch { return true } })
+  const toggleHints = () => { const on = !hints; setHints(on); try { localStorage.setItem('aui-figure-hints', on ? 'on' : 'off') } catch { /* private mode */ } }
 
   useLayoutEffect(() => {
     const el = stage.current
@@ -432,7 +495,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
 
   useEffect(() => {
     if (layout.ranKey === key) return
-    if (!count) { patchLayout(layout.id, { status: 'incomplete', ranKey: key }); return }
+    if (!ready) { patchLayout(layout.id, { status: 'incomplete', ranKey: key }); return }
     const ctrl = new AbortController()
     const t = window.setTimeout(async () => {
       patchLayout(layout.id, { status: 'running' })
@@ -524,11 +587,32 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const newStyleEl: ElementStyle = { ...elStyle, font: elStyle.font || fonts[0]?.id || 'Liberation Sans' }
   const pageH = hIn / layout.width                       // page height in units of its width
   const addElement = (e: FigElement) => { commitElements(layout.id, [...elementsOf(layout.id), e]); setElSel([e.id]) }
+  /** The middle of the part of the page that can be seen right now (not scrolled away, not under the icon
+   *  library), in units of the page width. */
+  const visibleCentre = (): { x: number; y: number } => {
+    const el = paper.current, st = stage.current
+    if (!el || !st) return { x: 0.5, y: pageH / 2 }
+    const r = el.getBoundingClientRect(), sr = st.getBoundingClientRect()
+    let x0 = Math.max(r.left, sr.left, 0), x1 = Math.min(r.right, sr.right, window.innerWidth)
+    const y0 = Math.max(r.top, sr.top, 0), y1 = Math.min(r.bottom, sr.bottom, window.innerHeight)
+    const pk = document.querySelector('.icon-picker')?.getBoundingClientRect()
+    if (pk && pk.bottom > y0 && pk.top < y1 && pk.right > x0 && pk.left < x1) {       // the library covers a part: use the wider strip beside it
+      if (x1 - pk.right >= pk.left - x0) { if (x1 - pk.right > 40) x0 = pk.right } else if (pk.left - x0 > 40) x1 = pk.left
+    }
+    if (x1 <= x0 || y1 <= y0 || r.width <= 0) return { x: 0.5, y: pageH / 2 }
+    return { x: ((x0 + x1) / 2 - r.left) / r.width, y: ((y0 + y1) / 2 - r.top) / r.width }
+  }
   const placeIcon = (icon: IconDef, at?: { x: number; y: number }) => {
     const def = lib?.byId.get(icon.id)
     if (!def) return
-    const k = placed.current++ % 6
-    addElement(newIcon(def, at?.x ?? 0.5 + k * 0.02, at?.y ?? pageH / 2 + k * 0.02))
+    const size = defaultIconSize(pageH)
+    let spot = at
+    if (!spot) {          // a click: the middle of what is visible, stepping aside from what is already there
+      const U = layout.width * 72, long = Math.max(def.w, def.h)
+      const taken = elementsOf(layout.id).map((e) => { const c = drawnCentre(e, U, lib); return { x: c.x / U, y: c.y / U } })
+      spot = freeSpot(visibleCentre(), { w: size * def.w / long, h: size * def.h / long }, pageH, taken)
+    }
+    addElement(newIcon(def, spot.x, spot.y, size))
     rememberIcon(icon.id)
   }
   const pickIcon = (icon: IconDef) => {
@@ -544,7 +628,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
     try {
       const res = await api.importImage(file)
       if (res.status !== 'ok') { toast(res.message, 'error'); return }
-      const img = res.image, w = 0.15
+      const img = res.image, w = Math.min(0.15, pageH * 0.6 * img.width / img.height)
       addElement({ id: uid('el'), kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height,
         x: 0.5 - w / 2, y: Math.max(0, pageH / 2 - w * img.height / img.width / 2), w })
     } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be added.`, 'error') }
@@ -562,6 +646,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
     const t = e.target as HTMLElement
     if (t.closest('.el-edit')) return
     if (elEditing) return                                  // the click finishes typing (blur)
+    if (!t.closest('.panel-frame')) paper.current?.focus({ preventScroll: true })
     layer.current?.paperDown(e)
   }
   const onPaperDoubleClick = (e: React.MouseEvent) => {
@@ -580,22 +665,24 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
           <span className="muted small" data-testid="figure-size">{wMm.toFixed(0)} × {hMm.toFixed(0)} mm · {layout.width.toFixed(2)} × {hIn.toFixed(2)} in</span>
           <div className="content-actions">
             {(layout.status === 'running' || importing > 0) && <span className="status"><Spinner /> {importing > 0 ? 'Adding image…' : 'Composing…'}</span>}
-            <StyleMenu graphIds={chosenGraphs} label="Style panels" />
-            <button className="btn primary" disabled={!count} onClick={() => setExporting(true)}><Icon name="download" /> Export</button>
-            <MenuButton className="btn" items={[{ label: 'Delete', icon: 'trash', danger: true, onClick: () => deleteLayout(layout.id) }]}><Icon name="more" /></MenuButton>
+            {!isCanvas && <StyleMenu graphIds={chosenGraphs} label="Style panels" />}
+            <button className="btn primary" disabled={!ready} onClick={() => setExporting(true)}><Icon name="download" /> Export</button>
+            <MenuButton className="btn" items={[{ label: 'New schematic (free canvas)…', icon: 'plus', onClick: () => openNewSchematic() }, { divider: true },
+              { label: 'Delete', icon: 'trash', danger: true, onClick: () => deleteLayout(layout.id) }]}><Icon name="more" /></MenuButton>
           </div>
         </div>
         <div className="graph-stage" ref={stage}>
-          {!count && (
+          {!ready && (
             <div className="empty-state"><Icon name="layers" size={28} /><h3>Build a multi-panel figure</h3>
-              <p>Add graphs, images (micrographs, blots, gels, schematics) and text on the right — or drop image files here.</p></div>
+              <p>Add graphs, images (micrographs, blots, gels, schematics) and text on the right — or drop image files here.</p>
+              <p><button className="btn" data-testid="empty-new-schematic" onClick={() => openNewSchematic()}><Icon name="plus" size={13} /> New schematic (free canvas)…</button></p></div>
           )}
-          {count > 0 && layout.status === 'error' && (
+          {ready && layout.status === 'error' && (
             <div className="error-box"><Icon name="warn" size={18} /><div><div className="error-title">This figure could not be composed</div><p>{layout.message}</p></div></div>
           )}
-          {count > 0 && layout.svg && layout.status !== 'error' && (
-            <div className={`graph-paper figure-paper ${layout.status === 'running' ? 'stale' : ''}`} style={{ width: natW * scale, height: natH * scale, filter }} data-testid="figure-paper"
-              onMouseDown={onPaperDown} onDoubleClick={onPaperDoubleClick}
+          {ready && layout.svg && layout.status !== 'error' && (
+            <div ref={paper} tabIndex={0} className={`graph-paper figure-paper ${layout.status === 'running' ? 'stale' : ''} ${isCanvas && canvasBackground(layout) === null ? 'checker' : ''}`} style={{ width: natW * scale, height: natH * scale, filter }} data-testid="figure-paper"
+              onMouseDown={onPaperDown} onDoubleClick={onPaperDoubleClick} onContextMenu={(e) => { const t = e.target as HTMLElement; if (!t.closest('.panel-frame.on') && !t.closest('.el-edit')) layer.current?.paperMenu(e) }}
               onDragOver={(e) => { if (e.dataTransfer.types.includes(ICON_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
               onDrop={(e) => { const id = e.dataTransfer.getData(ICON_DRAG); const icon = id && lib?.byId.get(id); if (icon && layer.current) { e.preventDefault(); e.stopPropagation(); placeIcon(icon, layer.current.pointAt(e.clientX, e.clientY)) } }}>
               <img src={svgUrl(layout.svg)} alt={layout.name} draggable={false} style={{ width: '100%', height: '100%' }} />
@@ -616,16 +703,24 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
                 panelRects={rects.map((r) => ({ x: r.x * 72, y: r.y * 72, w: r.w * 72, h: r.h * 72 }))} />
             </div>
           )}
-          {count > 0 && !layout.svg && layout.status !== 'error' && <div className="empty-state"><Spinner size={22} /><p>Composing…</p></div>}
+          {ready && !layout.svg && layout.status !== 'error' && <div className="empty-state"><Spinner size={22} /><p>Composing…</p></div>}
           <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
             {CVD.filter((c) => c.matrix).map((c) => <filter key={c.id} id={`cvd-${c.id}`} colorInterpolationFilters={c.id === 'grey' ? 'sRGB' : 'linearRGB'}><feColorMatrix type="matrix" values={c.matrix} /></filter>)}
           </svg>
         </div>
+        {ready && <div className={`figure-hints ${hints ? '' : 'closed'}`} data-testid="figure-hints">
+            <button className="link" onClick={toggleHints} title={hints ? 'Hide the shortcuts' : 'Show the shortcuts for working on the figure'}>{hints ? 'Shortcuts ▾' : 'Shortcuts ▸'}</button>
+            {hints && <span>
+              <b>Drag</b> move · <b>Shift</b>-drag straight · <b>Alt/⌥</b>-drag copy · <b>Ctrl/⌘</b> while dragging: no snapping · <b>Arrows</b> nudge (Shift ×10) · <b>Tab</b> next element · <b>Esc</b> deselect ·
+              {' '}<b>Ctrl/⌘ Z / Y</b> undo, redo · <b>Ctrl/⌘ D</b> duplicate · <b>Ctrl/⌘ G</b> group · <b>[ ]</b> order · <b>Del</b> remove · <b>Double-click</b> text / empty space · <b>Right-click</b> menu ·
+              {' '}several selected: drag a corner to scale (Shift: text sizes too), the round handle to turn
+            </span>}
+          </div>}
       </section>
       <aside className="panel right">
-        <div className="panel-head"><div><div className="panel-title">Figure layout</div><div className="panel-sub">Graphs, images and text on one page with panel labels</div></div></div>
+        <div className="panel-head"><div><div className="panel-title">{isCanvas ? 'Schematic' : 'Figure layout'}</div><div className="panel-sub">{isCanvas ? 'A free canvas for text, icons, shapes and images' : 'Graphs, images and text on one page with panel labels'}</div></div></div>
         <div className="options">
-          <div className="opt-section plain"><div className="opt-section-body">
+          {!isCanvas && <div className="opt-section plain"><div className="opt-section-body">
             <div className="field">
               <div className="field-label">Panels (drag or use the arrows to reorder)</div>
               <div className="layout-list">
@@ -664,8 +759,8 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
               <input ref={fileInput} type="file" accept={IMAGE_ACCEPT} multiple hidden data-testid="image-input" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) addFiles(files) }} />
               <div className="field-help">Images are stored inside the project. Very large images are reduced to 4000 px on the long side. A PDF file gives one page (the first; another page can be chosen in the panel's settings).</div>
             </div>
-          </div></div>
-          {count > 0 && <ElementPanel layout={layout} U={layout.width * 72} lib={lib} selected={elSel} onSelect={setElSel} tool={elTool} setTool={setElTool} snap={snap} setSnap={setSnap}
+          </div></div>}
+          {ready && <ElementPanel layout={layout} U={layout.width * 72} lib={lib} selected={elSel} onSelect={setElSel} tool={elTool} setTool={setElTool} snap={snap} setSnap={setSnap}
             setStyle={(patch) => setElStyle((st) => ({ ...st, ...patch }))} openIcons={(replace) => setIconsOpen(iconsOpen && !replace ? null : { replace })} iconsOpen={!!iconsOpen}
             onAddImage={() => freeImageInput.current?.click()} onEditText={(id) => { setElSel([id]); setElEditing(id) }} palette={figurePalette} />}
           <input ref={freeImageInput} type="file" accept={IMAGE_ACCEPT} hidden data-testid="free-image-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFreeImage(f) }} />
@@ -674,7 +769,8 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
             others={imagePanels.filter((p) => p.id !== pickedPanel.id)} onMatch={() => setMatching(true)}
             onReplace={(file, page) => { replaceImageInLayout(layout.id, pickedPanel.id, file, page) }} />}
           {pickedPanel?.kind === 'text' && <TextEditor panel={pickedPanel} set={(patch) => patchPanel(pickedPanel.id, patch)} />}
-          <div className="opt-section"><div className="opt-section-head" style={{ cursor: 'default' }}><span>Arrangement</span></div><div className="opt-section-body">
+          {isCanvas && <CanvasPage layout={layout} set={set} />}
+          {!isCanvas && <><div className="opt-section"><div className="opt-section-head" style={{ cursor: 'default' }}><span>Arrangement</span></div><div className="opt-section-body">
             <div className="template-grid">
               {TEMPLATES.map((t) => {
                 const n = Math.max(count, t.id === 'grid' || t.id === 'row' || t.id === 'column' ? 2 : 3)
@@ -721,12 +817,12 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
             </div>
             <Num label="Label size (pt)" value={layout.labelSize} min={6} max={36} step={1} onChange={(v) => set({ labelSize: v })} />
             <div className="field-help">Each graph is redrawn at the size of its panel, so text stays the same size in every panel. Style the graphs themselves in their own Format panels.</div>
-          </div></div>
-          {count > 0 && <FigureCheck layout={layout} specKey={key} heightIn={hIn} cvd={cvd} setCvd={setCvd} />}
+          </div></div></>}
+          {ready && <FigureCheck layout={layout} specKey={key} heightIn={hIn} cvd={cvd} setCvd={setCvd} />}
         </div>
       </aside>
       {iconsOpen && <IconPicker lib={lib} replacing={iconsOpen.replace ? (() => { const e = elements.find((x) => x.id === iconsOpen.replace); return e?.kind === 'icon' ? lib?.byId.get(e.icon)?.name ?? e.icon : undefined })() : undefined}
-        onPick={pickIcon} onClose={() => setIconsOpen(null)} />}
+        onPick={pickIcon} onClose={() => { setIconsOpen(null); paper.current?.focus({ preventScroll: true }) }} />}
       {exporting && <ExportLayout layout={layout} onClose={() => setExporting(false)} />}
       {matching && pickedPanel?.kind === 'image' && <MatchSettings source={pickedPanel} others={imagePanels.filter((p) => p.id !== pickedPanel.id)} onApply={applyMatch} onClose={() => setMatching(false)} />}
     </div>

@@ -69,7 +69,7 @@ export function ExportAll({ onClose }: { onClose: () => void }) {
   const raster = image === 'png' || image === 'tiff'
   return (
     <Modal title="Export everything" onClose={onClose} width={560}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !s.sheets.length} onClick={go}>{busy ? <Spinner /> : <Icon name="download" />} Download zip</button></>}>
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || (!s.sheets.length && !s.layouts.length)} onClick={go}>{busy ? <Spinner /> : <Icon name="download" />} Download zip</button></>}>
       <p className="muted">One zip with your data, every result sheet, every graph and every figure layout — in formats you can keep editing elsewhere.</p>
       <div className="bundle-counts">
         <span><b>{s.sheets.length}</b> data table{s.sheets.length === 1 ? '' : 's'}</span>

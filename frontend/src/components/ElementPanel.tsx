@@ -1,8 +1,8 @@
 import { useRef } from 'react'
 import { flushSync } from 'react-dom'
 import {
-  alignElements, canRedo, canUndo, commitElements, deleteElements, distributeElements, duplicateElements, elementName, elementsOf, groupElements, isBox, isLine, patchElements,
-  redoElements, reorderElements, SYMBOLS, TOOL_LIST, undoElements, useFonts, withGroup, type AlignHow, type ElementStyle, type ElementTool, type IconLibrary,
+  alignElements, canRedo, canUndo, commitElements, deleteElements, distributeElements, duplicateElements, elementName, elementsOf, flipElements, groupElements, isBox, isLine, patchElements,
+  redoElements, reorderElements, SYMBOLS, textLayout, TOOL_LIST, undoElements, useFonts, withGroup, type AlignHow, type ElementStyle, type ElementTool, type IconLibrary,
 } from '../elements'
 import type { BoxElement, Dash, FigElement, FreeImageElement, IconElement, LayoutItem, LineElement, LineEnd, TextElement } from '../types'
 import { IconThumb } from './IconPicker'
@@ -107,6 +107,19 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
       <span style={{ flex: 1 }} />
       <Seg value={e.align} options={[['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]} onChange={(v) => patch({ align: v }, 'align')} />
     </div></div>
+    <div className="field"><div className="field-label">Width</div>
+      <Seg value={e.w ? 'wrap' : 'auto'} options={[['auto', 'As typed'], ['wrap', 'Wrap to a width']]} wide
+        onChange={(v) => {
+          if (v === 'auto') { patch({ w: undefined }, 'wrap'); return }
+          // as wide as the text is now, but no further than the right edge of the page (a pasted paragraph runs off it)
+          const now = (textLayout(e, U).box.w - (e.background || e.border ? 2 * (e.padding ?? 3) : 0)) / U
+          const room = e.align === 'left' ? 0.98 - e.x : e.align === 'center' ? 2 * Math.min(e.x, 1 - e.x) - 0.04 : e.x - 0.02
+          patch({ w: Math.round(Math.max(0.05, Math.min(now, Math.max(0.1, room))) * 1000) / 1000 }, 'wrap')
+        }} />
+      <div className="field-help">{e.w ? 'Lines are broken at spaces to fit the width — the same breaks in the preview and in every export. Drag the handle at the left or right edge of the text on the figure to change the width.'
+        : 'Lines break only where you press Enter. Drag the handle at the left or right edge of the text on the figure (or choose “Wrap to a width”) to make it a paragraph that wraps.'}</div>
+    </div>
+    {!!e.w && <Num label="Text width (% of the page width)" value={Math.round(e.w * 1000) / 10} min={2} max={100} step={0.5} onChange={(v) => patch({ w: v / 100 }, 'w')} />}
     <Color label="Colour" value={e.color} swatches={swatches} onChange={(v) => { patch({ color: v }, 'color'); setStyle({ color: v }) }} />
     <Num label="Line spacing" value={e.line_spacing || 1.2} min={0.8} max={3} step={0.05} onChange={(v) => patch({ line_spacing: v }, 'ls')} />
     <Color label="Background" value={e.background} none="None" swatches={['#FFFFFF', '#F3F4F6', '#FFF7D6']} onChange={(v) => patch({ background: v }, 'bg')} />
@@ -191,8 +204,8 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
         <button className="icon-btn small" data-testid="el-redo" disabled={!canRedo(id)} title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" onClick={() => redoElements(id)}><Icon name="redo" size={13} /></button>
       </div>
       <div className="field-help">{tool ? `${TOOL_LIST.find((t) => t[0] === tool)![2]}. Esc cancels.`
-        : 'Drawn on top of the panels, anywhere on the page. Click to select (Shift-click or drag a rectangle for several), drag to move, arrow keys nudge, Delete removes. Double-click empty space to add text.'}</div>
-      <label className="field check"><input type="checkbox" checked={snap} data-testid="el-snap" onChange={(e) => setSnap(e.target.checked)} /><span>Snap to panels and other elements (hold Alt to switch off while dragging)</span></label>
+        : 'Drawn on top of the panels, anywhere on the page. Click to select (Shift-click or drag a rectangle for several), drag to move (Shift: straight; Alt/Option: drag a copy), arrow keys nudge, Delete removes. Double-click empty space to add text; right-click for a menu.'}</div>
+      <label className="field check"><input type="checkbox" checked={snap} data-testid="el-snap" onChange={(e) => setSnap(e.target.checked)} /><span>Snap to panels and other elements (hold Ctrl/Cmd to switch off while dragging)</span></label>
 
       {sel.length > 0 && <div className="anno-item" data-testid="el-props">
         <div className="anno-item-row"><b>{one ? elementName(one, lib) : `${sel.length} elements`}</b><span style={{ flex: 1 }} />
@@ -206,6 +219,11 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
           <button className={`btn small ${locked ? 'on' : ''}`} title="Lock: a locked element cannot be moved, resized or deleted with the keyboard" data-act="lock" onClick={() => patch({ locked: !locked }, 'lock')}>{locked ? 'Unlock' : 'Lock'}</button>
           {sel.length > 1 && <button className={`btn small ${grouped ? 'on' : ''}`} data-act="group" title={grouped ? 'Ungroup (Ctrl/Cmd+Shift+G)' : 'Group: the elements are selected and moved together (Ctrl/Cmd+G)'} onClick={() => groupElements(id, selected, !grouped)}>{grouped ? 'Ungroup' : 'Group'}</button>}
         </div>
+        {sel.length > 1 && <div className="tool-strip" data-testid="el-flip">
+          <button className="btn small" data-act="flip-h" title="Mirror the selection left ↔ right, about its middle" onClick={() => flipElements(id, selected, 'h', U, lib)}>Flip ↔</button>
+          <button className="btn small" data-act="flip-v" title="Mirror the selection top ↕ bottom, about its middle" onClick={() => flipElements(id, selected, 'v', U, lib)}>Flip ↕</button>
+          <span className="muted small" style={{ alignSelf: 'center' }}>Drag a corner of the selection to scale it (Shift: text sizes too), its round handle to turn it.</span>
+        </div>}
         {sel.length > 1 && <div className="tool-strip" data-testid="el-align">
           {aligns.map(([how, glyph, title]) => <button key={how} className="btn small" title={title} data-align={how} onClick={() => alignElements(id, selected, how, U, lib)}>{glyph}</button>)}
           <button className="btn small" disabled={sel.length < 3} title="Distribute horizontally: equal gaps" data-align="dist-h" onClick={() => distributeElements(id, selected, 'h', U, lib)}>⇹ H</button>

@@ -257,6 +257,8 @@ interface ElementBase { id: string; x: number; y: number; rotation?: number; opa
 export interface TextElement extends ElementBase {
   kind: 'text'; text: string; font: string; size: number; bold: boolean; italic: boolean; underline: boolean; color: string
   align: 'left' | 'center' | 'right'; background: string; border: string; border_width?: number; padding?: number; line_spacing: number
+  /** width of the text block (fraction of the figure width): the text wraps to it. Absent = lines break only at Enter. */
+  w?: number
 }
 export interface IconElement extends ElementBase { kind: 'icon'; icon: string; w: number; flip_h?: boolean; flip_v?: boolean; colors?: Record<string, string> }
 export type LineEnd = 'none' | 'triangle' | 'open' | 'tbar' | 'circle'
@@ -294,6 +296,9 @@ export interface LayoutItem {
   title?: string
   /** free text, icons, shapes and small images above the panels, bottom first */
   elements?: FigElement[]
+  /** a schematic: a free canvas without panels. `height` in inches (the width is `width`);
+   *  `background`: '' or absent = white, 'transparent', or a colour (#RRGGBB) */
+  canvas?: { height: number; background?: string }
   status: RunStatus
   svg?: string
   message?: string

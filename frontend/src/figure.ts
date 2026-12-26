@@ -208,6 +208,7 @@ export interface BuiltLayout {
 
 /** The backend request for a layout. `preview` sends the small copies of large images. */
 export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; catalog: Catalog | null }, mode: 'preview' | 'full' | 'key' = 'full'): BuiltLayout {
+  if (l.canvas) return buildCanvas(l, mode)
   const all = layoutPanels(l)
   const panels = all.filter((p) => p.kind !== 'graph' || s.items.some((i) => i.id === p.graphId && i.kind === 'graph'))
   const { cols, cells } = layoutCells(l.template, panels.length, l.cols)
@@ -245,12 +246,37 @@ export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; c
   })
   // Free elements are drawn by the app itself on top of the preview (so that dragging them is immediate);
   // the server draws them in every export.
-  const elements = mode === 'full' && l.elements?.length ? l.elements.map(({ id: _id, locked: _l, group: _g, ...e }) => { const { preview: _p, ...rest } = e as any; return rest }) : undefined
+  const elements = mode === 'full' ? elementSpec(l) : undefined
   const spec = { panels: out, cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '', ...(elements ? { elements } : {}) }
   const heightIn = rows * l.panelHeight + (rows - 1) * l.gap + (l.title ? 16 * 1.6 / 72 : 0)
   const top = l.title ? 16 * 1.6 / 72 : 0
   const rects = cells.map((c, i) => ({ x: c.col * (cw + l.gap), y: top + c.row * (l.panelHeight + l.gap), w: sizes[i].w, h: sizes[i].h }))
   return { spec, panels, sizes, rects, rows, heightIn, problems }
+}
+
+/** The elements of a layout as the backend wants them (without the app's own bookkeeping). */
+function elementSpec(l: LayoutItem): Record<string, any>[] | undefined {
+  return l.elements?.length ? l.elements.map(({ id: _id, locked: _l, group: _g, ...e }) => { const { preview: _p, ...rest } = e as any; return rest }) : undefined
+}
+
+export const CANVAS_MIN_MM = 20, CANVAS_MAX_MM = 1000
+/** The page colour of a schematic canvas: a colour, or null for a transparent page. */
+export function canvasBackground(l: LayoutItem): string | null {
+  const b = l.canvas?.background ?? ''
+  return b === 'transparent' ? null : /^#[0-9A-Fa-f]{6}$/.test(b) ? b.toUpperCase() : '#FFFFFF'
+}
+/** A schematic: a figure without panels — one free page of a chosen size for text, icons, shapes and images. */
+function buildCanvas(l: LayoutItem, mode: 'preview' | 'full' | 'key'): BuiltLayout {
+  const heightIn = Math.min(Math.max(l.canvas!.height || 4, CANVAS_MIN_MM / MM), CANVAS_MAX_MM / MM)
+  const bg = canvasBackground(l)
+  const elements = mode === 'full' ? elementSpec(l) : undefined
+  const spec = { panels: [], width: l.width, canvas: { height: heightIn }, labels: 'none', ...(bg ? { background: bg } : { transparent: true }), ...(elements ? { elements } : {}) }
+  return { spec, panels: [], sizes: [], rects: [], rows: 0, heightIn, problems: [] }
+}
+/** What a new schematic canvas stores (for `addLayout`): sizes in millimetres. */
+export function canvasPatch(widthMm: number, heightMm: number, background = ''): Pick<LayoutItem, 'width' | 'canvas' | 'graphIds' | 'panels' | 'labels'> {
+  const clamp = (v: number) => Math.min(Math.max(v, CANVAS_MIN_MM), CANVAS_MAX_MM)
+  return { graphIds: [], panels: [], labels: 'none', width: Math.round(clamp(widthMm) / MM * 10000) / 10000, canvas: { height: Math.round(clamp(heightMm) / MM * 10000) / 10000, ...(background ? { background } : {}) } }
 }
 
 /** Panel letters as the backend assigns them: text and blank panels do not use one up. */

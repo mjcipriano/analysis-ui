@@ -203,6 +203,21 @@ def font_face(family: str, bold: bool = False, italic: bool = False):
     return FileResponse(path, media_type=kind, headers={"Cache-Control": "public, max-age=86400"})
 
 
+class WrapRequest(BaseModel):
+    items: list[dict[str, Any]]
+
+
+@app.post("/api/elements/wrap")
+def elements_wrap(req: WrapRequest):
+    """Where the exports break the lines of text elements that have a width, so that the preview breaks them at the
+    same words: ``items`` = [{text, font, size, bold, italic, w, page_width (in)}] → ``lines`` = one list of lines per item."""
+    from . import elements
+    try:
+        return {"status": "ok", "lines": elements.wrap_lines(req.items)}
+    except AnalysisError as exc:
+        return {"status": "error", "message": str(exc)}
+
+
 @app.post("/api/layouts/check")
 def layout_check(req: LayoutCheck):
     """Pre-submission checks of a figure (text sizes, consistent styling, image resolution, page height)."""

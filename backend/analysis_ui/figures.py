@@ -1315,17 +1315,49 @@ def check_layout(spec: dict, min_pt: float = 5.0, min_dpi: float = 300.0, max_he
             if plan.notes:
                 add("warn", "text_overflow", f"Text panel #{i + 1}: {plan.notes[0]}", [i + 1])
 
+    # --- free elements (text, icons, shapes, images above the panels)
+    from . import elements as _el
+    els, el_rows = [], []
+    try:
+        els = _el.resolve(spec, width)
+    except AnalysisError as exc:
+        add("warn", "element_error", f"The free elements could not be read: {exc}")
+    W, H = width * 72.0, height * 72.0
+    for e in els:
+        row = {"n": e["n"], "kind": e["shape"] if e["kind"] == "shape" else e["kind"], "label": e["label"]}
+        x0, y0, x1, y1 = _el.outline(e)
+        row["outside"] = ("all" if x1 <= 0 or y1 <= 0 or x0 >= W or y0 >= H
+                          else "part" if x0 < -0.5 or y0 < -0.5 or x1 > W + 0.5 or y1 > H + 0.5 else "")
+        if e["kind"] == "text":
+            row["size_pt"], row["font"] = round(e["size"], 2), e["font"]
+        elif e["kind"] == "image":
+            pic = e["picture"]
+            row["vector"] = bool(pic.vector)
+            if not pic.vector and e["w"] > 0:
+                row["dpi"] = round(pic.w / (e["w"] / 72.0))
+        el_rows.append(row)
+    el_texts = [r for r in el_rows if "size_pt" in r]
+
+    def el_name(r):
+        return f"“{r['label']}”" if r["kind"] == "text" else f"{r['label']} (element {r['n']})"
+
     # --- text size
     sized = [r for r in rows if "min_pt" in r]
     smallest = min((r["min_pt"] for r in sized), default=None)
     if any(labels):
         smallest = label_size if smallest is None else min(smallest, label_size)
+    if el_texts:
+        el_min = min(r["size_pt"] for r in el_texts)
+        smallest = el_min if smallest is None else min(smallest, el_min)
     if smallest is None:
         add("info", "text_size", "No text was found to check.")
     else:
         small = [r for r in sized if r["min_pt"] < min_pt - 1e-9]
-        if small or smallest < min_pt - 1e-9:
-            where = ", ".join(f"{name(r['panel'] - 1)} ({r['min_pt']:g} pt)" for r in small) or f"panel labels ({label_size:g} pt)"
+        small_els = [r for r in el_texts if r["size_pt"] < min_pt - 1e-9]
+        if small or small_els or smallest < min_pt - 1e-9:
+            where = ", ".join([f"{name(r['panel'] - 1)} ({r['min_pt']:g} pt)" for r in small]
+                              + [f"text {el_name(r)} ({r['size_pt']:g} pt)" for r in small_els]) \
+                or f"panel labels ({label_size:g} pt)"
             add("warn", "text_size", f"The smallest text is {smallest:g} pt, below {min_pt:g} pt: {where}. Journals "
                 "typically ask for at least 5–7 pt at final size.", [r["panel"] for r in small])
         else:
@@ -1375,6 +1407,40 @@ def check_layout(spec: dict, min_pt: float = 5.0, min_dpi: float = 300.0, max_he
     if any(r["kind"] == "image" and r.get("vector") for r in rows):
         add("info", "resolution_vector", "Vector (SVG, PDF) image panels have no pixel resolution and were not checked.")
 
+    # --- free elements: fonts, position on the page, resolution of free images
+    if el_texts:
+        fams: dict[str, list[str]] = {}
+        for r in el_texts:
+            fams.setdefault(r["font"], []).append("free text")
+        for r in rows:
+            if r["kind"] == "graph" and r.get("font"):
+                fams.setdefault(str(r["font"]), []).append(f"graph {name(r['panel'] - 1)}")
+        if any(labels) or title or any(r["kind"] in ("image", "text") and "min_pt" in r for r in rows):
+            fams.setdefault(FAMILY.split(",")[0], []).append("panel labels and captions")
+        listing = "; ".join(f"{fam} ({', '.join(dict.fromkeys(who))})" for fam, who in fams.items())
+        if len(fams) > 2:
+            add("warn", "fonts", f"The figure uses {len(fams)} font families — {listing}. Most journals ask for one "
+                "sans-serif family (two at most) in a figure.")
+        else:
+            add("ok", "fonts", f"Font{'s' if len(fams) > 1 else ''} used: {listing}.")
+    if el_rows:
+        out = [r for r in el_rows if r["outside"]]
+        if out:
+            add("warn", "elements_outside", "Outside the page: "
+                + ", ".join(el_name(r) + (" (completely: it is not in the exported figure)" if r["outside"] == "all"
+                                          else " (partly: it is cut off at the edge)") for r in out) + ".")
+        else:
+            add("ok", "elements_outside", f"All {len(el_rows)} free element{'s are' if len(el_rows) != 1 else ' is'} "
+                "inside the page.")
+        free_rasters = [r for r in el_rows if "dpi" in r]
+        low_free = [r for r in free_rasters if r["dpi"] < min_dpi]
+        if low_free:
+            add("warn", "element_resolution", f"Free images below {min_dpi:g} dpi at their size on the page: "
+                + ", ".join(f"{r['label']} ({r['dpi']} dpi)" for r in low_free) + ". Use a larger original or make them smaller.")
+        elif free_rasters:
+            add("ok", "element_resolution", f"All free images have at least {min_dpi:g} dpi at their size on the page "
+                f"(lowest: {min(r['dpi'] for r in free_rasters)} dpi).")
+
     # --- page size
     hmm, wmm = height * 25.4, width * 25.4
     if max_height_mm and hmm > max_height_mm + 0.05:
@@ -1382,5 +1448,5 @@ def check_layout(spec: dict, min_pt: float = 5.0, min_dpi: float = 300.0, max_he
             "typical journal page. Reduce the panel height or split the figure.")
     return {"width_in": round(width, 3), "height_in": round(height, 3), "width_mm": round(wmm, 1),
             "height_mm": round(hmm, 1), "smallest_text_pt": smallest, "label_size_pt": label_size if any(labels) else None,
-            "panels": rows, "findings": findings,
+            "panels": rows, "elements": el_rows, "findings": findings,
             "limits": {"min_pt": min_pt, "min_dpi": min_dpi, "max_height_mm": max_height_mm}}

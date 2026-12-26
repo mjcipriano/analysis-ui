@@ -257,6 +257,7 @@ Nature-style page).
 | Consistent styling | Font family and the sizes of axis titles, tick labels, legends and titles across graph panels | Colours, line widths, symbol sizes |
 | Image resolution | Stored pixels per inch at print size after cropping; warns below 300 dpi | Whether an image was enlarged before import; SVG and PDF images (no pixels) |
 | Page height | Against 247 mm | Other journals' limits |
+| Free elements | The size of every free text (it counts for *Smallest text*); the font families used in the whole figure — free text, graphs, panel letters and captions — with a warning for more than two; elements partly or completely outside the page; pixels per inch of free raster images at their size on the page | Super- and subscripts (65 % of the text size) are not counted; **whether text, icons or shapes overlap or hide panel content or each other is not checked** — look at the preview |
 
 Not checked: colour mode (RGB/CMYK), file size, line weights and image
 integrity rules. The **colour-vision preview** shows the on-screen preview as
@@ -279,19 +280,43 @@ part is exported (as a freeform line); text is never cut there.
 On top of the panel grid a figure has a **free layer**: text boxes, icons,
 arrows, shapes and small images that can sit anywhere on the page — across
 panels, in the margins, or on a **blank panel** used as a canvas for a
-schematic. Everything is in *Free elements: text, icons, shapes* on the right
-(the figure needs at least one panel; add a blank one for an empty canvas).
+schematic. Everything is in *Free elements: text, icons, shapes* on the right.
+
+**A schematic without panels.** For a pathway, a workflow or a graphical
+abstract choose **New schematic…** (the + of *Figure layouts* in the sidebar,
+the ⋯ menu of a figure, or Ctrl/Cmd+K → “New schematic”). It asks for a width
+(the journal presets, or any value in mm), a height in mm and a background —
+white, transparent or a colour — and gives one free canvas with no grid and no
+panel letters. Size and background can be changed afterwards under *Canvas*.
+Everything below works on it, it is checked and exported like any figure (PNG,
+TIFF, SVG, PDF, PowerPoint, and in “Export everything”), and image files
+dropped on it become free images. A transparent background is kept in PNG,
+SVG, PDF and PowerPoint; TIFF gets a white page. Graph panels cannot be added
+to a schematic — to combine both, make a multi-panel figure and draw on it.
 
 | Element | How to add it | What can be changed |
 |---|---|---|
-| **Text** | *Text* tool and click — or just **double-click empty space** | Font (the same installed fonts as for graphs: Arial/Liberation Sans, Inter, IBM Plex Sans / Serif / Mono, Montserrat, DejaVu …), size in pt, bold, italic, underline, colour, alignment, line spacing, rotation, optional background and border |
-| **Icon** | *Icons…* opens the library: click an icon to place it in the middle, or drag it to its spot | Every colour slot (fill, accent, detail, outline …), size, rotation, flip, opacity; *Replace…* swaps the drawing and keeps place, size and matching colours |
+| **Text** | *Text* tool and click — or just **double-click empty space** | Font (the same installed fonts as for graphs: Arial/Liberation Sans, Inter, IBM Plex Sans / Serif / Mono, Montserrat, DejaVu …), size in pt, bold, italic, underline, colour, alignment, line spacing, rotation, optional background and border, and an optional **width** to wrap to |
+| **Icon** | *Icons…* opens the library: click an icon to place it in the middle of the visible part of the figure, or drag it to its spot | Every colour slot (fill, accent, detail, outline …), size, rotation, flip, opacity; *Replace…* swaps the drawing and keeps place, size and matching colours |
 | **Arrow, Inhibit ⊣, Curved, Line** | Choose the tool, drag from tail to tip (a click gives a default size) | Start and end: none, arrow, open arrow, T-bar (inhibition), ball; arrows at both ends for a double-headed arrow; colour, width, solid / dashed / dotted, head size; drag the yellow middle handle to bend any line |
 | **Box, Rounded, Ellipse** | Drag from corner to corner (Shift: square / circle) | Line colour, width and style, fill colour and fill opacity, corner radius, rotation |
 | **Bracket, Brace** | Drag from corner to corner | Line colour and width; flip or turn them to face the other way |
 | **Image** | *Image…* (a logo, a cut-out) | Size, rotation, flip, opacity |
 
-**Text.** Enter starts a new line (lines never wrap by themselves). Write
+**Text.** Enter starts a new line. A new text is as wide as its longest line.
+To make it a paragraph that **wraps**, drag the handle at its left or right
+edge (or choose *Wrap to a width* in its settings): the text then has a width
+— stored like every other length, as a fraction of the page width — and its
+lines are broken at spaces to fit. The breaks are computed on the server with
+the real font files and are the same in the preview, SVG, PDF, PNG and TIFF.
+(While you drag, the preview breaks the lines itself and corrects them a
+moment later if the server disagrees — in a test of 1,950 paragraphs in all 13
+fonts that happened for about 1 in 40.) A word longer than the width is not
+cut; lines you ended with Enter still end there; the block grows downwards.
+*As typed* removes the width again. In PowerPoint a text with a width becomes
+a wrapping text box of that width with your paragraphs; PowerPoint breaks the
+lines itself with the fonts of its computer, so a line can end a word earlier
+or later there. Write
 `^{2}` for a superscript and `_{2}` for a subscript — `Ca^{2+}`, `H_{2}O` —
 or select some text and press the x² / x₂ buttons. The small palette under the
 text box inserts Greek letters and symbols (α β γ δ µ Δ ° ± × → …).
@@ -303,7 +328,18 @@ typeface as the exported file.
 organelles, molecules and nucleic acids, microbes and viruses, lab equipment,
 model organisms and people, organs and tissues, symbols. Search by name or
 keyword (“mito” finds the mitochondrion; small typos are forgiven), browse by
-category, or pick from *Recent*. The panel can be dragged by its title bar.
+category, or pick from *Recent* and *★ Favourites* (point at an icon and click
+its star, or press F; both lists are kept in this browser). Results are
+ranked: the exact name first, then names that begin with what you typed, then
+whole keywords — so a format's trade name (“BiTE”, “CrossMab”, “DuoBody”)
+finds its drawing — then parts of words. Pointing at an icon shows its name
+and category at the bottom of the panel; the slider in the title bar sets the
+size of the thumbnails. With the keyboard: type to search, ↓ moves into the
+grid, the arrow keys move, Enter places the icon. A click places the icon in
+the middle of the part of the figure you can see, about 12 % of the page wide
+(less on a low page), and selects it; clicking again steps down and to the
+right so that icons do not land exactly on top of each other. The panel can
+be dragged by its title bar.
 Every icon is a vector drawing with named colour slots. With an icon selected:
 
 - each slot has a colour picker and quick swatches: the colours of this
@@ -317,19 +353,25 @@ Every icon is a vector drawing with named colour slots. With an icon selected:
 | To do this | Do this |
 |---|---|
 | Select | Click; **Shift-click** adds or removes; drag a rectangle over empty space to select everything it touches; Ctrl/Cmd+A selects all; Esc clears |
-| Move | Drag (Shift keeps it horizontal or vertical); **arrow keys** nudge by 1 pt, with Shift by 10 pt |
-| Resize / turn | Drag the square handles (icons and images keep their shape; Shift keeps a box's shape); drag the round handle above the element to turn it (Shift: steps of 15°). Lines have a handle at each end (Shift: steps of 15°) and one in the middle to bend them |
-| Snap | While you drag, edges and centres snap to other elements, to panel edges and centres and to the page, with pink guide lines. Untick *Snap* or hold Alt to switch it off |
+| Select | **Tab** / Shift+Tab walk through the elements one by one (while the figure, not a control on the right, has the focus) |
+| Move | Drag (press Shift while dragging to keep it horizontal or vertical); **arrow keys** nudge by 1 pt, with Shift by 10 pt |
+| Copy by dragging | Hold **Alt / Option** when you start dragging: a copy is dragged and the original stays |
+| Resize / turn | Drag the square handles (icons and images keep their shape; Shift keeps a box's shape; the two handles of a text set its width); drag the round handle above the element to turn it (Shift: steps of 15°). Lines have a handle at each end (Shift: steps of 15°) and one in the middle to bend them |
+| Resize / turn several | With several elements (or a group) selected, a dashed box surrounds them. Drag one of its corners to **scale them together** about the opposite corner: positions and sizes change, line widths, arrow heads and text sizes do not (a text with a width gets a new width and is wrapped again). Hold **Shift** while dragging the corner to scale the **text sizes too**. Drag the round handle to **turn them all** about the middle of the selection (Shift: steps of 15°) |
+| Flip | *Flip ↔* / *Flip ↕* (with several selected, or in the right-click menu) mirror the selection about its middle; text moves to the mirrored place and stays readable |
+| Snap | While you drag, edges and centres snap to other elements, to panel edges and centres and to the page, with pink guide lines. Untick *Snap* or hold **Ctrl / Cmd** while dragging to switch it off |
+| Right-click | A menu with the common actions for the element or selection (edit text, duplicate, copy, cut, paste, order, flip, group, lock, delete); on empty space: add text here, paste, select all |
 | Align / distribute | With two or more selected: align left, centre, right, top, middle, bottom; with three or more: distribute horizontally or vertically (equal gaps) |
 | Order | Bring to front / forward (`]`), send backward (`[`) / to back. Free elements are always above the panels |
 | Group | *Group* (Ctrl/Cmd+G) makes a selection move and select as one; *Ungroup* is Ctrl/Cmd+Shift+G. Groups are for editing: in exports every element stays its own object |
 | Lock | A locked element cannot be moved, resized or deleted with the keyboard until it is unlocked — handy for a background frame |
 | Duplicate, copy, paste | Ctrl/Cmd+D duplicates. Ctrl/Cmd+C then Ctrl/Cmd+V pastes — in another figure at the same place, so a schematic can be reused |
 | Delete | Delete or Backspace |
-| Undo / redo | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the two arrow buttons). Free elements have their own undo history per figure, for the current session; it does not include changes to panels or page size |
+| Undo / redo | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y (or the two arrow buttons), while the figure is shown and you are not typing in a field. Free elements have their own undo history per figure, for the current session; it does not include changes to panels or page size |
 
 *All elements* at the bottom of the section lists them top-first; click a row
-to select an element that is hard to reach on the figure.
+to select an element that is hard to reach on the figure. The line under the
+figure lists the main shortcuts; *Shortcuts ▾* hides it.
 
 **Positions and page size.** Positions and sizes of free elements are stored
 relative to the **page width**. Changing the page width scales a drawing as a
@@ -346,13 +388,13 @@ same in every format:
 | SVG | Real text with its font family | Vector; each icon is a group of paths with your colours |
 | PDF | Real, selectable text with the font embedded | Vector |
 | PNG / TIFF | Drawn at the chosen dpi | Drawn at the chosen dpi |
-| PowerPoint | An editable text box in the same font, with super/subscripts | Lines, arrows, boxes, ellipses, brackets and braces are PowerPoint shapes (an inhibition arrow is a group of a line and its bar; a curved arrow is a freeform line). Each icon is a picture that also carries its SVG drawing: PowerPoint 2016 or later shows the vector version and *Graphics Format → Convert to Shape* makes it editable; other programs show the picture |
+| PowerPoint | An editable text box in the same font, with super/subscripts (a text with a width: a wrapping text box of that width) | Lines, arrows, boxes, ellipses, brackets and braces are PowerPoint shapes (an inhibition arrow is a group of a line and its bar; a curved arrow is a freeform line). Each icon is a picture that also carries its SVG drawing: PowerPoint 2016 or later shows the vector version and *Graphics Format → Convert to Shape* makes it editable; other programs show the picture |
 
 Fonts are embedded in PDF; SVG and PowerPoint name the font, so the computer
 that opens the file needs it installed (otherwise it substitutes a similar
 one). Icons, shapes and free images in PNG, TIFF and PDF exports need the
 optional `cairosvg` package (`pip install 'analysis-ui[office]'`); SVG export
-always works. The figure checks do not look at free elements yet. The icon
+always works. The icon
 format, for adding your own, is described in [icons.md](icons.md).
 
 ## 5. Working faster

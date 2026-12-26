@@ -467,6 +467,53 @@ def test_figure_checks():
     assert "not an image" in check(broken)[1]["panel_error"]["text"]
 
 
+def test_figure_checks_cover_free_elements():
+    text = {"kind": "text", "x": 0.1, "y": 0.1, "text": "Legend^{a}", "font": "DejaVu Serif", "size": 8}
+    base = {"panels": [{"graph": BAR, "data": WIDE}], "width": 6, "panel_height": 3}
+    # without elements the report is as before: no element findings
+    report, f = check(base)
+    assert report["elements"] == [] and not {"fonts", "elements_outside", "element_resolution", "element_error"} & set(f)
+    # text size and fonts: the graph's family, the free text's and the panel letter's
+    report, f = check(dict(base, elements=[text]))
+    row, = report["elements"]
+    assert row == {"n": 1, "kind": "text", "label": "Legenda", "outside": "", "size_pt": 8.0, "font": "DejaVu Serif"}
+    assert report["smallest_text_pt"] == 8 and f["text_size"]["level"] == "ok"
+    graph_font = report["panels"][0]["font"]
+    assert f["fonts"]["level"] == ("warn" if graph_font not in ("Liberation Sans", "DejaVu Serif") else "ok")
+    assert "DejaVu Serif (free text)" in f["fonts"]["text"] and f"{graph_font} (graph A" in f["fonts"]["text"]
+    assert f["elements_outside"]["level"] == "ok" and "element_resolution" not in f
+    # more than two families are flagged; two are fine
+    three = [text, dict(text, font="Liberation Mono", y=0.2), dict(text, font="Inter", y=0.3)]
+    report, f = check({"panels": [], "width": 6, "canvas": {"height": 3}, "elements": three})
+    assert f["fonts"]["level"] == "warn" and "3 font families" in f["fonts"]["text"]
+    assert check({"panels": [], "width": 6, "canvas": {"height": 3}, "elements": three[:2]})[1]["fonts"]["level"] == "ok"
+    # the smallest free text counts, and is named
+    report, f = check(dict(base, elements=[text, dict(text, text="tiny note", size=4, y=0.3)]))
+    assert report["smallest_text_pt"] == 4 and f["text_size"]["level"] == "warn" and "“tiny note” (4 pt)" in f["text_size"]["text"]
+    # partly and completely outside the page (6 × 3 in: y runs to 0.5); a turned box is judged as drawn
+    rect = {"kind": "shape", "shape": "rect", "x": 0.4, "y": 0.2, "w": 0.2, "h": 0.05}
+    els = [dict(rect, x=0.9), dict(rect, y=0.6), rect, dict(rect, y=0.44, rotation=45),
+           {"kind": "shape", "shape": "arrow", "x": 0.5, "y": 0.45, "x2": 0.5, "y2": 0.55},
+           {"kind": "icon", "icon": "sym_star", "x": -0.05, "y": 0.1, "w": 0.1}, dict(text, x=0.97, text="runs off the page")]
+    report, f = check(dict(base, elements=els))
+    assert [e["outside"] for e in report["elements"]] == ["part", "all", "", "part", "part", "part", "part"]
+    out = f["elements_outside"]
+    assert out["level"] == "warn" and "Rectangle (element 2) (completely" in out["text"] and "Star (element 6) (partly" in out["text"]
+    assert "“runs off the page” (partly" in out["text"] and "element 3" not in out["text"]
+    # free raster images: pixels per inch at their size on the page (400 px over 0.5 × 6 in = 133 dpi; over 0.1 × 6 in = 667)
+    img = {"kind": "image", "src": data_url(png_bytes(400, 300)), "x": 0.1, "y": 0.05, "w": 0.5, "name": "Blot"}
+    report, f = check(dict(base, elements=[img, dict(img, w=0.1, name="Logo")]))
+    assert [e.get("dpi") for e in report["elements"]] == [133, 667]
+    assert f["element_resolution"]["level"] == "warn" and "Blot (133 dpi)" in f["element_resolution"]["text"] and "Logo" not in f["element_resolution"]["text"]
+    assert check(dict(base, elements=[dict(img, w=0.1)]))[1]["element_resolution"]["level"] == "ok"
+    svg_img = dict(img, src=data_url(b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>', "image/svg+xml"))
+    report, f = check(dict(base, elements=[svg_img]))
+    assert report["elements"][0]["vector"] is True and "dpi" not in report["elements"][0] and "element_resolution" not in f
+    # elements that cannot be read are a finding, not an error
+    report, f = check(dict(base, elements=[{"kind": "icon", "icon": "no_such_icon"}]))
+    assert "no icon" in f["element_error"]["text"] and report["elements"] == []
+
+
 def test_svg_text_sizes_parser():
     svg = ('<svg viewBox="0 0 100 50"><text style="font-size: 9.9px; font-family: \'Liberation Sans\', \'DejaVu Sans\'">a</text>'
            "<text style='font-size: 6.00px;fill: #111111; font-family: \"Arial\";'>b</text>"

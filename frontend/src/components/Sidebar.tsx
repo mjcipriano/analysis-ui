@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useStore, Item } from '../store'
 import type { Sheet } from '../types'
-import { Icon, Menu, MenuEntry, Spinner } from './ui'
+import { openNewSchematic } from './NewSchematic'
+import { Icon, Menu, MenuButton, MenuEntry, Spinner } from './ui'
 
 function Row({ active, picked, icon, label, sub, status, onClick, menu, onRename }: {
   active: boolean; picked?: boolean; icon: string; label: string; sub?: string; status?: string
@@ -125,13 +126,16 @@ export function Sidebar({ onAnalyze, onGraph, onNewData }: { onAnalyze: (s: Shee
       </div>
       <div className="nav-section">
         <div className="nav-head"><span>Figure layouts</span>
-          <button className="icon-btn small" title="Combine graphs, images and text into a multi-panel figure" onClick={() => addLayout()}><Icon name="plus" size={14} /></button></div>
+          <MenuButton className="icon-btn small" title="New figure: a multi-panel figure, or a schematic on a free canvas" items={[
+            { label: 'New multi-panel figure', icon: 'layers', hint: 'graphs, images, text', onClick: () => { addLayout() } },
+            { label: 'New schematic…', icon: 'edit', hint: 'free canvas', onClick: () => openNewSchematic() },
+          ]}><Icon name="plus" size={14} /></MenuButton></div>
         {layouts.map((l) => (
-          <Row key={l.id} icon="layers" label={l.name} status={l.status} active={selection.kind === 'layout' && selection.id === l.id}
+          <Row key={l.id} icon={l.canvas ? 'edit' : 'layers'} label={l.name} status={l.status} active={selection.kind === 'layout' && selection.id === l.id}
             onClick={() => select({ kind: 'layout', id: l.id })} onRename={(v) => patchLayout(l.id, { name: v })}
             menu={[{ label: 'Delete', icon: 'trash', danger: true, onClick: () => deleteLayout(l.id) }]} />
         ))}
-        {!layouts.length && <div className="nav-empty">{graphs.length ? 'Click + to combine graphs' : 'Click + to start a figure'}</div>}
+        {!layouts.length && <div className="nav-empty">{graphs.length ? 'Click + to combine graphs or draw a schematic' : 'Click + to start a figure or a schematic'}</div>}
       </div>
       {multi.length > 1 && <div className="nav-multi">{multi.length} selected · right-click for actions</div>}
     </nav>

@@ -6,6 +6,7 @@ import { AiImport, AiSettings, Assistant, useAiReady } from './components/Assist
 import { Board } from './components/Board'
 import { CommandPalette } from './components/CommandPalette'
 import { ExportAll } from './components/ExportAll'
+import { NewSchematicHost } from './components/NewSchematic'
 import { MethodsDialog } from './components/Methods'
 import { GraphView } from './components/GraphView'
 import { HelpCenter } from './components/Help'
@@ -123,7 +124,7 @@ export default function App() {
             { label: 'New project', icon: 'plus', onClick: () => { if (!sheets.length || confirm('Start a new project? Unsaved work in the current project will be lost.')) newProject() } },
             { label: 'Open project or data file…', icon: 'folder', onClick: () => file.current?.click() },
             { label: 'Save project', icon: 'save', onClick: saveProject, disabled: !sheets.length, hint: '.aui.json' },
-            { label: 'Export everything…', icon: 'download', onClick: () => setExportAll(true), disabled: !sheets.length, hint: 'zip' },
+            { label: 'Export everything…', icon: 'download', onClick: () => setExportAll(true), disabled: !sheets.length && !layouts.length, hint: 'zip' },
             { label: 'Methods paragraph…', icon: 'results', onClick: () => setMethods(true), disabled: !items.length, hint: 'draft' },
             { divider: true },
             { label: 'AI settings (API key)…', icon: 'sliders', onClick: () => setUi({ aiSettings: true }) },
@@ -163,6 +164,7 @@ export default function App() {
       {paste && <PasteDialog onClose={() => setPaste(false)} />}
       {ui.aiSettings && <AiSettings onClose={() => setUi({ aiSettings: false })} />}
       {exportAll && <ExportAll onClose={() => setExportAll(false)} />}
+      <NewSchematicHost />
       {methods && <MethodsDialog onClose={() => setMethods(false)} />}
       <AiImport />
       <HelpCenter />

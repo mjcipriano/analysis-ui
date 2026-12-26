@@ -354,7 +354,7 @@ def test_api_export_and_bundle_carry_elements():
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert b'data-icon="sym_star"' in z.read("figures/Figure 1.svg")
     check = client.post("/api/layouts/check", json={"layout": spec})
-    assert check.json()["status"] == "ok"                                                   # the checks ignore the elements
+    assert check.json()["status"] == "ok" and [e["kind"] for e in check.json()["report"]["elements"]] == ["icon", "text"]
 
 
 def test_fonts_api():
@@ -386,3 +386,173 @@ def test_numbers_are_clamped_not_fatal():
     assert e["stroke"] == "#111111" and e["fill"] is None and e["width"] == 40 and e["rotation"] == 5 and e["opacity"] == 1
     assert math.isfinite(e["x"]) and math.isfinite(e["y"]) and e["w"] == 10 * U
     assert b"script" not in render([{"kind": "shape", "shape": "rect", "fill": "<script>", "stroke": '"><script>'}])
+
+
+# ------------------------------------------------------------ wrapping to a width
+PARA = ("Interferon-γ binds its receptor and activates JAK1 and JAK2, which phosphorylate STAT1^{P} so that it "
+        "moves into the nucleus.\nSecond paragraph: Ca^{2+} in H_{2}O.")
+WRAP_CASES = [("Inter", 9, False, False, 0.30), ("DejaVu Serif", 10, False, True, 0.42), ("Liberation Mono", 8, True, False, 0.25),
+              ("Liberation Sans", 12, True, True, 0.5), ("DejaVu Sans", 7, False, False, 0.2)]
+
+
+def _wrapped(font, size, bold, italic, w, **more):
+    return {"kind": "text", "x": 0.05, "y": 0.05, "text": PARA, "font": font, "size": size, "bold": bold, "italic": italic, "w": w, **more}
+
+
+def _plain(raw: str) -> str:
+    return re.sub(r"[\^_]\{([^{}]*)\}", r"\1", raw)
+
+
+def _svg_lines(svg: str) -> list[str]:
+    body = re.search(r'<g data-role="element" data-kind="text".*?</text></g>', svg, re.S).group(0)
+    lines = re.findall(r'<tspan x="[^"]+" y="[^"]+">(.*?)</tspan>(?=<tspan x=|</text>)', body, re.S)
+    return [re.sub(r"<[^>]+>", "", ln).replace("&amp;", "&") for ln in lines]
+
+
+def _pdf_lines(pdf: bytes) -> list[str]:
+    """The text of a PDF page grouped into lines by its baseline (the runs of a line are placed one by one)."""
+    from pypdf import PdfReader
+    rows: dict[float, list[tuple[float, str]]] = {}
+
+    def visit(text, cm, tm, font, size):
+        if text.strip():
+            x, y = tm[4] * cm[0] + tm[5] * cm[2] + cm[4], tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+            key = next((k for k in rows if abs(k - y) < 4.5), y)        # super- and subscripts sit a little off the baseline
+            rows.setdefault(key, []).append((x, text))
+    PdfReader(io.BytesIO(pdf)).pages[0].extract_text(visitor_text=visit)
+    return ["".join(t for _, t in sorted(parts)).strip() for _y, parts in sorted(rows.items(), reverse=True)]
+
+
+@pytest.mark.parametrize("font, size, bold, italic, w", WRAP_CASES)
+def test_wrapped_text_breaks_at_the_same_words_everywhere(font, size, bold, italic, w):
+    pytest.importorskip("pypdf")
+    el = _wrapped(font, size, bold, italic, w)
+    e, = elements.resolve(figure([el]), W)
+    raws = [ln["raw"] for ln in e["lines"]]
+    want = [_plain(r) for r in raws]
+    assert len(raws) > 3 and e["wrap"] == pytest.approx(w * U, abs=0.01)
+    # every line fits, and the next word would not have fitted
+    assert all(ln["w"] <= e["wrap"] + 0.02 for ln in e["lines"])
+    for a, b in zip(e["lines"], e["lines"][1:]):
+        if b["soft"]:
+            longer = a["raw"] + " " + b["raw"].split(" ")[0]
+            assert elements._line_runs(longer, e["font"], e["size"], bold, italic)[1] > e["wrap"]
+    assert [ln["soft"] for ln in e["lines"]].count(False) == 2 and " ".join(raws).replace("nucleus. Second", "nucleus.\nSecond") == PARA
+    # the block is as wide as asked and as tall as its lines
+    assert e["box"][2] == pytest.approx(w * U, abs=0.01) and e["box"][3] == pytest.approx(len(raws) * size * 1.2)
+    # the preview asks the server for exactly these lines
+    r = client.post("/api/elements/wrap", json={"items": [{"text": PARA, "font": font, "size": size, "bold": bold, "italic": italic, "w": w, "page_width": W}]})
+    assert r.json() == {"status": "ok", "lines": [raws]}
+    # SVG, PDF: one line per line, the same words
+    assert _svg_lines(render([el]).decode()) == want
+    assert [re.sub(r"\s+", " ", ln) for ln in _pdf_lines(render([el], "pdf"))] == want
+    # pixels: ink in every line's band and none below the last line
+    im = np.asarray(Image.open(io.BytesIO(render([el], "png", 200))).convert("L"))
+    k = 200 / 72
+    for ln in e["lines"]:
+        assert im[round((ln["baseline"] - size * 0.75) * k):round((ln["baseline"] + size * 0.25) * k)].min() < 128
+    assert im[round((e["box"][1] + e["box"][3] + 2) * k):].min() > 200
+    assert im[:, round((e["box"][0] + e["box"][2] + 1.5) * k):].min() > 200                 # nothing right of the block
+
+
+def test_wrapped_text_in_powerpoint_is_one_wrapping_box_of_that_width():
+    pptx = pytest.importorskip("pptx")
+    from pptx.enum.text import MSO_ANCHOR
+    el = _wrapped("Inter", 9, False, False, 0.3)
+    spec = figure([el, dict(el, y=0.3, w=None)])
+    r = client.post("/api/export/layout", json={"layout": spec, "format": "pptx", "dpi": 100, "name": "Fig", "options": {"slide": "figure"}})
+    assert r.status_code == 200, r.text[:300]
+    prs = pptx.Presentation(io.BytesIO(r.content))
+    wrapped, typed = [s for s in prs.slides[0].shapes if s.has_text_frame]
+    e, plain = elements.resolve(spec, W)
+    # the paragraphs are the typed ones (PowerPoint re-flows them), in a box of the element's width, anchored at the top
+    assert [p.text for p in wrapped.text_frame.paragraphs] == [_plain(p) for p in PARA.split("\n")]
+    assert wrapped.text_frame.word_wrap is True and wrapped.text_frame.vertical_anchor == MSO_ANCHOR.TOP
+    assert wrapped.width / 914400 == pytest.approx(0.3 * W, abs=0.01) and wrapped.height / 914400 == pytest.approx(e["box"][3] / 72, abs=0.01)
+    assert wrapped.left / 914400 == pytest.approx(0.05 * W, abs=0.01) and wrapped.top / 914400 == pytest.approx(0.05 * W, abs=0.01)
+    assert [r._r.get_or_add_rPr().get("baseline") for r in wrapped.text_frame.paragraphs[0].runs].count("30000") == 1
+    # without a width nothing changed: no wrapping, one paragraph per typed line
+    assert typed.text_frame.word_wrap is False and len(typed.text_frame.paragraphs) == 2 and plain["wrap"] is None
+    assert "wrapping text box" in prs.slides[0].notes_slide.notes_text_frame.text
+
+
+def test_text_without_a_width_is_unchanged_and_wrapping_details():
+    base = {"kind": "text", "x": 0.1, "y": 0.1, "text": "one two   three\nfour", "font": "Inter", "size": 10}
+    plain = render([base])
+    for nothing in (None, 0, "", -1, "x", float("nan")):
+        assert render([dict(base, w=nothing)]) == plain
+    e, = elements.resolve(figure([base]), W)
+    assert [ln["raw"] for ln in e["lines"]] == ["one two   three", "four"] and e["wrap"] is None
+    # explicit new lines still break; spaces inside a line are kept, the ones at a break are dropped
+    wide, = elements.resolve(figure([dict(base, w=0.9)]), W)
+    assert [ln["raw"] for ln in wide["lines"]] == ["one two   three", "four"]
+    narrow, = elements.resolve(figure([dict(base, w=0.1)]), W)
+    assert [ln["raw"] for ln in narrow["lines"]] == ["one two", "three", "four"] and [ln["soft"] for ln in narrow["lines"]] == [False, True, False]
+    # a word wider than the block is not cut, and a ^{…} group is never split
+    tiny, = elements.resolve(figure([dict(base, text="Supercalifragilistic x^{a b c} y", w=0.02)]), W)
+    assert [ln["raw"] for ln in tiny["lines"]] == ["Supercalifragilistic", "x^{a b c}", "y"]
+    # alignment: the block keeps its width; lines are set inside it
+    for align, left in (("left", 0.5), ("center", 0.4), ("right", 0.3)):
+        a, = elements.resolve(figure([dict(base, x=0.5, w=0.2, align=align)]), W)
+        assert a["box"][0] == pytest.approx(left * U) and a["box"][2] == pytest.approx(0.2 * U)
+        assert all(a["box"][0] - 0.01 <= ln["x"] and ln["x"] + ln["w"] <= a["box"][0] + a["box"][2] + 0.01 for ln in a["lines"])
+    # vertical alignment stays at the top: more lines grow downwards
+    assert narrow["lines"][0]["baseline"] == e["lines"][0]["baseline"]
+    assert client.post("/api/elements/wrap", json={"items": [{"text": "a b", "font": "Inter", "size": 10}]}).json()["lines"] == [["a b"]]
+    assert client.post("/api/elements/wrap", json={"items": ["x"]}).status_code == 422
+    assert client.post("/api/elements/wrap", json={"items": [{"text": "a"}] * 401}).json()["status"] == "error"
+
+
+# -------------------------------------------------------- a canvas without panels
+def canvas(els, width=183 / 25.4, height=100 / 25.4, **more):
+    return {"panels": [], "width": width, "canvas": {"height": height}, "labels": "none", "elements": els, **more}
+
+
+def test_schematic_canvas_exports_in_every_format_at_its_size():
+    pytest.importorskip("pypdf")
+    from pypdf import PdfReader
+    spec = canvas([RECT, STAR, TEXTS[1], _wrapped("Inter", 9, False, False, 0.3)])
+    wpt, hpt = 183 / 25.4 * 72, 100 / 25.4 * 72
+    svg = layouts.render_layout(spec, "svg").decode()
+    assert f'width="{wpt:.2f}pt" height="{hpt:.2f}pt"' in svg and '<rect width="100%" height="100%" fill="#FFFFFF"/>' in svg
+    assert svg.count('data-role="element"') == 4 and "<text x=" not in svg                 # no panel letters, no title
+    for fmt in ("png", "tiff"):
+        im = Image.open(io.BytesIO(layouts.render_layout(spec, fmt, 150)))
+        assert im.size == (round(183 / 25.4 * 150), round(100 / 25.4 * 150)) and im.info["dpi"][0] == pytest.approx(150, abs=0.5)
+        assert close(pixel(im, 0.375 * wpt, 0.19 * wpt, 150), (255, 0, 0))                  # the red rectangle, in units of the width
+    page = PdfReader(io.BytesIO(layouts.render_layout(spec, "pdf"))).pages[0]
+    assert (float(page.mediabox.width), float(page.mediabox.height)) == pytest.approx((wpt, hpt), abs=0.05)
+    assert "Serif label" in page.extract_text()
+    # an empty canvas is a page too; a figure without panels and without a canvas is still refused
+    assert Image.open(io.BytesIO(layouts.render_layout(canvas([]), "png", 72))).size == (round(183 / 25.4 * 72), round(100 / 25.4 * 72))
+    with pytest.raises(AnalysisError, match="at least one graph"):
+        layouts.render_layout({"panels": [], "width": 7})
+    assert client.post("/api/layouts/render", json={"layout": canvas([], height="tall")}).json()["status"] == "error"
+    # sizes are clamped, not fatal
+    assert 'height="28.80pt"' in layouts.render_layout(canvas([], height=0.01), "svg").decode()
+
+
+def test_schematic_canvas_background_pptx_bundle_and_check():
+    pptx = pytest.importorskip("pptx")
+    els = [RECT, TEXTS[1]]
+    assert b'fill="#EEF2FF"' in layouts.render_layout(canvas(els, background="#EEF2FF"), "svg")
+    clear = canvas(els, transparent=True)
+    assert b'<rect width="100%"' not in layouts.render_layout(clear, "svg")
+    im = Image.open(io.BytesIO(layouts.render_layout(clear, "png", 100)))
+    assert im.mode == "RGBA" and im.getpixel((3, 3))[3] == 0 and im.getpixel((round(0.375 * im.width), round(0.19 * im.width)))[3] == 255
+    assert Image.open(io.BytesIO(layouts.render_layout(clear, "tiff", 100))).convert("RGB").getpixel((3, 3)) == (255, 255, 255)
+    tinted = Image.open(io.BytesIO(layouts.render_layout(canvas(els, background="#EEF2FF"), "png", 100))).convert("RGB")
+    assert tinted.getpixel((3, 3)) == (0xEE, 0xF2, 0xFF)
+    spec = canvas(els)
+    r = client.post("/api/export/layout", json={"layout": spec, "format": "pptx", "dpi": 100, "name": "Scheme", "options": {"slide": "figure"}})
+    assert r.status_code == 200, r.text[:300]
+    prs = pptx.Presentation(io.BytesIO(r.content))
+    assert (prs.slide_width / 914400, prs.slide_height / 914400) == pytest.approx((183 / 25.4, 100 / 25.4), abs=0.01)
+    assert [s.name for s in prs.slides[0].shapes] == ["Rectangle 1", "Text 2: Serif label"]
+    body = {"name": "Paper", "layouts": [{"name": "Scheme", "layout": spec}], "options": {"image_format": "png", "dpi": 100}}
+    r = client.post("/api/export/bundle", json=body)
+    assert r.status_code == 200, r.text[:300]
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert Image.open(io.BytesIO(z.read("figures/Scheme.png"))).size == (round(183 / 25.4 * 100), round(100 / 25.4 * 100))
+    rep = client.post("/api/layouts/check", json={"layout": spec}).json()["report"]
+    assert rep["panels"] == [] and (rep["width_mm"], rep["height_mm"]) == (183.0, 100.0) and rep["smallest_text_pt"] == 12
