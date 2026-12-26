@@ -1,0 +1,42 @@
+/** Adding image files to a figure layout (the "Add image" button and files dropped on the figure). */
+import { useSyncExternalStore } from 'react'
+import { api } from './api'
+import { layoutPanels, newImagePanel, panelsPatch } from './figure'
+import { useStore } from './store'
+
+const IMAGE_FILE = /\.(png|jpe?g|tiff?|gif|webp|bmp|svgz?)$/i
+
+export function isImageFile(f: File): boolean {
+  return IMAGE_FILE.test(f.name) || (f.type.startsWith('image/') && !/\.(csv|tsv|txt|xlsx?)$/i.test(f.name))
+}
+
+let busy = 0
+const listeners = new Set<() => void>()
+const bump = (d: number) => { busy += d; listeners.forEach((f) => f()) }
+
+/** Number of image files being prepared right now. */
+export function useImagesImporting(): number {
+  return useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f) }, () => busy)
+}
+
+/** Send each file to the server for normalising and append it as an image panel. Returns the ids of the new panels. */
+export async function addImagesToLayout(layoutId: string, files: File[]): Promise<string[]> {
+  const { toast, patchLayout } = useStore.getState()
+  const added: string[] = []
+  for (const file of files) {
+    bump(1)
+    try {
+      const res = await api.importImage(file)
+      if (res.status !== 'ok') { toast(res.message, 'error'); continue }
+      const layout = useStore.getState().layouts.find((l) => l.id === layoutId)      // the latest: imports are asynchronous
+      if (!layout) break
+      const panel = newImagePanel(res.image)
+      patchLayout(layoutId, panelsPatch([...layoutPanels(layout), panel]))
+      added.push(panel.id)
+      if (res.image.downscaled) toast(`“${file.name}” was ${res.image.original_width} × ${res.image.original_height} px and has been reduced to ${res.image.width} × ${res.image.height} px to keep the project small.`)
+      else if (res.image.calibration) toast(`“${file.name}”: calibration read from the file (${res.image.calibration.pixels_per_unit} px per ${res.image.calibration.unit}).`)
+    } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be added.`, 'error') }
+    finally { bump(-1) }
+  }
+  return added
+}

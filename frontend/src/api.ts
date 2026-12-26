@@ -72,6 +72,18 @@ export const api = {
     return res.blob()
   },
 
+  checkLayout: (layout: object, maxHeightMm: number | null, signal?: AbortSignal) =>
+    post<Reply<{ report: any }>>('/api/layouts/check', { layout, max_height_mm: maxHeightMm }, signal),
+
+  /** Prepare an image file for an image panel (PNG/JPEG/SVG data URL, downscaled when very large). */
+  importImage: async (file: File): Promise<Reply<{ image: any }>> => {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await fetch('/api/layouts/image', { method: 'POST', body: form })
+    if (!res.ok && res.headers.get('content-type')?.includes('json') !== true) throw new Error(`The server returned an error (${res.status}).`)
+    return res.json()
+  },
+
   aiChat: (config: object, messages: object[], tools?: object[], signal?: AbortSignal) =>
     post<Reply<{ message: any; model?: string }>>('/api/ai/chat', { config, messages, tools }, signal),
 

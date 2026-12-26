@@ -125,13 +125,13 @@ export function Sidebar({ onAnalyze, onGraph, onNewData }: { onAnalyze: (s: Shee
       </div>
       <div className="nav-section">
         <div className="nav-head"><span>Figure layouts</span>
-          <button className="icon-btn small" title="Combine graphs into a multi-panel figure" disabled={!graphs.length} onClick={() => addLayout()}><Icon name="plus" size={14} /></button></div>
+          <button className="icon-btn small" title="Combine graphs, images and text into a multi-panel figure" onClick={() => addLayout()}><Icon name="plus" size={14} /></button></div>
         {layouts.map((l) => (
           <Row key={l.id} icon="layers" label={l.name} status={l.status} active={selection.kind === 'layout' && selection.id === l.id}
             onClick={() => select({ kind: 'layout', id: l.id })} onRename={(v) => patchLayout(l.id, { name: v })}
             menu={[{ label: 'Delete', icon: 'trash', danger: true, onClick: () => deleteLayout(l.id) }]} />
         ))}
-        {!layouts.length && <div className="nav-empty">{graphs.length ? 'Click + to combine graphs' : 'No layouts yet'}</div>}
+        {!layouts.length && <div className="nav-empty">{graphs.length ? 'Click + to combine graphs' : 'Click + to start a figure'}</div>}
       </div>
       {multi.length > 1 && <div className="nav-multi">{multi.length} selected · right-click for actions</div>}
     </nav>

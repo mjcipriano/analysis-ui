@@ -126,9 +126,80 @@ Click **Graph** and pick a type; the gallery shows what each looks like.
 - **Style sets** make every graph in a project look the same (Nature, Science,
   slide …, or save your own). The **All graphs** board lets you restyle
   several at once.
-- **Figure layouts** combine graphs into a multi-panel figure with A/B/C
-  labels.
+- **Figure layouts** combine graphs, images and text into a multi-panel
+  figure with A/B/C labels — see the next section.
 - **Export** PNG/TIFF up to 1200 dpi, or vector PDF/SVG.
+
+## Figures: graphs, images and text on one page
+
+A **figure layout** (sidebar → *Figure layouts* → **+**) is a page of panels
+with letters A, B, C. A panel can be
+
+| Panel | What it is for | How to add it |
+|---|---|---|
+| **Graph** | Any graph of the project, redrawn at the size of its panel | *Add a graph* |
+| **Image** | Micrographs, western blots, gels, photos, schematics | *Add image*, or drop image files on the figure |
+| **Text** | A legend, key or note: optional bold heading plus wrapped text | *Add text* |
+| **Blank** | An empty cell, to leave a gap | *Add blank* |
+
+Panels fill the cells of the chosen **arrangement** in list order, and any
+kind of panel can go in any cell. Reorder by dragging a row or with the
+up/down arrows. Text and blank panels do not use up a letter.
+
+**Images.** PNG, JPEG, TIFF (8-, 16- and 32-bit; first page of a stack), GIF,
+WebP, BMP and SVG are accepted, up to 64 MB per file. PDF pages are not —
+export them as PNG, TIFF or SVG first. Images are stored inside the project,
+so they travel with the project file, the autosaved session and *Recent
+projects*. PNG and JPEG files are kept byte-for-byte; other formats are
+converted to PNG (lossless). An image larger than **4000 px** on its long
+side is reduced to 4000 px and you are told so; 16-bit images are stretched
+linearly to 8 bit for display. Click an image panel in the list to edit it:
+
+- **Fit** – *Whole image* (letter-boxed in its cell) or *Fill panel* (the
+  overhang is cropped). **Zoom** crops further; the two position sliders
+  choose which part stays visible. Nothing is thrown away — the crop can be
+  changed at any time, and in PowerPoint the crop is PowerPoint's own.
+- **Border**, **background** (behind a letter-boxed or transparent image)
+  and the colour of the **panel letter**. The letter is drawn on the image;
+  *Auto* makes it white on a dark image.
+- **Scale bar** – enter its length and unit (for example 50 µm) and the
+  **calibration in pixels per unit of the original file** (from the
+  microscope software, or Fiji: *Analyze → Set Scale*). The bar is then drawn
+  at exactly that many image pixels, whatever the panel size or crop.
+  Calibration stored by ImageJ/Fiji in a TIFF is read automatically. Choose
+  the corner, colour, thickness and whether the bar is labelled. A bar that
+  would be wider than the visible image is not drawn and a warning explains
+  why. The app cannot know the calibration of a PNG or JPEG: a wrong number
+  gives a wrong bar.
+- **Caption** – a short label on the image (DAPI, Merge …) in a corner.
+  Molecular-weight markers and arrows on images are not available yet.
+
+**Journal sizes.** *Page → Journal width* sets the figure width to typical
+column widths: Nature-style 89 / 120 / 183 mm, Cell 85 / 114 / 174 mm,
+Science 57 / 121 / 184 mm. These are typical values — journals differ and
+change their rules, so check the current author guidelines. The size is shown
+in mm and inches, with a warning when the figure is taller than 247 mm (a
+Nature-style page).
+
+**Check figure** reports, for the figure at its final size:
+
+| Check | What it looks at | What it cannot see |
+|---|---|---|
+| Smallest text | The text actually drawn in each graph panel, plus captions, scale-bar labels, text panels and panel letters; warns below 5 pt (journals typically want 5–7 pt) | Text inside image files; graphs of the interactive engine are judged from their font settings |
+| Consistent styling | Font family and the sizes of axis titles, tick labels, legends and titles across graph panels | Colours, line widths, symbol sizes |
+| Image resolution | Stored pixels per inch at print size after cropping; warns below 300 dpi | Whether an image was enlarged before import; SVG images (no pixels) |
+| Page height | Against 247 mm | Other journals' limits |
+
+Not checked: colour mode (RGB/CMYK), file size, line weights and image
+integrity rules. The **colour-vision preview** shows the on-screen preview as
+seen with deuteranopia, protanopia or tritanopia (Machado et al. 2009, full
+severity) or in greyscale; it never changes the exported file.
+
+**Export** as PNG / TIFF (images resampled at the chosen dpi), SVG (images
+embedded, text is text), vector PDF (images keep their own pixels, capped at
+600 dpi; scale bars, captions and text panels are vector and selectable) or
+PowerPoint (every image is its own picture; scale bar, its label, captions
+and text panels are separate, editable objects).
 
 ## 5. Working faster
 

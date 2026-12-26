@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, ai, importer, layouts, transforms
+from . import __version__, ai, figures, importer, layouts, transforms
 from . import help as help_content
 from .agent_bridge import bridge, event_stream
 from .core import registry
@@ -70,6 +70,13 @@ class LayoutRequest(BaseModel):
     dpi: int = 300
 
 
+class LayoutCheck(BaseModel):
+    layout: dict[str, Any]
+    min_pt: float = 5.0
+    min_dpi: float = 300.0
+    max_height_mm: float | None = 247.0
+
+
 class TextImport(BaseModel):
     text: str
     name: str = "Pasted data"
@@ -119,6 +126,7 @@ def catalog():
         "curve_models": [{"id": m.id, "name": m.name, "equation": m.equation, "group": m.group}
                          for m in MODELS.values()],
         "import_extensions": importer.EXTENSIONS,
+        "image_extensions": figures.IMAGE_EXTENSIONS,
     }
 
 
@@ -166,6 +174,29 @@ def layout_export(req: LayoutRequest):
     except Exception as exc:
         return JSONResponse(_error(exc), status_code=400)
     return Response(content=img, media_type=graph_registry.FORMATS.get(req.format, "application/octet-stream"))
+
+
+@app.post("/api/layouts/check")
+def layout_check(req: LayoutCheck):
+    """Pre-submission checks of a figure (text sizes, consistent styling, image resolution, page height)."""
+    try:
+        return {"status": "ok", "report": figures.check_layout(req.layout, req.min_pt, req.min_dpi, req.max_height_mm)}
+    except Exception as exc:
+        return _error(exc)
+
+
+@app.post("/api/layouts/image")
+async def layout_image(file: UploadFile = File(...)):
+    """Prepare an image file for an image panel: PNG/JPEG (or the SVG itself) as a data URL, downscaled to at
+    most ``figures.MAX_IMAGE_SIDE`` px, with a small preview copy."""
+    content = await file.read()
+    try:
+        from starlette.concurrency import run_in_threadpool
+        return {"status": "ok", "image": await run_in_threadpool(figures.import_image, file.filename or "image", content)}
+    except AnalysisError as exc:
+        return JSONResponse(_error(exc), status_code=400)
+    except Exception as exc:
+        return JSONResponse(_error(exc), status_code=400)
 
 
 class ChatRequest(BaseModel):

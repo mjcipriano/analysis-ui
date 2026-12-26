@@ -91,6 +91,7 @@ export interface Catalog {
   ai: { configured: boolean; base_url: string; model: string; has_key: boolean }
   transforms: { id: string; label: string; group: string }[]
   import_extensions: string[]
+  image_extensions?: string[]
 }
 
 export type ResultElement =
@@ -150,11 +151,76 @@ export type Annotation =
   | { kind: 'text'; x: number; y: number; text: string; size?: number | null; color?: string; bold?: boolean; italic?: boolean; angle?: number; align?: 'left' | 'center' | 'right' }
   | { kind: 'arrow' | 'line'; x: number; y: number; x2: number; y2: number; color?: string; width?: number }
 
-/** Several graphs arranged on one page with panel labels. */
+export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+
+export interface ScaleBar {
+  show: boolean
+  /** length in real units, e.g. 50 (µm) */
+  length: number
+  unit: string
+  /** calibration: pixels of the ORIGINAL image file per unit; 0 = not calibrated yet */
+  pixelsPerUnit: number
+  position: Corner
+  color: string
+  /** pt */
+  thickness: number
+  label: boolean
+  labelSize: number
+}
+
+/** One panel of a figure layout. Graph panels point at a graph of the project; the other kinds live in the layout. */
+export type LayoutPanel =
+  | { id: string; kind: 'graph'; graphId: string }
+  | ImagePanel
+  | TextPanel
+  | { id: string; kind: 'blank' }
+
+export interface ImagePanel {
+  id: string
+  kind: 'image'
+  name: string
+  /** the stored image as a data URL (PNG, JPEG or SVG; at most 4000 px on the long side) */
+  src: string
+  /** a smaller copy used for the on-screen preview of large images */
+  preview?: string
+  width: number
+  height: number
+  /** pixel size of the file as imported (before any downscaling); calibration refers to these pixels */
+  origWidth: number
+  origHeight: number
+  vector: boolean
+  fit: 'contain' | 'cover'
+  zoom: number
+  offsetX: number
+  offsetY: number
+  border: boolean
+  /** '' = none */
+  background: string
+  scaleBar: ScaleBar
+  caption: { text: string; position: Corner; color: string; size: number }
+  /** colour of the panel letter on this panel ('' = the figure's label colour) */
+  labelColor?: string
+  notes?: string[]
+}
+
+export interface TextPanel {
+  id: string
+  kind: 'text'
+  title: string
+  body: string
+  size: number
+  align: 'left' | 'center' | 'right'
+  valign: 'top' | 'middle'
+}
+
+/** Graphs, images and text arranged on one page with panel labels. */
 export interface LayoutItem {
   id: string
   name: string
+  /** the graphs of the figure, in order (kept in step with `panels`) */
   graphIds: string[]
+  /** all panels in order; absent in graph-only figures made before image panels existed (see layoutPanels()) */
+  panels?: LayoutPanel[]
   cols: number
   width: number
   panelHeight: number

@@ -1,13 +1,17 @@
-"""Multi-graph page layouts: several graphs arranged in a grid with panel
-labels (A, B, C …), exported as one figure.
+"""Figure layouts: graphs, images, text and blank panels arranged in a grid
+with panel labels (A, B, C …), exported as one figure.
 
     spec = {"panels": [{"graph": {...}, "data": {...}}, ...],
             "cols": 2, "width": 7.0, "panel_height": 2.8, "gap": 0.15,
             "labels": "A" | "a" | "1" | "none", "label_size": 14,
             "background": "#FFFFFF"}
 
-Every panel is re-rendered at the size of its cell, so fonts and line widths
-are identical across panels. SVG and PDF output are vector compositions (PDF
+A panel has a ``kind``: "graph" (the default, as above), "image", "text" or
+"blank"; see ``figures`` for the image and text panel options. Text and blank
+panels get no panel letter unless they carry ``"label": true``.
+
+Every graph panel is re-rendered at the size of its cell, so fonts and line
+widths are identical across panels. SVG and PDF output are vector compositions (PDF
 needs ``pypdf``; without it the page is a raster image inside a PDF); raster
 formats are composed at the requested dpi.
 """
@@ -17,6 +21,7 @@ import io
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from . import figures
 from .core.errors import AnalysisError
 from .graphs.registry import render_graph
 
@@ -38,7 +43,10 @@ def _geometry(spec: dict):
     gap = min(max(float(spec.get("gap") if spec.get("gap") is not None else 0.15), 0.0), 2.0)
     ph = min(max(float(spec.get("panel_height") or 2.8), 0.8), 20.0)
     cells, flow = [], 0
-    for p in panels:
+    for i, p in enumerate(panels):
+        if not isinstance(p, dict):
+            raise AnalysisError(f"Panel {i + 1} is not a panel description.")
+        figures.panel_kind(p)
         c = p.get("cell") if isinstance(p.get("cell"), dict) else None
         if c:
             col = min(max(int(c.get("col") or 0), 0), cols - 1)
@@ -74,8 +82,29 @@ def _label(style: str, i: int) -> str:
     return ""
 
 
+def panel_labels(panels, style: str) -> list[str]:
+    """The label of every panel ("" for none). Panels without a label (text
+    and blank panels by default) do not use up a letter."""
+    out, n = [], 0
+    for p in panels:
+        if figures.has_label(p):
+            out.append(_label(style, n))
+            n += 1
+        else:
+            out.append("")
+    return out
+
+
+def label_spots(panels, plans, rects, size: float, ink: str) -> list[tuple[float, float, str]]:
+    """Top-left corner (inches) and colour of every panel's letter."""
+    return [figures.label_spot(p, plan, rect, size, ink) for p, plan, rect in zip(panels, plans, rects)]
+
+
 def _render_panels(panels, rects, fmt, dpi):
+    """The rendered image of every graph panel (None for other kinds)."""
     def one(p, rect):
+        if figures.panel_kind(p) != "graph":
+            return None
         g = dict(p.get("graph") or {})
         g["options"] = dict(g.get("options") or {}, width=round(rect[2], 4), height=round(rect[3], 4))
         return render_graph(g, p.get("data"), fmt=fmt, dpi=dpi)[0]
@@ -136,10 +165,165 @@ def _text_overlay_pdf(width, height, texts, background=None) -> bytes:
     return buf.getvalue()
 
 
+def _esc(text: str) -> str:
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _svg_prims(plan) -> list[str]:
+    """SVG elements (page coordinates in pt) of an image or text panel."""
+    out = []
+    for q in plan.prims:
+        if isinstance(q, figures.Rect):
+            paint = f'fill="{q.fill}"' if q.fill else 'fill="none"'
+            if q.stroke:
+                paint += f' stroke="{q.stroke}" stroke-width="{q.stroke_width:.2f}"'
+            out.append(f'<rect data-role="{q.role}" x="{q.x * 72:.3f}" y="{q.y * 72:.3f}" width="{q.w * 72:.3f}" '
+                       f'height="{q.h * 72:.3f}" {paint}/>')
+        elif isinstance(q, figures.Image):
+            pic = q.picture
+            out.append(f'<svg data-role="image" x="{q.x * 72:.3f}" y="{q.y * 72:.3f}" width="{q.w * 72:.3f}" '
+                       f'height="{q.h * 72:.3f}" viewBox="{q.sx:.4f} {q.sy:.4f} {q.sw:.4f} {q.sh:.4f}" '
+                       f'preserveAspectRatio="none" overflow="hidden">'
+                       f'<image width="{pic.ref_w:.4f}" height="{pic.ref_h:.4f}" preserveAspectRatio="none" '
+                       f'xlink:href="{pic.data_url()}"/></svg>')
+        else:
+            anchor = {"left": "start", "center": "middle", "right": "end"}[q.anchor]
+            out.append(f'<text data-role="{q.role}" x="{q.x * 72:.2f}" y="{q.y * 72:.2f}" text-anchor="{anchor}" '
+                       f'font-family="{figures.FAMILY}" font-weight="{700 if q.bold else 400}" '
+                       f'font-size="{q.size:.2f}" fill="{q.color}">{_esc(q.text)}</text>')
+    return out
+
+
+def _svg_raster(pic, scale: float, dpi: float):
+    """An SVG picture as pixels: ``scale`` inches per reference pixel."""
+    from PIL import Image
+    try:
+        import cairosvg
+    except ImportError:
+        raise AnalysisError("SVG image panels need the cairosvg package for this format "
+                            "(pip install 'analysis-ui[office]'); export the figure as SVG instead.") from None
+    k = min(scale * dpi, 12000 / max(pic.ref_w, pic.ref_h))
+    try:
+        png = cairosvg.svg2png(bytestring=pic.data, output_width=max(1, round(pic.ref_w * k)),
+                               output_height=max(1, round(pic.ref_h * k)))
+        return Image.open(io.BytesIO(png)).convert("RGBA")
+    except Exception as exc:
+        raise AnalysisError(f"An SVG image panel could not be drawn ({type(exc).__name__}).") from None
+
+
+def _visible_pixels(q, dpi: float, size: tuple[int, int] | None = None, cap: float | None = None):
+    """The visible part of a panel picture as a PIL image. With ``size`` it is
+    resampled to exactly that many pixels; otherwise it keeps the picture's own
+    pixels (at most ``cap`` per inch)."""
+    from PIL import Image
+    pic = q.picture
+    im = _svg_raster(pic, q.w / q.sw, dpi) if pic.vector else pic.pil()
+    kx, ky = im.width / pic.ref_w, im.height / pic.ref_h
+    box = (q.sx * kx, q.sy * ky, (q.sx + q.sw) * kx, (q.sy + q.sh) * ky)
+    if size is None:
+        w, h = max(1, round(box[2] - box[0])), max(1, round(box[3] - box[1]))
+        if cap and w / q.w > cap:
+            w, h = max(1, round(q.w * cap)), max(1, round(q.h * cap))
+        size = (w, h)
+    up = size[0] > box[2] - box[0]
+    return im.resize(size, Image.BICUBIC if up else Image.LANCZOS, box=box)
+
+
+def _pil_font(pt: float, dpi: float, bold: bool):
+    from PIL import ImageFont
+    try:
+        return ImageFont.truetype(figures.font_path(bold), max(4, round(pt * dpi / 72)))
+    except Exception:       # pragma: no cover
+        return ImageFont.load_default()
+
+
+def _draw_prims(page, draw, plan, dpi: int) -> None:
+    """Draw an image or text panel onto the raster page."""
+    for q in plan.prims:
+        if isinstance(q, figures.Rect):
+            x0, y0, x1, y1 = round(q.x * dpi), round(q.y * dpi), round((q.x + q.w) * dpi), round((q.y + q.h) * dpi)
+            x1, y1 = max(x1, x0 + 1), max(y1, y0 + 1)
+            if q.fill:
+                draw.rectangle([x0, y0, x1 - 1, y1 - 1], fill=q.fill)
+            if q.stroke:
+                draw.rectangle([x0, y0, x1 - 1, y1 - 1], outline=q.stroke, width=max(1, round(q.stroke_width * dpi / 72)))
+        elif isinstance(q, figures.Image):
+            x0, y0 = round(q.x * dpi), round(q.y * dpi)
+            size = (max(1, round((q.x + q.w) * dpi) - x0), max(1, round((q.y + q.h) * dpi) - y0))
+            im = _visible_pixels(q, dpi, size)
+            if im.mode == "RGBA":
+                if page.mode == "RGBA":
+                    page.alpha_composite(im, (x0, y0))
+                else:
+                    page.paste(im, (x0, y0), im)
+            else:
+                page.paste(im.convert(page.mode), (x0, y0))
+        else:
+            draw.text((q.x * dpi, q.y * dpi), q.text, font=_pil_font(q.size, dpi, q.bold), fill=q.color,
+                      anchor={"left": "ls", "center": "ms", "right": "rs"}[q.anchor])
+
+
+def _prims_pdf(width, height, prims, dpi: int) -> bytes:
+    """A transparent one-page PDF of the figure size with rectangles, raster
+    pictures (kept at their own resolution, at most ``dpi``) and real text."""
+    import numpy as np
+    from matplotlib import font_manager, rc_context
+    from matplotlib.figure import Figure
+    from matplotlib.patches import Rectangle
+
+    from .core.plotstyle import MPL_LOCK
+    have = {f.name for f in font_manager.fontManager.ttflist}
+    family = [f for f in ("Liberation Sans", "Arial", "Helvetica") if f in have] + ["DejaVu Sans"]
+    with MPL_LOCK, rc_context(rc={"pdf.fonttype": 42, "font.family": family, "image.composite_image": False}):
+        fig = Figure(figsize=(width, height))
+        for q in prims:
+            if isinstance(q, figures.Rect):
+                fig.add_artist(Rectangle((q.x / width, 1 - (q.y + q.h) / height), q.w / width, q.h / height,
+                                         transform=fig.transFigure, facecolor=q.fill or "none",
+                                         edgecolor=q.stroke or "none", linewidth=q.stroke_width if q.stroke else 0,
+                                         joinstyle="miter"))
+            elif isinstance(q, figures.Image):
+                ax = fig.add_axes([q.x / width, 1 - (q.y + q.h) / height, q.w / width, q.h / height])
+                ax.set_axis_off()
+                ax.imshow(np.asarray(_visible_pixels(q, dpi, cap=dpi)), extent=(0, 1, 0, 1), interpolation="none",
+                          aspect="auto")
+                ax.set_xlim(0, 1)
+                ax.set_ylim(0, 1)
+            else:
+                fig.text(q.x / width, 1 - q.y / height, q.text, fontsize=q.size,
+                         fontweight="bold" if q.bold else "normal", color=q.color, ha=q.anchor, va="baseline",
+                         parse_math=False)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="pdf", transparent=True, facecolor="none", edgecolor="none", dpi=dpi,
+                    metadata={"CreationDate": None})
+    return buf.getvalue()
+
+
+def _merge_svg_picture(page, q, H: float) -> None:
+    """Place an SVG picture on the PDF page as vector artwork, clipped to its frame."""
+    import cairosvg
+    from pypdf import PdfReader, Transformation
+    from pypdf.generic import RectangleObject
+    src = PdfReader(io.BytesIO(cairosvg.svg2pdf(bytestring=q.picture.data))).pages[0]
+    box = src.mediabox
+    left, bottom, pw, ph = float(box.left), float(box.bottom), float(box.width), float(box.height)
+    ux, uy = pw / q.picture.ref_w, ph / q.picture.ref_h
+    cl, cb = left + q.sx * ux, bottom + (q.picture.ref_h - q.sy - q.sh) * uy
+    crop = RectangleObject([cl, cb, cl + q.sw * ux, cb + q.sh * uy])
+    src.cropbox = crop
+    src.trimbox = crop
+    kx, ky = q.w * 72 / (q.sw * ux), q.h * 72 / (q.sh * uy)
+    page.merge_transformed_page(src, Transformation().scale(kx, ky).translate(
+        q.x * 72 - cl * kx, H - (q.y + q.h) * 72 - cb * ky))
+
+
 def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink, transparent, dpi) -> bytes:
     """Every panel is rendered as its own PDF and placed on one page, so lines
     and text stay vector; the title and panel labels are real text on top."""
     from pypdf import PdfReader, PdfWriter, Transformation
+    plans = figures.plan_panels(panels, rects)
+    labels = panel_labels(panels, style)
+    spots = label_spots(panels, plans, rects, size, ink)
     parts = _render_panels(panels, rects, "pdf", dpi)
     W, H = width * 72, height * 72
     writer = PdfWriter()
@@ -151,19 +335,32 @@ def _vector_pdf(panels, width, height, rects, title, tsize, style, size, bg, ink
     texts = []
     if title:
         texts.append((W / 2, tsize * 1.05, title, tsize, ink, "center"))
+    # image and text panels: backgrounds first, then vector (SVG) pictures, then everything else
+    prims = [q for plan in plans if plan for q in plan.prims]
+    under = [q for q in prims if isinstance(q, figures.Rect) and q.role == "background"]
+    vectors = [q for q in prims if isinstance(q, figures.Image) and q.picture.vector]
+    over = [q for q in prims if q not in under and q not in vectors]
+    if under:
+        page.merge_page(PdfReader(io.BytesIO(_prims_pdf(width, height, under, dpi))).pages[0])
     for i, (pdf, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
-        src = PdfReader(io.BytesIO(pdf)).pages[0]
-        box = src.mediabox
-        pw, ph = float(box.width), float(box.height)
-        if pw <= 0 or ph <= 0:
-            raise ValueError("empty panel page")
-        scale = min(rw * 72 / pw, rh * 72 / ph)
-        tx = rx * 72 + (rw * 72 - pw * scale) / 2 - float(box.left) * scale
-        ty = H - (ry + rh) * 72 + (rh * 72 - ph * scale) / 2 - float(box.bottom) * scale
-        page.merge_transformed_page(src, Transformation().scale(scale, scale).translate(tx, ty))
-        lab = _label(style, i)
+        if pdf is not None:
+            src = PdfReader(io.BytesIO(pdf)).pages[0]
+            box = src.mediabox
+            pw, ph = float(box.width), float(box.height)
+            if pw <= 0 or ph <= 0:
+                raise ValueError("empty panel page")
+            scale = min(rw * 72 / pw, rh * 72 / ph)
+            tx = rx * 72 + (rw * 72 - pw * scale) / 2 - float(box.left) * scale
+            ty = H - (ry + rh) * 72 + (rh * 72 - ph * scale) / 2 - float(box.bottom) * scale
+            page.merge_transformed_page(src, Transformation().scale(scale, scale).translate(tx, ty))
+        lab = labels[i]
         if lab:
-            texts.append((rx * 72 + 3, ry * 72 + size * 0.95, lab, size, ink, "left"))
+            lx, ly, color = spots[i]
+            texts.append((lx * 72 + 3, ly * 72 + size * 0.95, lab, size, color, "left"))
+    for q in vectors:
+        _merge_svg_picture(page, q, H)
+    if over:
+        page.merge_page(PdfReader(io.BytesIO(_prims_pdf(width, height, over, max(dpi, 600)))).pages[0])
     if texts:
         page.merge_page(PdfReader(io.BytesIO(_text_overlay_pdf(width, height, texts))).pages[0])
     page.mediabox.upper_right = (W, H)
@@ -182,6 +379,11 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
     transparent = bool(spec.get("transparent"))
     family = "Liberation Sans, Arial, Helvetica, sans-serif"
 
+    if fmt not in ("svg", "png", "pdf", "tiff", "jpg"):
+        raise AnalysisError(f"Unsupported image format: {fmt}")
+    plans = figures.plan_panels(panels, rects)          # reads the images: fails early with a clear reason
+    labels = panel_labels(panels, style)
+    spots = label_spots(panels, plans, rects, size, ink)
     if fmt == "svg":
         parts = _render_panels(panels, rects, "svg", dpi)
         W, H = width * 72, height * 72
@@ -195,16 +397,18 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
                        f'font-weight="700" font-size="{tsize:.2f}" fill="{ink}">{safe}</text>')
         for i, (svg, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
             x, y = rx * 72, ry * 72
-            out.append(_embed_svg(svg.decode("utf-8"), f"p{i}-", x, y, rw * 72, rh * 72))
-            lab = _label(style, i)
+            if svg is None:
+                out.extend(_svg_prims(plans[i]))
+            else:
+                out.append(_embed_svg(svg.decode("utf-8"), f"p{i}-", x, y, rw * 72, rh * 72))
+            lab = labels[i]
             if lab:
+                x, y, color = spots[i][0] * 72, spots[i][1] * 72, spots[i][2]
                 out.append(f'<text x="{x + 3:.2f}" y="{y + size * 0.95:.2f}" font-family="{family}" '
-                           f'font-weight="700" font-size="{size:.2f}" fill="{ink}">{lab}</text>')
+                           f'font-weight="700" font-size="{size:.2f}" fill="{color}">{lab}</text>')
         out.append("</svg>")
         return "\n".join(out).encode("utf-8")
 
-    if fmt not in ("png", "pdf", "tiff", "jpg"):
-        raise AnalysisError(f"Unsupported image format: {fmt}")
     if fmt == "pdf":
         # true vector PDF; any problem (pypdf missing, an engine without PDF
         # output ...) falls back to the raster page below
@@ -236,15 +440,19 @@ def render_layout(spec: dict, fmt: str = "svg", dpi: int = 300) -> bytes:
         draw.text(((W - tw) / 2, round(tsize * 0.2 * dpi / 72)), title, font=f, fill=ink)
     lf = font(size)
     for i, (png, (rx, ry, rw, rh)) in enumerate(zip(parts, rects)):
-        im = Image.open(io.BytesIO(png)).convert("RGBA")
-        pw, phh = round(rw * dpi), round(rh * dpi)
-        if im.size != (pw, phh):
-            im = im.resize((pw, phh), Image.LANCZOS)
         x, y = round(rx * dpi), round(ry * dpi)
-        page.paste(im, (x, y), im)
-        lab = _label(style, i)
+        if png is None:
+            _draw_prims(page, draw, plans[i], dpi)
+        else:
+            im = Image.open(io.BytesIO(png)).convert("RGBA")
+            pw, phh = round(rw * dpi), round(rh * dpi)
+            if im.size != (pw, phh):
+                im = im.resize((pw, phh), Image.LANCZOS)
+            page.paste(im, (x, y), im)
+        lab = labels[i]
         if lab:
-            draw.text((x + round(3 * dpi / 72), y + round(1 * dpi / 72)), lab, font=lf, fill=ink)
+            x, y = round(spots[i][0] * dpi), round(spots[i][1] * dpi)
+            draw.text((x + round(3 * dpi / 72), y + round(1 * dpi / 72)), lab, font=lf, fill=spots[i][2])
     buf = io.BytesIO()
     if fmt == "png":
         page.save(buf, "PNG", dpi=(dpi, dpi))

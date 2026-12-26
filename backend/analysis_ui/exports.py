@@ -33,6 +33,7 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import pandas as pd
 
+from . import figures as _figures
 from . import layouts as _layouts
 from .core.dataset import frame_to_wire, to_frame
 from .core.errors import AnalysisError
@@ -1630,6 +1631,8 @@ class _Deck:
             ox, oy = (self.W - width * scale) / 2, (self.H - height * scale) / 2
         else:
             scale, ox, oy = self.W / width, 0.0, 0.0
+        plans = _figures.plan_panels(panels, rects)
+        names = _layouts.panel_labels(panels, spec.get("labels") or "A")
         pngs = _layouts._render_panels(panels, rects, "png", dpi)
         slide = self.prs.slides.add_slide(self.prs.slide_layouts[6])
         bg = spec.get("background") or "#FFFFFF"
@@ -1640,6 +1643,7 @@ class _Deck:
         ink = self._rgb(spec.get("label_color") or "#111111")
         style = spec.get("labels") or "A"
         size = min(max(float(spec.get("label_size") or 14), 4.0), 60.0)
+        spots = _layouts.label_spots(panels, plans, rects, size, spec.get("label_color") or "#111111")
 
         def textbox(x, y, w, h, text, pt, align, name):
             box = slide.shapes.add_textbox(self._emu(x), self._emu(y), self._emu(w), self._emu(h))
@@ -1656,17 +1660,110 @@ class _Deck:
             run.font.size, run.font.bold, run.font.name = Pt(round(pt * scale, 1)), True, "Arial"
             run.font.color.rgb = ink
             return box
+        def place(x, y, w, h):
+            return (self._emu(ox + x * scale), self._emu(oy + y * scale), self._emu(w * scale), self._emu(h * scale))
+
+        def rectangle(q, name):
+            from pptx.enum.shapes import MSO_SHAPE
+            shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, *place(q.x, q.y, q.w, q.h))
+            shp.name = name
+            shp.shadow.inherit = False
+            if q.fill:
+                shp.fill.solid()
+                shp.fill.fore_color.rgb = self._rgb(q.fill)
+            else:
+                shp.fill.background()
+            if q.stroke:
+                shp.line.color.rgb = self._rgb(q.stroke)
+                shp.line.width = Pt(q.stroke_width * scale)
+            else:
+                shp.line.fill.background()
+            return shp
+
+        def line_box(q, name):
+            """One line of text as its own text box; the anchor point and baseline are kept."""
+            w = (_figures.text_width(q.text, q.size, q.bold) * 1.12 + 4) / 72
+            x = q.x - {"left": 0.0, "center": w / 2, "right": w}[q.anchor]
+            box = slide.shapes.add_textbox(*place(x, q.y - q.size * 0.95 / 72, w, q.size * 1.3 / 72))
+            box.name = name
+            tf = box.text_frame
+            tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+            tf.word_wrap = False
+            tf.auto_size = MSO_AUTO_SIZE.NONE
+            tf.vertical_anchor = MSO_ANCHOR.TOP
+            par = tf.paragraphs[0]
+            par.alignment = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}[q.anchor]
+            run = par.add_run()
+            run.text = q.text
+            run.font.size, run.font.bold, run.font.name = Pt(round(q.size * scale, 1)), bool(q.bold), "Arial"
+            run.font.color.rgb = self._rgb(q.color)
+            return box
+
+        def text_panel(plan, name):
+            """A text panel as one wrapping text box that can be edited as a whole."""
+            t = plan.text
+            rx, ry, rw, rh = plan.rect
+            box = slide.shapes.add_textbox(*place(rx, ry, rw, rh))
+            box.name = name
+            tf = box.text_frame
+            tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = self._emu(t["padding"] * scale)
+            tf.word_wrap = True
+            tf.auto_size = MSO_AUTO_SIZE.NONE
+            tf.vertical_anchor = MSO_ANCHOR.MIDDLE if t["valign"] == "middle" else MSO_ANCHOR.TOP
+            align = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}[t["align"]]
+            first = True
+            for text, pt, bold in ([(t["title"], t["title_size"], True)] if t["title"] else []) + \
+                    [(line, t["size"], False) for line in (t["body"].split("\n") if t["body"] else [])]:
+                par = tf.paragraphs[0] if first else tf.add_paragraph()
+                first = False
+                par.alignment = align
+                if bold and t["body"]:
+                    par.space_after = Pt(round(t["size"] * 0.35 * scale, 1))
+                run = par.add_run()
+                run.text = text
+                run.font.size, run.font.bold, run.font.name = Pt(round(pt * scale, 1)), bold, "Arial"
+                run.font.color.rgb = self._rgb(t["color"])
+            return box
+
         labels = []
         for i, (png, (rx, ry, rw, rh)) in enumerate(zip(pngs, rects)):
-            lab = _layouts._label(style, i)
-            pic = slide.shapes.add_picture(io.BytesIO(png), self._emu(ox + rx * scale), self._emu(oy + ry * scale),
-                                           self._emu(rw * scale), self._emu(rh * scale))
-            pic.name = f"Panel {lab or i + 1}"
-            labels.append((lab, rx, ry))
-        for lab, rx, ry in labels:                 # after the pictures, so the labels stay on top
+            lab = names[i]
+            who = lab or i + 1
+            plan = plans[i]
+            if plan is None:
+                pic = slide.shapes.add_picture(io.BytesIO(png), self._emu(ox + rx * scale), self._emu(oy + ry * scale),
+                                               self._emu(rw * scale), self._emu(rh * scale))
+                pic.name = f"Panel {who}"
+            elif plan.kind == "text":
+                for q in plan.prims:
+                    if isinstance(q, _figures.Rect):
+                        rectangle(q, f"Text {who} background")
+                if plan.text["title"] or plan.text["body"]:
+                    text_panel(plan, f"Text {who}")
+            elif plan.kind == "image":
+                for q in plan.prims:
+                    if isinstance(q, _figures.Image):
+                        if q.picture.vector:           # PowerPoint has no SVG pictures here: the visible part as pixels
+                            buf = io.BytesIO()
+                            _layouts._visible_pixels(q, max(dpi, 300)).save(buf, "PNG")
+                            pic = slide.shapes.add_picture(io.BytesIO(buf.getvalue()), *place(q.x, q.y, q.w, q.h))
+                        else:                          # the whole original picture, cropped the PowerPoint way
+                            pic = slide.shapes.add_picture(io.BytesIO(q.picture.data), *place(q.x, q.y, q.w, q.h))
+                            pic.crop_left, pic.crop_top, pic.crop_right, pic.crop_bottom = q.crop_fractions()
+                            pic.left, pic.top, pic.width, pic.height = place(q.x, q.y, q.w, q.h)
+                        pic.name = f"Panel {who}"
+                    elif isinstance(q, _figures.Rect):
+                        rectangle(q, {"background": f"Panel {who} background", "border": f"Border {who}",
+                                      "scale bar": f"Scale bar {who}"}.get(q.role, f"{q.role} {who}"))
+                    else:
+                        line_box(q, {"scale bar label": f"Scale bar label {who}", "caption": f"Caption {who}"}
+                                 .get(q.role, f"{q.role} {who}"))
+            labels.append((lab, *spots[i]))
+        for lab, rx, ry, color in labels:          # after the pictures, so the labels stay on top
             if lab:
-                textbox(ox + (rx + 3 / 72) * scale, oy + (ry + 1 / 72) * scale, size * 1.6 / 72 * scale,
-                        size * 1.3 / 72 * scale, lab, size, PP_ALIGN.LEFT, f"Label {lab}")
+                box = textbox(ox + (rx + 3 / 72) * scale, oy + (ry + 1 / 72) * scale, size * 1.6 / 72 * scale,
+                              size * 1.3 / 72 * scale, lab, size, PP_ALIGN.LEFT, f"Label {lab}")
+                box.text_frame.paragraphs[0].runs[0].font.color.rgb = self._rgb(color)
         if title:
             textbox(ox, oy + tsize * 0.15 / 72 * scale, width * scale, tsize * 1.35 / 72 * scale, title, tsize,
                     PP_ALIGN.CENTER, "Figure title")
@@ -1700,11 +1797,24 @@ def _layout_notes(spec: dict) -> list[str]:
     style = spec.get("labels") or "A"
     lines = ["Figure layout: every panel is a separate picture; the panel labels and the title are text boxes, "
              "so panels can be moved, resized or replaced."]
+    try:
+        names = _layouts.panel_labels(panels, style)
+    except AnalysisError:
+        return lines
     for i, p in enumerate(panels):
-        g = p.get("graph") or {}
-        d = GRAPHS.get(g.get("type", ""))
-        lines.append(f"Panel {_layouts._label(style, i) or i + 1}: {d.name if d else g.get('type')} "
-                     f"({g.get('engine') or 'matplotlib'} engine).")
+        kind = _figures.panel_kind(p)
+        who = names[i] or i + 1
+        if kind == "graph":
+            g = p.get("graph") or {}
+            d = GRAPHS.get(g.get("type", ""))
+            lines.append(f"Panel {who}: {d.name if d else g.get('type')} "
+                         f"({g.get('engine') or 'matplotlib'} engine).")
+        elif kind == "image":
+            lines.append(f"Panel {who}: image. The picture is cropped with PowerPoint's own crop (Picture Format → "
+                         "Crop shows the rest); scale bar, its label and the caption are separate shapes — keep the "
+                         "scale bar grouped with the picture when you resize it.")
+        elif kind == "text":
+            lines.append(f"Panel {who}: text box.")
     return lines
 
 

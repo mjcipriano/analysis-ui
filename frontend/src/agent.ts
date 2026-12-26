@@ -106,13 +106,6 @@ function checkOptions(schema: { name: string }[], options: any, what: string) {
   return options as Record<string, any>
 }
 
-function layoutSpec(l: LayoutItem) {
-  const s = S()
-  // imported lazily to avoid a cycle with the view
-  const graphs = l.graphIds.map((id) => s.items.find((i) => i.id === id)).filter((g): g is GraphItem => !!g && g.kind === 'graph')
-  return { graphs, l }
-}
-
 export async function executeAction(action: string, args: Record<string, any> = {}): Promise<any> {
   const s = S()
   if (!s.catalog) fail('The app is still starting.')
@@ -289,19 +282,9 @@ export async function executeAction(action: string, args: Record<string, any> = 
       return { graph: graphSpec(it), columns: wireForItem(def.options, it.options, sh) }
     }
     case 'get_layout_export': {
-      const { graphs, l } = layoutSpec(findLayout(args.layout))
-      const { layoutCells } = await import('./layoutCells')
-      const { cols, cells } = layoutCells(l.template, graphs.length, l.cols)
-      return {
-        layout: {
-          panels: graphs.map((g, i) => {
-            const def = catalog.graphs.find((d) => d.id === g.graphType)
-            const sh = s.sheets.find((x) => x.id === g.sheetId)
-            return { graph: graphSpec(g), data: { columns: def && sh ? wireForItem(def.options, g.options, sh) : [] }, cell: cells[i] }
-          }),
-          cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '',
-        },
-      }
+      // image, text and blank panels added in the app are included (images as data URLs)
+      const { buildLayout } = await import('./figure')
+      return { layout: buildLayout(findLayout(args.layout), S(), 'full').spec }
     }
     case 'select': {
       const r = String(args.id ?? '')

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { exportFile } from '../api'
 import { toWire } from '../data'
 import { safeName } from '../format'
-import { layoutCells } from '../layoutCells'
+import { buildLayout } from '../figure'
 import { graphSpec, wireForItem } from '../runner'
 import { useStore } from '../store'
 import type { GraphItem, Sheet } from '../types'
@@ -38,10 +38,7 @@ export function graphPanel(g: GraphItem) {
 
 export function layoutBody(layoutId: string) {
   const s = useStore.getState()
-  const l = s.layouts.find((x) => x.id === layoutId)!
-  const graphs = l.graphIds.map((id) => s.items.find((i) => i.id === id)).filter((g): g is GraphItem => !!g && g.kind === 'graph')
-  const { cols, cells } = layoutCells(l.template, graphs.length, l.cols)
-  return { panels: graphs.map((g, i) => ({ ...graphPanel(g), cell: cells[i] })), cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '' }
+  return buildLayout(s.layouts.find((x) => x.id === layoutId)!, s, 'full').spec
 }
 
 /** "Export everything": data, results, graphs and figures in one zip, ready for a paper or a slide deck. */

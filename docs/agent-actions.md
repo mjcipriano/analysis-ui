@@ -39,7 +39,7 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | `create_layout` | `graphs` (ids/names), `template?` (see below), `cols?`, `name?`, `title?`, `width?`, `panel_height?`, `labels?` (`A` \| `a` \| `1` \| `none`) | `{id, name, status, message?}` |
 | `update_layout` | `layout`, any of the `create_layout` fields | same |
 | `get_graph_export` | `item` | `{graph: {type, engine, options}, columns: […]}` — POST as `{graph, data: {columns}, format, dpi}` to `/api/graphs/export` to get the image |
-| `get_layout_export` | `layout` | `{layout: {...}}` — POST as `{layout, format, dpi}` to `/api/layouts/export` |
+| `get_layout_export` | `layout` | `{layout: {...}}` — POST as `{layout, format, dpi}` to `/api/layouts/export`. Image, text and blank panels that the user added in the app are included (`kind: "image" \| "text" \| "blank"`, images as data URLs — this can be several MB) |
 | `select` | `id` (table, item or layout) | `{selected}` |
 
 **Item result** (analyses and graphs): `{id, name, kind, status: "ok" | "error"
@@ -52,6 +52,11 @@ Layout templates: `grid` (uniform; uses `cols`), `row` (all side by side),
 `column` (stacked), `1+2` (one wide on top, two below), `2+1`, `1|2` (one tall
 on the left, two stacked on the right), `2|1`, `1+3`, `3+1`, `hero+grid` (first
 panel wide on top, the rest in a grid below).
+
+`create_layout` and `update_layout` set the *graphs* of a figure. Image, text
+and blank panels are added by the user in the app (there is no image upload in
+the agent API); they keep their place in the panel order when `graphs` is
+changed, and `panels` in the result still counts graphs only.
 
 Option schemas for every analysis and graph type are in `GET /api/catalog`
 (`analyses[].options`, `graphs[].options`); built-in styles are in

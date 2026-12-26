@@ -10,6 +10,7 @@ import { MethodsDialog } from './components/Methods'
 import { GraphView } from './components/GraphView'
 import { HelpCenter } from './components/Help'
 import { LayoutView } from './components/LayoutView'
+import { addImagesToLayout, isImageFile } from './figureImport'
 import { AnalysisPicker, GraphGallery } from './components/Pickers'
 import { SheetView } from './components/SheetView'
 import { Sidebar } from './components/Sidebar'
@@ -97,7 +98,16 @@ export default function App() {
     <div className={`app ${dragging ? 'dragging' : ''}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false) }}
-      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragging(false); importFiles(e.dataTransfer.files) } }}>
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault(); setDragging(false)
+        // on a figure layout, image files become image panels; anything else is data to import
+        const files = [...e.dataTransfer.files]
+        const images = layout ? files.filter(isImageFile) : []
+        if (layout && images.length) addImagesToLayout(layout.id, images)
+        const rest = files.filter((f) => !images.includes(f))
+        if (rest.length) { const dt = new DataTransfer(); rest.forEach((f) => dt.items.add(f)); importFiles(dt.files) }
+      }}>
       <header className="topbar">
         <button className="brand" onClick={() => select({ kind: 'welcome' })} title="Home">
           <svg width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#4F46E5" /><rect x="6" y="17" width="4.500" height="9" rx="1" fill="#fff" opacity=".75" /><rect x="13.750" y="10" width="4.500" height="16" rx="1" fill="#fff" /><rect x="21.500" y="14" width="4.500" height="12" rx="1" fill="#fff" opacity=".75" /><path d="M8 11.500 16 5.500l8 4" fill="none" stroke="#FDE68A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -157,7 +167,7 @@ export default function App() {
       <AiImport />
       <HelpCenter />
       <CommandPalette onImport={() => file.current?.click()} />
-      {dragging && <div className="drop-overlay"><Icon name="upload" size={34} /><div>Drop files to import</div>{aiOn && loadAiConfig().importWithAi && <span>AI will work out where the tables are</span>}</div>}
+      {dragging && <div className="drop-overlay"><Icon name="upload" size={34} /><div>{layout ? 'Drop images to add them to this figure (data files are imported as tables)' : 'Drop files to import'}</div>{aiOn && loadAiConfig().importWithAi && <span>AI will work out where the tables are</span>}</div>}
       <div className="toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`} onClick={() => dismissToast(t.id)}>

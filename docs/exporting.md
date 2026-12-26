@@ -33,8 +33,9 @@ for what, what exactly is editable in each file, and where the limits are.
 | Results → Excel | All numbers are real numbers with a number format that mirrors the app (`0.0312`, `<0.0001`, `1,500`, `25.6%`), so they can be used in formulas. An *Index* sheet links to every analysis | Diagnostic plots (PNG below the tables) |
 | Graph → PowerPoint | Slide 2: native chart with the graph's colours, axis titles, chart title, legend, log axes and **custom error bars**; the numbers sit in the chart's embedded workbook. Speaker notes describe the graph (type, columns, what the error bars mean, n per group) | Slide 1: the graph exactly as drawn (PNG; the resolution is raised automatically when the picture is enlarged on the slide) |
 | Graph → Excel | Sheets *Data* (the tidy plotted data), *Summary* (group, n, center, lower, upper), one sheet per computed curve (fit, bins, survival …), *Chart data* and *Chart* with a native Excel chart whose series and error bars reference *Chart data* | Only for graph types without a native equivalent: a picture on the *Chart* sheet |
-| Figure → PowerPoint | Position and size of every panel, panel labels, title (text boxes), slide background | The panels themselves (PNG) |
-| Figure → PDF / SVG | Everything is vector; labels and title are text | – |
+| Figure → PowerPoint | Position and size of every panel, panel labels, title (text boxes), slide background. Image panels: the original picture with PowerPoint's own crop, the scale bar (a rectangle), its label and the caption (text boxes), the border. Text panels: one wrapping text box | Graph panels (PNG); SVG image panels (PNG of the visible part) |
+| Figure → PDF / SVG | Graphs are vector; labels, title, captions, scale-bar labels and text panels are text; scale bars and borders are vector shapes. SVG image panels stay vector in PDF | Raster image panels: embedded at their own pixels (PDF: at most 600 dpi; SVG: the stored image, cropped by a clip) |
+| Figure → PNG / TIFF | – | Everything, at the chosen dpi; image panels are resampled (Lanczos when reduced, bicubic when enlarged) |
 | Graph → SVG / PDF / EPS | Vector. With *editable text*, text is stored as text (SVG `<text>`, PDF TrueType fonts) instead of outlines | – |
 | Graph → PNG / TIFF / JPG | – | Raster at the chosen dpi |
 
@@ -108,6 +109,10 @@ slides/Graphs.pptx            one slide per graph, one per figure
 Multi-panel figures cannot be written as EPS; with EPS selected they are
 included as vector PDF.
 
+Figures with image and text panels are bundled like any other figure; a
+figure that cannot be drawn (for example a broken image) is listed under
+*Skipped* in the README with the reason.
+
 ## Limitations
 
 * **Fonts.** Editable text in SVG / PDF, Word, PowerPoint and Excel refers to
@@ -144,6 +149,39 @@ Logic: `backend/analysis_ui/exports.py`; routes: `backend/analysis_ui/export_api
 
 Image files stay on `/api/graphs/export` and `/api/layouts/export`
 (`svg`, `png`, `pdf`, `tiff`, `jpg`, and `eps` for single graphs).
+
+### Figure layouts with images and text
+
+A layout is `{panels, cols, width, panel_height, gap, labels, label_size,
+title, background, transparent}` (inches and points). Each panel has a
+`kind`, default `"graph"`, so existing payloads are unchanged:
+
+```jsonc
+{"kind": "graph", "graph": {...}, "data": {"columns": [...]}, "cell": {...}}
+{"kind": "image", "cell": {...}, "label_color": "#FFFFFF",        // optional; default: automatic
+ "image": {"src": "data:image/png;base64,…",                      // PNG, JPEG, GIF, WebP, TIFF, BMP or SVG
+           "px_width": 2048, "px_height": 1536,                   // optional reference size for crop + calibration
+           "fit": "contain", "zoom": 1, "offset_x": 0, "offset_y": 0,
+           "border": false, "border_color": "#000000", "border_width": 0.75, "background": "none",
+           "scale_bar": {"length": 50, "unit": "µm", "pixels_per_unit": 3.2, "position": "bottom-right",
+                         "color": "#FFFFFF", "thickness": 2, "label": true, "label_size": 7},
+           "caption": {"text": "DAPI", "position": "bottom-left", "color": "#FFFFFF", "size": 8, "bold": true}}}
+{"kind": "text", "cell": {...},
+ "text": {"title": "Key", "body": "Bars: mean ± SD.", "size": 8, "title_size": 9,
+          "align": "left", "valign": "top", "color": "#111111", "background": "none"}}
+{"kind": "blank", "cell": {...}}
+```
+
+`cell` is `{col, row, colspan, rowspan}`; `label: true|false` on any panel
+overrides whether it gets a letter. Errors name the panel
+(`Panel 2: the scale bar … is wider than the visible part of the image`).
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `/api/layouts/render` | `{layout}` | `{status, svg}` |
+| `/api/layouts/export` | `{layout, format, dpi}` | the file (`svg` `png` `pdf` `tiff` `jpg`); 400 + `{status: "error", message}` on a bad panel |
+| `/api/layouts/image` | multipart `file` | `{status, image: {src, preview, width, height, original_width, original_height, downscaled, vector, calibration, notes}}` — the file normalised for a project (≤ 4000 px, PNG/JPEG/SVG) |
+| `/api/layouts/check` | `{layout, min_pt?: 5, min_dpi?: 300, max_height_mm?: 247}` | `{status, report: {width_mm, height_mm, smallest_text_pt, panels: [...], findings: [{level, code, text, panels}]}}` |
 
 ## Excluded values
 
