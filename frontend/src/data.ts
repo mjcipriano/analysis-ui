@@ -240,6 +240,12 @@ export function autofill(schema: OptionDef[], sheet: Sheet, opts: { twoGroups?: 
       take.forEach((c) => used.add(c.name))
     }
   }
+  // clock times read as degrees would cover a sliver of the circle
+  const units = byName.get('units')
+  if (units?.choices?.some((c) => c.value === 'hours')) {
+    const names = [values.dep, ...(Array.isArray(values.columns) ? values.columns : [])].filter(Boolean).map(String)
+    if (names.some((n) => /hour|\(h\)|clock|time of day|\bzt\b|onset/i.test(n))) values.units = 'hours'
+  }
   return values
 }
 
