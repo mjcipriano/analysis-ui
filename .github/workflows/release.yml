@@ -1,9 +1,11 @@
-# Creates a GitHub release (and its tag) for the version in backend/pyproject.toml,
-# with that version's section of CHANGELOG.md as the notes.
-# Runs only when started by hand (Actions → Release → Run workflow): no builds, no tests, a few seconds.
+# Every push to main creates a GitHub release (and its tag) for the version in backend/pyproject.toml,
+# with that version's section of CHANGELOG.md as the notes. If that version is already released it does nothing.
+# No builds, no tests: a few seconds per run.
 name: Release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
