@@ -1,0 +1,47 @@
+# Creates a GitHub release (and its tag) for the version in backend/pyproject.toml,
+# with that version's section of CHANGELOG.md as the notes.
+# Runs only when started by hand (Actions → Release → Run workflow): no builds, no tests, a few seconds.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (default: the one in backend/pyproject.toml)"
+        required: false
+      ref:
+        description: "Commit or branch to tag (default: the branch the workflow is run from)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          sparse-checkout: |
+            CHANGELOG.md
+            backend/pyproject.toml
+          sparse-checkout-cone-mode: false
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${VERSION_INPUT:-$(sed -n 's/^version = "\(.*\)"/\1/p' backend/pyproject.toml | head -1)}"
+          version="${version#v}"
+          [ -n "$version" ] || { echo "No version found"; exit 1; }
+          # the notes are the lines between "## <version>" and the next "## " heading
+          awk -v v="## $version" '$0 == v {on = 1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Release v$version already exists; nothing to do."
+            exit 0
+          fi
+          gh release create "v$version" --target "$(git rev-parse HEAD)" --title "Analysis UI $version" --notes-file notes.md
