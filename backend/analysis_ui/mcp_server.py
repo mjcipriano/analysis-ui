@@ -1070,6 +1070,21 @@ def _figure_text(res: Any) -> str:
 
 
 @tool
+def create_schematic(width_mm: float = 183, height_mm: float = 100, name: str = "", background: str = "white") -> str:
+    """Create an empty schematic canvas — a figure with no panels — to draw on
+    with add_figure_elements (icons from search_icons, text, arrows, shapes).
+    Sizes are in millimetres; typical journal widths are 89 (one column) and
+    183 (two columns). `background`: "white", "transparent" or "#RRGGBB".
+    Returns the figure's id and its page height in element units (fractions
+    of the figure width). Look at the result with get_layout_image."""
+    res = _call("create_schematic", {"width_mm": width_mm, "height_mm": height_mm, "name": name or None, "background": background})
+    if not isinstance(res, dict):
+        return _dump(res)
+    return (f"Created schematic {_dump(res.get('name'))} ({res.get('id')}): {res.get('width_mm')} × {res.get('height_mm')} mm; "
+            f"page width 1, height {(res.get('page') or {}).get('height')} in element units (fractions of the figure width).")
+
+
+@tool
 def search_icons(query: str, category: str = "", limit: int = 20) -> str:
     """Search the app's built-in library of biology icons (original SVG
     drawings: cells, organelles, molecules, antibodies and bispecific formats,

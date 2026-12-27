@@ -23,6 +23,12 @@ Word as objects you can keep editing ([details](docs/exporting.md)):
 
 ![Export dialog](docs/img/export.png)
 
+Draw schematics and assemble figures with the built-in figure tool and its
+library of 837 original, recolourable SVG biology icons
+([details](docs/user-guide.md)):
+
+![Figure tool: a schematic drawn with icons, arrows and text](docs/img/figure-tool.png)
+
 ## What it does
 
 * **Figures** — combine graphs, images (micrographs, blots, PDF pages) and

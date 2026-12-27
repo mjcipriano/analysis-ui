@@ -179,6 +179,10 @@ def test_bridge_roundtrip_timeout_and_no_app():
 
 
 def test_agent_endpoints_without_app():
+    # other test files may leave a simulated browser attached to the shared bridge
+    from analysis_ui.agent_bridge import bridge
+    bridge.clients.clear()
+    bridge.order.clear()
     assert client.get("/api/agent/status").json() == {"status": "ok", "connected": 0}
     r = client.post("/api/agent/call", json={"action": "get_state"}).json()
     assert r["status"] == "error" and r["code"] == "no_app"

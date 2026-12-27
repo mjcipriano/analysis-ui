@@ -32,6 +32,7 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | `get_item` | `item` | item result plus `options` |
 | `exclude_values` | `table`, `cells: [{column, row}]` (0-based rows), `include?` | `{table, changed, excluded: [{column, row, value}]}` |
 | `graph_from_analysis` | `item` (an analysis) | the new graph, as `add_graph`, plus `note` |
+| `create_schematic` | `width_mm?`, `height_mm?`, `name?`, `background?` | `{id, name, width_mm, height_mm, page: {width: 1, height}}` |
 | `search_icons` | `query`, `category?`, `limit?` | `{total, categories, icons: [{id, name, category, colors, height_per_width}]}` |
 | `get_figure` | `layout` | `{id, name, width_in, page: {width: 1, height}, elements: [{index, …}]}` |
 | `add_figure_elements` | `layout`, `elements: [{kind: "text"\|"icon"\|"shape", …}]` | as `get_figure`, plus `added`, `first_index` |

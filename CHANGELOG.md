@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1
+
+- Start page: a "Make a figure" section — draw a schematic, build a
+  multi-panel figure, export.
+- `create_schematic` for the assistant and the MCP server (39 tools): an empty
+  canvas to draw on with `add_figure_elements`.
+- README shows the figure tool.
+- A GitHub release is created automatically on every push to main.
+
 ## 0.8.0
 
 - Figure tool: text boxes with a width wrap automatically and have resize

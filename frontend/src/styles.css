@@ -727,3 +727,6 @@ kbd { font: 600 10.500px var(--font); padding: 1px 5px; border-radius: 4px; bord
 .figure-hints { flex: none; display: flex; gap: 8px; align-items: baseline; font-size: 11px; line-height: 1.5; color: var(--text-2); background: var(--surface); border-top: 1px solid var(--border); padding: 3px 12px; }
 .figure-hints button { flex: none; font-size: 11px; white-space: nowrap; }
 .figure-hints b { font-weight: 600; color: var(--text); }
+
+.features.figure-cards { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 1250px) { .features.figure-cards { grid-template-columns: 1fr; } }

@@ -4,6 +4,7 @@
  */
 import { api } from './api'
 import { defaultsOf, inferType, isBlank, levelsOf, toWire, uniqueName } from './data'
+import { addSchematic } from './components/NewSchematic'
 import { layoutPanels } from './figure'
 import { fmtCell, uid } from './format'
 import { graphForAnalysis } from './graphFor'
@@ -180,7 +181,8 @@ function normalizeElement(raw: any, where: string, lib: { ids: Map<string, any> 
 function figureInfo(l: LayoutItem) {
   // page height in the unit elements use (fractions of the figure width), read from the composed preview
   const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(l.svg ?? '')
-  const height = m ? +(Number(m[2]) / Number(m[1])).toFixed(4) : null
+  const canvas = (l as any).canvas?.height
+  const height = canvas && l.width ? +(Number(canvas) / l.width).toFixed(4) : m ? +(Number(m[2]) / Number(m[1])).toFixed(4) : null
   return {
     id: l.id, name: l.name, width_in: l.width,
     page: { width: 1, height, note: 'x, y, x2, y2, w and h of elements are fractions of the figure WIDTH measured from the top-left corner; y runs from 0 to page.height.' + (height === null ? ' The height is not known until the figure has been drawn once.' : '') },
@@ -361,6 +363,17 @@ export async function executeAction(action: string, args: Record<string, any> = 
       S().select({ kind: 'layout', id })
       const l = S().layouts.find((x) => x.id === id)!
       return { id, name: l.name, status: 'ok', panels: l.graphIds.length, template: l.template ?? 'grid' }
+    }
+    case 'create_schematic': {
+      // a free canvas with no panels, to draw on with add_figure_elements
+      const w = Number(args.width_mm) || 183, h = Number(args.height_mm) || 100
+      if (w < 20 || w > 500 || h < 20 || h > 500) fail('width_mm and height_mm must be between 20 and 500.')
+      const bg = args.background === undefined || args.background === null || args.background === 'white' ? '' : String(args.background)
+      if (!(bg === '' || bg === 'transparent' || COLOR.test(bg))) fail('background must be "white", "transparent" or a colour like #F8FAFC.')
+      const id = addSchematic(w, h, bg, args.name ? String(args.name) : undefined)
+      S().select({ kind: 'layout', id })
+      const l = S().layouts.find((x) => x.id === id)!
+      return { id, name: l.name, width_mm: w, height_mm: h, page: { width: 1, height: +(h / w).toFixed(4) }, note: 'Element positions and sizes are fractions of the figure WIDTH from the top-left corner; y runs from 0 to page.height.' }
     }
     case 'search_icons': {
       const lib = await iconLibrary()

@@ -113,6 +113,7 @@ Without the console script, use the interpreter directly:
 | `get_item(item)` | Status, options and (for analyses) results of one item. |
 | `exclude_values(table, cells, include)` | Leave values out of analyses and graphs without deleting them, or put them back. |
 | `graph_from_analysis(item)` | Create the graph that matches an analysis, with the same test for its brackets. |
+| `create_schematic(width_mm, height_mm, name, background)` | Create an empty canvas to draw a schematic on. |
 | `search_icons(query, category, limit)` | Search the built-in biology icon library for icon ids. |
 | `get_figure(layout)` | Page size in element units and the free elements of a figure. |
 | `add_figure_elements(layout, elements)` | Draw on a figure: free text, icons, arrows and shapes. |

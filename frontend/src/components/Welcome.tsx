@@ -1,3 +1,4 @@
+import { openNewSchematic } from './NewSchematic'
 import { useEffect, useRef, useState } from 'react'
 import { aiReady, loadAiConfig } from '../ai'
 import { api } from '../api'
@@ -176,6 +177,19 @@ export function Welcome() {
           <span><b>Not sure which statistical test to use?</b><span>Answer a few plain-language questions and get a recommendation, with a guide that explains the test, its assumptions and how to read the results.</span></span>
           <Icon name="chevron" size={16} />
         </button>
+
+        <h2>Make a figure <span>Combine graphs with images, text and icons, or draw a schematic from scratch.</span></h2>
+        <div className="features figure-cards">
+          <button className="feature" onClick={() => openNewSchematic()}>
+            <Icon name="sparkle" size={18} /><b>Draw a schematic</b><span>A blank canvas with {'>'}800 recolourable biology icons — cells, antibodies and bispecific formats, signalling, lab equipment, organisms — plus arrows and text in any font.</span>
+          </button>
+          <button className="feature" onClick={() => { const id = useStore.getState().addLayout([]); select({ kind: 'layout', id }) }}>
+            <Icon name="layers" size={18} /><b>Build a multi-panel figure</b><span>Arrange graphs, micrographs and blots on a journal-sized page with panel letters, scale bars, lane labels and annotations.</span>
+          </button>
+          <button className="feature" onClick={() => setUi({ help: { tab: 'start' } })}>
+            <Icon name="download" size={18} /><b>Export for the journal — or keep editing</b><span>TIFF, PDF, SVG and EPS at print resolution, or PowerPoint with every panel, label and icon as a separate object. Check figure warns about tiny text and low-resolution images.</span>
+          </button>
+        </div>
 
         <h2>Also built in</h2>
         <div className="features">
