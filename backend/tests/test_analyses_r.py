@@ -1797,3 +1797,21 @@ def test_poisson_overdispersion_advice_names_statistic_and_threshold(counts):
     advice = next(e["content"] for e in res["elements"] if e["type"] == "text" and e.get("title") == "Overdispersion check")
     assert "No important overdispersion" in advice and "between the thresholds of 0.6 and 1.5" in advice
     assert "Pearson χ² / residual df" in advice
+
+
+def test_one_way_follow_ups_survive_a_group_with_one_value():
+    """A group of one adds nothing to the pooled SD; it used to blank every comparison."""
+    from scipy import stats
+    from analysis_ui.core import registry
+    groups = {"a": [1.0, 2.0, 3.0, 4.0], "b": [5.0, 6.0, 8.0], "c": [9.0]}
+    cols = [{"name": k, "type": "continuous", "values": v + [None] * (4 - len(v))} for k, v in groups.items()]
+    res = registry.run_analysis("anova_oneway", {"columns": cols},
+                                {"layout": "wide", "columns": list(groups), "compare": "pairs", "posthoc": "lsd"})
+    assert res["status"] == "ok"
+    table = next(e for e in res["results"]["elements"] if e["type"] == "table" and "ompar" in (e.get("title") or ""))
+    ps = [row["p"] for row in table["rows"]]
+    assert len(ps) == 3 and all(isinstance(p, float) for p in ps)
+    ss = sum(sum((x - sum(v) / len(v)) ** 2 for x in v) for v in groups.values())
+    df = sum(map(len, groups.values())) - 3
+    t = (2.5 - 19 / 3) / ((ss / df) * (1 / 4 + 1 / 3)) ** 0.5
+    assert min(ps, key=lambda p: abs(p - 2 * stats.t.sf(abs(t), df))) == pytest.approx(2 * stats.t.sf(abs(t), df))

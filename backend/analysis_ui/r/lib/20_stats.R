@@ -247,7 +247,7 @@ st_group_comparisons <- function(value, group, type = "pairs", control = 1L,
 
   if (pooled) {
     dfe <- sum(n) - k
-    mse <- sum((n - 1) * v) / dfe
+    mse <- sum((n - 1) * v, na.rm = TRUE) / dfe      # a group of one has no variance and adds no df
     se <- sqrt(mse * (1 / n[i] + 1 / n[j]))
     df <- rep(dfe, m)
   } else {
