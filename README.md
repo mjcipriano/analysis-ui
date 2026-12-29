@@ -3,14 +3,14 @@
 Point-and-click statistics and publication-quality graphs in your browser,
 computed by **R** and **Python**.
 
-Analysis UI aims to be as easy as GraphPad Prism — paste a table, pick an
-analysis, get a results sheet and an editable graph — while the numbers come
-from the open-source statistical ecosystems (R: `emmeans`, `afex`, `lme4`,
-`survival`, `car` …; Python: `scipy`, `statsmodels`, `lifelines`,
-`scikit-learn` …) and the figures are drawn by `ggplot2` or `matplotlib`.
-Its architecture follows [jamovi](https://www.jamovi.org): a spreadsheet,
-analyses whose option panels are generated from a declarative schema, and
-results that update live as you change options or data.
+Paste a table, pick an analysis, and get a results sheet that starts with a
+plain-language conclusion and a graph you can restyle by clicking. The
+numbers come from the open-source statistical ecosystems (R: `emmeans`,
+`afex`, `lme4`, `survival`, `car` …; Python: `scipy`, `statsmodels`,
+`lifelines`, `scikit-learn` …) and the figures are drawn by `ggplot2`,
+`matplotlib` or Plotly. Results and graphs update live as you change options
+or data, every option explains itself, and everything can be assembled into
+publication-ready figures without leaving the app.
 
 ![Start page: three steps and one-click examples](docs/img/start.png)
 
@@ -42,8 +42,8 @@ library of 837 original, recolourable SVG biology icons
   Import CSV/TSV, Excel, SPSS, Stata, SAS, R (`.rds`/`.RData`), JSON and
   Parquet, or drop a file on the window. Columns are numeric, categorical or
   ordered; types are detected automatically. Both data layouts work
-  everywhere: *one column per group* (Prism style) **or** *values + grouping
-  column* (tidy / jamovi style). Transform, normalize, compute with formulas,
+  everywhere: *one column per group* **or** *values + grouping column* (tidy
+  data). Transform, normalize, compute with formulas,
   and reshape wide ↔ long.
 * **Analyses** — t tests and their nonparametric counterparts, one-way to
   N-way ANOVA, repeated-measures and mixed ANOVA, mixed-effects models,
@@ -102,7 +102,7 @@ library of 837 original, recolourable SVG biology icons
 - [Analyses](docs/analyses.md) — when to use each, assumptions, interpretation, options, methods
 - [Icon library](docs/icons.md) — format, colour slots and how to add icons
 - [Gap analysis](docs/gap-analysis.md) — how the feature set compares with what biology papers need
-- [Exporting](docs/exporting.md) — which format to use for journals, slides, Excel, Word, Prism, SPSS, Stata and R
+- [Exporting](docs/exporting.md) — which format to use for journals, slides, spreadsheets, documents and other statistics programs
 - [Graph types](docs/graphs.md) · [Glossary](docs/glossary.md) · [MCP server](docs/mcp.md) · [Developer guide](docs/developing.md)
 
 The same help is built into the app (**F1**): an ⓘ on every option, a *Guide*
@@ -197,10 +197,10 @@ app), `AUI_RSCRIPT` (path to Rscript),
 * Statistical results are validated in the test-suite against reference
   implementations (R, scipy, statsmodels, lifelines), but this is young
   software — check critical results independently.
-* Where a method differs from GraphPad Prism's default, the table footnote names
-  the method that was used.
+* Wherever a result depends on a choice of method (which correction, which
+  interval, which approximation), the table footnote names the method that
+  was used.
 
 ## License
 
-MIT. Analysis UI is an independent project; it is not affiliated with
-GraphPad Software or the jamovi project, and contains no code from either.
+MIT.
