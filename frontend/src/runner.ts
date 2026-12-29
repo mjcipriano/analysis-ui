@@ -1,3 +1,4 @@
+import { plotlyImage } from './plotlyImage'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { cleanOptions, missingInputs, referencedColumns, toWire } from './data'
@@ -131,9 +132,10 @@ export function runItemNow(id: string): Promise<void> {
           // off-screen (board, assistant): the interactive figure plus a static picture for thumbnails
           useStore.getState().patchItem(id, { status: 'ok', figure: res.figure, meta: res.meta, message: undefined, ranKey: key })
           try {
-            const blob = await api.exportGraph(graphSpec(item), wireFor(def.options, item.options, sheet), 'svg', 96, false)
-            useStore.getState().patchItem(id, { svg: await blob.text() })
-          } catch { /* no static export available: the thumbnail appears once the graph is opened */ }
+            const layout = (res.figure as any).layout ?? {}
+            const url = await plotlyImage({ figure: res.figure, format: 'svg', width: layout.width ?? 480, height: layout.height ?? 384 })
+            useStore.getState().patchItem(id, { svg: decodeURIComponent(url.slice(url.indexOf(',') + 1)) })
+          } catch { /* the thumbnail appears once the graph is opened */ }
         } else if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', svg: res.svg, figure: undefined, meta: res.meta, message: undefined, ranKey: key })
         else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
       } catch (e: any) {

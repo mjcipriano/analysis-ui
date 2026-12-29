@@ -122,11 +122,9 @@ figure that cannot be drawn (for example a broken image) is listed under
   must not change.
 * **EPS** cannot store transparency: translucent points and bands are drawn
   opaque. Prefer PDF unless the journal insists on EPS.
-* **Interactive (Plotly) graphs** need the optional `kaleido` package and a
-  Chrome-family browser on the computer (Chrome, Edge, Chromium, Brave) for any
-  static export; without them the export explains what to install. The desktop
-  application includes `kaleido` and uses an installed browser
-  (`AUI_BROWSER_PATH` chooses a specific one).
+* **Interactive (Plotly) graphs** are made static by the open app window, so
+  nothing else is needed while the app is open. Without a window (scripts) they
+  need the optional `kaleido` package and a Chrome-family browser.
 * **PowerPoint / Word / vector figure PDF** need the optional Office packages:
   `pip install "analysis-ui[office]"` (python-pptx, python-docx, pypdf,
   cairosvg). Without `pypdf`, figure PDFs fall back to an embedded image.

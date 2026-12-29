@@ -1,8 +1,26 @@
 import type { Catalog, Results, WireColumn, WireSheet } from './types'
 import { download } from './format'
 
-async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, {
+/* Exports and figure layouts may need this window to draw an interactive graph while the request is still open
+   (the server asks over the event stream, the answer is another request). A browser allows only about six
+   connections to one server, so at most two such requests run at once: the answer always has a free one. */
+let active = 0
+const waiting: (() => void)[] = []
+async function fetchGated(url: string, init: RequestInit): Promise<Response> {
+  while (active >= 2) await new Promise<void>((go) => waiting.push(go))
+  active++
+  try {
+    const res = await fetch(url, init)
+    // read the whole answer before letting the next one start: until then the connection is in use
+    return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers })
+  } finally {
+    active--
+    waiting.shift()?.()
+  }
+}
+
+async function post<T>(url: string, body: unknown, signal?: AbortSignal, send: typeof fetchGated = fetch): Promise<T> {
+  const res = await send(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -18,7 +36,7 @@ export type Reply<T> = ({ status: 'ok' } & T) | { status: 'error'; message: stri
 
 /** POST a JSON body and download the file the server answers with. */
 export async function exportFile(url: string, body: unknown, fallbackName: string): Promise<void> {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await fetchGated(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   if (!res.ok) {
     let msg = res.status === 404 ? 'This export is not available on this server.' : `Export failed (${res.status}).`
     try { msg = (await res.json()).message ?? msg } catch { /* keep default */ }
@@ -41,7 +59,7 @@ export const api = {
     post<Reply<{ svg?: string; figure?: any; meta: any }>>('/api/graphs/render', { graph, data: { columns } }, signal),
 
   exportGraph: async (graph: object, columns: WireColumn[], format: string, dpi: number, editable_text: boolean): Promise<Blob> => {
-    const res = await fetch('/api/graphs/export', {
+    const res = await fetchGated('/api/graphs/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ graph, data: { columns }, format, dpi, editable_text }),
@@ -55,10 +73,10 @@ export const api = {
   },
 
   renderLayout: (layout: object, signal?: AbortSignal) =>
-    post<Reply<{ svg: string }>>('/api/layouts/render', { layout }, signal),
+    post<Reply<{ svg: string }>>('/api/layouts/render', { layout }, signal, fetchGated),
 
   exportLayout: async (layout: object, format: string, dpi: number): Promise<Blob> => {
-    const res = await fetch('/api/layouts/export', {
+    const res = await fetchGated('/api/layouts/export', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ layout, format, dpi }),
     })
     if (!res.ok) {

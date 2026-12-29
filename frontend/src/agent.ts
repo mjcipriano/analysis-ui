@@ -8,6 +8,7 @@ import { addSchematic } from './components/NewSchematic'
 import { layoutPanels } from './figure'
 import { fmtCell, uid } from './format'
 import { graphForAnalysis } from './graphFor'
+import { plotlyImage } from './plotlyImage'
 import { graphSpec, runItemNow, wireForItem } from './runner'
 import { useStore } from './store'
 import type { AnalysisItem, Cell, ColType, GraphItem, LayoutItem, Results, Sheet, WireColumn } from './types'
@@ -468,13 +469,21 @@ export function startAgentBridge() {
     es.onmessage = async (ev) => {
       let msg: { id: string; action: string; args: Record<string, any> }
       try { msg = JSON.parse(ev.data) } catch { return }
+      const reply = (body: unknown) => fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {})
+      if (msg.action === 'render_plotly') {
+        // not an agent action: the server borrows this window to make a static image of an interactive graph.
+        // Handled on its own, also while an action of this window is waiting for that very export.
+        try { reply({ id: msg.id, ok: true, result: { url: await plotlyImage(msg.args as any) } }) }
+        catch (e: any) { reply({ id: msg.id, ok: false, error: e?.message ?? String(e) }) }
+        return
+      }
       useStore.setState({ agentBusy: true })
       window.clearTimeout(quiet)
       let body: any
       try { body = { id: msg.id, ok: true, result: await executeAction(msg.action, msg.args ?? {}) } }
       catch (e: any) { body = { id: msg.id, ok: false, error: e?.message ?? String(e) } }
       quiet = window.setTimeout(() => useStore.setState({ agentBusy: false }), 2500)
-      fetch('/api/agent/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {})
+      reply(body)
     }
     es.onerror = () => { es?.close(); window.setTimeout(connect, 3000) }
   }

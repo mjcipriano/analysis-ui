@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1
+
+- Fixed: making a figure from an interactive (Plotly) graph could stay at
+  "Composing…" for ever. The app window now draws the static copy itself, for
+  figure layouts and every export, so no separate browser is needed while the
+  app is open.
+- Without an open window (scripts, tests) the background browser now has a time
+  limit and ends in an error instead of waiting.
+
 ## 0.9.0
 
 **Desktop application — no Docker, no Python install**

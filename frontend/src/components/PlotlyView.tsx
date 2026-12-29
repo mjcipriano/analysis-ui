@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { loadPlotly } from '../plotlyImage'
 import { Spinner } from './ui'
-
-let plotlyPromise: Promise<any> | null = null
-/** Plotly.js is large, so it is loaded only when an interactive graph is first shown. */
-const loadPlotly = () => (plotlyPromise ??= import('plotly.js-dist-min').then((m) => m.default ?? m))
 
 /**
  * An interactive Plotly figure drawn at its natural size (inches × 96 px)

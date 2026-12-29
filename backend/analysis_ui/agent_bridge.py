@@ -23,11 +23,16 @@ class Bridge:
         self.clients: dict[str, asyncio.Queue] = {}      # connection id -> outgoing queue
         self.order: list[str] = []                        # most recent last
         self.pending: dict[str, asyncio.Future] = {}
+        self.loop: asyncio.AbstractEventLoop | None = None      # the server's loop, known once a tab connects
         self._ids = itertools.count(1)
 
     # ---- browser side
     def connect(self) -> tuple[str, asyncio.Queue]:
         cid = uuid.uuid4().hex
+        try:
+            self.loop = asyncio.get_running_loop()
+        except RuntimeError:                            # connected outside the server (tests)
+            pass
         self.clients[cid] = asyncio.Queue()
         self.order.append(cid)
         return cid, self.clients[cid]
@@ -66,6 +71,20 @@ class Bridge:
         if reply["ok"]:
             return {"status": "ok", "result": reply["result"]}
         return {"status": "error", "code": "action_failed", "message": reply["error"] or "The action failed."}
+
+
+    def call_from_thread(self, action: str, args: dict | None, timeout: float = 30.0) -> dict | None:
+        """``call`` for code running in a worker thread of the server. ``None`` when there is no window to ask
+        (or when called on the server's own loop, where waiting would block the answer)."""
+        loop = self.loop
+        if not self.order or loop is None or not loop.is_running() or asyncio._get_running_loop() is not None:
+            return None
+        future = asyncio.run_coroutine_threadsafe(self.call(action, args, timeout), loop)
+        try:
+            return future.result(timeout + 5)
+        except Exception:                               # the server is shutting down or stuck
+            future.cancel()
+            return None
 
 
 bridge = Bridge()

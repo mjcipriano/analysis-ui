@@ -21,7 +21,7 @@ What works in which build:
 | Data, Python analyses, matplotlib and interactive graphs, figures, icons, all exports | ✓ | ✓ | ✓ | ✓ |
 | R analyses (ANOVA family, mixed models, regression models …) and ggplot2 graphs | ✓ built in | with your own R | with your own R | with your own R |
 | UMAP (t-SNE works everywhere) | ✓ | – | ✓ | ✓ |
-| Static export (PNG, PDF …) of *interactive* (Plotly) graphs | needs Edge or Chrome on the computer (Edge is part of Windows) | same | needs Chrome, Edge, Chromium or Brave | needs Chrome, Chromium, Edge or Brave |
+| Static export (PNG, PDF …) of *interactive* (Plotly) graphs | ✓ | ✓ | ✓ | ✓ |
 | Window of its own | ✓ | ✓ | ✓ | opens in your browser, see [Linux](#linux) |
 
 There is no Intel Mac build at present; on an Intel Mac use `pip` (see the README).
@@ -137,12 +137,10 @@ On Windows the simplest way is to install the **Full** installer over the Lite o
 
 ## Exporting interactive graphs
 
-Interactive (Plotly) graphs are drawn by the app itself. Saving one as a *static* image (PNG, PDF, SVG …)
-needs a Chrome-family browser to render it; the app does not contain one but uses one that is installed:
-Microsoft Edge or Chrome on Windows (also Chromium, Brave), Chrome, Edge, Chromium or Brave on macOS (Safari
-cannot be used), `google-chrome`, `chromium`, `microsoft-edge` or `brave-browser` on Linux. If none is found
-the export says so; install Chrome or Edge, or switch the graph's engine to matplotlib or ggplot2 and export
-that. Set `AUI_BROWSER_PATH` to the browser's executable to choose a specific one.
+The app window draws the static copy (PNG, PDF, SVG …) of an interactive (Plotly) graph itself, for exports
+and for figure layouts, so no separate browser is needed. Only when no window is open (the self-test, scripts)
+does the app start an installed Chrome-family browser for it; `AUI_BROWSER_PATH` chooses a specific one. That
+step has a time limit (`AUI_EXPORT_TIMEOUT`, 45 seconds) and ends in an error rather than waiting.
 
 ## Fonts
 
