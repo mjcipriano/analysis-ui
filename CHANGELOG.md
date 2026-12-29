@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.0
+
+**Desktop application — no Docker, no Python install**
+- Windows: a Full installer with R and its packages bundled, a Lite installer
+  without R, and a portable zip. macOS (Apple Silicon): a .dmg. Linux: an
+  AppImage and a .tar.gz. All are attached to each release.
+- The app opens in its own window on Windows and macOS (in the browser on
+  Linux); exports are saved through a native "Save as" dialog; starting it
+  twice opens the running copy; project files can be opened with it.
+- Lite builds use an R that is installed on the machine, and otherwise run
+  without the R-only analyses and say so.
+- Inter, IBM Plex, Montserrat and Liberation fonts ship with the app, so
+  themes look the same on every machine.
+- Static export of interactive (Plotly) graphs uses a Chrome or Edge that is
+  already installed; with none, the export says so at once.
+
+**Other**
+- README describes the tool on its own terms and puts the desktop downloads
+  first.
+- Fixed: exporting an interactive graph with no browser installed could wait
+  forever.
+
+**Known limitations**
+- The apps are unsigned: Windows shows an "unknown publisher" prompt and
+  macOS needs right-click → Open the first time.
+- No Intel Mac build.
+- UMAP is not in the Windows Lite build.
+
 ## 0.8.1
 
 - Start page: a "Make a figure" section — draw a schematic, build a
