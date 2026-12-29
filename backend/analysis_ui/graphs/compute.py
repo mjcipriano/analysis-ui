@@ -62,6 +62,19 @@ def summarize(values, center: str = "mean", error: str = "sd") -> dict:
     return {"n": n, "center": c, "lo": lo, "hi": hi}
 
 
+def summarize_stats(mean: float, sd: float, n: int, error: str = "sd") -> dict:
+    """:func:`summarize` for a pre-computed mean, SD and N (``sd`` NaN = unknown)."""
+    lo = hi = None
+    if error in ("sd", "sem", "ci95") and n > 1 and math.isfinite(sd):
+        half = sd
+        if error == "sem":
+            half = sd / math.sqrt(n)
+        elif error == "ci95":
+            half = sd / math.sqrt(n) * stats.t.ppf(0.975, n - 1)
+        lo, hi = mean - half, mean + half
+    return {"n": int(n), "center": float(mean), "lo": lo, "hi": hi}
+
+
 def effective_error(center: str, error: str) -> tuple[str, str | None]:
     """A median with SD or SEM bars is not a meaningful summary (SD and SEM
     are defined around the mean), so those combinations are drawn with the

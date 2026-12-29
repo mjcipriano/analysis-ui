@@ -5,7 +5,7 @@
     "You want to check the shape of a relationship before computing a correlation or fitting a model.",
     "Several series (treatments, cell lines) should be compared on common axes."
   ],
-  "data": "One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates.",
+  "data": "One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates. A summary table also works (choose the summary layout): one row per series and X value with the mean, SD or SEM, and N. Points are drawn at the means with those error bars; a least-squares curve, its confidence band and R² are the same as for the raw replicates.",
   "tips": [
     "Always look at the scatter plot before trusting a correlation coefficient or regression: outliers, curvature and clusters are visible only in the graph.",
     "Use a log axis for variables that span orders of magnitude, such as concentrations.",
@@ -23,6 +23,7 @@
     "Breaking an axis (Axes → Break the X / Y axis) leaves out a stretch without data, for example a long gap between early and late time points. Lines and fitted curves are interrupted at both edges of the break. A break hides the true size of a difference and the true slope across it — readers cannot compare distances on the two sides. Prefer a log scale, or an inset, when honest comparison matters."
   ],
   "options": {
+    "layout": {"help": "Raw values (one per row), or a table of means with SD or SEM and N.", "choices": {"long": "Every row is one measured value; rows sharing an X are replicates.", "summary": "One row per series and X value: mean, SD or SEM, and N."}},
     "x": {
       "help": "The column with the X values (the quantity you set or the predictor), numeric.",
       "info": "By convention X is the variable you controlled or that comes first in time (dose, time, concentration) and Y is the measured response. Rows with the same X value are treated as replicates."

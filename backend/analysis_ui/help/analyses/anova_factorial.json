@@ -6,7 +6,7 @@
     "You want to compare groups while adjusting for a numeric covariate such as baseline value, age or body weight (analysis of covariance, ANCOVA).",
     "Different subjects are in every combination of factor levels. If the same subjects appear under several levels of a factor, that factor is a repeated measure and needs a different analysis."
   ],
-  "data": "Long (tidy) layout: one row per subject, with one column holding the measured values, one column per factor naming the level that subject belongs to, and optionally one numeric column per covariate. For a two-way design that is three columns, for example Response | Treatment | Sex. Up to four factors are supported. Rows with a missing value in any selected column are left out. Every combination of factor levels should contain data, preferably two or more values.",
+  "data": "Long (tidy) layout: one row per subject, with one column holding the measured values, one column per factor naming the level that subject belongs to, and optionally one numeric column per covariate. For a two-way design that is three columns, for example Response | Treatment | Sex. Up to four factors are supported. Rows with a missing value in any selected column are left out. Every combination of factor levels should contain data, preferably two or more values. For a two-way ANOVA a summary table also works: one row per combination of the two factors with its mean, SD or SEM, and N (choose the summary layout). Sums of squares, F tests, marginal means and comparisons equal those of the raw values, also with unequal N; covariates, normality and equal-variance checks are not possible.",
   "assumptions": [
     {
       "text": "Independent observations: one value per subject, and each subject in exactly one combination of factor levels.",
@@ -77,6 +77,7 @@
     "Maxwell SE, Delaney HD (2004). Designing Experiments and Analyzing Data: A Model Comparison Perspective, 2nd ed. Lawrence Erlbaum Associates."
   ],
   "options": {
+    "layout": {"help": "Raw values (one per row), or a table of means, SDs and N for every cell.", "choices": {"long": "One row per measured value.", "summary": "One row per combination of the two factors: mean, SD or SEM, and N."}},
     "dep": {
       "help": "The numeric column holding the measured outcome."
     },

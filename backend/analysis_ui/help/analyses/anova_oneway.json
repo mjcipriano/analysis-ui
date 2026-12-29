@@ -6,7 +6,7 @@
     "The values within each group are roughly bell-shaped, or the groups are large enough for their means to behave normally.",
     "You want to know which specific groups differ, with P values that account for making several comparisons."
   ],
-  "data": "Either one column per group (Control | Drug A | Drug B …), or one column of values plus a column that names the group of each row. Groups may have different numbers of values. With one column per group, the left-to-right order of the columns is the group order used for the control group and for the test for trend. If the same subjects were measured in every condition, use repeated-measures ANOVA instead.",
+  "data": "Either one column per group (Control | Drug A | Drug B …), or one column of values plus a column that names the group of each row. Groups may have different numbers of values. With one column per group, the left-to-right order of the columns is the group order used for the control group and for the test for trend. If the same subjects were measured in every condition, use repeated-measures ANOVA instead. A summary table also works: one row per group with its mean, SD or SEM, and N (choose the summary layout). Results equal those of the raw values, but the median-based equal-variance test, normality tests and plots of individual values are not possible.",
   "assumptions": [
     {
       "text": "Independent observations: every value comes from a different subject, and subjects do not influence each other.",

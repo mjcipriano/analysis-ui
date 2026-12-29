@@ -42,6 +42,8 @@ run <- function(data, options) {
   variant <- aui_opt(options, "variant", "ordinary")
   s <- .oneway_tests(value, group)
   ylab <- st_name(names, "value")
+  summary_data <- aui_flag(options, "_summary")      # rebuilt from mean, SD and N: no individual values
+  if (summary_data) st_emit_summary_note(options)
 
   if (s$sst <= 0) aui_stop("All values are identical, so there is no variation to analyse.")
   if (s$ssw <= s$sst * 1e-14) {
@@ -166,8 +168,19 @@ run <- function(data, options) {
   res <- value - stats::ave(value, group)
   if (aui_flag(options, "assumptions", TRUE)) {
     aui_heading("Assumption checks")
-    bf <- st_levene(value, group, stats::median)
+    bf <- if (summary_data) NULL else st_levene(value, group, stats::median)
     bt <- if (all(s$n >= 2) && all(s$var > 0)) tryCatch(stats::bartlett.test(value, group), error = function(e) NULL) else NULL
+    if (summary_data) {
+      aui_table("Equal variances", data.frame(
+        Test = "Bartlett", stat_name = "K\u00b2", statistic = if (is.null(bt)) NA else unname(bt$statistic),
+        df = if (is.null(bt)) "" else as.character(unname(bt$parameter)), p = if (is.null(bt)) NA else bt$p.value,
+        stringsAsFactors = FALSE),
+        formats = c(p = "p"), labels = c(stat_name = "Statistic", statistic = "Value", p = "P value"),
+        footnotes = c("A small P value is evidence that the group SDs differ. Bartlett's test is sensitive to non-normality.",
+                      "The Brown\u2013Forsythe (median) test and the normality tests need the individual values.",
+                      if (is.null(bt)) "Bartlett's test needs at least two values and a non-zero SD in every group.",
+                      if (variant == "ordinary" && !is.null(bt) && bt$p.value < alpha) "The SDs appear to differ: consider Welch's ANOVA with Games\u2013Howell comparisons."))
+    } else {
     aui_table("Equal variances", data.frame(
       Test = c("Brown\u2013Forsythe (Levene, median-centred)", "Bartlett"),
       stat_name = c("F", "K\u00b2"),
@@ -178,13 +191,15 @@ run <- function(data, options) {
       footnotes = c("A small P value is evidence that the group SDs differ. Bartlett's test is sensitive to non-normality; the Brown\u2013Forsythe test is more robust.",
                     if (variant == "ordinary" && !is.na(bf$p) && bf$p < alpha) "The SDs appear to differ: consider Welch's ANOVA with Games\u2013Howell comparisons."))
     st_emit_normality(res, alpha)
+    }
   }
-  if (aui_flag(options, "qq_plot")) aui_plot("QQ plot of residuals", st_qq_plot(res), width = 4.6, height = 3.8)
+  if (aui_flag(options, "qq_plot") && !summary_data) aui_plot("QQ plot of residuals", st_qq_plot(res), width = 4.6, height = 3.8)
 
   if (aui_flag(options, "show_plot", TRUE)) {
     aui_plot(paste0("Group means with ", st_pct(alpha), " confidence intervals"),
              st_means_plot(value, group, alpha, ylab = ylab,
-                           xlab = if (identical(st_name(names, "group"), "Group")) NULL else st_name(names, "group")),
+                           xlab = if (identical(st_name(names, "group"), "Group")) NULL else st_name(names, "group"),
+                           points = !summary_data),
              width = max(4.2, min(9, 1.6 + 0.9 * s$k)), height = 3.9)
   }
 
@@ -200,7 +215,7 @@ run <- function(data, options) {
   }
   aui_summary(txt)
 
-  keep <- st_layout_options(options)
-  aui_graph("Create a column graph of these data", "column_scatter", keep)
+  keep <- if (summary_data) options[["_summary_graph"]] else st_layout_options(options)
+  if (!summary_data) aui_graph("Create a column graph of these data", "column_scatter", keep)
   aui_graph("Create a bar graph of these data", "column_bar", keep)
 }

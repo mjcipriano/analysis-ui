@@ -159,6 +159,7 @@ def clean_options(schema: list[dict], given: dict | None) -> dict:
         elif kind == "bool":
             v = bool(v)
         elif kind == "choice":
+            v = o.get("aliases", {}).get(v, v) if isinstance(v, str) else v
             if v not in [c["value"] for c in o["choices"]]:
                 v = o["default"]
         elif kind == "variables":
@@ -175,6 +176,28 @@ def clean_options(schema: list[dict], given: dict | None) -> dict:
     return out
 
 
+# Why an analysis cannot work from a table of means, SDs and N.
+_RANKS = "it ranks the individual values, and ranks cannot be worked out from means and SDs"
+_PAIRS = ("it needs to know which values belong to the same subject, and a summary table only has the mean and "
+          "spread of each group")
+RAW_ONLY = {"mann_whitney": _RANKS, "kruskal_wallis": _RANKS, "friedman": _RANKS, "wilcoxon_paired": _RANKS,
+            "ks_two_sample": "it compares the distributions of the individual values",
+            "ttest_paired": _PAIRS, "anova_rm_oneway": _PAIRS, "anova_mixed": _PAIRS}
+
+
+def _check_summary_support(d: "AnalysisDef", options: dict | None) -> None:
+    """A friendly refusal when summary data reach an analysis that needs raw values."""
+    if (options or {}).get("layout") != "summary":
+        return
+    if any(o["name"] == "layout" and any(c["value"] == "summary" for c in o["choices"]) for o in d.options):
+        return
+    why = RAW_ONLY.get(d.id, "it works on the individual values")
+    raise AnalysisError(
+        f"This analysis ({d.name}) needs the raw values: {why}. Enter every value (one column per group, or one row per value). "
+        "From means, SDs and N you can run unpaired t tests, one-way and two-way ANOVA, multiple t tests "
+        "and descriptive statistics, and draw graphs.")
+
+
 def discover():
     """Import every module in ``analysis_ui.analyses`` (registers analyses)."""
     from .. import analyses
@@ -188,6 +211,7 @@ def run_analysis(analysis_id: str, data: dict | None, options: dict | None) -> d
     if d is None:
         return {"status": "error", "message": f"Unknown analysis: {analysis_id}"}
     try:
+        _check_summary_support(d, options)
         opts = clean_options(d.options, options)
         ctx = Context(to_frame(data), opts)
         ctx._labels = {o["name"]: o["label"] for o in d.options}

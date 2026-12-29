@@ -28,6 +28,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from ..analyses import summary_data as sd_
 from ..core import options as opt
 from ..core.context import Context
 from ..core.errors import AnalysisError
@@ -287,6 +288,8 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
       brackets  [{g1, g2, p, label}]  significance brackets to draw
       center, error   the chosen summary types (for legends/captions)
     """
+    if sd_.is_summary(ctx):
+        return _prep_column_summary(ctx)
     long = ctx.long(with_subject=paired)
     if long.empty:
         raise AnalysisError("There are no numeric values to plot yet.")
@@ -338,8 +341,110 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
     return p
 
 
-def _column_data(paired=False):
-    return [*opt.group_layout(paired=paired, min_groups=1),
+# ---------------------------------------------------------------- summary data
+#: options that draw or arrange individual values: hidden for the summary layout
+RAW_POINT_OPTS = ("show_points", "point_layout", "jitter", "point_size", "point_shape", "point_alpha",
+                  "point_color", "show_excluded")
+_UNTESTABLE = {"mannwhitney": "The Mann–Whitney test", "dunn": "Dunn's test", "paired_t": "The paired t test",
+               "wilcoxon": "The Wilcoxon test"}
+
+
+def _raw_only(options: list[dict], names: tuple = RAW_POINT_OPTS, layouts: tuple = ("wide", "long")) -> list[dict]:
+    """Show the named options only for the raw-data layouts."""
+    return [dict(o, visible=dict(o.get("visible") or {}, layout=list(layouts))) if o["name"] in names else o
+            for o in options]
+
+
+def _graph_summary(ctx: Context, keys: list[str], *, numeric_keys: tuple = (), unique: int) -> sd_.SummaryTable:
+    """The summary table behind a graph. The SD / SEM column is ``error_col``
+    (``error`` is the kind of error bar). The facet column, if any, is added as
+    a last key, so that every panel may repeat the groups."""
+    error = ctx.opt("error", "sd")
+    if error != "none" and not ctx.options.get("error_col"):
+        raise AnalysisError("Choose the column with the SD or SEM of each group (“SD or SEM”), "
+                            "or set the error bars to “None”.")
+    fv = ctx.options.get("facet")
+    if fv and fv not in keys:
+        keys = [*keys, fv]
+        unique = unique + 1
+    return sd_.read_summary(ctx, keys, numeric_keys=numeric_keys, error_option="error_col", require_sd=False,
+                            unique=unique)
+
+
+def _summary_error(ctx: Context, table: sd_.SummaryTable) -> tuple[str, list[str]]:
+    """The error bar that can be drawn from a summary table, and notes."""
+    notes = list(table.notes)
+    center, error = ctx.opt("center", "mean"), ctx.opt("error", "sd")
+    if center != "mean":
+        notes.append("A summary table holds means, so the graph shows the mean "
+                     "(a median or geometric mean needs the individual values).")
+    if error in ("iqr", "range"):
+        notes.append("The interquartile range and the range need the individual values; SD is shown instead.")
+        error = "sd"
+    if error != "none":
+        lone = int(((table.data["n"] > 1) & table.data["sd"].isna()).sum())
+        if lone:
+            notes.append(f"{lone} mean{'' if lone == 1 else 's'} without an SD / SEM "
+                         f"{'has' if lone == 1 else 'have'} no error bar.")
+    return error, notes
+
+
+def _bracket_values(data: pd.DataFrame, names: list[str]) -> dict[str, np.ndarray]:
+    """Values with each group's exact n, mean and SD, for tests that only need those."""
+    rows = dict(zip(names, data.itertuples()))
+    return {g: sd_.pseudo_values(r.n, r.mean, r.sd) for g, r in rows.items() if r.n < 2 or math.isfinite(r.sd)}
+
+
+def _summary_test(ctx: Context, notes: list[str]) -> str:
+    test = ctx.opt("stat_test", "none")
+    if test in _UNTESTABLE:
+        notes.append(f"{_UNTESTABLE[test]} needs the individual values, so no significance brackets are drawn. "
+                     "Choose a t test, Tukey, Dunnett or Games–Howell.")
+        return "none"
+    return test
+
+
+def _prep_column_summary(ctx: Context) -> Prepared:
+    """:func:`_prep_column` for a summary table: ``frames["main"]`` is empty and
+    ``computed["summary_only"]`` is true (there are no individual values)."""
+    table = _graph_summary(ctx, [ctx.var("group")], unique=1)
+    ctx.options["show_points"] = False           # there are no individual values to draw
+    data = table.data.drop_duplicates("k0")                 # (panels repeat the groups; they are split later)
+    order = [str(g) for g in data["k0"]]
+    order = [g for g in table.levels(0) if g in order]
+    sort = ctx.opt("sort_groups", "data")
+    if sort == "alpha":
+        order = sorted(order, key=str.lower)
+    elif sort in ("asc", "desc"):
+        means = {str(r.k0): r.mean for r in data.itertuples()}
+        order = sorted(order, key=lambda g: means[g], reverse=(sort == "desc"))
+    data = data.set_index(data["k0"].astype(str)).loc[order]
+    error, notes = _summary_error(ctx, table)
+    summary = pd.DataFrame([dict(group=g, **compute.summarize_stats(r.mean, r.sd, r.n, error))
+                            for g, r in zip(order, data.itertuples())])
+    summary["group"] = pd.Categorical(summary["group"], categories=order)
+    for c in ("center", "lo", "hi"):
+        summary[c] = pd.to_numeric(summary[c], errors="coerce")
+    main = pd.DataFrame({"value": np.array([], dtype=float), "group": pd.Categorical([], categories=order)})
+    test = _summary_test(ctx, notes)
+    brackets = compute.pairwise_brackets(
+        _bracket_values(data, order), test, ctx.opt("stat_comparisons", "all"),
+        ctx.opt("stat_control", ""), ctx.opt("stat_custom", ""), ctx.opt("stat_adjust", "holm"),
+        ctx.opt("stat_label", "stars"), bool(ctx.opt("stat_hide_ns", False)))
+    ctx.options["show_summary"] = True           # without points the means are all there is to draw
+    p = Prepared(frames={"main": main, "summary": summary},
+                 computed={"groups": order, "brackets": brackets, "center": "mean", "error": error,
+                           "summary_only": True},
+                 color_keys=order, x_label=table.keys[0], y_label=table.value_name, warnings=notes)
+    p.single_color = ctx.opt("color_by", "group") == "single"
+    return p
+
+
+def _column_data(paired=False, summary=False):
+    layout = opt.group_layout(paired=paired, min_groups=1)
+    if summary:
+        layout = sd_.with_summary(layout, error_name="error_col")
+    return [*layout,
             opt.choice("sort_groups", "Group order", SORT, default="data", section="Data"),
             *copy.deepcopy(FACET_OPTS)]
 
@@ -347,10 +452,11 @@ def _column_data(paired=False):
 graph(id="column_scatter", name="Scatter dot plot", category="Column",
       description="Every value as a dot, with a line at the mean or median and error bars.",
       features=COLUMN_FEATURES, prepare=faceted(_prep_column),
-      options=[*_column_data(),
-               *_point_opts(toggle=False, size=6),
-               opt.boolean("show_summary", "Show mean/median line & error bars", True, section="Summary & error bars"),
-               *_summary_opts(),
+      options=[*_column_data(summary=True),
+               *_raw_only(_point_opts(toggle=False, size=6)),
+               *_raw_only([opt.boolean("show_summary", "Show mean/median line & error bars", True,
+                                       section="Summary & error bars")], ("show_summary",)),
+               *_raw_only(_summary_opts(), ("center",)),
                opt.number("summary_width", "Mean/median line width", 0.5, min=0.05, max=1, step=0.05,
                           section="Summary & error bars", help="As a fraction of the group width."),
                *_stat_opts(), COLOR_BY])
@@ -358,10 +464,10 @@ graph(id="column_scatter", name="Scatter dot plot", category="Column",
 graph(id="column_bar", name="Bar graph", category="Column",
       description="Bars at the mean or median with error bars; optionally overlay the individual points.",
       features=COLUMN_FEATURES, prepare=faceted(_prep_column),
-      options=[*_column_data(), *_bar_opts(), *_summary_opts(error="sem"),
+      options=[*_column_data(summary=True), *_bar_opts(), *_raw_only(_summary_opts(error="sem"), ("center",)),
                opt.choice("error_direction", "Error bar direction", [("both", "Both"), ("up", "Up only")],
                           default="both", section="Summary & error bars"),
-               *_point_opts(show=True, size=4.5, alpha=0.85), *_stat_opts(), COLOR_BY])
+               *_raw_only(_point_opts(show=True, size=4.5, alpha=0.85)), *_stat_opts(), COLOR_BY])
 
 graph(id="box", name="Box & whiskers", category="Column",
       description="Median, quartiles and whiskers; optionally overlay the individual points.",
@@ -463,6 +569,8 @@ def _prep_grouped(ctx: Context) -> Prepared:
       x_levels, groups   display orders
       brackets  [{x, g1, g2, p, label}]  comparisons between groups *within* one x category
     """
+    if sd_.is_summary(ctx):
+        return _prep_grouped_summary(ctx)
     df, xl, yl, ll = _grouped_frame(ctx)
     center = ctx.opt("center", "mean")
     error, error_note = compute.effective_error(center, ctx.opt("error", "sd"))
@@ -489,15 +597,7 @@ def _prep_grouped(ctx: Context) -> Prepared:
             for b in compute.pairwise_brackets(groups, test, ctx.opt("stat_comparisons", "all"),
                                                ctx.opt("stat_control", ""), "", "none", "stars", False):
                 raw.append(dict(b, x=x))
-        ok = [b for b in raw if b["p"] is not None]
-        for b, p in zip(ok, compute._adjust([b["p"] for b in ok], ctx.opt("stat_adjust", "holm"))):
-            b["p"] = float(p)
-        for b in raw:
-            p = b["p"]
-            if ctx.opt("stat_hide_ns", False) and not (p is not None and p < 0.05):
-                continue
-            b["label"] = compute.p_label(float("nan") if p is None else p, ctx.opt("stat_label", "stars"))
-            brackets.append(b)
+        brackets = _adjust_grouped(ctx, raw)
     p = Prepared(frames={"main": df, "summary": summary},
                  computed={"x_levels": xs, "groups": gs, "brackets": brackets,
                            "center": center, "error": error},
@@ -514,14 +614,71 @@ def _prep_grouped(ctx: Context) -> Prepared:
     return p
 
 
-def _grouped_data():
+def _prep_grouped_summary(ctx: Context) -> Prepared:
+    """:func:`_prep_grouped` for a summary table (one row per category and
+    subgroup): ``frames["main"]`` is empty, ``computed["summary_only"]`` true."""
+    xv, gv = ctx.var("x"), ctx.var("group", required=False)
+    keys = [xv, gv] if gv else [xv]
+    table = _graph_summary(ctx, keys, unique=len(keys))
+    ctx.options["show_points"] = False           # there are no individual values to draw
+    data = table.data.drop_duplicates([f"k{i}" for i in range(len(keys))])
+    xs = [g for g in table.levels(0) if (data["k0"] == g).any()]
+    gs = [g for g in table.levels(1) if (data["k1"] == g).any()] if gv else [table.mean_name]
+    error, notes = _summary_error(ctx, table)
+    rows = {(str(r.k0), str(r.k1) if gv else gs[0]): r for r in data.itertuples()}
+    summary = pd.DataFrame([dict(x=x, group=g, **compute.summarize_stats(r.mean, r.sd, r.n, error))
+                            for x in xs for g in gs if (r := rows.get((x, g))) is not None])
+    summary["x"] = pd.Categorical(summary["x"], categories=xs)
+    summary["group"] = pd.Categorical(summary["group"], categories=gs)
+    for c in ("center", "lo", "hi"):
+        summary[c] = pd.to_numeric(summary[c], errors="coerce")
+    main = pd.DataFrame({"value": np.array([], dtype=float), "x": pd.Categorical([], categories=xs),
+                         "group": pd.Categorical([], categories=gs)})
+    brackets = []
+    test = _summary_test(ctx, notes)
+    if test != "none" and len(gs) > 1:
+        raw = []
+        for x in xs:
+            have = [g for g in gs if (x, g) in rows]
+            cell = pd.DataFrame([rows[(x, g)]._asdict() for g in have])
+            for b in compute.pairwise_brackets(_bracket_values(cell, have), test,
+                                               ctx.opt("stat_comparisons", "all"), ctx.opt("stat_control", ""),
+                                               "", "none", "stars", False):
+                raw.append(dict(b, x=x))
+        brackets = _adjust_grouped(ctx, raw)
+    if "show_summary" in ctx.options:
+        ctx.options["show_summary"] = True
+    return Prepared(frames={"main": main, "summary": summary},
+                    computed={"x_levels": xs, "groups": gs, "brackets": brackets, "center": "mean",
+                              "error": error, "summary_only": True},
+                    color_keys=gs, x_label=xv, y_label=table.value_name, legend_title=gv or "", warnings=notes)
+
+
+def _adjust_grouped(ctx: Context, raw: list[dict]) -> list[dict]:
+    """One multiplicity correction over the comparisons of all categories."""
+    ok = [b for b in raw if b["p"] is not None]
+    for b, p in zip(ok, compute._adjust([b["p"] for b in ok], ctx.opt("stat_adjust", "holm"))):
+        b["p"] = float(p)
+    brackets = []
+    for b in raw:
+        p = b["p"]
+        if ctx.opt("stat_hide_ns", False) and not (p is not None and p < 0.05):
+            continue
+        b["label"] = compute.p_label(float("nan") if p is None else p, ctx.opt("stat_label", "stars"))
+        brackets.append(b)
+    return brackets
+
+
+def _grouped_data(summary=False):
     s = "Data"
-    return [opt.choice("layout", "Data layout", [("long", "Values + two grouping columns"),
-                                                 ("wide", "Row labels + one column per subgroup")],
+    long = ["long", sd_.SUMMARY] if summary else "long"
+    layouts = [("long", "Values + two grouping columns"), ("wide", "Row labels + one column per subgroup")]
+    return [opt.choice("layout", "Data layout", layouts + ([sd_.SUMMARY_CHOICE] if summary else []),
                        default="long", section=s),
             opt.variable("dep", "Values", opt.CONTINUOUS, section=s, visible={"layout": "long"}),
-            opt.variable("x", "Categories on the X axis", opt.ANY, section=s, visible={"layout": "long"}),
-            opt.variable("group", "Subgroups (colors)", opt.ANY, required=False, section=s, visible={"layout": "long"}),
+            opt.variable("x", "Categories on the X axis", opt.ANY, section=s, visible={"layout": long}),
+            opt.variable("group", "Subgroups (colors)", opt.ANY, required=False, section=s, visible={"layout": long}),
+            *(sd_.summary_options(s, "error_col") if summary else []),
             opt.variable("label", "Row labels (X axis categories)", opt.ANY, required=False, section=s,
                          visible={"layout": "wide"}),
             opt.variables("columns", "Subgroups (one column each)", opt.CONTINUOUS, min=1, section=s,
@@ -536,11 +693,11 @@ _dodge = opt.number("dodge", "Spacing between subgroups", 0.8, min=0.2, max=1, s
 graph(id="grouped_bar", name="Grouped bar graph", category="Grouped",
       description="Bars for every subgroup, side by side or stacked, with error bars.",
       features=GROUPED_FEATURES, prepare=faceted(_prep_grouped),
-      options=[*_grouped_data(),
+      options=[*_grouped_data(summary=True),
                opt.choice("position", "Arrangement", [("dodge", "Side by side"), ("stack", "Stacked")],
                           default="dodge", section="Layout"), _dodge,
-               *_bar_opts(width=0.9), *_summary_opts(error="sem"),
-               *_point_opts(show=True, size=3.5, alpha=0.85, layout=False),
+               *_bar_opts(width=0.9), *_raw_only(_summary_opts(error="sem"), ("center",)),
+               *_raw_only(_point_opts(show=True, size=3.5, alpha=0.85, layout=False)),
                *_stat_opts(grouped=True)])
 
 graph(id="grouped_box", name="Grouped box plot", category="Grouped",
@@ -566,20 +723,22 @@ graph(id="grouped_violin", name="Grouped violin plot", category="Grouped",
 graph(id="grouped_points", name="Grouped scatter", category="Grouped",
       description="Individual points for every subgroup with mean/median line and error bars.",
       features=GROUPED_FEATURES, prepare=faceted(_prep_grouped),
-      options=[*_grouped_data(), _dodge,
-               *_point_opts(toggle=False, size=4.5, layout=False),
-               opt.number("jitter", "Spread width", 0.08, min=0, max=0.4, step=0.01, section="Points"),
-               opt.boolean("show_summary", "Show mean/median line & error bars", True, section="Summary & error bars"),
-               *_summary_opts(), *_stat_opts(grouped=True)])
+      options=[*_grouped_data(summary=True), _dodge,
+               *_raw_only(_point_opts(toggle=False, size=4.5, layout=False)),
+               *_raw_only([opt.number("jitter", "Spread width", 0.08, min=0, max=0.4, step=0.01,
+                                      section="Points")]),
+               *_raw_only([opt.boolean("show_summary", "Show mean/median line & error bars", True,
+                                       section="Summary & error bars")], ("show_summary",)),
+               *_raw_only(_summary_opts(), ("center",)), *_stat_opts(grouped=True)])
 
 graph(id="interaction_line", name="Interaction (means) plot", category="Grouped",
       description="Group means joined by lines across categories — the classic two-way ANOVA plot.",
       features=GROUPED_FEATURES, prepare=faceted(_prep_grouped),
-      options=[*_grouped_data(),
+      options=[*_grouped_data(summary=True),
                opt.number("dodge", "Horizontal offset between lines", 0.15, min=0, max=0.8, step=0.05, section="Layout"),
                opt.number("line_width", "Line thickness (pt)", 1.5, min=0.1, max=6, step=0.1, section="Lines"),
-               *_summary_opts(error="sem"),
-               opt.boolean("show_points", "Show individual points", False, section="Points"),
+               *_raw_only(_summary_opts(error="sem"), ("center",)),
+               *_raw_only([opt.boolean("show_points", "Show individual points", False, section="Points")]),
                *_point_opts(toggle=False, size=6, layout=False, excluded=False)])
 
 
@@ -601,6 +760,8 @@ def _prep_xy(ctx: Context) -> Prepared:
       fits          [{group, label}]   legend text for each fitted curve
       has_size, has_label
     """
+    if sd_.is_summary(ctx):
+        return _prep_xy_summary(ctx)
     xv = ctx.var("x")
     ys = ctx.vars("y", min=1)
     gv = ctx.var("group", required=False)
@@ -650,31 +811,10 @@ def _prep_xy(ctx: Context) -> Prepared:
         for c in ("center", "lo", "hi"):
             sm[c] = pd.to_numeric(sm[c], errors="coerce")
         frames["summary"] = sm.sort_values(["group", "x"]).reset_index(drop=True)
-    fits, fit_rows = [], []
-    model = ctx.opt("fit", "none")
-    if model != "none":
-        for g in series:
-            sub = df[df["group"] == g]
-            try:
-                f = compute.fit_series(sub["x"], sub["y"], model, log_x=log_x,
-                                       span=float(ctx.opt("loess_span", 0.75)),
-                                       band=bool(ctx.opt("fit_band", True)))
-            except AnalysisError as exc:
-                warnings.append(f"{g}: {exc}")
-                continue
-            if f is None:
-                continue
-            n = len(f["x"])
-            fit_rows.append(pd.DataFrame({
-                "group": g, "x": f["x"], "y": f["y"],
-                "lo": f["lo"] if f["lo"] is not None else np.full(n, np.nan),
-                "hi": f["hi"] if f["hi"] is not None else np.full(n, np.nan)}))
-            fits.append({"group": g, "label": f["label"]})
-    if fit_rows:
-        ft = pd.concat(fit_rows, ignore_index=True)
-        ft["group"] = pd.Categorical(ft["group"], categories=series)
-        ft = ft[np.isfinite(ft["y"])]
-        frames["fit"] = ft.reset_index(drop=True)
+    fits, frame = _fit_frame(ctx, {g: (df.loc[df["group"] == g, "x"], df.loc[df["group"] == g, "y"])
+                                   for g in series}, series, log_x, warnings)
+    if frame is not None:
+        frames["fit"] = frame
     p = Prepared(frames=frames,
                  computed={"series": series, "mode": mode, "fits": fits,
                            "has_size": bool(sv), "has_label": bool(lv), "size_label": sv or "",
@@ -691,25 +831,117 @@ def _prep_xy(ctx: Context) -> Prepared:
     return p
 
 
+def _fit_frame(ctx: Context, data: dict, series: list, log_x: bool, warnings: list,
+               no_spread: tuple = ()) -> tuple[list, pd.DataFrame | None]:
+    """Fitted curves of every series: ``data[name] = (x, y)``. Series in
+    ``no_spread`` lack the scatter needed for a confidence band and R²."""
+    fits, fit_rows = [], []
+    model = ctx.opt("fit", "none")
+    if model != "none":
+        for g in series:
+            try:
+                f = compute.fit_series(*data[g], model, log_x=log_x, span=float(ctx.opt("loess_span", 0.75)),
+                                       band=bool(ctx.opt("fit_band", True)) and g not in no_spread)
+            except AnalysisError as exc:
+                warnings.append(f"{g}: {exc}")
+                continue
+            if f is None:
+                continue
+            n = len(f["x"])
+            fit_rows.append(pd.DataFrame({
+                "group": g, "x": f["x"], "y": f["y"],
+                "lo": f["lo"] if f["lo"] is not None else np.full(n, np.nan),
+                "hi": f["hi"] if f["hi"] is not None else np.full(n, np.nan)}))
+            label = f["label"].split(" (R²")[0] if g in no_spread else f["label"]
+            fits.append({"group": g, "label": label})
+    if not fit_rows:
+        return fits, None
+    ft = pd.concat(fit_rows, ignore_index=True)
+    ft["group"] = pd.Categorical(ft["group"], categories=series)
+    return fits, ft[np.isfinite(ft["y"])].reset_index(drop=True)
+
+
+def _prep_xy_summary(ctx: Context) -> Prepared:
+    """:func:`_prep_xy` for a summary table (one row per series and X): the
+    points are the means (``main`` and ``summary`` hold the same ones, ``mode``
+    is "summary"). Curves are fitted to values with each row's exact N, mean and
+    SD, so a least-squares curve, its band and R² equal those of the raw
+    replicates."""
+    xv = ctx.var("x")
+    gv = ctx.var("group", required=False)
+    keys = [gv, xv] if gv else [xv]
+    table = _graph_summary(ctx, keys, numeric_keys=(xv,), unique=len(keys))
+    data = table.data.rename(columns={"k1" if gv else "k0": "x"})
+    data["group"] = data["k0"].astype(str) if gv else table.mean_name
+    data = data.drop_duplicates(["group", "x"])
+    error, warnings = _summary_error(ctx, table)
+    log_x = ctx.opt("x_scale", "linear") in ("log10", "log2")
+    log_y = ctx.opt("y_scale", "linear") in ("log10", "log2")
+    if log_x and (data["x"] <= 0).any():
+        warnings.append(f"{int((data['x'] <= 0).sum())} point(s) with X ≤ 0 cannot be shown on a log axis.")
+        data = data[data["x"] > 0]
+    if log_y and (data["mean"] <= 0).any():
+        warnings.append(f"{int((data['mean'] <= 0).sum())} point(s) with Y ≤ 0 cannot be shown on a log axis.")
+        data = data[data["mean"] > 0]
+    if data.empty:
+        raise AnalysisError("There are no complete X–Y pairs to plot yet.")
+    series = table.levels(0) if gv else [table.mean_name]
+    series = [s for s in series if (data["group"] == s).any()]
+    order = {s: i for i, s in enumerate(series)}
+    data = data.sort_values("x", kind="stable")
+    data = data.iloc[np.argsort(data["group"].map(order).to_numpy(), kind="stable")].reset_index(drop=True)
+    main = pd.DataFrame({"x": data["x"].to_numpy(dtype=float), "y": data["mean"].to_numpy(dtype=float),
+                         "group": pd.Categorical(data["group"], categories=series)})
+    summary = pd.DataFrame([dict(x=float(r.x), group=r.group, **compute.summarize_stats(r.mean, r.sd, r.n, error))
+                            for r in data.itertuples()])
+    summary["group"] = pd.Categorical(summary["group"], categories=series)
+    for c in ("center", "lo", "hi"):
+        summary[c] = pd.to_numeric(summary[c], errors="coerce")
+    frames = {"main": main, "summary": summary}
+    values, no_spread = {}, []
+    for s in series:
+        rows = data[data["group"] == s]
+        if ((rows["n"] > 1) & rows["sd"].isna()).any():
+            no_spread.append(s)
+        ys = [sd_.pseudo_values(r.n, r.mean, r.sd) for r in rows.itertuples()]
+        values[s] = (np.repeat(rows["x"].to_numpy(dtype=float), [len(v) for v in ys]), np.concatenate(ys))
+    model = ctx.opt("fit", "none")
+    if model == "loess":
+        warnings.append("LOWESS normally smooths the individual values; here it smooths the values rebuilt from "
+                        "each mean, SD and N, so the curve can differ somewhat from that of the raw data.")
+    fits, frame = _fit_frame(ctx, values, series, log_x, warnings, tuple(no_spread))
+    if frame is not None:
+        frames["fit"] = frame
+    return Prepared(frames=frames,
+                    computed={"series": series, "mode": "summary", "fits": fits, "has_size": False,
+                              "has_label": False, "size_label": "", "center": "mean", "error": error,
+                              "summary_only": True},
+                    color_keys=series, x_label=xv, y_label=table.value_name, legend_title=gv or "",
+                    warnings=warnings)
+
+
 XY_FEATURES = {"axes", "x_num", "y_num", "palette", "legend", "x_break", "y_break", "inset"}
 _xy_options = [
+    opt.choice("layout", "Data layout", [("long", "Raw values (one row per value)"), sd_.SUMMARY_CHOICE],
+               default="long", section="Data"),
     opt.variable("x", "X", opt.CONTINUOUS, section="Data"),
-    opt.variables("y", "Y (one or more series)", opt.CONTINUOUS, min=1, section="Data"),
+    opt.variables("y", "Y (one or more series)", opt.CONTINUOUS, min=1, section="Data", visible={"layout": "long"}),
     opt.variable("group", "Group into series by", opt.ANY, required=False, section="Data"),
-    opt.variable("size", "Bubble size", opt.CONTINUOUS, required=False, section="Data"),
-    opt.variable("label", "Point labels", opt.ANY, required=False, section="Data"),
+    *sd_.summary_options("Data", "error_col"),
+    opt.variable("size", "Bubble size", opt.CONTINUOUS, required=False, section="Data", visible={"layout": "long"}),
+    opt.variable("label", "Point labels", opt.ANY, required=False, section="Data", visible={"layout": "long"}),
     *copy.deepcopy(FACET_OPTS),
     opt.choice("xy_mode", "Replicates at the same X", [("points", "Plot every point"),
                                                        ("summary", "Plot mean/median with error bars"),
-                                                       ("both", "Both")], default="points", section="Points & lines"),
+                                                       ("both", "Both")], default="points", section="Points & lines",
+               visible={"layout": "long"}),
     opt.choice("center", "Summary", CENTER, default="mean", section="Points & lines",
-               visible={"xy_mode": ["summary", "both"]}),
-    opt.choice("error", "Error bars", ERROR, default="sd", section="Points & lines",
-               visible={"xy_mode": ["summary", "both"]}),
+               visible={"xy_mode": ["summary", "both"], "layout": "long"}),
+    # no condition on the next three: they also apply to summary data, where "xy_mode" plays no part
+    opt.choice("error", "Error bars", ERROR, default="sd", section="Points & lines"),
     opt.choice("error_style", "Error style", [("bars", "Bars"), ("band", "Shaded band")], default="bars",
-               section="Points & lines", visible={"xy_mode": ["summary", "both"]}),
-    opt.number("error_cap", "Error bar cap width (pt)", 3, min=0, max=20, step=0.5, section="Points & lines",
-               visible={"xy_mode": ["summary", "both"]}),
+               section="Points & lines"),
+    opt.number("error_cap", "Error bar cap width (pt)", 3, min=0, max=20, step=0.5, section="Points & lines"),
     opt.boolean("show_points", "Show points", True, section="Points & lines"),
     opt.number("point_size", "Point size (pt)", 6, min=0.5, max=30, step=0.5, section="Points & lines"),
     opt.choice("point_shape", "Point shape", SHAPES + [("auto", "Different shape per series")],

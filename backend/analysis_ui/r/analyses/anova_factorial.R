@@ -48,6 +48,8 @@ run <- function(data, options) {
   type <- if (identical(as.character(aui_opt(options, "ss_type", "3")), "2")) 2L else 3L
   ylab <- st_name(names, "y")
   nf <- length(factors)
+  summary_data <- aui_flag(options, "_summary")      # rebuilt from mean, SD and N: no individual values
+  if (summary_data) st_emit_summary_note(options)
 
   rhs <- st_rhs(factors, switch(model, full = "full", twoway = "twoway", "none"))
   if (length(covs)) rhs <- paste(rhs, "+", paste(covs, collapse = " + "))
@@ -115,7 +117,7 @@ run <- function(data, options) {
   st_factorial_posthoc(fit, factors, names, options, alpha)
 
   res <- stats::residuals(fit)
-  if (aui_flag(options, "assumptions", TRUE)) {
+  if (aui_flag(options, "assumptions", TRUE) && !summary_data) {
     aui_heading("Assumption checks")
     cell <- interaction(data[, factors, drop = FALSE], drop = TRUE)
     lv <- st_levene(if (length(covs)) res else data$y, cell, stats::median)
@@ -128,7 +130,7 @@ run <- function(data, options) {
     st_emit_normality(res, alpha)
     if (length(covs)) .ancova_slopes(fit, data, factors, covs, model, names, alpha)
   }
-  if (aui_flag(options, "resid_plots")) st_emit_residual_plots(stats::fitted(fit), res)
+  if (aui_flag(options, "resid_plots") && !summary_data) st_emit_residual_plots(stats::fitted(fit), res)
 
   if (aui_flag(options, "show_plot", TRUE)) {
     pf <- factors[seq_len(min(3, nf))]
@@ -150,7 +152,9 @@ run <- function(data, options) {
   if (any(inter & sig)) txt <- paste0(txt, " Because an interaction is significant, the effect of one factor depends on the level of the other; look at the simple effects rather than the main effects alone.")
   aui_summary(txt)
 
-  if (nf >= 2) {
+  if (summary_data) {
+    aui_graph("Create a grouped bar graph of these data", "grouped_bar", options[["_summary_graph"]])
+  } else if (nf >= 2) {
     aui_graph("Create a grouped bar graph of these data", "grouped_bar",
               list(layout = "long", dep = st_name(names, "y"), x = st_name(names, factors[1]), group = st_name(names, factors[2])))
   }

@@ -5,7 +5,7 @@
     "Zero is a meaningful baseline for the quantity.",
     "Stacked: the subgroup values are parts that add up to a meaningful total for each category."
   ],
-  "data": "Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.",
+  "data": "Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates. A summary table also works (choose the summary layout): one row per category and subgroup with its mean, SD or SEM, and N. Individual points cannot be drawn then.",
   "tips": [
     "Put the factor you most want readers to compare in the subgroups (colors): bars standing next to each other are compared most easily.",
     "Keep the individual points on when there are only a few replicates per bar.",
@@ -27,7 +27,7 @@
       "info": "Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.",
       "choices": {
         "long": "One column of values, one column for the X axis categories and one for the subgroups (tidy data).",
-        "wide": "A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates."
+        "wide": "A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates.", "summary": "Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available."
       }
     },
     "x": {

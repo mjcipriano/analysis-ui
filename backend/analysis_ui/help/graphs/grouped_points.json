@@ -4,7 +4,7 @@
     "The data are defined by two factors and there are only a few replicates per subgroup — the usual situation at the bench.",
     "You want the reader to see every replicate rather than a bar."
   ],
-  "data": "Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.",
+  "data": "Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates. A summary table also works (choose the summary layout): one row per category and subgroup with its mean, SD or SEM, and N. Individual points cannot be drawn then.",
   "tips": [
     "Say in the legend what the center line and error bars are (for example “mean ± SD, n = 8”). SD shows how much the values scatter; SEM and the 95% CI show how precisely the mean is known and shrink as n grows.",
     "Keep the spread narrow so that neighboring subgroups stay visually separate.",
@@ -22,7 +22,7 @@
       "info": "Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.",
       "choices": {
         "long": "One column of values, one column for the X axis categories and one for the subgroups (tidy data).",
-        "wide": "A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates."
+        "wide": "A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates.", "summary": "Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available."
       }
     },
     "x": {

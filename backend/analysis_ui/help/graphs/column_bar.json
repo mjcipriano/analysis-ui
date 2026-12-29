@@ -5,7 +5,7 @@
     "The audience expects bars (slides, some journals) — then keep the individual points switched on.",
     "The groups are too many or too large for individual points to be useful and the distributions are known to be unremarkable."
   ],
-  "data": "Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored.",
+  "data": "Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored. A summary table also works (choose the summary layout): one row per group with its mean, SD or SEM, and N. Individual points cannot be drawn then.",
   "tips": [
     "Keep “Show individual points” on whenever n is small: the same bar and error bar can come from very different data sets.",
     "Say in the legend what the center line and error bars are (for example “mean ± SD, n = 8”). SD shows how much the values scatter; SEM and the 95% CI show how precisely the mean is known and shrink as n grows.",

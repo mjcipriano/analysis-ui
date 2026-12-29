@@ -114,12 +114,34 @@ def _label(user: str | None, default: str) -> str:
     return user.strip()        # a single space hides the label
 
 
+def _summary_request(d: GraphDef, given: dict | None) -> dict:
+    """Requests with ``layout="summary"`` (pre-computed means): refuse the types
+    that need individual values, and file an SD / SEM column sent as ``error``
+    (the name the analyses use) under ``error_col`` — on a graph, ``error`` is
+    the kind of error bar."""
+    given = dict(given or {})
+    if given.get("layout") != "summary":
+        return given
+    schema = {o["name"]: o for o in d.options}
+    if not any(c["value"] == "summary" for c in schema.get("layout", {}).get("choices", [])):
+        raise AnalysisError(
+            f"This graph ({d.name}) needs the individual values, and a summary table only has means. Use a bar "
+            "graph, scatter dot plot, grouped bar graph, grouped scatter, interaction plot or XY graph, or enter "
+            "the raw values.")
+    error = given.get("error")
+    if error and error not in [c["value"] for c in schema["error"]["choices"]]:
+        given.pop("error")
+        if not given.get("error_col"):
+            given["error_col"] = error
+    return given
+
+
 def build_payload(spec: dict, data: dict | None) -> tuple[dict, dict]:
     """Everything an engine needs (``payload``) plus ``meta`` for the UI."""
     d = GRAPHS.get(spec.get("type", ""))
     if d is None:
         raise AnalysisError(f"Unknown graph type: {spec.get('type')}")
-    opts = clean_options(d.options, spec.get("options"))
+    opts = clean_options(d.options, _summary_request(d, spec.get("options")))
     df = to_frame(data)
     ctx = Context(df, opts, excluded=excluded_frame(data, df))
     ctx._labels = {o["name"]: o["label"] for o in d.options}

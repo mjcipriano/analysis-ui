@@ -1,7 +1,7 @@
 {
   "layout": {"help": "How your groups are arranged in the table.",
-             "info": "Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).",
-             "choices": {"wide": "Each group has its own column.", "long": "One column of values plus one column naming the group of each row."}},
+             "info": "The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.",
+             "choices": {"wide": "Each group has its own column.", "long": "One column of values plus one column naming the group of each row.", "summary": "Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available."}},
   "columns": {"help": "The columns to use — one per group. Drag the chips to change the order."},
   "dep": {"help": "The column holding the measured values (the outcome)."},
   "group": {"help": "The column that says which group each row belongs to."},
@@ -9,5 +9,7 @@
               "info": "Needed only for tidy (long) data. Leave it empty to match rows by their order within each group — safe only if every group lists the subjects in the same order."},
   "alpha": {"help": "The threshold below which a P value is called “statistically significant”.",
             "info": "0.05 is a convention, not a law of nature. It sets the long-run false-positive rate you accept when there is truly no effect. Changing it changes only the yes/no wording and the stars, never the P values themselves."},
-  "facet": {"help": "Draws one small panel per value of this column, so groups can be compared side by side."}
+  "facet": {"help": "Draws one small panel per value of this column, so groups can be compared side by side."},
+  "error_type": {"help": "Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.",
+                 "choices": {"sd": "Standard deviation: the scatter of the individual values.", "sem": "Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N."}}
 }

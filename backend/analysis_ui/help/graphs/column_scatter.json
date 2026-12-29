@@ -5,7 +5,7 @@
     "You want readers to see the sample size, spread, skew and outliers for themselves.",
     "It is the best default for small experiments (n below about 20 per group) and what many journals now ask for instead of bar graphs."
   ],
-  "data": "Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored.",
+  "data": "Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored. A summary table also works (choose the summary layout): one row per group with its mean, SD or SEM, and N. Individual points cannot be drawn then.",
   "tips": [
     "Say in the legend what the center line and error bars are (for example “mean ± SD, n = 8”). SD shows how much the values scatter; SEM and the 95% CI show how precisely the mean is known and shrink as n grows.",
     "Use the beeswarm arrangement so that no points hide each other; switch to jitter with lower opacity for hundreds of points.",

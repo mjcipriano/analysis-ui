@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from ..core import AnalysisError, Context, opt, r_analysis
+from . import summary_data as sd_
 
 CAT3 = "Compare three or more groups"
 FACTORIAL = "Factorial & repeated measures"
@@ -155,8 +156,29 @@ def _group_names(ctx: Context) -> dict:
     return {"value": "Value", "group": "Group"}
 
 
+def _summary_private(ctx: Context, table, names: dict) -> dict:
+    """Mark data reconstructed from a summary table, so the R script leaves out
+    everything that would need the individual values."""
+    return with_private(ctx.options, names, 0, summary=True,
+                        summary_note=sd_.source_note(table, "the median-based (Brown–Forsythe / Levene) test of "
+                                                            "equal variances, normality tests, QQ and residual "
+                                                            "plots, medians, and plots of individual values"),
+                        summary_warnings=list(table.notes), summary_graph=sd_.graph_options(ctx))
+
+
 def prepare_groups(ctx: Context):
     """``value`` / ``group`` for independent groups, with basic checks."""
+    if sd_.is_summary(ctx):
+        table = sd_.read_summary(ctx, [ctx.var("group")])
+        if len(table.data) < 2:
+            raise AnalysisError("This analysis compares two or more groups, but the summary table has only one "
+                                "row with data.")
+        if int(table.data["n"].sum()) <= len(table.data):
+            raise AnalysisError("Every group has N = 1, so the variation within groups cannot be estimated. "
+                                "At least one group needs N of 2 or more.")
+        long = sd_.expand(table).rename(columns={"k0": "group"})[["value", "group"]]
+        names = {"value": table.value_name, "group": table.keys[0]}
+        return long, _summary_private(ctx, table, names)
     names = _group_names(ctx)
     long = ctx.long()
     counts = long["group"].value_counts()
@@ -181,10 +203,11 @@ r_analysis(
     id="anova_oneway", name="One-way ANOVA", category=CAT3, script="anova_oneway.R",
     description="Compare the means of three or more independent groups (ordinary, Welch or "
                 "Brown–Forsythe ANOVA) with multiple comparisons.",
-    keywords="anova f test tukey dunnett bonferroni sidak games-howell welch brown-forsythe post hoc trend",
+    keywords="anova f test tukey dunnett bonferroni sidak games-howell welch brown-forsythe post hoc trend "
+             "summary mean sd sem n",
     requires=["ggplot2"], prepare=prepare_groups,   # Dunnett needs mvtnorm: checked in the script
     options=[
-        *opt.group_layout(min_groups=2),
+        *sd_.with_summary(opt.group_layout(min_groups=2)),
         opt.choice("variant", "Assume equal SDs?", [
             ("ordinary", "Yes – ordinary ANOVA"),
             ("welch", "No – Welch's ANOVA"),
@@ -310,7 +333,30 @@ r_analysis(
 # Factorial ANOVA / ANCOVA
 # ---------------------------------------------------------------------------
 
+def _prepare_factorial_summary(ctx: Context):
+    factors = ctx.vars("factors", min=1)
+    if len(factors) != 2:
+        raise AnalysisError(
+            "From summary data this analysis is a two-way ANOVA: choose exactly two factors (for a single factor "
+            f"use One-way ANOVA; for three or more, enter the raw values). {len(factors)} "
+            f"{'is' if len(factors) == 1 else 'are'} selected.")
+    table = sd_.read_summary(ctx, list(factors))
+    df = sd_.expand(table).rename(columns={"value": "y", "k0": "f1", "k1": "f2"})[["y", "f1", "f2"]]
+    names = {"y": table.value_name, "f1": factors[0], "f2": factors[1]}
+    for i, c in enumerate(factors):
+        check_factor(df, f"f{i + 1}", c)
+    if len(df) < 3:
+        raise AnalysisError("Too few values to fit the model (the N values add up to less than three).")
+    check_numeric(df, "y", table.mean_name, "outcome")
+    options = _summary_private(ctx, table, names)
+    options["_summary_graph"] = dict(options["_summary_graph"], x=factors[0], group=factors[1])
+    options["_factors"], options["_covariates"] = ["f1", "f2"], []
+    return df, options
+
+
 def prepare_factorial(ctx: Context):
+    if sd_.is_summary(ctx):
+        return _prepare_factorial_summary(ctx)
     dep = ctx.var("dep")
     factors = ctx.vars("factors", min=1)
     covs = ctx.vars("covariates", min=0)
@@ -344,12 +390,14 @@ r_analysis(
     script="anova_factorial.R",
     description="ANOVA with one to four between-subjects factors, interactions and optional "
                 "covariates (ANCOVA); estimated marginal means and post hoc comparisons.",
-    keywords="two-way three-way factorial ancova interaction simple effects emmeans type III",
+    keywords="two-way three-way factorial ancova interaction simple effects emmeans type III summary mean sd sem n",
     requires=["ggplot2", "car", "emmeans"], prepare=prepare_factorial,
     options=[
-        opt.variable("dep", "Dependent variable", opt.CONTINUOUS),
+        opt.choice("layout", "Data layout", [("long", "One value per row"), sd_.SUMMARY_CHOICE]),
+        opt.variable("dep", "Dependent variable", opt.CONTINUOUS, visible={"layout": "long"}),
         opt.variables("factors", "Factors", opt.ANY, min=1, max=4),
-        opt.variables("covariates", "Covariates (ANCOVA)", opt.CONTINUOUS, min=0),
+        opt.variables("covariates", "Covariates (ANCOVA)", opt.CONTINUOUS, min=0, visible={"layout": "long"}),
+        *sd_.summary_options(section=None),
         opt.choice("model", "Model terms", [("full", "Full factorial (all interactions)"),
                                             ("twoway", "Main effects + two-way interactions"),
                                             ("main", "Main effects only")], section="Model"),

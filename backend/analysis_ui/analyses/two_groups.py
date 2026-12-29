@@ -18,6 +18,7 @@ from scipy import optimize, stats
 from ..core import analysis, opt, Context, Results, AnalysisError, new_figure, COLORS, stars, fmt_p
 from .descriptive import (p_text, conf_opt, conf_level, pct, fnum, layout_options, tails_label, describe,
                           is_constant, signed_rank, strip_axis, value_label, _t_pvalue)
+from . import summary_data as sd_
 
 CAT = "Compare two groups"
 
@@ -98,6 +99,20 @@ def descriptives_table(r: Results, named: dict[str, np.ndarray], conf: float, ti
                         ("median", "Median", "num"), ("min", "Minimum", "num"), ("max", "Maximum", "num")])
     for name, x in named.items():
         t.add_row(group=name, **describe(x, conf))
+    return t
+
+
+def summary_descriptives(r: Results, rows: list[tuple], conf: float, title: str = "Descriptive statistics"):
+    """N, mean, SD, SEM and CI from ``(group, n, mean, sd)`` rows."""
+    cl = pct(conf)
+    t = r.table(title, [("group", "Group", "text"), ("n", "n", "int"), ("mean", "Mean", "num"),
+                        ("sd", "SD", "num"), ("sem", "SEM", "num"),
+                        ("ci_lo", f"{cl} CI lower", "num"), ("ci_hi", f"{cl} CI upper", "num")])
+    for name, n, mean, sd in rows:
+        sem = sd / math.sqrt(n) if n > 1 else math.nan
+        half = stats.t.ppf(0.5 + conf / 2, n - 1) * sem if n > 1 else math.nan
+        t.add_row(group=name, n=n, mean=mean, sd=sd if n > 1 else math.nan, sem=sem,
+                  ci_lo=mean - half, ci_hi=mean + half)
     return t
 
 
@@ -184,9 +199,12 @@ def mann_whitney_core(a: np.ndarray, b: np.ndarray, alt: str = "two-sided") -> d
 # --------------------------------------------------------------------------
 
 def unpaired_t(a: np.ndarray, b: np.ndarray, welch: bool, alt: str, conf: float) -> dict:
-    n1, n2 = len(a), len(b)
-    m1, m2 = a.mean(), b.mean()
-    v1, v2 = a.var(ddof=1), b.var(ddof=1)
+    return unpaired_t_stats(len(a), a.mean(), a.var(ddof=1), len(b), b.mean(), b.var(ddof=1), welch, alt, conf)
+
+
+def unpaired_t_stats(n1: int, m1: float, v1: float, n2: int, m2: float, v2: float,
+                     welch: bool, alt: str, conf: float) -> dict:
+    """Unpaired t test from N, mean and variance of each group."""
     diff = m2 - m1
     sp2 = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2)
     if welch:
@@ -213,9 +231,9 @@ def unpaired_t(a: np.ndarray, b: np.ndarray, welch: bool, alt: str, conf: float)
 @analysis(
     id="ttest_unpaired", name="Unpaired t test", category=CAT,
     description="Compare the means of two independent groups (Student's or Welch's t test).",
-    keywords="student welch two sample independent t-test means",
+    keywords="student welch two sample independent t-test means summary mean sd sem n",
     options=[
-        *opt.group_layout(),
+        *sd_.with_summary(opt.group_layout()),
         opt.choice("test", "Test", [("welch", "Welch's t test (unequal variances)"),
                                     ("student", "Student's t test (equal variances)")], default="welch"),
         opt.choice("tails", "P value", TAILS2, default="two-sided", section="Options"),
@@ -227,18 +245,40 @@ def unpaired_t(a: np.ndarray, b: np.ndarray, welch: bool, alt: str, conf: float)
         opt.boolean("show_plot", "Estimation plot", True, section="Output"),
     ])
 def ttest_unpaired(ctx: Context) -> Results:
-    na, a, nb, b = two_groups(ctx, min_n=2)
+    table = None
+    if sd_.is_summary(ctx):
+        table = sd_.read_summary(ctx, [ctx.var("group")])
+        rows = list(table.data.itertuples())
+        if len(rows) != 2:
+            raise AnalysisError(f"This test compares exactly two groups, but the summary table has {len(rows)} "
+                                f"row{'' if len(rows) == 1 else 's'} with data. Use one-way ANOVA for three or more.")
+        for row in rows:
+            if row.n < 2:
+                raise AnalysisError(f"Group “{row.k0}” has N = {row.n}; at least 2 values are needed.")
+        (na, n1, m1, s1), (nb, n2, m2, s2) = [(str(row.k0), row.n, row.mean, row.sd) for row in rows]
+        a = b = None
+        v1, v2 = s1 * s1, s2 * s2
+        constant = sd_.constant(m1, s1) and sd_.constant(m2, s2)
+    else:
+        na, a, nb, b = two_groups(ctx, min_n=2)
+        n1, n2, m1, m2, v1, v2 = len(a), len(b), a.mean(), b.mean(), a.var(ddof=1), b.var(ddof=1)
+        constant = is_constant(a) and is_constant(b)
     welch = ctx.opt("test", "welch") == "welch"
     alt = ctx.opt("tails", "two-sided")
     conf = conf_level(ctx)
     alpha = float(ctx.opt("alpha", 0.05))
     cl = pct(conf)
-    if is_constant(a) and is_constant(b):
+    if constant:
         raise AnalysisError("Both groups have no variability (all values within each group are identical), "
                             "so a t test cannot be computed.")
-    res = unpaired_t(a, b, welch, alt, conf)
+    res = unpaired_t_stats(n1, m1, v1, n2, m2, v2, welch, alt, conf)
     test_name = "Welch's t test" if welch else "Student's t test"
     r = Results()
+    if table is not None:
+        r.text(sd_.source_note(table, "normality tests, medians, the Mann–Whitney and paired tests, and plots "
+                                      "of individual values"))
+        for note in table.notes:
+            r.warn(note)
     t = r.table(f"Unpaired t test ({'Welch' if welch else 'Student'})",
                 [("t", "t", "num"), ("df", "df", "num"), ("p", "P value", "p"), ("stars", "P value summary", "text"),
                  ("sig", f"Significant (α = {alpha:g})?", "text"), ("tails", "Tails", "text"),
@@ -257,14 +297,13 @@ def ttest_unpaired(ctx: Context) -> Results:
     e.add_row(label=f"{nb} − {na}", **{k: res[k] for k in ("diff", "se", "lo", "hi", "d", "d_lo", "d_hi", "g")})
     e.note("Cohen's d = difference / pooled SD; Hedges' g applies the small-sample correction. "
            "The CI of d is based on the noncentral t distribution (assumes equal variances).")
-    v1, v2 = a.var(ddof=1), b.var(ddof=1)
     f_p = math.nan
     if ctx.opt("f_test"):
         ft = r.table("F test to compare variances",
                      [("f", "F", "num"), ("dfn", "DFn", "int"), ("dfd", "DFd", "int"), ("p", "P value", "p"),
                       ("stars", "P value summary", "text"), ("sig", "Variances differ significantly?", "text")])
         if min(v1, v2) > 0:
-            (big, nbig), (small, nsmall) = sorted([(v1, len(a)), (v2, len(b))], reverse=True)
+            (big, nbig), (small, nsmall) = sorted([(v1, n1), (v2, n2)], reverse=True)
             f = big / small
             f_p = float(min(1.0, 2 * stats.f.sf(f, nbig - 1, nsmall - 1)))
             ft.add_row(f=f, dfn=nbig - 1, dfd=nsmall - 1, p=f_p, stars=stars(f_p), sig="Yes" if f_p < alpha else "No")
@@ -273,9 +312,14 @@ def ttest_unpaired(ctx: Context) -> Results:
         else:
             ft.add_row(sig="not tested")
             ft.note("One group has zero variance, so the F test cannot be computed.")
-    if ctx.opt("show_descriptives"):
+    if table is not None:
+        if ctx.opt("show_descriptives"):
+            summary_descriptives(r, [(na, n1, m1, math.sqrt(v1)), (nb, n2, m2, math.sqrt(v2))], conf)
+        if ctx.opt("normality"):
+            r.text("A normality test needs the individual values, so it was not run.", title="Normality (Shapiro–Wilk)")
+    elif ctx.opt("show_descriptives"):
         descriptives_table(r, {na: a, nb: b}, conf)
-    if ctx.opt("normality"):
+    if table is None and ctx.opt("normality"):
         shapiro_table(r, {na: a, nb: b}, alpha)
     if not welch and np.isfinite(f_p) and f_p < alpha:
         r.warn("The variances of the two groups differ significantly (F test). "
@@ -295,12 +339,21 @@ def ttest_unpaired(ctx: Context) -> Results:
     if ctx.opt("show_plot"):
         fig, axes = new_figure(6.2, 3.6, 1, 2, gridspec_kw={"width_ratios": [2, 1]})
         ax = axes[0]
-        groups = {na: a, nb: b}
-        strip_axis(ax, groups)
-        for i, x in enumerate(groups.values()):
-            ax.hlines(x.mean(), i - 0.25, i + 0.25, color="#222222", lw=1.6, zorder=4)
-        ax.set_ylabel(value_label(ctx))
-        ax.set_title("Data and means")
+        if table is None:
+            groups = {na: a, nb: b}
+            strip_axis(ax, groups)
+            for i, x in enumerate(groups.values()):
+                ax.hlines(x.mean(), i - 0.25, i + 0.25, color="#222222", lw=1.6, zorder=4)
+            ax.set_ylabel(value_label(ctx))
+            ax.set_title("Data and means")
+        else:
+            for i, (m, v) in enumerate(((m1, v1), (m2, v2))):
+                ax.errorbar([i], [m], yerr=[math.sqrt(v)], fmt="o", color=COLORS[i], capsize=4, lw=1.5, ms=6)
+            ax.set_xticks([0, 1])
+            ax.set_xticklabels([na, nb])
+            ax.set_xlim(-0.6, 1.6)
+            ax.set_ylabel(table.value_name)
+            ax.set_title("Means ± SD")
         ax2 = axes[1]
         ax2.errorbar([0], [res["diff"]], yerr=[[res["diff"] - res["lo"]], [res["hi"] - res["diff"]]],
                      fmt="o", color=COLORS[1], capsize=4, lw=1.5, ms=6)
@@ -310,7 +363,11 @@ def ttest_unpaired(ctx: Context) -> Results:
         ax2.set_xticklabels([f"{nb} − {na}"])
         ax2.set_title(f"Difference ({cl} CI)")
         r.plot("Estimation plot", fig)
-    r.graph("Create a column graph of these data", "column_scatter", layout_options(ctx))
+    if table is not None:
+        r.graph("Create a column graph of these data", "column_bar",
+                dict(sd_.graph_options(ctx), stat_test="welch" if welch else "t"))
+    else:
+        r.graph("Create a column graph of these data", "column_scatter", layout_options(ctx))
     return r
 
 
@@ -709,10 +766,18 @@ _MT_METHODS = [("fdr_bh", "FDR (Benjamini–Hochberg)"), ("fdr_by", "FDR (Benjam
 @analysis(
     id="multiple_ttests", name="Multiple t tests (one per variable)", category=CAT,
     description="Compare two groups on many variables at once, with correction for multiple comparisons.",
-    keywords="multiple comparisons fdr q value discovery volcano holm sidak bonferroni benjamini hochberg",
+    keywords="multiple comparisons fdr q value discovery volcano holm sidak bonferroni benjamini hochberg "
+             "long table per time point summary mean sd sem n",
     options=[
-        opt.variables("variables", "Variables (one test each)", opt.CONTINUOUS, min=1),
+        dict(opt.choice("layout", "Data layout", [("wide", "One column per variable"),
+                                                  ("stacked", "One values column, one test per level of a column"),
+                                                  sd_.SUMMARY_CHOICE]),
+             aliases={"long": "stacked"}),
+        opt.variables("variables", "Variables (one test each)", opt.CONTINUOUS, min=1, visible={"layout": "wide"}),
+        opt.variable("dep", "Values", opt.CONTINUOUS, visible={"layout": ["stacked", "long"]}),
+        opt.variable("by", "One test for each level of", opt.ANY, visible={"layout": ["stacked", "long", "summary"]}),
         opt.variable("group", "Grouping variable (2 levels)", opt.ANY),
+        *sd_.summary_options(section=None),
         opt.level("reference", "Reference group (subtracted)", sources=["group"],
                   help="Differences are reported as the other group minus this one. Empty = the first level."),
         opt.choice("test", "Test", [("welch", "Welch's t test"), ("student", "Student's t test"),
@@ -722,12 +787,29 @@ _MT_METHODS = [("fdr_bh", "FDR (Benjamini–Hochberg)"), ("fdr_by", "FDR (Benjam
         opt.boolean("show_plot", "Volcano plot", True, section="Output"),
     ])
 def multiple_ttests(ctx: Context) -> Results:
-    variables = ctx.vars("variables", min=1)
+    layout = ctx.opt("layout", "wide")
+    table = by_name = None
     gname = ctx.var("group")
-    if gname in variables:
-        raise AnalysisError("The grouping variable cannot also be one of the tested variables.")
-    fac = ctx.factor(gname)
-    levels = [str(l) for l in fac.cat.categories]
+    if layout == "wide":
+        variables = ctx.vars("variables", min=1)
+        if gname in variables:
+            raise AnalysisError("The grouping variable cannot also be one of the tested variables.")
+        fac = ctx.factor(gname)
+        levels = [str(l) for l in fac.cat.categories]
+    else:
+        by_name = ctx.var("by")
+        if layout == "stacked":
+            dep = ctx.var("dep")
+            if len({dep, by_name, gname}) < 3:
+                raise AnalysisError("The values, the “one test for each level of” column and the grouping "
+                                    "variable must be three different columns.")
+            fac, by_fac = ctx.factor(gname), ctx.factor(by_name)
+            levels = [str(l) for l in fac.cat.categories]
+        else:
+            table = sd_.read_summary(ctx, [by_name, gname])
+            levels = table.levels(1)
+            by_fac = table.data["k0"]
+        variables = [str(v) for v in by_fac.cat.categories]
     if len(levels) != 2:
         raise AnalysisError(f"The grouping variable “{gname}” must have exactly 2 levels, but it has {len(levels)}"
                             + (f" ({', '.join(levels[:6])}{'…' if len(levels) > 6 else ''})." if levels else "."))
@@ -741,17 +823,45 @@ def multiple_ttests(ctx: Context) -> Results:
     test = ctx.opt("test", "welch")
     method = ctx.opt("correction", "fdr_bh")
     alpha = float(ctx.opt("alpha", 0.05))
-    gvals = fac.astype(object).to_numpy()
+    if table is not None and test == "mann_whitney":
+        raise AnalysisError("The Mann–Whitney test ranks the individual values, which a summary table does not "
+                            "contain. Choose Welch's or Student's t test, or enter the raw values.")
     rows = []
+    if table is None:
+        gvals = fac.astype(object).to_numpy()
+        if layout == "stacked":
+            values = ctx.numeric(dep).to_numpy(float)
+            byvals = np.array([None if pd.isna(v) else str(v) for v in by_fac.astype(object)], dtype=object)
+    else:
+        cells = {(str(c.k0), str(c.k1)): c for c in table.data.itertuples()}
     for v in variables:
-        x = ctx.numeric(v).to_numpy(float)
-        a = x[(gvals == la) & np.isfinite(x)]
-        b = x[(gvals == lb) & np.isfinite(x)]
-        row = {"variable": v, "n1": len(a), "n2": len(b),
-               "mean1": float(a.mean()) if len(a) else math.nan, "mean2": float(b.mean()) if len(b) else math.nan,
+        if table is not None:
+            ca, cb = cells.get((v, la)), cells.get((v, lb))
+            n1, m1, s1 = (ca.n, ca.mean, ca.sd) if ca is not None else (0, math.nan, math.nan)
+            n2, m2, s2 = (cb.n, cb.mean, cb.sd) if cb is not None else (0, math.nan, math.nan)
+            a = b = None
+        else:
+            if layout == "stacked":
+                x, mask = values, byvals == v
+            else:
+                x = ctx.numeric(v).to_numpy(float)
+                mask = True
+            a = x[mask & (gvals == la) & np.isfinite(x)]
+            b = x[mask & (gvals == lb) & np.isfinite(x)]
+            n1, n2 = len(a), len(b)
+            m1 = float(a.mean()) if n1 else math.nan
+            m2 = float(b.mean()) if n2 else math.nan
+        row = {"variable": v, "n1": n1, "n2": n2, "mean1": m1, "mean2": m2,
                "diff": math.nan, "se": math.nan, "stat": math.nan, "df": math.nan, "p": math.nan, "note": ""}
-        if len(a) < 2 or len(b) < 2:
+        if n1 < 2 or n2 < 2:
             row["note"] = "fewer than 2 values in a group"
+        elif table is not None:
+            if sd_.constant(m1, s1) and sd_.constant(m2, s2):
+                row["note"] = "no variability"
+                row["diff"] = m2 - m1
+            else:
+                res = unpaired_t_stats(n1, m1, s1 * s1, n2, m2, s2 * s2, test == "welch", "two-sided", 0.95)
+                row.update(diff=res["diff"], se=res["se"], stat=res["t"], df=res["df"], p=res["p"])
         elif is_constant(np.concatenate([a, b])) or (is_constant(a) and is_constant(b)):
             row["note"] = "no variability"
             row["diff"] = row["mean2"] - row["mean1"]
@@ -778,7 +888,11 @@ def multiple_ttests(ctx: Context) -> Results:
     mw = test == "mann_whitney"
     centre = "Median" if mw else "Mean"
     r = Results()
-    cols = [("variable", "Variable", "text"), ("n1", f"n ({la})", "int"), ("n2", f"n ({lb})", "int"),
+    if table is not None:
+        r.text(sd_.source_note(table, "the Mann–Whitney test, medians and normality checks"))
+        for note in table.notes:
+            r.warn(note)
+    cols = [("variable", by_name or "Variable", "text"), ("n1", f"n ({la})", "int"), ("n2", f"n ({lb})", "int"),
             ("mean1", f"{centre} ({la})", "num"), ("mean2", f"{centre} ({lb})", "num"),
             ("diff", f"Hodges–Lehmann difference ({lb} − {la})" if mw else
              f"Difference between means ({lb} − {la})", "num")]

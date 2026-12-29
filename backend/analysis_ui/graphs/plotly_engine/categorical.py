@@ -419,11 +419,13 @@ def column_scatter(p: Plot):
     p.ref_lines(categorical=True)
     cells, groups = column_cells(p)
     draw_points(p, cells, p.opt("point_layout", "swarm"), half=p.num("jitter", 0.18))
+    only = bool(p.computed.get("summary_only"))       # summary table: no points, so colour the means
     if p.opt("show_summary", True):
         lw = p.num("error_width", 1.0)
-        draw_center_lines(p, cells, p.num("summary_width", 0.5), max(lw * 1.5, 1.2), color=p.ink)
-        draw_errors(p, cells, p.num("error_cap", 0.25), lw, color=p.ink)
-    _legend(p, groups, "point", auto="none")
+        ink = None if only else p.ink
+        draw_center_lines(p, cells, p.num("summary_width", 0.5), max(lw * 1.5, 1.2), color=ink)
+        draw_errors(p, cells, p.num("error_cap", 0.25), lw, color=ink)
+    _legend(p, groups, "line" if only else "point", auto="none")
     _wrap_up(p, cells, groups)
 
 
@@ -584,11 +586,13 @@ def grouped_points(p: Plot):
     cells, xs, gs = grouped_cells(p, p.num("dodge", 0.8))
     half = p.num("jitter", 0.08)
     draw_points(p, cells, "swarm" if half > 0 else "aligned", half=half)
+    only = bool(p.computed.get("summary_only"))
     if p.opt("show_summary", True):
         lw = p.num("error_width", 1.0)
-        draw_center_lines(p, cells, 0.7, max(lw * 1.5, 1.2), color=p.ink)
-        draw_errors(p, cells, p.num("error_cap", 0.25), lw, color=p.ink)
-    _legend(p, gs, "point")
+        ink = None if only else p.ink
+        draw_center_lines(p, cells, 0.7, max(lw * 1.5, 1.2), color=ink)
+        draw_errors(p, cells, p.num("error_cap", 0.25), lw, color=ink)
+    _legend(p, gs, "line" if only else "point")
     _wrap_up(p, cells, xs, grouped=True)
 
 

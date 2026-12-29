@@ -5,7 +5,7 @@
     "You want to screen for candidates while keeping the expected share of false positives under control (false discovery rate).",
     "You need a strict guarantee against even one false positive across a small, pre-planned set of outcomes (family-wise error control)."
   ],
-  "data": "Tidy layout: each row is one subject; one column names the subject's group (exactly two different values) and each further numeric column is one measured variable. Select the variables to test and the grouping column. Missing values are excluded variable by variable; a variable needs at least 2 values per group. This analysis does not take a table of precomputed P values.",
+  "data": "Tidy layout: each row is one subject; one column names the subject's group (exactly two different values) and each further numeric column is one measured variable. Select the variables to test and the grouping column. Missing values are excluded variable by variable; a variable needs at least 2 values per group. This analysis does not take a table of precomputed P values. Two other layouts work: a long table (one values column, a column whose levels get one test each, such as time point, and the two-level grouping column), and a summary table with one row per level and group holding the mean, SD or SEM, and N.",
   "assumptions": [
     {
       "text": "Subjects are independent, and each row is a different subject.",
@@ -70,6 +70,9 @@
     "Holm S (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6:65–70."
   ],
   "options": {
+    "layout": {"help": "How the variables to be tested are laid out.", "choices": {"wide": "Each variable is its own column; each row is one subject.", "stacked": "One column of values; one test for every level of another column (for example each time point).", "summary": "One row per variable and group with its mean, SD or SEM, and N. The Mann–Whitney test is then not possible."}},
+    "dep": {"help": "The column holding all the measured values."},
+    "by": {"help": "The column whose levels are tested one by one, for example time point, gene or cytokine."},
     "variables": {
       "help": "The numeric columns to compare between the two groups. Each one gets its own test.",
       "info": "Select every variable that belongs to the question, not only the promising ones: the correction for multiple comparisons is valid only if it counts all the tests you would have been willing to report."

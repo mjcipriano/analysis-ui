@@ -479,7 +479,8 @@ st_colors <- function(n) {
 }
 
 # Group means with CI and the individual points.
-st_means_plot <- function(value, group, alpha = 0.05, ylab = "Value", xlab = NULL, connect = FALSE) {
+st_means_plot <- function(value, group, alpha = 0.05, ylab = "Value", xlab = NULL, connect = FALSE,
+                          points = TRUE) {
   d <- data.frame(value = value, group = group)
   n <- tapply(value, group, length); mu <- tapply(value, group, mean); s <- tapply(value, group, stats::sd)
   half <- stats::qt(1 - alpha / 2, pmax(n - 1, 1)) * s / sqrt(n)
@@ -487,9 +488,10 @@ st_means_plot <- function(value, group, alpha = 0.05, ylab = "Value", xlab = NUL
   sm <- data.frame(group = factor(levels(group), levels = levels(group)), mean = as.numeric(mu),
                    lower = as.numeric(mu - half), upper = as.numeric(mu + half))
   k <- nlevels(group)
-  p <- ggplot2::ggplot(d, ggplot2::aes(group, value, colour = group)) +
-    ggplot2::geom_point(position = ggplot2::position_jitter(width = 0.12, height = 0, seed = 1),
-                        alpha = 0.55, size = 1.8)
+  p <- ggplot2::ggplot(d, ggplot2::aes(group, value, colour = group))
+  p <- p + if (points) ggplot2::geom_point(position = ggplot2::position_jitter(width = 0.12, height = 0, seed = 1),
+                                           alpha = 0.55, size = 1.8)
+           else ggplot2::geom_blank(data = sm, ggplot2::aes(group, mean, colour = group), inherit.aes = FALSE)
   if (connect) p <- p + ggplot2::geom_line(data = sm, ggplot2::aes(group, mean, group = 1),
                                            colour = "#7A8B99", inherit.aes = FALSE)
   p + ggplot2::geom_errorbar(data = sm[!is.na(sm$lower), , drop = FALSE],
@@ -710,6 +712,13 @@ st_layout_options <- function(options) {
   keep <- keep[!vapply(keep, is.null, logical(1))]
   if (!is.null(options$columns)) keep$columns <- as.list(aui_vars(options, "columns"))
   keep
+}
+
+# Say that the results come from a summary table (options set by the Python
+# prepare functions in analyses/summary_data.py).
+st_emit_summary_note <- function(options) {
+  aui_text(aui_opt(options, "_summary_note", "Computed from summary data (mean, SD or SEM, and N)."))
+  for (w in aui_vars(options, "_summary_warnings")) aui_warn(w)
 }
 
 # "P = 0.0123" / "P < 0.0001" for sentences.

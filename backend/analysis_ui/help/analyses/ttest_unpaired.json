@@ -5,7 +5,7 @@
     "Each subject contributes one value and belongs to only one group.",
     "The values in each group are roughly bell-shaped, or each group has enough values (about 30 or more) for the means to behave normally."
   ],
-  "data": "Either one column per group (Control | Treated), or one column of values plus a column that names the group of each row. Groups may have different numbers of values. If the same subjects were measured twice, use a paired test instead.",
+  "data": "Either one column per group (Control | Treated), or one column of values plus a column that names the group of each row. Groups may have different numbers of values. If the same subjects were measured twice, use a paired test instead. A summary table also works: one row per group with its mean, SD or SEM, and N (choose the summary layout). Results equal those of the raw values, but normality tests, medians and plots of individual values are not possible.",
   "assumptions": [
     {
       "text": "Independent observations: every value comes from a different subject, and subjects do not influence each other.",
@@ -65,7 +65,7 @@
       "help": "How your groups are arranged in the table.",
       "choices": {
         "wide": "Each group has its own column (GraphPad-style column table).",
-        "long": "One column holds all values and another column says which group each row belongs to (tidy data)."
+        "long": "One column holds all values and another column says which group each row belongs to (tidy data).", "summary": "Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available."
       }
     },
     "columns": {

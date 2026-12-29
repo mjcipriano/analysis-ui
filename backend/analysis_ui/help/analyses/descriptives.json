@@ -6,7 +6,7 @@
     "You want to judge whether the data look symmetric or skewed, which helps choose between tests based on means and tests based on ranks.",
     "Your data are ratios, concentrations or titers and you want a geometric mean."
   ],
-  "data": "One or more groups of numbers. Either one column per group (Control | Treated | …), or one column of values plus a column that names the group of each row. A single column is fine. Empty cells are ignored; groups may have different numbers of values.",
+  "data": "One or more groups of numbers. Either one column per group (Control | Treated | …), or one column of values plus a column that names the group of each row. A single column is fine. Empty cells are ignored; groups may have different numbers of values. A summary table also works: one row per group with its mean, SD or SEM, and N (choose the summary layout). Results equal those of the raw values, but medians, quartiles, ranges, geometric means and shape statistics are not possible.",
   "assumptions": [
     {
       "text": "Each value is one independent observation (one animal, one patient, one culture).",

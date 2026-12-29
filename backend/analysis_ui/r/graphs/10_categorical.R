@@ -13,7 +13,8 @@ CAT_PAD <- 0.6      # free space outside the first / last category (category uni
 cat_setup <- function(ctx, grouped) {
   main <- ctx$frames$main
   summ <- ctx$frames$summary
-  if (!has_rows(main)) aui_stop("There are no numeric values to plot yet.")
+  # a summary table (mean, SD, N) has no individual values: main is then empty
+  if (!has_rows(main) && !isTRUE(as.logical(ctx$computed$summary_only))) aui_stop("There are no numeric values to plot yet.")
   if (!has_rows(summ)) summ <- data.frame(group = main$group[0], n = numeric(0), center = numeric(0),
                                           lo = numeric(0), hi = numeric(0))
   fac <- function(v, levels = NULL) if (is.factor(v)) droplevels(v) else factor(as.character(v), levels = levels %||% unique(as.character(v)))
@@ -159,6 +160,7 @@ cell_density <- function(S, v, adjust, trim) {
 
 kind_scatter <- function(ctx, S) {
   o <- ctx$o
+  only <- isTRUE(as.logical(ctx$computed$summary_only))   # no points: the means carry the group colours
   show_summary <- opt_flag(o, "show_summary", TRUE)
   s <- S$summ
   tops <- tapply(S$main$value, S$main$cell, max)
@@ -177,10 +179,18 @@ kind_scatter <- function(ctx, S) {
            sf <- summary_frame(S, ax)
            ew <- opt_num(o, "error_width", 1)
            sw <- opt_num(o, "summary_width", 0.5) * S$slot
-           out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * S$slot, ew, colour = ctx$ink))
-           if (nrow(sf)) out <- c(out, list(geom_segment(
-             aes(x = .data$x - sw / 2, xend = .data$x + sw / 2, y = .data$center, yend = .data$center),
-             data = sf, colour = ctx$ink, linewidth = lw(ew * 1.5), lineend = "butt", show.legend = FALSE)))
+           if (only) {
+             out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * S$slot, ew))
+             if (nrow(sf)) out <- c(out, list(geom_segment(
+               aes(x = .data$x - sw / 2, xend = .data$x + sw / 2, y = .data$center, yend = .data$center,
+                   colour = .data$key),
+               data = sf, linewidth = lw(ew * 1.5), lineend = "butt", show.legend = S$grouped)))
+           } else {
+             out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * S$slot, ew, colour = ctx$ink))
+             if (nrow(sf)) out <- c(out, list(geom_segment(
+               aes(x = .data$x - sw / 2, xend = .data$x + sw / 2, y = .data$center, yend = .data$center),
+               data = sf, colour = ctx$ink, linewidth = lw(ew * 1.5), lineend = "butt", show.legend = FALSE)))
+           }
          }
          out
        })

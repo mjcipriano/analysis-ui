@@ -16,6 +16,7 @@ from scipy import stats
 from scipy import optimize
 
 from ..core import analysis, opt, Context, Results, AnalysisError, new_figure, COLORS, stars, fmt_p, p_text
+from . import summary_data as sd_
 
 CAT = "Describe & explore"
 
@@ -321,7 +322,10 @@ _STAT_SECTION = "Statistics"
     description="Mean, SD, SEM, confidence interval, median, quartiles and more for each group.",
     keywords="column statistics summary mean median sd sem cv quartile skewness kurtosis geometric",
     options=[
-        *opt.group_layout(min_groups=1),
+        *sd_.with_summary(opt.group_layout(min_groups=1)),
+        opt.variable("x", "Also split by", opt.ANY, required=False, section="Data", visible={"layout": "summary"},
+                     help="For a summary table with two factors (or several X values): the second column that tells "
+                          "the rows apart. Each combination gets its own column of results."),
         opt.boolean("show_n", "Number of values", True, section=_STAT_SECTION),
         opt.boolean("show_mean", "Mean", True, section=_STAT_SECTION),
         opt.boolean("show_sd", "SD and SEM", True, section=_STAT_SECTION),
@@ -337,6 +341,8 @@ _STAT_SECTION = "Statistics"
         opt.boolean("show_plot", "Box plot with values", True, section="Output"),
     ])
 def descriptives(ctx: Context) -> Results:
+    if sd_.is_summary(ctx):
+        return _descriptives_from_summary(ctx)
     groups = ctx.groups(min_groups=1)
     conf = conf_level(ctx)
     names = list(groups)
@@ -440,6 +446,75 @@ def descriptives(ctx: Context) -> Results:
                "as in the table), the line is the median, and the whiskers reach the most extreme values within "
                "1.5 × IQR of the box.")
     r.graph("Create a column graph of these data", "column_scatter", layout_options(ctx))
+    return r
+
+
+def _descriptives_from_summary(ctx: Context) -> Results:
+    """The statistics that follow from N, mean and SD / SEM."""
+    group = ctx.var("group")
+    second = ctx.var("x", required=False)
+    keys = [group] + ([second] if second and second != group else [])
+    table = sd_.read_summary(ctx, keys)
+    conf = conf_level(ctx)
+    rows = list(table.data.itertuples())
+    names = [str(row.k0) if len(keys) == 1 else f"{row.k1} · {row.k0}" for row in rows]
+    r = Results()
+    wanted_raw = [label for option, label in (("show_minmax", "minimum, maximum and range"),
+                                              ("show_median", "median"), ("show_quartiles", "quartiles"),
+                                              ("show_geo", "geometric mean"), ("show_shape", "skewness and kurtosis"))
+                  if ctx.opt(option)]
+    r.text(sd_.source_note(table, ", ".join(wanted_raw or ["medians, quartiles and ranges"])
+                           + " and plots of individual values"))
+    for note in table.notes:
+        r.warn(note)
+    t = r.table("Descriptive statistics", [("stat", "Statistic", "text"), *group_columns(names)])
+
+    def row(label, fn):
+        t.add_row(stat=label, **{f"g{i}": fn(c) for i, c in enumerate(rows)})
+
+    def sem(c):
+        return c.sd / math.sqrt(c.n) if c.n > 1 else math.nan
+
+    def half(c):
+        return stats.t.ppf(0.5 + conf / 2, c.n - 1) * sem(c) if c.n > 1 else math.nan
+
+    if ctx.opt("show_n"):
+        row("Number of values", lambda c: c.n)
+    if ctx.opt("show_mean"):
+        row("Mean", lambda c: c.mean)
+    if ctx.opt("show_sd"):
+        row("Std. deviation", lambda c: c.sd)
+        row("Std. error of mean", sem)
+    if ctx.opt("show_ci"):
+        row(f"Lower {pct(conf)} CI of mean", lambda c: c.mean - half(c))
+        row(f"Upper {pct(conf)} CI of mean", lambda c: c.mean + half(c))
+    if ctx.opt("show_cv"):
+        row("Coefficient of variation (%)", lambda c: 100 * c.sd / c.mean if c.mean != 0 else math.nan)
+    if ctx.opt("show_sum"):
+        row("Sum", lambda c: c.mean * c.n)
+    if not t.rows:
+        raise AnalysisError("Choose at least one statistic that can be computed from summary data "
+                            "(N, mean, SD and SEM, CI, coefficient of variation or sum).")
+    single = [n for n, c in zip(names, rows) if c.n < 2]
+    if single:
+        t.note("SD, SEM and CI need at least two values and are empty for: " + ", ".join(single) + ".")
+    parts = [f"{n}: mean {fnum(c.mean)}" + (f" (SD {fnum(c.sd)}, n = {c.n})" if c.n > 1 else " (n = 1)")
+             for n, c in zip(names[:6], rows)]
+    r.summary("; ".join(parts) + ("; …" if len(names) > 6 else "") + ".")
+    if ctx.opt("show_plot"):
+        fig, ax = new_figure(max(3.2, min(9, 1.6 + 1.0 * len(rows))), 3.6)
+        for i, c in enumerate(rows):
+            ax.errorbar([i], [c.mean], yerr=None if c.n < 2 else [c.sd], fmt="o", color=COLORS[i % len(COLORS)],
+                        capsize=4, lw=1.5, ms=6)
+        ax.set_xticks(range(len(rows)))
+        ax.set_xticklabels(names, rotation=0 if len(rows) <= 4 else 30, ha="center" if len(rows) <= 4 else "right")
+        ax.set_xlim(-0.6, len(rows) - 0.4)
+        ax.set_ylabel(table.value_name)
+        r.plot("Means ± SD", fig)
+    if len(keys) == 1:
+        r.graph("Create a column graph of these data", "column_bar", sd_.graph_options(ctx))
+    else:
+        r.graph("Create a grouped bar graph of these data", "grouped_bar", dict(sd_.graph_options(ctx), x=second))
     return r
 
 
