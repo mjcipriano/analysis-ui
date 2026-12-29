@@ -220,8 +220,13 @@ def test_data_rds_without_r(monkeypatch):
     monkeypatch.setenv("AUI_RSCRIPT", "")
     monkeypatch.setenv("AUI_NO_SYSTEM_R", "1")      # R is also looked for in its standard install locations
     monkeypatch.setattr("shutil.which", lambda *_a, **_k: None)
-    assert "R is not installed" in post("data", {"tables": [{"name": "T", "columns": WIDE["columns"]}], "format": "rds"},
-                                        400).json()["message"]
+    from analysis_ui.core import rbridge
+    rbridge._located.cache_clear()                  # where R is was remembered by earlier tests
+    try:
+        assert "R is not installed" in post("data", {"tables": [{"name": "T", "columns": WIDE["columns"]}], "format": "rds"},
+                                            400).json()["message"]
+    finally:
+        rbridge._located.cache_clear()
 
 
 def test_data_parquet_and_json():
