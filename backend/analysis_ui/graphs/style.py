@@ -52,6 +52,9 @@ def stylesets() -> list[dict]:
 def fonts() -> list[tuple[str, str]]:
     """Font families that are actually installed (first one is the default)."""
     from matplotlib import font_manager
+
+    from ..fonts import register
+    register()                                         # the families that ship with the app
     have = {f.name for f in font_manager.fontManager.ttflist}
     out = [(name, label) for name, label in FONT_CANDIDATES if name in have]
     return out or [("DejaVu Sans", "DejaVu Sans")]

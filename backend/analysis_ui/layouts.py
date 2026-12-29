@@ -249,7 +249,7 @@ def _svg_raster(pic, scale: float, dpi: float):
     from PIL import Image
     try:
         import cairosvg
-    except ImportError:
+    except (ImportError, OSError):
         raise AnalysisError("SVG image panels need the cairosvg package for this format "
                             "(pip install 'analysis-ui[office]'); export the figure as SVG instead.") from None
     k = min(scale * dpi, 12000 / max(pic.ref_w, pic.ref_h))

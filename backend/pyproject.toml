@@ -35,16 +35,18 @@ mcp = ["mcp>=1.2"]
 export = ["kaleido>=1.0"]      # static images (PNG/PDF/SVG) of interactive Plotly graphs
 office = ["python-pptx>=1.0", "python-docx>=1.1", "pypdf>=4", "cairosvg>=2.7", "pypdfium2>=4.30"]   # PowerPoint / Word exports, vector figure PDFs, PDF pages as image panels
 embed = ["umap-learn>=0.5"]     # UMAP for the t-SNE / UMAP embedding analysis
+desktop = ["pywebview>=5.1"]    # native window of the desktop application (analysis-ui-desktop); without it the browser is used
 
 [project.scripts]
 analysis-ui = "analysis_ui.cli:main"
 analysis-ui-mcp = "analysis_ui.mcp_server:main"
+analysis-ui-desktop = "analysis_ui.desktop:main"
 
 [tool.setuptools.packages.find]
 include = ["analysis_ui*"]
 
 [tool.setuptools.package-data]
-analysis_ui = ["shared/*.json", "icons/*.json", "help/*.json", "help/**/*.json", "sample_data/*", "r/**/*.R", "static/**/*"]
+analysis_ui = ["shared/*.json", "icons/*.json", "help/*.json", "help/**/*.json", "sample_data/*", "r/**/*.R", "static/**/*", "fonts/*.ttf", "fonts/*.otf", "fonts/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -20,6 +20,7 @@ import { importFiles, importText, PasteDialog, Welcome } from './components/Welc
 import { download, safeName } from './format'
 import { projectSnapshot, useStore } from './store'
 import type { Sheet } from './types'
+import { pendingFiles } from './desktop'
 
 let bridgeStarted = false
 
@@ -48,6 +49,17 @@ export default function App() {
 
   useEffect(() => { loadCatalog() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (catalog && !bridgeStarted) { bridgeStarted = true; startAgentBridge() } }, [catalog])
+  // Desktop application: open the files it was started with (or given later), and show its messages
+  useEffect(() => {
+    if (!catalog?.desktop) return
+    const open = async () => { const files = await pendingFiles(); if (files.length) importFiles(files) }
+    const note = (e: Event) => { const d = (e as CustomEvent).detail; useStore.getState().toast(d.text, d.kind) }
+    open()
+    window.addEventListener('focus', open)
+    window.addEventListener('aui-desktop-open', open)
+    window.addEventListener('aui-toast', note)
+    return () => { window.removeEventListener('focus', open); window.removeEventListener('aui-desktop-open', open); window.removeEventListener('aui-toast', note) }
+  }, [catalog])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
   useEffect(() => { document.title = `${name} — Analysis UI` }, [name])
 
@@ -132,7 +144,7 @@ export default function App() {
           <button className="btn ghost" onClick={() => file.current?.click()} title={aiOn && loadAiConfig().importWithAi ? 'Import a file (AI helps structure it)' : 'Import a file'}><Icon name="upload" /> Import</button>
           <button className={`btn ${ui.assistant ? 'accent-soft' : 'ghost'}`} onClick={() => setUi({ assistant: !ui.assistant })} title={`Assistant (${mac ? '⌘' : 'Ctrl'}+J)`}><Icon name="sparkle" /> Assistant</button>
           <button className="btn ghost" onClick={() => setUi({ help: { tab: 'start' } })} title="Help, guides and glossary (F1)"><Icon name="info" /> Help</button>
-          <span className="engines" title={`Python ready · ${catalog.engines.r ? `R ${catalog.engines.r_version} ready` : 'R not found — R analyses and ggplot2 graphs are disabled'}`}>
+          <span className="engines" title={`Python ready · ${catalog.engines.r ? `R ${catalog.engines.r_version} ready` : `R not found — R analyses and ggplot2 graphs are disabled${catalog.engines.r_hint ? `. ${catalog.engines.r_hint}` : ''}`}`}>
             <span className="engine-pill ok">Python</span>
             <span className={`engine-pill ${catalog.engines.r ? 'ok' : 'off'}`}>R</span>
           </span>

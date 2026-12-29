@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Analysis UI application icon: an indigo rounded square with a bar chart and a significance bracket -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <g fill="#FFFFFF">
+    <rect x="232" y="560" width="136" height="216" rx="26" opacity="0.72"/>
+    <rect x="444" y="436" width="136" height="340" rx="26" opacity="0.86"/>
+    <rect x="656" y="320" width="136" height="456" rx="26"/>
+  </g>
+  <path d="M300 512 V262 H724 V284" fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+  <path transform="translate(0 -34)" d="M512 150 l14 38 40 2 -31 25 11 39 -34 -22 -34 22 11 -39 -31 -25 40 -2 z" fill="#FDE68A"/>
+  <rect x="200" y="806" width="624" height="30" rx="15" fill="#FFFFFF" opacity="0.92"/>
+</svg>

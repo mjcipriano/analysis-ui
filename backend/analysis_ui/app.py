@@ -5,6 +5,7 @@ import base64
 import io
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 if _export_router is not None:
     app.include_router(_export_router)
+
+if os.environ.get("AUI_DESKTOP"):      # the desktop application (analysis_ui.desktop): open / save / single instance
+    from .desktop_api import router as _desktop_router
+    app.include_router(_desktop_router)
 
 
 @app.on_event("startup")
@@ -107,10 +112,14 @@ def health():
 @app.get("/api/catalog")
 def catalog():
     r = r_info()
+    from . import desktop_api
+    from .core.rbridge import r_missing_hint
     return {
         "version": __version__,
         "engines": {"python": True, "r": bool(r["available"]), "r_version": r.get("version"),
+                    "r_hint": "" if r["available"] else r_missing_hint(),
                     "plotly": graph_registry.plotly_status()},
+        "desktop": desktop_api.info(),
         "analysis_categories": registry.CATEGORIES,
         "analyses": [a.public() for a in registry.ANALYSES.values() if not a.id.startswith("_")],
         "graph_categories": graph_registry.CATEGORIES,

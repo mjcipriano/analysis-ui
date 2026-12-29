@@ -31,6 +31,30 @@ if (.aui_gg$ready) {
   rm(.p)
 }
 
+# The font families that ship with the app (AUI_FONT_DIR), for text measuring and the svglite / ragg devices;
+# a family that is installed on the system is left to the system.
+.aui_register_fonts <- function(dir) {
+  if (!nzchar(dir) || !dir.exists(dir) || !requireNamespace("systemfonts", quietly = TRUE)) return(invisible(NULL))
+  fams <- c("Liberation Sans" = "LiberationSans", "Liberation Serif" = "LiberationSerif",
+            "Liberation Mono" = "LiberationMono", "Inter" = "Inter", "IBM Plex Sans" = "IBMPlexSans",
+            "IBM Plex Serif" = "IBMPlexSerif", "IBM Plex Mono" = "IBMPlexMono", "Montserrat" = "Montserrat")
+  for (fam in names(fams)) {
+    try({
+      f <- function(style) {
+        hit <- list.files(dir, pattern = paste0("^", fams[[fam]], "-", style, "\\.(ttf|otf)$"), full.names = TRUE)
+        if (length(hit)) hit[1] else NULL
+      }
+      installed <- identical(systemfonts::font_info(fam)$family[1], fam)
+      if (!installed && !is.null(f("Regular"))) {
+        systemfonts::register_font(fam, plain = f("Regular"), bold = f("Bold"), italic = f("Italic"),
+                                   bolditalic = f("BoldItalic"))
+      }
+    }, silent = TRUE)
+  }
+  invisible(NULL)
+}
+try(.aui_register_fonts(Sys.getenv("AUI_FONT_DIR", unset = "")), silent = TRUE)
+
 aui_gg_env <- function() {
   dir <- file.path(AUI_R_DIR, "graphs")
   files <- sort(list.files(dir, pattern = "\\.R$", full.names = TRUE))

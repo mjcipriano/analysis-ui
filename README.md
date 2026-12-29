@@ -103,21 +103,33 @@ library of 837 original, recolourable SVG biology icons
 - [Icon library](docs/icons.md) — format, colour slots and how to add icons
 - [Gap analysis](docs/gap-analysis.md) — how the feature set compares with what biology papers need
 - [Exporting](docs/exporting.md) — which format to use for journals, slides, spreadsheets, documents and other statistics programs
+- [Desktop application](docs/desktop.md) — downloads, first start, where data lives, R, building the installers
 - [Graph types](docs/graphs.md) · [Glossary](docs/glossary.md) · [MCP server](docs/mcp.md) · [Developer guide](docs/developing.md)
 
 The same help is built into the app (**F1**): an ⓘ on every option, a *Guide*
 tab on every analysis, tooltips on result-table headers, an interactive
 "Which analysis?" guide and a searchable glossary.
 
-## Quick start
+## Install
 
-### Docker (nothing else to install)
+### Desktop application (recommended)
 
-```bash
-docker compose up --build        # then open http://localhost:8765
-```
+Download one file from the [latest release](https://github.com/mjcipriano/analysis-ui/releases/latest),
+start it, and the app opens in its own window — no Docker, no Python:
 
-### From source
+| Your computer | Download |
+|---|---|
+| Windows 10 / 11 | `AnalysisUI-<version>-Windows-Full-Setup.exe` — everything included, also R and its packages |
+| Windows, smaller | `AnalysisUI-<version>-Windows-Lite-Setup.exe` (or the portable `.zip`) — without R |
+| macOS (Apple Silicon) | `AnalysisUI-<version>-macOS-arm64.dmg` |
+| Linux | `AnalysisUI-<version>-Linux-x86_64.AppImage` |
+
+The Lite, macOS and Linux builds use R when it is installed on the computer and otherwise run without the
+analyses and graphs that need R (they say so). The builds are not code-signed: on Windows choose *More info →
+Run anyway*, on macOS right-click the app and choose *Open* the first time.
+→ [docs/desktop.md](docs/desktop.md): first start, where data lives, adding R, building the installers.
+
+### With pip (from source)
 
 Requirements: Python ≥ 3.10, Node ≥ 18 (to build the web app once), and —
 recommended — R ≥ 4.1.
@@ -135,6 +147,10 @@ backend/.venv/bin/pip install -e "backend[dev]"
 backend/.venv/bin/analysis-ui                     # http://localhost:8765
 ```
 
+Optional extras: `backend[office]` (PowerPoint / Word / vector-PDF exports), `backend[export]` (static
+images of interactive graphs; uses an installed Chrome-family browser), `backend[embed]` (UMAP),
+`backend[desktop]` (`analysis-ui-desktop`: the app in a window of its own).
+
 #### Installing R
 
 Without R the Python analyses and matplotlib graphs still work; analyses that
@@ -144,6 +160,14 @@ need R are greyed out. To enable everything:
 * any platform: install R, then `Rscript scripts/install_r_packages.R`
 
 If `Rscript` is not on your `PATH`, set `AUI_RSCRIPT=/path/to/Rscript`.
+
+### Docker (for servers)
+
+To run Analysis UI on a server or a shared machine, with R and everything else inside a container:
+
+```bash
+docker compose up --build        # then open http://localhost:8765
+```
 
 ## How it works
 
@@ -182,7 +206,8 @@ backend/.venv/bin/python scripts/make_docs.py         # regenerate docs/analyses
 
 Settings (environment variables): `AUI_OPENAI_BASE_URL`, `AUI_OPENAI_API_KEY`,
 `AUI_OPENAI_MODEL` (server-side AI defaults, used when no key is entered in the
-app), `AUI_RSCRIPT` (path to Rscript),
+app), `AUI_RSCRIPT` (path to Rscript), `AUI_BROWSER_PATH` (browser for static
+exports of interactive graphs),
 `AUI_R_WORKERS` (R processes, default 2), `AUI_R_TIMEOUT` (seconds, default
 120).
 

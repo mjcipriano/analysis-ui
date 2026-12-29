@@ -1,0 +1,56 @@
+Analysis UI — third-party notices
+=================================
+
+Analysis UI itself is released under the MIT License (see LICENSE).
+
+The desktop application is a bundle of separately licensed programs and libraries. Each keeps its own
+licence; the licence texts are inside the application folder next to the components (for Python packages in
+their "*.dist-info" folders where the package ships them, for R in the R folder).
+
+R (Full Windows installer only)
+-------------------------------
+The "Full" Windows installer contains an unmodified copy of R for Windows (https://www.r-project.org) and of
+R packages from CRAN in the folder "R" of the application. R is free software distributed under the GNU
+General Public License, version 2 or later; its licence files are in "R\COPYING" and "R\share\licenses", and
+every R package states its own licence in "R\library\<package>\DESCRIPTION".
+
+R and its packages are separate, independent programs. Analysis UI does not link to them: it starts the
+unmodified "Rscript" executable as a separate process and exchanges data files with it. This is a mere
+aggregation of independent works on one distribution medium; the licence of R does not apply to Analysis UI,
+and the licence of Analysis UI does not apply to R. The complete source code of R and of every CRAN package
+is available from https://cran.r-project.org (R: /src/base/, packages: /src/contrib/); the versions in this
+bundle are listed in "R\BUNDLED-VERSIONS.txt".
+
+R packages installed by the build (and their dependencies):
+jsonlite, ggplot2, scales, systemfonts, ragg, svglite, beeswarm, ggrepel, patchwork, gtable, rlang, lme4,
+lmerTest, emmeans, car, afex, survival, MASS, pROC, psych, GPArotation, nortest, mvtnorm.
+
+Python and Python packages
+--------------------------
+Python (PSF License) and, among others: NumPy, SciPy, pandas, scikit-learn, statsmodels, patsy, lifelines,
+scikit-posthocs, seaborn (BSD-style licences); Matplotlib (Matplotlib licence, PSF-based); Pillow (MIT-CMU);
+FastAPI, Starlette, Uvicorn, pydantic, httpx, openpyxl, python-pptx, python-docx, pypdf, Plotly, kaleido,
+choreographer, logistro, pywebview, pythonnet (MIT / BSD); pyarrow, pyreadstat, pypdfium2 with PDFium
+(Apache 2.0 / BSD); CairoSVG (LGPL-3.0-or-later) and cairocffi (BSD), which are included unmodified as
+ordinary, replaceable Python modules; umap-learn, pynndescent, numba, llvmlite with LLVM (BSD / Apache 2.0
+with LLVM exceptions) where UMAP is included.
+
+Native libraries
+----------------
+cairo (LGPL-2.1 or MPL-1.1) and the libraries it uses (pixman, FreeType, fontconfig, libpng, zlib, expat,
+HarfBuzz, GLib and others, each under its own permissive or LGPL licence) are included as unmodified shared
+libraries that can be replaced by the user (Windows: folder "_internal\cairo", built by the MSYS2 project,
+https://www.msys2.org, where the sources are available; macOS: from Homebrew; Linux: from the build system's
+distribution).
+
+Fonts
+-----
+Inter, IBM Plex (Sans, Serif, Mono), Montserrat and Liberation (Sans, Serif, Mono) are included under the SIL
+Open Font License 1.1; see "_internal\analysis_ui\fonts\OFL.txt".
+
+Web application
+---------------
+React, Zustand, Glide Data Grid, lodash, marked (MIT) and plotly.js (MIT) are compiled into the web app.
+
+No browser is included: the static export of interactive (Plotly) graphs uses a Chrome-family browser that
+is already installed on the computer.

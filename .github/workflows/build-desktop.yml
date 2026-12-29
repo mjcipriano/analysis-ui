@@ -1,0 +1,321 @@
+# Builds the desktop applications (no Docker, no Python needed to run them):
+#   Windows  AnalysisUI-<v>-Windows-Full-Setup.exe   installer with R and its packages inside (everything works out of the box)
+#            AnalysisUI-<v>-Windows-Lite-Setup.exe   installer without R (uses an installed R, or runs without the R features)
+#            AnalysisUI-<v>-Windows-Lite-Portable.zip
+#   macOS    AnalysisUI-<v>-macOS-arm64.dmg          (Lite; ad-hoc signed)
+#   Linux    AnalysisUI-<v>-Linux-x86_64.AppImage and .tar.gz   (Lite)
+#
+# Runs ONLY when started by hand (Actions > Build desktop apps > Run workflow) or when called by release.yml
+# right after it created a new release — never on ordinary pushes.
+# Every build is tested before it is packaged: the frozen program is started with --smoke-test, which prints a
+# JSON report (look for "status": "failed") and stops the job when something does not work.
+name: Build desktop apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version in the file names (default: the one in backend/pyproject.toml)"
+        required: false
+        type: string
+      upload_to_release:
+        description: "Tag of an existing release to attach the files to, e.g. v0.8.1 (empty: only workflow artifacts)"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: false
+        type: string
+      upload_to_release:
+        required: false
+        type: string
+
+permissions:
+  contents: write          # to attach the files to a release
+
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "22"
+  R_VERSION: "4.5.2"       # the R inside the Full Windows installer (official CRAN build)
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  build:
+    name: ${{ matrix.id }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: windows-full, os: windows-latest, umap: "1", r: "1" }
+          - { id: windows-lite, os: windows-latest, umap: "0", r: "0" }
+          - { id: macos-arm64,  os: macos-latest,   umap: "1", r: "0" }
+          - { id: linux-x86_64, os: ubuntu-22.04,   umap: "1", r: "0" }      # old glibc: the AppImage runs on older systems too
+    defaults:
+      run:
+        shell: bash
+    env:
+      AUI_BUNDLE_UMAP: ${{ matrix.umap }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          set -euxo pipefail
+          version="${VERSION_INPUT:-}"
+          [ -n "$version" ] || version="$(sed -n 's/^version = "\(.*\)"/\1/p' backend/pyproject.toml | head -1)"
+          version="${version#v}"
+          [ -n "$version" ]
+          echo "AUI_VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p artifacts build
+
+      # ---------------------------------------------------------------- web app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the web app
+        working-directory: frontend
+        run: |
+          set -euxo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+          ls -l ../backend/analysis_ui/static
+
+      # ----------------------------------------------------------------- Python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install the Python packages
+        run: |
+          set -euxo pipefail
+          extras="office,export,desktop"
+          if [ "$AUI_BUNDLE_UMAP" = "1" ]; then extras="$extras,embed"; fi
+          python -m pip install --upgrade pip
+          python -m pip install -e "./backend[$extras]" pyinstaller
+          python -m pip list
+          python -c "import webview, cairosvg, kaleido, pptx, docx, pypdf, pypdfium2, pyarrow, pyreadstat; print('imports ok')" || true
+
+      # ------------------------------------------- native libraries per platform
+      - name: Linux – system libraries
+        if: runner.os == 'Linux'
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libcairo2 tk
+          python -c "import tkinter; print('Tk', tkinter.TkVersion)"
+          python -c "import cairocffi; print('cairo', cairocffi.cairo_version_string())"
+
+      - name: macOS – cairo
+        if: runner.os == 'macOS'
+        run: |
+          set -euxo pipefail
+          brew list cairo >/dev/null 2>&1 || brew install cairo
+          lib="$(brew --prefix cairo)/lib/libcairo.2.dylib"
+          ls -l "$lib"
+          echo "AUI_CAIRO_LIB=$lib" >> "$GITHUB_ENV"
+          otool -L "$lib"
+
+      - name: Windows – cairo from MSYS2
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false           # the MSYS2 that is already on the runner
+          update: false
+          install: mingw-w64-ucrt-x86_64-cairo
+      - name: Windows – collect the cairo DLLs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-PSDebug -Trace 1
+          $bin = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "ucrt64\bin"
+          Get-ChildItem $bin -Filter "libcairo*"
+          python packaging/windows/collect_cairo.py $bin build\cairo
+          if ($LASTEXITCODE -ne 0) { throw "cairo could not be collected" }
+          "AUI_CAIRO_DIR=$((Resolve-Path build\cairo).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # ------------------------------------------------ R for the Full installer
+      - name: Windows Full – cache of the prepared R
+        if: matrix.r == '1'
+        id: r-cache
+        uses: actions/cache@v4
+        with:
+          path: build/R
+          key: r-bundle-${{ runner.os }}-${{ env.R_VERSION }}-${{ hashFiles('packaging/windows/prepare_r.ps1', 'packaging/windows/install_r_bundle.R') }}
+      - name: Windows Full – install R ${{ env.R_VERSION }} and its packages into build/R
+        if: matrix.r == '1' && steps.r-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./packaging/windows/prepare_r.ps1 -Version $env:R_VERSION -Dest build\R
+      - name: Windows Full – the R that goes into the installer
+        if: matrix.r == '1'
+        shell: pwsh
+        run: |
+          & build\R\bin\Rscript.exe --version
+          Get-Content build\R\BUNDLED-VERSIONS.txt
+          "{0:N0} MB in build\R" -f ((Get-ChildItem -Recurse -File build\R | Measure-Object Length -Sum).Sum / 1MB)
+          if (-not (Test-Path build\R\COPYING)) { throw "R's licence file is missing" }
+
+      # ------------------------------------------------------------- PyInstaller
+      - name: PyInstaller
+        run: |
+          set -euxo pipefail
+          python -m PyInstaller --version
+          set +e
+          python -m PyInstaller packaging/analysis-ui.spec --noconfirm --log-level INFO > build/pyinstaller.log 2>&1
+          code=$?
+          set -e
+          # the full log is in the workflow artifact; here: what the spec decided, warnings and errors
+          grep -E "analysis-ui.spec|WARNING|ERROR|Build complete|Building (EXE|COLLECT|BUNDLE)" build/pyinstaller.log | grep -v "numpy.f2py" || true
+          if [ "$code" != "0" ]; then tail -80 build/pyinstaller.log; exit 1; fi
+          ls -l dist
+          du -sh dist/* || true
+
+      - name: Windows Full – put R into the application folder
+        if: matrix.r == '1'
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse build\R dist\analysis-ui\R
+          Get-ChildItem dist\analysis-ui | Format-Table Name, Length
+
+      # -------------------------------------------------------------- smoke test
+      - name: Smoke test of the frozen application
+        run: |
+          set -uxo pipefail
+          case "${{ matrix.id }}" in
+            windows-full) exe="dist/analysis-ui/analysis-ui-console.exe"; flags="--expect-r --expect-umap --expect-plotly-export" ;;
+            windows-lite) exe="dist/analysis-ui/analysis-ui-console.exe"; flags="--expect-plotly-export"; export AUI_NO_SYSTEM_R=1 ;;
+            macos-*)      exe="dist/Analysis UI.app/Contents/MacOS/analysis-ui"; flags="--expect-umap" ;;
+            linux-*)      exe="dist/analysis-ui/analysis-ui"; flags="--expect-umap" ;;
+          esac
+          # R of the runner is used by the Lite builds on macOS/Linux when it is there (reported, not required)
+          "$exe" --smoke-test $flags --report build/smoke-test.json
+          code=$?
+          echo "::group::smoke-test report"
+          cat build/smoke-test.json || true
+          echo "::endgroup::"
+          python - <<'PY'
+          import json
+          r = json.load(open("build/smoke-test.json", encoding="utf-8"))
+          print("SMOKE TEST:", "PASSED" if r.get("ok") else "FAILED", r.get("error", ""))
+          for c in r.get("checks", []):
+              print(f"  {c['status']:22s} {c['name']:36s} {c.get('seconds', '')!s:>7}  {str(c.get('detail', ''))[:300]}")
+          PY
+          exit $code
+
+      - name: Windows – the windowed program starts and answers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # the real (windowed) executable, without a window: it must start, answer on its port and stop again
+          $env:AUI_DATA_DIR = Join-Path $env:RUNNER_TEMP "aui-data"
+          $p = Start-Process -FilePath dist\analysis-ui\analysis-ui.exe -ArgumentList "--no-window", "--port", "18799" -PassThru
+          $ok = $false
+          foreach ($i in 1..90) {
+            Start-Sleep -Seconds 1
+            try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:18799/api/desktop/ping" -TimeoutSec 2; if ($r.app -eq "analysis-ui") { $ok = $true; break } } catch { }
+            if ($p.HasExited) { break }
+          }
+          Write-Host "answered: $ok   exited: $($p.HasExited)"
+          if (Test-Path "$env:AUI_DATA_DIR\logs\analysis-ui.log") { Get-Content "$env:AUI_DATA_DIR\logs\analysis-ui.log" -Tail 40 }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          if (-not $ok) { throw "analysis-ui.exe did not answer" }
+
+      # --------------------------------------------------------------- packaging
+      - name: Windows – installer (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-PSDebug -Trace 1
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          $edition = if ("${{ matrix.r }}" -eq "1") { "Full" } else { "Lite" }
+          $src = (Resolve-Path dist\analysis-ui).Path
+          $out = (Resolve-Path artifacts).Path
+          & $iscc "/DAppVersion=$env:AUI_VERSION" "/DSourceDir=$src" "/DOutputDir=$out" "/DEdition=$edition" packaging\windows\analysis-ui.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          if ($edition -eq "Lite") {
+            # portable: the folder as a zip (unzip anywhere and start analysis-ui.exe)
+            $stage = Join-Path $env:RUNNER_TEMP "AnalysisUI-$env:AUI_VERSION"
+            Copy-Item -Recurse $src $stage
+            7z a -tzip -mx=7 (Join-Path $out "AnalysisUI-$env:AUI_VERSION-Windows-Lite-Portable.zip") $stage
+            if ($LASTEXITCODE -ne 0) { throw "zip failed" }
+          }
+
+      - name: Windows – the installer installs and the installed program works
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem artifacts -Filter "*-Setup.exe" | Select-Object -First 1).FullName
+          $dir = Join-Path $env:RUNNER_TEMP "installed"
+          $p = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/DIR=`"$dir`"", "/LOG=`"$env:RUNNER_TEMP\setup.log`""
+          Write-Host "setup exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 60; throw "the installer failed" }
+          Get-ChildItem $dir | Format-Table Name
+          if ("${{ matrix.r }}" -eq "1") { $flags = @("--expect-r") } else { $flags = @(); $env:AUI_NO_SYSTEM_R = "1" }
+          & "$dir\analysis-ui-console.exe" --smoke-test @flags --report build\smoke-installed.json | Out-Null
+          $code = $LASTEXITCODE
+          python -c "import json; r = json.load(open('build/smoke-installed.json', encoding='utf-8')); print('INSTALLED:', 'PASSED' if r.get('ok') else 'FAILED'); [print(' ', c['status'], c['name'], str(c.get('detail', ''))[:200]) for c in r.get('checks', []) if c['status'] != 'ok']"
+          if ($code -ne 0) { throw "the installed program failed its smoke test" }
+
+      - name: macOS – sign (ad hoc) and make the .dmg
+        if: runner.os == 'macOS'
+        run: |
+          set -euxo pipefail
+          packaging/macos/build_dmg.sh "dist/Analysis UI.app" "$AUI_VERSION" artifacts
+          # the signed app still works
+          "dist/Analysis UI.app/Contents/MacOS/analysis-ui" --version
+          plutil -p "dist/Analysis UI.app/Contents/Info.plist"
+
+      - name: Linux – AppImage and .tar.gz
+        if: runner.os == 'Linux'
+        run: |
+          set -euxo pipefail
+          packaging/linux/build_appimage.sh dist/analysis-ui "$AUI_VERSION" artifacts
+          # the AppImage itself must pass the smoke test (no FUSE here: extract and run)
+          env -i HOME="$(mktemp -d)" PATH=/usr/bin:/bin artifacts/AnalysisUI-"$AUI_VERSION"-Linux-x86_64.AppImage --appimage-extract-and-run --smoke-test --expect-umap --report "$PWD/build/smoke-appimage.json" > /dev/null
+          python -c "import json; r = json.load(open('build/smoke-appimage.json')); print('APPIMAGE:', 'PASSED' if r['ok'] else 'FAILED'); [print(' ', c['status'], c['name'], str(c.get('detail', ''))[:200]) for c in r['checks']]"
+
+      # ------------------------------------------------------------------ results
+      - name: Files and sizes
+        if: always()
+        run: |
+          set -x
+          ls -l artifacts || true
+          du -sh dist/* 2>/dev/null || true
+          (cd artifacts 2>/dev/null && (sha256sum * 2>/dev/null || shasum -a 256 *)) || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.id }}
+          path: |
+            artifacts/*
+            build/smoke-*.json
+            build/pyinstaller.log
+          retention-days: 5
+          compression-level: 0        # installers are compressed already
+          if-no-files-found: warn
+
+      - name: Attach to the release
+        if: inputs.upload_to_release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.upload_to_release }}
+        run: |
+          set -euxo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,name
+          gh release upload "$RELEASE_TAG" artifacts/* --clobber --repo "$GITHUB_REPOSITORY"

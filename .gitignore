@@ -9,3 +9,5 @@ backend/analysis_ui/static/
 gallery_out/
 .DS_Store
 *.log
+/build/
+/artifacts/

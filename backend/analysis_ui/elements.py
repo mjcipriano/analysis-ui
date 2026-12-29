@@ -609,7 +609,7 @@ def _cairosvg():
     try:
         import cairosvg
         return cairosvg
-    except ImportError:
+    except (ImportError, OSError):
         raise AnalysisError("Icons, shapes and free images in a figure need the cairosvg package for this format "
                             "(pip install 'analysis-ui[office]'); export the figure as SVG instead.") from None
 

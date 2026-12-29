@@ -4,6 +4,7 @@ import { autofill, blankSheet, defaultsOf, inferType, isBlank, migrateOptions, n
 import { uid } from './format'
 import type { Engine } from './types'
 import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, StyleSet, WireColumn, WireSheet } from './types'
+import { setDesktop } from './desktop'
 
 export type Item = AnalysisItem | GraphItem
 
@@ -195,6 +196,7 @@ export const useStore = create<State>((set, get) => ({
   loadCatalog: async () => {
     try {
       const catalog = await api.catalog()
+      setDesktop(catalog.desktop)
       set({ catalog, catalogError: null })
     } catch (e) {
       set({ catalogError: 'Could not reach the Analysis UI server. Is it running?' })

@@ -1,3 +1,4 @@
+import { saveNative } from './desktop'
 /** Number formatting for result tables (the backend sends raw numbers). */
 
 export function fmtNum(v: unknown): string {
@@ -61,6 +62,11 @@ let counter = 0
 export const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 export function download(blob: Blob, filename: string) {
+  // the desktop application saves through a native "Save as" dialog; everywhere else the browser downloads
+  saveNative(blob, filename).then((done) => { if (!done) browserDownload(blob, filename) })
+}
+
+function browserDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

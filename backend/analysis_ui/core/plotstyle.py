@@ -44,6 +44,9 @@ _RC = {
 # MPL_LOCK because pyplot and rcParams are global state.
 from matplotlib import font_manager as _fm  # noqa: E402
 
+from ..fonts import register as _register_fonts  # noqa: E402
+
+_register_fonts()                                      # the families that ship with the app
 _have = {f.name for f in _fm.fontManager.ttflist}
 _RC["font.family"] = [f for f in _RC["font.family"] if f in _have] or ["DejaVu Sans"]   # avoids findfont warnings
 matplotlib.rcParams.update(_RC)

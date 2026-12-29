@@ -77,7 +77,7 @@ export interface Theme { id: string; label: string; bg: string; panel_bg: string
 
 export interface Catalog {
   version: string
-  engines: { python: boolean; r: boolean; r_version: string | null; plotly?: { available: boolean; export: boolean } }
+  engines: { python: boolean; r: boolean; r_version: string | null; r_hint?: string; plotly?: { available: boolean; export: boolean } }
   analysis_categories: string[]
   analyses: AnalysisDef[]
   graph_categories: string[]
@@ -92,6 +92,8 @@ export interface Catalog {
   transforms: { id: string; label: string; group: string }[]
   import_extensions: string[]
   image_extensions?: string[]
+  /** set by the desktop application */
+  desktop?: { native: boolean; save_dialog: boolean } | null
 }
 
 export type ResultElement =

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Entry point of the AppImage: start the application that lives in usr/lib/analysis-ui.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/analysis-ui/analysis-ui" "$@"

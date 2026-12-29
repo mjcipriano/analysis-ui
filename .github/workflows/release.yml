@@ -1,6 +1,7 @@
 # Every push to main creates a GitHub release (and its tag) for the version in backend/pyproject.toml,
-# with that version's section of CHANGELOG.md as the notes. If that version is already released it does nothing.
-# No builds, no tests: a few seconds per run.
+# with that version's section of CHANGELOG.md as the notes. If that version is already released it does nothing:
+# a few seconds per run. Only when a release has just been created, the desktop applications are built
+# (build-desktop.yml) and attached to it; pushes that do not create a release build nothing.
 name: Release
 
 on:
@@ -22,6 +23,10 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    outputs:
+      created: ${{ steps.create.outputs.created }}
+      tag: ${{ steps.create.outputs.tag }}
+      version: ${{ steps.create.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +36,7 @@ jobs:
             backend/pyproject.toml
           sparse-checkout-cone-mode: false
       - name: Create the release
+        id: create
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_INPUT: ${{ inputs.version }}
@@ -42,8 +48,23 @@ jobs:
           # the notes are the lines between "## <version>" and the next "## " heading
           awk -v v="## $version" '$0 == v {on = 1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           if gh release view "v$version" >/dev/null 2>&1; then
             echo "Release v$version already exists; nothing to do."
+            echo "created=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           gh release create "v$version" --target "$(git rev-parse HEAD)" --title "Analysis UI $version" --notes-file notes.md
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  # Desktop installers for the release that was just created (Windows Full + Lite, macOS, Linux).
+  desktop:
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-desktop.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+      upload_to_release: ${{ needs.release.outputs.tag }}

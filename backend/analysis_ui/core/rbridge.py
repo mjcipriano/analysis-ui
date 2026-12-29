@@ -6,6 +6,7 @@ pipes, so chatter that R packages print can never corrupt a reply.
 """
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import os
@@ -26,14 +27,168 @@ R_DIR = Path(__file__).resolve().parent.parent / "r"
 SHARED_DIR = Path(__file__).resolve().parent.parent / "shared"
 DEFAULT_TIMEOUT = float(os.environ.get("AUI_R_TIMEOUT", "120"))
 POOL_SIZE = int(os.environ.get("AUI_R_WORKERS", "2"))
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)      # Windows: no console window for a child of a GUI app
 
 
 class RUnavailable(AnalysisError):
     pass
 
 
+def app_dir() -> Path | None:
+    """The folder of the desktop application (``AUI_APP_DIR``, or the folder of a frozen executable)."""
+    import sys
+    if os.environ.get("AUI_APP_DIR"):
+        return Path(os.environ["AUI_APP_DIR"])
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return None
+
+
+def _exe(platform: str) -> str:
+    return "Rscript.exe" if platform.startswith("win") else "Rscript"
+
+
+def bundled_r_home(app: Path | None, platform: str | None = None) -> Path | None:
+    """The R that ships inside the desktop application (``<app>/R``; in a macOS bundle also ``Resources/R``)."""
+    import sys
+    platform = platform or sys.platform
+    if app is None:
+        return None
+    for home in (Path(app) / "R", Path(app).parent / "Resources" / "R"):
+        if (home / "bin" / _exe(platform)).is_file():
+            return home
+    return None
+
+
+def _version_key(path: Path) -> tuple:
+    import re
+    return tuple(int(n) for n in re.findall(r"\d+", path.name))
+
+
+def _windows_registry_homes() -> list[Path]:          # pragma: no cover  (Windows only)
+    homes: list[Path] = []
+    try:
+        import winreg
+    except ImportError:
+        return homes
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for key in (r"SOFTWARE\R-core\R64", r"SOFTWARE\R-core\R"):
+            try:
+                with winreg.OpenKey(root, key) as k:
+                    homes.append(Path(winreg.QueryValueEx(k, "InstallPath")[0]))
+            except OSError:
+                continue
+    return homes
+
+
+def standard_r_locations(platform: str | None = None, env: dict | None = None, root: Path | None = None) -> list[Path]:
+    """Where R installers put ``Rscript`` on this platform, best candidate first. ``root`` replaces the file
+    system root (tests)."""
+    import sys
+    platform = platform or sys.platform
+    env = os.environ if env is None else env
+
+    def at(p: str | Path) -> Path:
+        p = Path(p)
+        return p if root is None else Path(root) / str(p).replace(":", "").replace("\\", "/").lstrip("/")
+
+    out: list[Path] = []
+    if platform.startswith("win"):
+        if root is None:
+            out += [h / "bin" / "Rscript.exe" for h in _windows_registry_homes()]
+        bases = [env.get("ProgramFiles") or r"C:\Program Files", env.get("ProgramW6432") or "",
+                 str(Path(env.get("LOCALAPPDATA") or "") / "Programs") if env.get("LOCALAPPDATA") else ""]
+        seen = set()
+        for base in bases:
+            if not base or base in seen:
+                continue
+            seen.add(base)
+            try:
+                homes = sorted((d for d in (at(base) / "R").glob("R-*") if d.is_dir()), key=_version_key, reverse=True)
+            except OSError:
+                homes = []
+            out += [h / "bin" / "Rscript.exe" for h in homes]
+    elif platform == "darwin":
+        out += [at(p) for p in ("/Library/Frameworks/R.framework/Resources/bin/Rscript", "/opt/homebrew/bin/Rscript",
+                                "/usr/local/bin/Rscript", "/opt/local/bin/Rscript")]
+    else:
+        out += [at(p) for p in ("/usr/bin/Rscript", "/usr/local/bin/Rscript", "/opt/R/current/bin/Rscript")]
+    return out
+
+
+def find_rscript(app: Path | None = None, env: dict | None = None, platform: str | None = None,
+                 root: Path | None = None, which=shutil.which) -> tuple[str | None, str]:
+    """``(path of Rscript, where it was found)``. Order: the ``AUI_RSCRIPT`` setting, the R bundled with the
+    desktop application, ``Rscript`` on the PATH, the standard install locations of the platform."""
+    import sys
+    env = os.environ if env is None else env
+    platform = platform or sys.platform
+    if env.get("AUI_RSCRIPT"):
+        return env["AUI_RSCRIPT"], "setting"
+    home = bundled_r_home(app, platform)
+    if home is not None:
+        return str(home / "bin" / _exe(platform)), "bundled"
+    if env.get("AUI_NO_SYSTEM_R"):                     # tests and the smoke test of a build without R
+        return None, "none"
+    found = which("Rscript")
+    if found:
+        return found, "path"
+    for cand in standard_r_locations(platform, env, root):
+        if cand.is_file():
+            return str(cand), "standard"
+    return None, "none"
+
+
+@functools.lru_cache(maxsize=1)
+def _located() -> tuple[str | None, str]:
+    return find_rscript(app_dir())
+
+
 def rscript_path() -> str | None:
-    return os.environ.get("AUI_RSCRIPT") or shutil.which("Rscript")
+    if os.environ.get("AUI_RSCRIPT"):                  # the setting is read every time (tests change it)
+        return os.environ["AUI_RSCRIPT"]
+    return _located()[0]
+
+
+def r_source() -> str:
+    """Where the R in use was found: ``setting``, ``bundled``, ``path``, ``standard`` or ``none``."""
+    return "setting" if os.environ.get("AUI_RSCRIPT") else _located()[1]
+
+
+def r_environment(base: dict | None = None) -> dict:
+    """The environment of an R process. A bundled R only ever sees its own library (the user's R library is
+    neither needed nor touched); an R of the system does not inherit the library path of a frozen application."""
+    import sys
+    env = dict(os.environ if base is None else base)
+    if getattr(sys, "frozen", False):                  # PyInstaller points these at its own folder
+        for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            orig = env.pop(var + "_ORIG", None)
+            if orig:
+                env[var] = orig
+            else:
+                env.pop(var, None)
+    home = bundled_r_home(app_dir()) if r_source() == "bundled" else None
+    if home is not None:
+        env["R_HOME"] = str(home)
+        env["R_LIBS"] = str(home / "library")
+        env["R_LIBS_USER"] = "NULL"                    # R >= 4.2: no user library
+        env["R_LIBS_SITE"] = "NULL"
+        for var in ("R_PROFILE_USER", "R_ENVIRON_USER", "R_PROFILE", "R_ENVIRON"):
+            env.pop(var, None)
+    fonts = Path(__file__).resolve().parent.parent / "fonts"
+    if fonts.is_dir():
+        env["AUI_FONT_DIR"] = str(fonts)
+    return env
+
+
+def r_missing_hint() -> str:
+    """For the desktop application: how to get the R features (empty elsewhere)."""
+    if not os.environ.get("AUI_DESKTOP"):
+        return ""
+    import sys
+    full = " or use the “Full” Windows installer, which includes R" if sys.platform.startswith("win") else ""
+    return ("To add them, install R (https://cran.r-project.org) and run the “install_r_packages” helper "
+            f"that comes with the application{full}; then restart Analysis UI.")
 
 
 class _Worker:
@@ -41,19 +196,20 @@ class _Worker:
         exe = rscript_path()
         if not exe:
             raise RUnavailable(
-                "R is not installed (Rscript was not found), so analyses and "
-                "graphs that use the R engine are unavailable.")
+                ("R is not installed (Rscript was not found), so analyses and "
+                 "graphs that use the R engine are unavailable. " + r_missing_hint()).strip())
         self.tmp = Path(tempfile.mkdtemp(prefix="aui-r-"))
-        env = dict(os.environ)
+        env = r_environment()
         env["AUI_R_DIR"] = str(R_DIR)
         env["AUI_SHARED_DIR"] = str(SHARED_DIR)
         # a UTF-8 locale so that µ, ρ, − ... survive in labels and tables
-        if "UTF-8" not in (env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or "").upper().replace("UTF8", "UTF-8"):
+        if os.name != "nt" and "UTF-8" not in (env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or "").upper().replace("UTF8", "UTF-8"):
             env["LC_ALL"] = "C.UTF-8"
         self.proc = subprocess.Popen(
             [exe, "--vanilla", str(R_DIR / "worker.R")],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, bufsize=1, env=env, cwd=str(self.tmp))
+            text=True, encoding="utf-8", errors="replace", bufsize=1, env=env, cwd=str(self.tmp),
+            creationflags=NO_WINDOW)
         self.lines: "queue.Queue[str | None]" = queue.Queue()
         self.stderr_tail: list[str] = []
         threading.Thread(target=self._pump_out, daemon=True).start()

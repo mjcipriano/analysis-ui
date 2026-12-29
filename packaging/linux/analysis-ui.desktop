@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Analysis UI
+GenericName=Statistics and graphs
+Comment=Point-and-click statistics and publication-quality graphs
+Exec=analysis-ui %F
+Icon=analysis-ui
+Terminal=false
+Categories=Science;Education;Math;DataVisualization;
+StartupNotify=true

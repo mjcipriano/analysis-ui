@@ -81,7 +81,7 @@ def _require(module: str, purpose: str):
     """Import an optional package or explain how to get it."""
     try:
         return importlib.import_module(module)
-    except ImportError:
+    except (ImportError, OSError):                   # OSError: cairosvg without the native cairo library
         pkg = _PACKAGES.get(module.split(".")[0], module)
         raise AnalysisError(f"{purpose} needs the optional package “{pkg}”, which is not installed. "
                             f"Install it with:  pip install \"analysis-ui[office]\"") from None
@@ -589,11 +589,13 @@ def _data_rds(df: pd.DataFrame) -> bytes:
         lines.append(f"saveRDS(df, {_r_string(out_path)})")
         with open(script, "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
-        env = dict(os.environ)
-        if "UTF-8" not in (env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or "").upper().replace("UTF8", "UTF-8"):
+        from .core.rbridge import NO_WINDOW, r_environment
+        env = r_environment()
+        if os.name != "nt" and "UTF-8" not in (env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or "").upper().replace("UTF8", "UTF-8"):
             env["LC_ALL"] = "C.UTF-8"
         try:
-            proc = subprocess.run([exe, "--vanilla", script], capture_output=True, text=True, timeout=180, env=env)
+            proc = subprocess.run([exe, "--vanilla", script], capture_output=True, text=True, timeout=180, env=env,
+                                  creationflags=NO_WINDOW)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise AnalysisError(f"R could not write the .rds file: {exc}") from None
         if proc.returncode != 0 or not os.path.exists(out_path):
