@@ -313,6 +313,9 @@ export function HelpCenter() {
                   'Show the individual data points when groups are small.',
                   'A P value above 0.05 means the data are compatible with no difference; it does not show that there is none.',
                 ]} /></section>
+              <section><h3>Use it with your Claude account</h3>
+                <p>Claude Desktop can work in this app for you — load data, run analyses, make graphs — with your own Claude account and no API key.</p>
+                <button className="btn" onClick={() => setUi({ help: null, claudeConnect: true })}><Icon name="link" /> Connect to Claude…</button></section>
               <div className="guide-actions">
                 <button className="btn primary" onClick={() => go('choose')}><Icon name="wand" /> Which analysis should I use?</button>
                 <button className="btn" onClick={() => go('glossary')}>Open the glossary</button>

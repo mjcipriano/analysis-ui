@@ -7,6 +7,9 @@ small launcher window (or the terminal) keeps it running until it is closed.
 
 Starting the application again while it runs shows the running one (and opens the file it was given) instead
 of starting a second server. This module imports without pywebview.
+
+``--mcp`` runs the MCP server on stdin/stdout instead (``mcp_server``; the installed application also has the
+console program ``analysis-ui-mcp`` for that, which Windows needs).
 """
 from __future__ import annotations
 
@@ -518,6 +521,76 @@ def run_browser(server: Server, state, reason: str, open_it: bool = True, window
 
 
 # --------------------------------------------------------------- smoke test
+def check_mcp_stdio(command: list[str], url: str, expected: set[str], timeout: float = 90.0) -> str:
+    """Start an MCP server the way Claude Desktop does and talk to it: initialize, tools/list (the names must be
+    ``expected``) and one call that reaches the server at ``url``. Anything on stdout that is not the protocol
+    is an error. Returns a short description; raises AssertionError."""
+    import queue
+    import subprocess
+
+    env = {**os.environ, "AUI_URL": url, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+    if not getattr(sys, "frozen", False):
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH")]))
+    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    lines: queue.Queue = queue.Queue()
+    errors: list[bytes] = []
+
+    def pump(stream, keep) -> None:
+        for line in iter(stream.readline, b""):
+            keep(line)
+
+    for stream, keep in ((proc.stdout, lines.put), (proc.stderr, errors.append)):
+        threading.Thread(target=pump, args=(stream, keep), daemon=True).start()
+    deadline = time.monotonic() + timeout
+
+    def stderr_tail() -> str:
+        return b"".join(errors[-12:]).decode("utf-8", "replace").strip()
+
+    def send(message: dict) -> None:
+        proc.stdin.write(json.dumps({"jsonrpc": "2.0", **message}).encode("utf-8") + b"\n")
+        proc.stdin.flush()
+
+    def answer(request: int) -> dict:
+        while True:
+            try:
+                line = lines.get(timeout=0.2)
+            except queue.Empty:
+                if proc.poll() is not None and lines.empty():
+                    raise AssertionError(f"the server exited with code {proc.returncode}: {stderr_tail()}") from None
+                if time.monotonic() > deadline:
+                    raise AssertionError(f"no answer within {int(timeout)} s: {stderr_tail()}") from None
+                continue
+            try:
+                message = json.loads(line.decode("utf-8"))
+                assert message.get("jsonrpc") == "2.0"
+            except (ValueError, AssertionError, AttributeError):
+                raise AssertionError(f"something that is not the protocol on stdout: {line[:200]!r}") from None
+            if message.get("id") == request and "method" not in message:
+                if "error" in message:
+                    raise AssertionError(f"the server answered with an error: {message['error']}")
+                return message["result"]
+
+    try:
+        send({"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                         "clientInfo": {"name": "analysis-ui-smoke-test", "version": "1"}}})
+        server = answer(1).get("serverInfo", {}).get("name")
+        assert server == "analysis-ui", f"unexpected server {server!r}"
+        send({"method": "notifications/initialized"})
+        send({"id": 2, "method": "tools/list", "params": {}})
+        names = {t["name"] for t in answer(2)["tools"]}
+        assert expected and names == expected, (f"{len(names)} tools instead of {len(expected)}; missing "
+                                                f"{sorted(expected - names)}, unexpected {sorted(names - expected)}")
+        send({"id": 3, "method": "tools/call", "params": {"name": "app_status", "arguments": {}}})
+        text = " ".join(str(c.get("text", "")) for c in answer(3).get("content", []))
+        assert f"is running at {url}" in text, f"app_status said: {text[:300]}"
+        proc.stdin.close()
+        assert proc.wait(timeout=20) == 0, f"the server ended with code {proc.returncode}: {stderr_tail()}"
+        return f"{len(names)} tools"
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
 def smoke_test(base: str, expect_r: bool = False, expect_umap: bool = False, expect_plotly_export: bool = False,
                require_frontend: bool = True, skip: tuple[str, ...] = ()) -> dict:
     """Exercise a running server the way the app does and report what works: ``{"ok": bool, "checks": [...]}``.
@@ -726,6 +799,22 @@ def smoke_test(base: str, expect_r: bool = False, expect_umap: bool = False, exp
             status, body = call("/api/graphs/export", {"graph": graph, "data": wide, "format": fmt, "dpi": 150})
             need(status == 200 and body.startswith(magic), f"{fmt}: {message(body)}")
 
+    def c_mcp():
+        import importlib.util
+        frozen = bool(getattr(sys, "frozen", False))
+        if not frozen and importlib.util.find_spec("mcp") is None:
+            return "skipped-no-mcp", "the mcp package is not installed"
+        from . import claude_connect
+        from .mcp_server import TOOLS
+        if frozen:                                     # the console program that Claude Desktop starts …
+            commands = [[str(claude_connect.mcp_executable(sys.executable))]]
+            if sys.platform != "win32":                # … and, for the AppImage, the application with --mcp
+                commands.append([sys.executable, "--mcp"])
+        else:
+            commands = [[sys.executable, "-m", "analysis_ui.mcp_server"]]
+        return "; ".join(f"{Path(c[0]).name}{' --mcp' if '--mcp' in c else ''}: {check_mcp_stdio(c, base, set(TOOLS))}"
+                         for c in commands)
+
     check("server", c_health)
     check("frontend", c_frontend) if require_frontend else None
     check("catalog", c_catalog)
@@ -743,6 +832,7 @@ def smoke_test(base: str, expect_r: bool = False, expect_umap: bool = False, exp
     check("R", c_r, required=expect_r)
     check("R analysis", c_r_analysis, required=expect_r)
     check("ggplot2 graph and export", c_ggplot, required=expect_r)
+    check("MCP server for Claude (stdio)", c_mcp, required=bool(getattr(sys, "frozen", False)))
 
     from . import __version__
     return {"ok": all(c["status"] != "failed" for c in checks), "version": __version__, "frozen": bool(getattr(sys, "frozen", False)),
@@ -815,6 +905,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--expect-plotly-export", action="store_true", help="smoke test: fail when no browser for the static export of Plotly graphs is found")
     ap.add_argument("--report", metavar="FILE", help="smoke test: also write the report to this file")
     ap.add_argument("--install-r-packages", action="store_true", help="install the R packages the app uses (needs R)")
+    ap.add_argument("--mcp", action="store_true", help="run the MCP server for Claude on stdin/stdout instead of the application")
+    ap.add_argument("--disconnect-claude", action="store_true", help="remove this installation from Claude Desktop's configuration (used by the uninstaller)")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--version", action="store_true")
     args, unknown = ap.parse_known_args(argv)
@@ -823,12 +915,32 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
+def disconnect_claude() -> int:
+    """Take this installation out of Claude Desktop's configuration (an entry of another one stays)."""
+    from . import claude_connect
+    command = claude_connect.server_command()["command"]
+    try:
+        done = claude_connect.remove_from_claude(only_command=command)
+    except claude_connect.ConfigError as exc:
+        print(exc)
+        return 1
+    print("Removed from: " + ", ".join(done["written"]) if done["written"] else "Claude Desktop had no entry for this installation.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     _dispatch_helper_process()
     import multiprocessing
     multiprocessing.freeze_support()
+    if "--mcp" in (sys.argv[1:] if argv is None else argv):       # before anything can print to stdout
+        restore_library_env()
+        from .mcp_server import main as mcp_main
+        mcp_main()
+        return 0
     _fix_stdio()
     args = parse_args(argv)
+    if args.disconnect_claude:
+        return disconnect_claude()
     if args.version:
         from . import __version__
         print(__version__)

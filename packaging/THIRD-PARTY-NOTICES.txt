@@ -35,6 +35,10 @@ choreographer, logistro, pywebview, pythonnet (MIT / BSD); pyarrow, pyreadstat, 
 ordinary, replaceable Python modules; umap-learn, pynndescent, numba, llvmlite with LLVM (BSD / Apache 2.0
 with LLVM exceptions) where UMAP is included.
 
+For "Connect to Claude" (the program analysis-ui-mcp): the Model Context Protocol Python SDK (MIT) with
+httpx2, sse-starlette, jsonschema, referencing, rpds-py, PyJWT (MIT / BSD), opentelemetry-api (Apache 2.0),
+cryptography (Apache 2.0 or BSD) and, on Windows, pywin32 (PSF / BSD).
+
 Native libraries
 ----------------
 cairo (LGPL-2.1 or MPL-1.1) and the libraries it uses (pixman, FreeType, fontconfig, libpng, zlib, expat,

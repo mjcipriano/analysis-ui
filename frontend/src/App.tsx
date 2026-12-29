@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { startAgentBridge } from './agent'
 import { loadAiConfig } from './ai'
 import { AnalysisView } from './components/AnalysisView'
+import { ClaudeConnect } from './components/ClaudeConnect'
 import { AiImport, AiSettings, Assistant, useAiReady } from './components/Assistant'
 import { Board } from './components/Board'
 import { CommandPalette } from './components/CommandPalette'
@@ -141,6 +142,7 @@ export default function App() {
             { label: 'Methods paragraph…', icon: 'results', onClick: () => setMethods(true), disabled: !items.length, hint: 'draft' },
             { divider: true },
             { label: 'AI settings (API key)…', icon: 'sliders', onClick: () => setUi({ aiSettings: true }) },
+            { label: 'Connect to Claude…', icon: 'link', hint: 'your account', onClick: () => setUi({ claudeConnect: true }) },
           ]}><Icon name="folder" /> File <Icon name="down" size={12} /></MenuButton>
           <button className="btn ghost" onClick={() => file.current?.click()} title={aiOn && loadAiConfig().importWithAi ? 'Import a file (AI helps structure it)' : 'Import a file'}><Icon name="upload" /> Import</button>
           <button className={`btn ${ui.assistant ? 'accent-soft' : 'ghost'}`} onClick={() => setUi({ assistant: !ui.assistant })} title={`Assistant (${mac ? '⌘' : 'Ctrl'}+J)`}><Icon name="sparkle" /> Assistant</button>
@@ -177,6 +179,7 @@ export default function App() {
       {graphFor && <GraphGallery sheet={graphFor.sheet} only={graphFor.only} onClose={() => setGraphFor(null)} />}
       {paste && <PasteDialog onClose={() => setPaste(false)} />}
       {ui.aiSettings && <AiSettings onClose={() => setUi({ aiSettings: false })} />}
+      <ClaudeConnect />
       {exportAll && <ExportAll onClose={() => setExportAll(false)} />}
       <NewSchematicHost />
       {methods && <MethodsDialog onClose={() => setMethods(false)} />}

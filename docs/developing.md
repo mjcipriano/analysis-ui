@@ -220,6 +220,11 @@ To add a graph type: add a `graph(...)` definition with a `_prep_*` function in
 | `POST /api/import/file`, `/api/import/text` | → `{sheets: [{name, columns}]}` |
 | `POST /api/transform` | column transforms and wide/long reshaping |
 | `GET /api/samples`, `/api/samples/{id}` | bundled example datasets |
+| `GET /api/claude/status`, `POST /api/claude/add`, `/remove`, `GET /api/claude/extension` | the *Connect to Claude* panel; own page on this computer only |
+
+A browser may only call `/api/` from the app's own page (`security.py`; see
+[who can call the server](mcp.md#who-can-call-the-server)). The Vite dev server
+proxies with `changeOrigin: false` for that reason.
 
 Data on the wire: `{"columns": [{"name", "type": "continuous" | "nominal" |
 "ordinal", "values": [...], "levels": [...]}]}`.

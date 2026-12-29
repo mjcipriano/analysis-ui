@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.0
+
+**Security fix — please update from any earlier version**
+- While the app was running, a web page open in your browser could send it
+  commands: read or delete tables, and through the formula transform write
+  files on your computer. Requests from other websites are now refused.
+- Column formulas can only do arithmetic, comparisons and maths functions.
+- A server's own AI key is only sent to the server's own AI address.
+- If you call the server from another web app or through a reverse proxy, you
+  may need `AUI_ALLOWED_ORIGINS` or `AUI_ALLOWED_HOSTS`.
+
+**Use your Claude account**
+- "Connect to Claude" (File menu, Help, or the Assistant panel) adds Analysis
+  UI to Claude Desktop with one button. Restart Claude Desktop, then ask Claude
+  to create tables, run analyses, draw graphs and build figures in your open
+  window. No API key is needed; data Claude reads is sent to Anthropic.
+- A desktop extension file (`.mcpb`) and a Claude Code command are offered as
+  alternatives.
+
 ## 0.10.0
 
 **Data table types**

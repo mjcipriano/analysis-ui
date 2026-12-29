@@ -8,7 +8,8 @@
 # Runs ONLY when started by hand (Actions > Build desktop apps > Run workflow) or when called by release.yml
 # right after it created a new release — never on ordinary pushes.
 # Every build is tested before it is packaged: the frozen program is started with --smoke-test, which prints a
-# JSON report (look for "status": "failed") and stops the job when something does not work.
+# JSON report (look for "status": "failed") and stops the job when something does not work. It includes starting
+# analysis-ui-mcp (the MCP server that Claude Desktop launches) over stdio: initialize, tools/list, one call.
 name: Build desktop apps
 
 on:
@@ -102,7 +103,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e "./backend[$extras]" pyinstaller
           python -m pip list
-          python -c "import webview, cairosvg, kaleido, pptx, docx, pypdf, pypdfium2, pyarrow, pyreadstat; print('imports ok')" || true
+          python -c "import webview, mcp, cairosvg, kaleido, pptx, docx, pypdf, pypdfium2, pyarrow, pyreadstat; print('imports ok')" || true
 
       # ------------------------------------------- native libraries per platform
       - name: Linux – system libraries

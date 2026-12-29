@@ -1,5 +1,69 @@
 # MCP server: let Claude drive Analysis UI
 
+## Use it with your Claude account
+
+You can let Claude work in Analysis UI with **your own Claude account** — no API key and no files to edit.
+You chat in **Claude Desktop**, the Claude app for your computer; the tables, analyses and graphs Claude makes
+appear in Analysis UI, where you can keep editing them.
+
+1. Install [Claude Desktop](https://claude.com/download), sign in, and open it once.
+2. In Analysis UI choose **File → Connect to Claude…** (also in the Assistant panel, in Help and in Ctrl+K).
+3. Press **Add to Claude Desktop**.
+4. **Quit Claude Desktop completely** and open it again. On Windows closing the window is not enough:
+   right-click the Claude icon next to the clock and choose **Quit** (macOS: ⌘Q).
+5. Ask Claude, for example:
+   * “Open Analysis UI, load the Treatment groups example, compare the groups and make a graph of them.”
+   * “Look at my table in Analysis UI, tell me which test fits these data, and run it.”
+   * “Give all my graphs the same style, combine them into one figure and show it to me.”
+
+The first time Claude uses one of the app's tools it asks you to allow it. If Analysis UI is closed, Claude can
+open it (ask it to “open Analysis UI”). To disconnect, press **Remove** in the same panel and restart Claude
+Desktop; the Windows uninstaller does this for you.
+
+**Your data.** Whatever Claude reads from the app — table values, results, pictures of graphs — becomes part of
+your conversation with Claude and is sent to Anthropic, under the settings of your account. Do not use it with
+data you may not share that way.
+
+The **Assistant** panel inside Analysis UI is a different thing: it talks to an AI service directly and still
+needs an API key. A Claude account cannot be used to sign in there.
+
+### What the button does
+
+It adds one entry, `analysis-ui`, to Claude Desktop's settings file `claude_desktop_config.json`. Other entries
+and settings are kept, the previous file is copied to `claude_desktop_config.backup-<date>-<time>.json` next to
+it, and a file that is not valid JSON is not touched (the panel says what is wrong). The panel lists the files
+it found:
+
+| | File |
+|---|---|
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json`. The packaged (MSIX / Microsoft Store) app may read a private copy under `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\` or a folder under `%LOCALAPPDATA%\Claude-Data\`; every one that exists is updated. |
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Linux (Claude Desktop is in beta, Debian and Ubuntu) | `~/.config/Claude/claude_desktop_config.json` |
+
+**If Claude does not show the tools** after a restart: in Claude Desktop, **Settings → Developer** shows the
+server and its log (`mcp-server-analysis-ui.log`). Organization accounts can switch local servers or extensions
+off; ask the person who manages yours.
+
+### Other ways
+
+* **Desktop extension.** *Other ways to connect → Download analysis-ui.mcpb* saves a
+  [desktop extension](https://claude.com/docs/connectors/building/mcpb) for this installation; drag it onto the
+  Extensions page in Claude Desktop's settings, or double-click it. It contains no program, only the location of
+  the one installed here, so it works on this computer only; download it again if you move the app. Use either
+  the extension or the button, not both (you would get every tool twice).
+* **Claude Code.** Run once in a terminal (the panel shows the exact line for your installation):
+
+  ```bash
+  claude mcp add analysis-ui --scope user -- "C:\Users\you\AppData\Local\Programs\Analysis UI\analysis-ui-mcp.exe"
+  ```
+
+  On macOS the program is `"/Applications/Analysis UI.app/Contents/MacOS/analysis-ui-mcp"`; with the Linux
+  AppImage use `/path/to/AnalysisUI-…AppImage --mcp`.
+
+The rest of this page is the technical reference.
+
+## About the server
+
 Analysis UI ships a [Model Context Protocol](https://modelcontextprotocol.io)
 server, `analysis-ui-mcp`. With it an MCP client — Claude Desktop, Claude Code
 or any other — can start the app, load data into it, run analyses, create and
@@ -20,15 +84,19 @@ Claude ──MCP (stdio)──> analysis-ui-mcp ──HTTP──> Analysis UI se
 
 ## Install
 
+The [desktop application](desktop.md) includes the server (`analysis-ui-mcp`, next to the application): use
+[Connect to Claude](#use-it-with-your-claude-account). From source or with pip:
+
 ```bash
 pip install -e "backend[mcp]"          # adds the `mcp` Python SDK (1.x or 2.x)
 ```
 
 This provides the `analysis-ui-mcp` command next to `analysis-ui` (in a
 virtualenv: `backend/.venv/bin/analysis-ui-mcp`). You do not have to start
-Analysis UI yourself — the `start_app` tool does it.
+Analysis UI yourself — the `start_app` tool does it. The **Connect to Claude**
+panel works here too and writes the command for this Python environment.
 
-## Configure
+## Configure by hand
 
 ### Claude Code
 
@@ -72,7 +140,9 @@ Without the console script, use the interpreter directly:
 
 | variable | default | meaning |
 |---|---|---|
-| `AUI_URL` | `http://127.0.0.1:8765` | Address of the Analysis UI server. `start_app` starts a server on that port when the address is local and nothing answers there. |
+| `AUI_URL` | – | Address of the Analysis UI server. Without it the running desktop application is found through its lock file (`instance.json` in its [data folder](desktop.md#where-your-data-lives)), else `http://127.0.0.1:8765`. `start_app` starts something on that port when the address is local and nothing answers there. |
+| `AUI_DATA_DIR` | per user | The desktop application's data folder, when it was moved. |
+| `AUI_MCP_APP` | – | `desktop`: `start_app` opens `analysis-ui-desktop` (a window) instead of a server and a browser. Automatic for the installed application. |
 | `AUI_MCP_NO_BROWSER` | – | Set to any value to stop `start_app` from opening a browser (you open the URL yourself). |
 
 ## Tools
@@ -81,7 +151,7 @@ Without the console script, use the interpreter directly:
 
 | tool | what it does |
 |---|---|
-| `start_app(open_browser=true)` | Start the server if needed, open the app window, report URL, engines (Python, R version) and whether a window is connected. |
+| `start_app(open_browser=true)` | Open the desktop application (or bring its window back), or with pip start the server and open the browser; report URL, engines (Python, R version) and whether a window is connected. |
 | `app_status()` | The same report without starting anything. |
 
 **Catalog** (no app window needed)
@@ -172,7 +242,10 @@ Everything stays editable in the app afterwards.
   cannot open a browser; open the URL yourself. A tab the browser has put to
   sleep in the background may answer slowly.
 * **Local, single user.** The server has no authentication; keep it on
-  `127.0.0.1`. `start_app` only starts servers on local addresses.
+  `127.0.0.1`. Programs running on your computer can use it. Web pages cannot:
+  the API refuses requests that a browser sends for any page but the app's own
+  (see [Who can call the server](#who-can-call-the-server)). `start_app` only
+  starts servers on local addresses.
 * `import_file`, `export_graph` and `export_layout` read and write files on the
   machine the MCP server runs on.
 * The headless tools do not auto-fill options: pass the required column
@@ -181,3 +254,28 @@ Everything stays editable in the app afterwards.
   whether it was found).
 * The server started by `start_app` keeps running after the MCP client exits;
   stop it from the terminal or leave it for the next session.
+
+## Who can call the server
+
+The API has no sign-in. Your web browser runs on the same computer, so without
+further checks any web site you visit could send requests to it. It therefore
+refuses (HTTP 403), for everything under `/api/`:
+
+* requests whose `Origin` is not the address the app itself was loaded from (or
+  that the browser marks as coming from another site);
+* on the loopback interface, requests addressed to a host name other than
+  `localhost`, `127.0.0.1` or `::1` (this stops a web site that points its own
+  domain name at your computer).
+
+Programs that are not browsers (this MCP server, scripts, curl) send no
+`Origin` and are not affected. The endpoints behind *Connect to Claude*, which
+write into your home folder, additionally accept changes only from the app's
+own page on the same computer.
+
+| variable | meaning |
+|---|---|
+| `AUI_ALLOWED_HOSTS` | Further host names for a server behind a reverse proxy or a forwarded port (comma separated; `*` accepts any). |
+| `AUI_ALLOWED_ORIGINS` | Other web apps (e.g. `http://localhost:3000`) that may call the API from a browser. |
+
+A server opened to a network (`--host 0.0.0.0`, Docker) is open to everyone who
+can reach it, as before; put it behind something that signs users in.

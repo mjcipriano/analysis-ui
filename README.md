@@ -38,6 +38,9 @@ library of 837 original, recolourable SVG biology icons
   signalling, lab equipment, organisms, organs, clinical …) to draw
   schematics without leaving the app.
 
+* **Claude** — connect the app to Claude Desktop with one button and work by
+  asking, signed in to your own Claude account ([how](docs/mcp.md)). The
+  built-in assistant panel works with any OpenAI-compatible API key.
 * **Table types** — column, grouped, XY, contingency, survival, parts of a
   whole, multiple variables and nested tables, each wired to the analyses and
   graphs that suit it, with a short guide to choosing one. Several also accept

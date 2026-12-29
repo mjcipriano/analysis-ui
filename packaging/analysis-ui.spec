@@ -41,6 +41,9 @@ datas += collect_data_files("choreographer") + collect_data_files("logistro")
 datas += collect_data_files("plotly", includes=["package_data/plotly.min.js"])
 if UMAP:
     datas += copy_metadata("umap-learn") + copy_metadata("pynndescent")
+# the MCP server ("Connect to Claude"): the SDK reads its own version and loads parts through entry points
+mcp_datas = copy_metadata("mcp") + copy_metadata("opentelemetry-api")
+datas += mcp_datas
 
 # ---- native libraries that no hook finds
 binaries = []
@@ -63,7 +66,11 @@ elif sys.platform == "darwin":
 # Linux: the cairocffi hook of PyInstaller collects the system's libcairo.so.2 and what it links to
 
 # ---- modules that are imported by name at run time
-hiddenimports = [m for m in collect_submodules("analysis_ui") if not m.startswith("analysis_ui.mcp_server")]
+hiddenimports = collect_submodules("analysis_ui")
+# the server side of the MCP SDK (not its client or command line tool)
+mcp_hidden = collect_submodules("mcp", filter=lambda m: not m.startswith(("mcp.cli", "mcp.client")))
+mcp_hidden += collect_submodules("opentelemetry.context") + ["analysis_ui.mcp_server"]
+hiddenimports += mcp_hidden
 hiddenimports += collect_submodules("uvicorn")
 hiddenimports += [
     "matplotlib.backends.backend_agg", "matplotlib.backends.backend_svg", "matplotlib.backends.backend_pdf",
@@ -89,7 +96,6 @@ excludes = [
     "PyQt5", "PyQt6", "PySide2", "PySide6", "qtpy", "wx", "gi", "cefpython3",
     "IPython", "ipykernel", "ipywidgets", "jupyter", "jupyter_client", "jupyter_core", "notebook", "nbformat", "nbconvert",
     "pytest", "_pytest", "sphinx", "docutils", "setuptools", "pip", "wheel", "pkg_resources",
-    "mcp", "analysis_ui.mcp_server",
     "matplotlib.backends.backend_qt5agg", "matplotlib.backends.backend_qtagg", "matplotlib.backends.backend_gtk3agg",
     "matplotlib.backends.backend_gtk4agg", "matplotlib.backends.backend_wxagg", "matplotlib.backends.backend_tkagg",
     "matplotlib.backends.backend_webagg", "matplotlib.backends.backend_nbagg", "matplotlib.backends.backend_macosx",
@@ -139,12 +145,34 @@ common = dict(exclude_binaries=True, bootloader_ignore_signals=False, strip=Fals
 exe = EXE(pyz, a.scripts, [], name="analysis-ui", console=False, icon=icon,
           argv_emulation=(sys.platform == "darwin"),      # macOS: a double-clicked project file arrives as an argument
           **common)
-exes = [exe]
+
+# ---- analysis-ui-mcp: the MCP server that Claude Desktop starts, a small console program in the same folder that
+# shares the libraries above. (A windowed program cannot be relied on for stdin/stdout on Windows.)
+mcp_a = Analysis(
+    [str(ROOT / "packaging" / "mcp_launcher.py")],
+    pathex=[str(ROOT / "backend")],
+    datas=mcp_datas,
+    hiddenimports=mcp_hidden,
+    # it only talks to the running app over HTTP: none of the app itself (PyInstaller would follow the imports
+    # inside functions of analysis_ui.desktop into all of it)
+    excludes=excludes + [f"analysis_ui.{m}" for m in ("app", "core", "graphs", "analyses", "desktop_api", "claude_api")]
+    + ["numpy", "pandas", "scipy", "matplotlib", "sklearn", "statsmodels", "pyarrow", "PIL", "webview", "fastapi",
+       "seaborn", "lifelines", "formulaic", "narwhals", "plotly", "kaleido", "choreographer", "logistro", "fontTools",
+       "openpyxl", "xlsxwriter", "pptx", "docx", "pypdf", "pypdfium2", "cairosvg", "cairocffi", "websockets",
+       "pygments", "pydoc_data", "tkinter"],
+    noarchive=False,
+)
+mcp_a.binaries = _keep(mcp_a.binaries)
+mcp_a.datas = _keep(mcp_a.datas)
+mcp_exe = EXE(PYZ(mcp_a.pure), mcp_a.scripts, [], name="analysis-ui-mcp", console=True, icon=icon,
+              # Windows: should the client give it a console window of its own, hide it
+              **({"hide_console": "hide-early"} if sys.platform == "win32" else {}), **common)
+exes = [exe, mcp_exe]                  # the first one is the program of the macOS bundle
 if sys.platform == "win32":
     # the same program with a console: `--smoke-test`, `--install-r-packages`, and messages when something goes wrong
     exes.append(EXE(pyz, a.scripts, [], name="analysis-ui-console", console=True, icon=icon, **common))
 
-coll = COLLECT(*exes, a.binaries, a.datas, strip=False, upx=False, name="analysis-ui")
+coll = COLLECT(*exes, a.binaries, a.datas, mcp_a.binaries, mcp_a.datas, strip=False, upx=False, name="analysis-ui")
 
 if sys.platform == "darwin":
     app = BUNDLE(
@@ -159,6 +187,7 @@ if sys.platform == "darwin":
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
+            "LSBackgroundOnly": False,      # PyInstaller would set it because a console program is collected too
             "LSMinimumSystemVersion": "11.0",
             "LSApplicationCategoryType": "public.app-category.education",
             "NSHumanReadableCopyright": "MIT License",

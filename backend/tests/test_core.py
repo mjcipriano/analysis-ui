@@ -375,3 +375,34 @@ def test_pooled_sd_bracket_tests_match_textbook_formulas():
         assert got == pytest.approx(want)
     ctrl = compute.pairwise_brackets(groups, "anova_t", comparisons="control", control="a", adjust="bonferroni")
     assert [b["p"] for b in ctrl] == pytest.approx([min(1, 2 * p) for p in raw[:2]])   # corrected over the two comparisons shown
+
+
+@pytest.mark.parametrize("formula", [
+    'Control.to_csv("x.csv")', '__import__("os").system("true")', '`Drug A`.__class__', 'Control[0]',
+    '(lambda: 1)()', '@pd', 'open("x")', 'log10(Control, out=Control)', '"a" * 3', 'Control if 1 else 0'])
+def test_formulas_can_do_arithmetic_and_nothing_else(formula, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(AnalysisError, match="formula could not be evaluated"):
+        transforms.transform(WIDE, "formula", [], formula=formula, name="x")
+    assert not list(tmp_path.iterdir())
+
+
+def test_formula_values():
+    def run(f):
+        return transforms.transform(WIDE, "formula", [], formula=f, name="out")["columns"][0]["values"]
+    base = run("Control")
+    assert run("-Control * 2 + 1")[0] == pytest.approx(1 - 2 * base[0])
+    assert run("log10(`Drug A`) ** 2")[0] == pytest.approx(np.log10(run("`Drug A`")[0]) ** 2)
+    assert run("(Control > 0) & (Control < 1e9)")[0] == 1
+    assert run("sqrt(4)")[:2] == [2, 2]
+    assert run("9 ** 9 ** 9")[0] is None
+
+
+def test_the_server_ai_key_is_not_sent_to_another_address(monkeypatch):
+    from analysis_ui import ai
+    monkeypatch.setenv("AUI_OPENAI_API_KEY", "server-key")
+    monkeypatch.setenv("AUI_OPENAI_BASE_URL", "https://ai.example.org/v1")
+    assert ai.resolve_config({})["api_key"] == "server-key"
+    assert ai.resolve_config({"base_url": "https://ai.example.org/v1/chat/completions"})["api_key"] == "server-key"
+    assert ai.resolve_config({"base_url": "https://elsewhere.example/v1"})["api_key"] == ""
+    assert ai.resolve_config({"base_url": "https://elsewhere.example/v1", "api_key": "mine"})["api_key"] == "mine"

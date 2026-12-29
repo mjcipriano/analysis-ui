@@ -9,7 +9,7 @@ pages go deeper:
 - [Analyses](analyses.md) — every analysis: when to use it, assumptions, how to read the results, options, methods
 - [Graph types](graphs.md) — every graph type and every formatting option
 - [Glossary](glossary.md) — P values, confidence intervals, SD vs SEM and 60 more terms in plain language
-- [MCP server](mcp.md) — let Claude operate the app
+- [Use it with your Claude account](#use-it-with-your-claude-account) — let Claude operate the app ([MCP server](mcp.md))
 
 Everything in these pages is also inside the app: press **F1** or click **Help**.
 
@@ -542,10 +542,23 @@ format, for adding your own, is described in [icons.md](icons.md).
 | | |
 |---|---|
 | Ctrl/⌘+K | Search and run anything — analyses, graph types, glossary terms |
-| Ctrl/⌘+J | AI assistant (needs your own OpenAI-compatible key) |
+| Ctrl/⌘+J | AI assistant (needs your own OpenAI-compatible key; with a Claude account, see [below](#use-it-with-your-claude-account)) |
 | F1 | Help |
 | Select columns → Analyze | Use only the selected columns |
 | Ctrl/Shift-click in the sidebar | Select several items for bulk actions |
+
+## Use it with your Claude account
+
+You do not need an API key to have Claude help you. Install
+[Claude Desktop](https://claude.com/download) and sign in, then in Analysis UI
+choose **File → Connect to Claude… → Add to Claude Desktop** and restart Claude
+Desktop completely. Now ask Claude, for example, *“Look at my table in Analysis
+UI, tell me which test fits these data, and run it.”* Claude loads data, runs
+analyses and draws graphs in the app window; everything stays editable.
+
+What Claude reads from the app is sent to Anthropic as part of your
+conversation — keep that in mind with sensitive data. More, including
+troubleshooting: [MCP server](mcp.md#use-it-with-your-claude-account).
 
 ## 7. Saving
 

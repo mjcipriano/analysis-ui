@@ -34,6 +34,7 @@ export function CommandPalette({ onImport }: { onImport: () => void }) {
     add({ id: 'import', label: 'Import a file…', icon: 'upload', group: 'Actions', run: onImport })
     add({ id: 'assistant', label: 'Ask the assistant', hint: 'AI', icon: 'sparkle', group: 'Actions', run: () => setUi({ assistant: true }) })
     add({ id: 'ai', label: 'AI settings (API key)…', icon: 'sliders', group: 'Actions', run: () => setUi({ aiSettings: true }) })
+    add({ id: 'claude', label: 'Connect to Claude (use your Claude account)…', icon: 'link', group: 'Actions', run: () => setUi({ claudeConnect: true }) })
     add({ id: 'board', label: 'Show all graphs', icon: 'layers', group: 'Actions', run: () => s.select({ kind: 'board' }) })
     add({ id: 'figure', label: 'New multi-panel figure', icon: 'layers', group: 'Actions', disabled: !s.items.some((i) => i.kind === 'graph'), run: () => { s.addLayout() } })
     add({ id: 'schematic', label: 'New schematic (free canvas)', icon: 'edit', group: 'Actions', run: () => { openNewSchematic() } })

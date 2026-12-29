@@ -19,11 +19,13 @@ from pydantic import BaseModel
 from . import __version__, ai, figures, importer, layouts, transforms
 from . import help as help_content
 from .agent_bridge import bridge, event_stream
+from .claude_api import router as _claude_router
 from .core import registry
 from .core.curvefit import MODELS
 from .core.errors import AnalysisError
 from .core.rbridge import pool, r_info
 from .graphs import GRAPHS, registry as graph_registry, style
+from .security import OriginGuard, allowed_origins
 
 log = logging.getLogger("analysis_ui")
 HERE = Path(__file__).resolve().parent
@@ -39,11 +41,16 @@ except ImportError:      # pragma: no cover
 
 app = FastAPI(title="Analysis UI", version=__version__)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Only the app's own page may call the API (see security.py): no other web site the user visits can. Other web apps
+# named in AUI_ALLOWED_ORIGINS also get the CORS headers they need.
+if allowed_origins():
+    app.add_middleware(CORSMiddleware, allow_origins=sorted(allowed_origins()), allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(OriginGuard)                # added last = outermost
 
 
 if _export_router is not None:
     app.include_router(_export_router)
+app.include_router(_claude_router)             # "Connect to Claude"
 
 if os.environ.get("AUI_DESKTOP"):      # the desktop application (analysis_ui.desktop): open / save / single instance
     from .desktop_api import router as _desktop_router

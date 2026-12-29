@@ -126,6 +126,7 @@ export function Assistant() {
         <Icon name="sparkle" size={16} /><b>Assistant</b>
         <span style={{ flex: 1 }} />
         {bubbles.length > 0 && <button className="icon-btn small" title="New conversation" onClick={() => { history.current = []; setBubbles([]) }}><Icon name="refresh" size={13} /></button>}
+        <button className="icon-btn small" title="Connect to Claude (use your Claude account)" onClick={() => setUi({ claudeConnect: true })}><Icon name="link" size={13} /></button>
         <button className="icon-btn small" title="AI settings" onClick={() => setUi({ aiSettings: true })}><Icon name="sliders" size={13} /></button>
         <button className="icon-btn small" title="Close" onClick={() => setUi({ assistant: false })}><Icon name="x" size={13} /></button>
       </div>
@@ -136,6 +137,7 @@ export function Assistant() {
             <h3>Connect an AI model</h3>
             <p>Add an API key for any OpenAI-compatible server (OpenAI, OpenRouter, Groq, a local Ollama …). The assistant can then tidy data, run analyses, and build and restyle graphs for you — and everything it makes stays editable.</p>
             <button className="btn primary" onClick={() => setUi({ aiSettings: true })}>Set up AI</button>
+            <p className="small">Have a Claude account and no API key? <button className="link" onClick={() => setUi({ claudeConnect: true })}>Connect Claude Desktop</button> and chat there instead.</p>
           </div>
         )}
         {ready && !bubbles.length && (
@@ -143,6 +145,7 @@ export function Assistant() {
             <Icon name="sparkle" size={26} />
             <h3>What would you like to do?</h3>
             <div className="ai-suggestions">{SUGGESTIONS.map((t) => <button key={t} onClick={() => send(t)}>{t}</button>)}</div>
+            <p className="small">Rather use your Claude account? <button className="link" onClick={() => setUi({ claudeConnect: true })}>Connect Claude Desktop</button></p>
           </div>
         )}
         {bubbles.map((b, i) => (

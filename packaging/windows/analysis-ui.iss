@@ -96,6 +96,10 @@ Root: HKA; Subkey: "Software\Classes\Applications\analysis-ui.exe\SupportedTypes
 [Run]
 Filename: "{app}\analysis-ui.exe"; Description: "{cm:LaunchProgram,Analysis UI}"; Flags: nowait postinstall skipifsilent
 
+[UninstallRun]
+; "Connect to Claude": take the entry that starts this installation out of Claude Desktop's configuration again
+Filename: "{app}\analysis-ui-console.exe"; Parameters: "--disconnect-claude"; Flags: runhidden skipifdoesntexist; RunOnceId: "DisconnectClaude"
+
 [UninstallDelete]
 ; compiled caches that Python or R may have written into the application folder
 Type: filesandordirs; Name: "{app}\_internal\__pycache__"

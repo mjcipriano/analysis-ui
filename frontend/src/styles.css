@@ -773,3 +773,23 @@ kbd { font: 600 10.500px var(--font); padding: 1px 5px; border-radius: 4px; bord
 @media (max-width: 900px) { .new-table, .table-worked { grid-template-columns: 1fr; } }
 .gallery-card.disabled { opacity: 0.45; cursor: not-allowed; }
 .gallery > .picker-group.all { margin-top: 18px; }
+
+/* ------------------------------------------------------- Connect to Claude */
+.claude-connect { display: flex; flex-direction: column; gap: 10px; line-height: 1.45; }
+.claude-connect p, .claude-connect ol, .claude-connect ul { margin: 0; }
+.claude-connect h3 { font-size: 13.500px; margin: 6px 0 0; }
+.claude-connect ol { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.cc-state { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); overflow-wrap: anywhere; }
+.cc-state .icon { flex: none; margin-top: 2px; }
+.cc-state.ok .icon { color: var(--ok); }
+.cc-state.warn .icon, .cc-state.error .icon { color: var(--danger); }
+.cc-state.error { background: var(--danger-soft); }
+.cc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cc-examples { list-style: none; padding: 0; margin-top: 6px !important; display: flex; flex-direction: column; gap: 5px; }
+.cc-examples li, .cc-code { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.cc-examples li span, .cc-code code { flex: 1; min-width: 0; }
+.cc-code code { background: none; padding: 0; overflow-wrap: anywhere; user-select: all; }
+.claude-connect details { border-top: 1px solid var(--border); padding-top: 10px; }
+.claude-connect details > * + * { margin-top: 8px; }
+.claude-connect summary { cursor: pointer; font-weight: 600; }
+.cc-files { padding-left: 18px; overflow-wrap: anywhere; font-size: 12px; }

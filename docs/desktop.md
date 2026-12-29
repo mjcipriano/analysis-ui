@@ -84,6 +84,24 @@ start `analysis-ui` in the folder.
   **Save as** dialog. In the browser the file goes to your downloads folder as usual.
 * **Closing the window quits the app** and stops its R processes.
 
+## Use it with your Claude account
+
+With [Claude Desktop](https://claude.com/download) signed in to your Claude account, Claude can work in this app
+for you — no API key, no files to edit:
+
+1. **File → Connect to Claude… → Add to Claude Desktop.**
+2. Quit Claude Desktop completely (Windows: its icon next to the clock → **Quit**) and open it again.
+3. Ask, for example: “Open Analysis UI, load the Treatment groups example, compare the groups and make a graph.”
+
+Claude works in the app's window, so you see everything it does; when the app is closed Claude can open it. What
+Claude reads from your tables and graphs is sent to Anthropic as part of the conversation. Details, the other
+ways to connect (desktop extension, Claude Code) and troubleshooting:
+[MCP server → Use it with your Claude account](mcp.md#use-it-with-your-claude-account).
+
+The connection starts the program `analysis-ui-mcp` in the installation folder. Install or unpack the app before
+connecting (on macOS: in **Applications**), connect again if you move it, and quit Claude Desktop before
+installing an update.
+
 ## Where your data lives
 
 The app runs entirely on your computer and listens on `127.0.0.1` only (normally port 18765), so other
@@ -159,6 +177,8 @@ should be of similar size (the R part of the Full installer is an estimate until
 | With UMAP (macOS, Linux; Windows Full without its R) | 640 MB | 230 MB (AppImage), 250 MB (.tar.gz) |
 | R with its packages (Windows Full only, in addition) | about 300–400 MB | about 100–150 MB |
 
+The MCP server for Claude adds about 10 MB installed (measured on Linux, version 0.10.0).
+
 The scientific Python stack accounts for most of it (pyarrow 95 MB, SciPy 70 MB, the Python runtime, NumPy,
 pandas, scikit-learn, matplotlib …); UMAP adds numba and LLVM (about 180 MB).
 
@@ -191,7 +211,8 @@ Then, per platform:
 
 `analysis-ui --smoke-test` starts the server without a window and checks the web app, the sample data, the
 fonts, a Python analysis, a matplotlib graph, a figure with an icon exported as PNG and PDF (cairo), t-SNE,
-UMAP, an interactive graph and its static export, and — when R is found — an R analysis and a ggplot2 graph.
+UMAP, an interactive graph and its static export, the MCP server (`analysis-ui-mcp` started over stdio:
+initialize, the list of tools, one call) and — when R is found — an R analysis and a ggplot2 graph.
 `--expect-r`, `--expect-umap` and `--expect-plotly-export` turn “not available” into a failure.
 
 From a source checkout the same launcher runs with `pip install -e "./backend[desktop]"` and

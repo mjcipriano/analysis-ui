@@ -34,6 +34,21 @@ async function post<T>(url: string, body: unknown, signal?: AbortSignal, send: t
 
 export type Reply<T> = ({ status: 'ok' } & T) | { status: 'error'; message: string }
 
+/** "Connect to Claude": where Claude Desktop's settings are and whether they start this installation. */
+export interface ClaudeStatus {
+  platform: 'windows' | 'mac' | 'linux'
+  claude_found: boolean
+  connected: boolean
+  current: boolean
+  targets: { path: string; kind: string; live: boolean; exists: boolean; current: boolean; error: string | null; entry: { command: string; args: string[] } | null }[]
+  command: { command: string; args: string[]; env?: Record<string, string> }
+  problem: string | null
+  warning: string | null
+  claude_code: string
+  written?: string[]
+  backups?: string[]
+}
+
 /** POST a JSON body and download the file the server answers with. */
 export async function exportFile(url: string, body: unknown, fallbackName: string): Promise<void> {
   const res = await fetchGated(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -51,6 +66,10 @@ export async function exportFile(url: string, body: unknown, fallbackName: strin
 
 export const api = {
   catalog: async (): Promise<Catalog> => (await fetch('/api/catalog')).json(),
+
+  claudeStatus: async (): Promise<Reply<ClaudeStatus>> => (await fetch('/api/claude/status', { cache: 'no-store' })).json(),
+  claudeAdd: () => post<Reply<ClaudeStatus>>('/api/claude/add', {}),
+  claudeRemove: () => post<Reply<ClaudeStatus>>('/api/claude/remove', {}),
 
   runAnalysis: (analysis: string, options: object, columns: WireColumn[], signal?: AbortSignal) =>
     post<Reply<{ results: Results }>>('/api/analyses/run', { analysis, options, data: { columns } }, signal),

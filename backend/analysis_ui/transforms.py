@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .formula import evaluate
 from .core.dataset import frame_to_wire, to_frame
 from .core.errors import AnalysisError
 
@@ -87,14 +88,7 @@ def transform(data: dict, op: str, columns: list[str], formula: str = "", name: 
             raise AnalysisError("Type a formula, for example:  log10(`Dose`) * 2  or  A / B")
         num = pd.DataFrame({c: (pd.to_numeric(df[c].astype(object), errors="coerce")
                                 if isinstance(df[c].dtype, pd.CategoricalDtype) else df[c]) for c in df.columns})
-        try:
-            res = num.eval(formula, engine="python")
-        except Exception as exc:
-            raise AnalysisError(
-                f"The formula could not be evaluated: {exc}. Put column names that contain spaces "
-                f"or symbols in backticks, e.g. `Drug A` / `Control`.") from None
-        if np.isscalar(res):
-            res = pd.Series([res] * len(df))
+        res = evaluate(formula, {str(c): pd.to_numeric(num[c], errors="coerce") for c in num.columns}, len(df))
         out = pd.DataFrame({name.strip() or "Computed": pd.to_numeric(pd.Series(res), errors="coerce").replace([np.inf, -np.inf], np.nan)})
         return frame_to_wire(out)
     if not columns:

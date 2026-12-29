@@ -27,10 +27,14 @@ TIMEOUT = float(os.environ.get("AUI_AI_TIMEOUT", "120"))
 
 def resolve_config(cfg: dict | None) -> dict:
     cfg = cfg or {}
-    base = (cfg.get("base_url") or os.environ.get("AUI_OPENAI_BASE_URL") or DEFAULT_BASE).strip().rstrip("/")
-    if base.endswith("/chat/completions"):
-        base = base[: -len("/chat/completions")]
-    key = (cfg.get("api_key") or os.environ.get("AUI_OPENAI_API_KEY") or "").strip()
+    def address(url: str) -> str:
+        url = url.strip().rstrip("/")
+        return url[: -len("/chat/completions")] if url.endswith("/chat/completions") else url
+
+    own = address(os.environ.get("AUI_OPENAI_BASE_URL") or DEFAULT_BASE)
+    base = address(cfg.get("base_url") or own)
+    # the server's own key goes only to the server's own AI address, never to one a caller names
+    key = (cfg.get("api_key") or (os.environ.get("AUI_OPENAI_API_KEY") if base == own else "") or "").strip()
     model = (cfg.get("model") or os.environ.get("AUI_OPENAI_MODEL") or DEFAULT_MODEL).strip()
     if not re.match(r"^https?://", base):
         raise AnalysisError("The AI server address must start with http:// or https://.")

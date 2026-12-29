@@ -34,7 +34,7 @@ interface State extends Project {
   /** true while an external agent (MCP) or the assistant is driving the app */
   agentBusy: boolean
   /** which overlay is open */
-  ui: { assistant: boolean; aiSettings: boolean; palette: boolean; newTable: { tab?: 'types' | 'guide'; kind?: TableKind } | null; tableType: string | null; aiImport: { files?: File[]; text?: string } | null; help: { tab: 'start' | 'tables' | 'choose' | 'analyses' | 'graphs' | 'glossary' | 'keys'; id?: string } | null }
+  ui: { assistant: boolean; aiSettings: boolean; claudeConnect: boolean; palette: boolean; newTable: { tab?: 'types' | 'guide'; kind?: TableKind } | null; tableType: string | null; aiImport: { files?: File[]; text?: string } | null; help: { tab: 'start' | 'tables' | 'choose' | 'analyses' | 'graphs' | 'glossary' | 'keys'; id?: string } | null }
   setUi: (patch: Partial<State['ui']>) => void
   allStyles: () => StyleSet[]
   applyStyle: (styleId: string, graphIds?: string[]) => number
@@ -216,7 +216,7 @@ export const useStore = create<State>((set, get) => ({
   defaultStyle: null,
   multi: [],
   agentBusy: false,
-  ui: { assistant: false, aiSettings: false, palette: false, newTable: null, tableType: null, aiImport: null, help: null },
+  ui: { assistant: false, aiSettings: false, claudeConnect: false, palette: false, newTable: null, tableType: null, aiImport: null, help: null },
   setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
   catalog: null,
   catalogError: null,

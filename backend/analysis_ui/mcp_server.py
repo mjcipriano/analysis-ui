@@ -4,8 +4,9 @@ It lets an MCP client (Claude Desktop, Claude Code, …) start the app, load
 data into it, run analyses, make and restyle graphs, build multi-panel figures
 and look at the results.
 
-The server speaks MCP over stdio and talks to the Analysis UI HTTP server
-(``AUI_URL``, default ``http://127.0.0.1:8765``):
+The server speaks MCP over stdio and talks to the Analysis UI HTTP server:
+``AUI_URL`` when set, else the running desktop application (found through its
+lock file), else ``http://127.0.0.1:8765``.
 
 * catalog and "headless" tools call the HTTP API directly;
 * app-control tools are relayed to the open browser window through
@@ -28,6 +29,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from . import desktop
+
 try:                                    # mcp 1.x
     from mcp.server.fastmcp import FastMCP, Image
 except ImportError:                     # mcp 2.x renamed FastMCP to MCPServer
@@ -37,14 +40,15 @@ DEFAULT_URL = "http://127.0.0.1:8765"
 MAX_TEXT = 14000            # characters returned by one tool call
 MAX_ROWS = 40               # rows shown per result table
 FORMATS = ("png", "svg", "pdf", "tiff", "jpg")
+DESKTOP_WAIT = 45.0         # seconds start_app waits for the desktop application and its window
 
 INSTRUCTIONS = """\
 Analysis UI is a point-and-click statistics and graphing app (Python + R). \
-These tools let you operate the app that the user sees in their browser.
+These tools let you operate the app that the user sees on their screen.
 
 Typical workflow:
-1. start_app - starts the server if needed and opens the app window. App-control tools need that window \
-to be open; if a tool says the window is not connected, ask the user to open the URL.
+1. start_app - starts the app if needed and opens its window. App-control tools need that window \
+to be open; if a tool says it is closed, call start_app again or ask the user to open Analysis UI.
 2. Load data: import_file (a local CSV/Excel/SPSS/... file), create_table (values you have), import_text, \
 or load_sample (list_samples). Give create_table a `kind` (column, grouped, xy, contingency, survival, parts, \
 variables, nested): analyses and graphs of such a table fill in their data columns by themselves.
@@ -70,8 +74,12 @@ _started: subprocess.Popen | None = None      # the server process started by st
 _catalog_cache: dict[str, tuple[float, dict]] = {}
 
 
+TOOLS: dict[str, str] = {}              # name -> first line of its description, filled by @tool
+
+
 def _tool(fn):
     """Register a tool without a structured-output schema (text / image only)."""
+    TOOLS[fn.__name__] = " ".join((fn.__doc__ or "").split("\n\n")[0].split())
     try:
         mcp.tool(structured_output=False)(fn)
     except TypeError:                   # older SDKs have no structured_output switch
@@ -85,10 +93,31 @@ class ToolError(Exception):
 
 
 def base_url() -> str:
-    return (os.environ.get("AUI_URL") or DEFAULT_URL).rstrip("/")
+    """``AUI_URL`` if set; else the running desktop application (its lock file names the port); else the
+    address of ``analysis-ui``."""
+    url = os.environ.get("AUI_URL")
+    if url:
+        return url.rstrip("/")
+    lock = _desktop_instance()
+    return f"http://{desktop.HOST}:{lock['port']}" if lock else DEFAULT_URL
+
+
+def _desktop_instance() -> dict | None:
+    """The lock of the running desktop application, if one answers."""
+    return desktop.running_instance(desktop.user_data_dir(), timeout=1.0)
+
+
+def _desktop_install() -> bool:
+    """Is it the desktop application that start_app should open (and not ``analysis-ui`` in a browser)?"""
+    if getattr(sys, "frozen", False) or os.environ.get("AUI_MCP_APP") == "desktop":
+        return True
+    return not os.environ.get("AUI_URL") and _desktop_instance() is not None
 
 
 def _not_running() -> str:
+    if _desktop_install() and not os.environ.get("AUI_URL"):
+        return ("Analysis UI is not running (its window was closed, or it has not been opened yet). Call start_app "
+                "to open it, then try again.")
     return (f"Analysis UI is not running at {base_url()}. Call start_app first "
             "(or set the AUI_URL environment variable if it runs elsewhere).")
 
@@ -151,9 +180,12 @@ def _call(action: str, args: dict | None = None, timeout: float = 90.0) -> Any:
         return reply.get("result")
     code, message = reply.get("code"), reply.get("message") or reply.get("detail") or "The action failed."
     if code == "no_app":
-        raise ToolError(f"No Analysis UI window is open, so “{action}” cannot run. The app must be open in a "
-                        f"browser at {base_url()} — call start_app, or ask the user to open that address, "
-                        "then try again. (run_analysis_on_data and render_graph_from_data work without it.)")
+        where = ("The Analysis UI window must be open — call start_app, or ask the user to open Analysis UI"
+                 if _desktop_install() else
+                 f"The app must be open in a browser at {base_url()} — call start_app, or ask the user to open "
+                 "that address")
+        raise ToolError(f"No Analysis UI window is open, so “{action}” cannot run. {where}, then try again. "
+                        "(run_analysis_on_data and render_graph_from_data work without it.)")
     if code == "timeout":
         raise ToolError(f"{message} The app window may be in a background tab or busy; try again.")
     raise ToolError(str(message))
@@ -517,8 +549,9 @@ def _status_text() -> str:
     eng = cat.get("engines") or {}
     r = f"R {eng.get('r_version') or ''}".strip() if eng.get("r") else "R not available (R analyses and ggplot2 graphs are disabled)"
     n = _connected()
+    how = "Open Analysis UI (or call start_app)" if _desktop_install() else f"Open {base_url()} in a browser"
     window = (f"{n} app window{'s' if n != 1 else ''} connected — app-control tools are ready." if n else
-              f"No app window is connected. Open {base_url()} in a browser to use the app-control tools "
+              f"No app window is connected. {how} to use the app-control tools "
               "(catalog tools, run_analysis_on_data and render_graph_from_data work without it).")
     return (f"Analysis UI {cat.get('version', '')} is running at {base_url()}\n"
             f"Engines: Python, {r}\n"
@@ -543,18 +576,100 @@ def _open_browser(url: str) -> bool:
         return False
 
 
+# ------------------------------------------------------- the desktop application
+def _desktop_command() -> list[str]:
+    """The program that opens the desktop application that belongs to this MCP server."""
+    if not getattr(sys, "frozen", False):
+        python = sys.executable
+        if os.name == "nt" and Path(python).with_name("pythonw.exe").is_file():
+            python = str(Path(python).with_name("pythonw.exe"))
+        return [python, "-m", "analysis_ui.desktop"]
+    if sys.platform.startswith("linux") and os.environ.get("APPIMAGE"):
+        return [os.environ["APPIMAGE"]]
+    exe = Path(sys.executable).with_name("analysis-ui.exe" if os.name == "nt" else "analysis-ui")
+    bundle = exe.parent.parent.parent                       # "Analysis UI.app"/Contents/MacOS/analysis-ui
+    if sys.platform == "darwin" and bundle.suffix == ".app" and not os.environ.get("AUI_DATA_DIR"):
+        return ["open", "-a", str(bundle)]                  # as from the Finder: a window, its own process
+    return [str(exe)]
+
+
+def _launch_desktop(port: int | None = None) -> None:
+    """Start the application with its window, independent of this process (and of the client that started us):
+    it must stay open when the conversation or Claude Desktop ends."""
+    cmd = _desktop_command()
+    env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}      # a new program, not a part of this one
+    quiet: dict[str, Any] = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    if port:
+        cmd += ["--port", str(port)]
+    elif os.name == "nt" and getattr(sys, "frozen", False) and not os.environ.get("AUI_DATA_DIR"):
+        # Through Explorer, as a double click would: not inside the sandbox or process group of an MSIX-packaged
+        # client, and with the user's own environment (R is found, settings land in the real AppData)
+        explorer = Path(os.environ.get("SYSTEMROOT") or r"C:\Windows") / "explorer.exe"
+        if explorer.is_file():
+            subprocess.Popen([str(explorer), *cmd], **quiet)
+            return
+    if os.name == "nt":
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
+        try:
+            subprocess.Popen(cmd, creationflags=flags | breakaway, **quiet)
+        except OSError:                                     # the job does not allow to leave it
+            subprocess.Popen(cmd, creationflags=flags, **quiet)
+    else:
+        subprocess.Popen(cmd, start_new_session=True, **quiet)
+
+
+def _start_desktop(show: bool) -> str:
+    """start_app for the desktop application: open it (with its window) or bring it forward."""
+    configured = os.environ.get("AUI_URL")
+    deadline = time.monotonic() + DESKTOP_WAIT
+    lock = _desktop_instance()
+    if lock is None and not (configured and _healthy()):
+        port = None
+        if configured:
+            parsed = urlparse(base_url())
+            if (parsed.hostname or "") not in ("127.0.0.1", "localhost", "::1"):
+                return (f"Nothing answers at {base_url()}, and it is not a local address, so it cannot be started "
+                        "from here.")
+            port = parsed.port
+        try:
+            _launch_desktop(port)
+        except OSError as exc:
+            return f"Could not open Analysis UI ({exc}). Ask the user to open it."
+        while time.monotonic() < deadline and not (_desktop_instance() or (configured and _healthy(1.0))):
+            time.sleep(0.3)
+        if not (_desktop_instance() or (configured and _healthy())):
+            return ("Analysis UI is being opened but is not ready yet (the first start can take a minute). Wait a "
+                    "little and call app_status; if no window appeared, ask the user to open Analysis UI.")
+        note = "Opened Analysis UI."
+    else:
+        note = "Analysis UI was already running."
+        if show and lock and not _connected():
+            desktop.activate_running(lock, [])              # show the window (or the browser) again
+    # the window connects a moment after the server answers
+    while time.monotonic() < deadline and not _connected():
+        time.sleep(0.3)
+    if not _connected():
+        note += (" Its window has not connected yet: wait a moment and call app_status, or ask the user to look at "
+                 "the Analysis UI window.")
+    return note + "\n" + _status_text()
+
+
 @tool
 def start_app(open_browser: bool = True) -> str:
     """Start Analysis UI (if it is not already running) and open its window.
 
-    Starts the local server as a background process when nothing answers at the
-    configured address, waits until it is ready and, with open_browser=true,
-    opens the app in the user's default browser. Returns the app URL, the
-    available engines (Python, R version) and whether an app window is
-    connected. App-control tools (create_table, add_analysis, add_graph, …)
-    need a connected window; in a remote or headless environment the user has
-    to open the returned URL themselves. Safe to call repeatedly.
+    With the installed desktop application this opens the application window
+    (or brings it forward). With `analysis-ui` installed by pip it starts the
+    local server in the background and, with open_browser=true, opens the app in
+    the default browser. Returns the address, the available engines (Python, R
+    version) and whether an app window is connected. App-control tools
+    (create_table, add_analysis, add_graph, …) need a connected window; in a
+    remote or headless environment the user has to open the returned address
+    themselves. Safe to call repeatedly.
     """
+    if _desktop_install():
+        return _start_desktop(open_browser)
     global _started
     url = base_url()
     notes = []
