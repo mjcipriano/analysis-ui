@@ -36,26 +36,9 @@ and they recalculate. Nothing is ever "run once and frozen".
   tables when you confirm. The AI only decides where the tables are; the
   values are copied by the program.
 
-### Two ways to lay out groups — both work everywhere
-
-**One column per group** (as in GraphPad Prism):
-
-| Control | Drug A | Drug B |
-|---|---|---|
-| 98 | 84 | 70 |
-| 102 | 91 | 69 |
-
-**Values plus a grouping column** (tidy data, as in R or jamovi):
-
-| Response | Treatment |
-|---|---|
-| 98 | Control |
-| 84 | Drug A |
-
-Use whichever your data already have. Designs with two or more factors
-(treatment × sex), covariates, or repeated measures need the second form:
-one row per observation and one column per variable. *Transform → Reshape*
-converts between the two.
+Pasted and imported data arrive as **general** tables: their columns are used
+exactly as they are. To get a layout made for your experiment, with the right
+analyses filled in, use a [table type](#3-table-types).
 
 ### Column types
 
@@ -71,7 +54,164 @@ prepared separately. Three wells pipetted from the same sample are technical
 replicates, not three subjects: average them, or use a nested analysis.
 Getting this wrong is the most common cause of P values that are too small.
 
-## 3. Choosing and running an analysis
+## 3. Table types
+
+**New data table** (start page, the **+** beside *Data tables*, or Ctrl/⌘+K)
+shows eight layouts, each with a small picture, what goes in it, what it suits
+and an example dataset. The type of a table decides which analyses and graphs
+are offered first, and fills in their columns for you. Everything else stays
+available under *All*.
+
+### Which table do I need?
+
+The second tab of that dialog asks up to four questions: what you measured,
+how many things define your groups, whether the same subjects were measured
+more than once, and whether you have the individual values or only mean and
+error. It ends with a recommendation, the reason for it and a small worked
+example. In short:
+
+| You have … | Use |
+|---|---|
+| one value per subject, groups defined by one thing | **Column** |
+| the same, groups defined by two things (treatment and time) | **Grouped** |
+| measurements at a series of doses, times or concentrations | **XY** |
+| numbers of subjects by group and outcome | **Contingency** |
+| time until an event, some subjects still event-free | **Survival** |
+| counts that add up to one total | **Parts of a whole** |
+| several different measurements on each subject | **Multiple variables** |
+| many measurements from each animal or dish | **Nested** |
+
+### The eight types
+
+**Column** — one column per group; groups may have different numbers of
+values. Tick **Rows are matched (same subject)** when one row is one subject
+(before and after, every donor in every condition): paired and
+repeated-measures tests are then offered first. A first column of subject names
+is kept as row titles.
+
+| Control | Drug A | Drug B |
+|---|---|---|
+| 98 | 84 | 70 |
+| 102 | 91 | 69 |
+
+*t tests, one-way and repeated-measures ANOVA, rank tests, descriptives, ROC ·
+bar, scatter, box, violin, before–after graphs*
+
+A t test starts with the first two columns (change them in its panel). An ROC
+curve takes the first column as the controls and the second as the patients;
+move a column with its ▾ menu to change which.
+
+**Grouped** — two factors: one in the rows, the other in the column groups,
+with replicates side by side in subcolumns. Name both factors above the table
+(*Rows are*, *Columns are*).
+
+| Time | Control 1 | Control 2 | Treated 1 | Treated 2 |
+|---|---|---|---|---|
+| Week 0 | 101 | 99 | 98 | 102 |
+| Week 4 | 330 | 310 | 205 | 220 |
+
+*Two-way ANOVA, multiple t tests (one per row; two column groups), mixed model
+· grouped bar, points, box and violin graphs, interaction lines*
+
+**XY** — X in the first column, one column group per Y data set, replicates
+for the same X in subcolumns.
+
+*Curve fitting and dose–response, linear and simple logistic regression,
+correlation, area under the curve, standard curves · XY scatter, lines,
+regression and dose–response graphs*
+
+**Contingency** — one row per group, one column per outcome, each cell the
+exact number of subjects.
+
+*Chi-square and Fisher's exact test, relative risk, odds ratio · grouped bars
+of the counts, count bars, heat map*
+
+**Survival** — one row per subject: the elapsed time, then 1 (the event
+happened) or 0 (censored) in the column of the subject's group.
+
+| Months | Control | Treated |
+|---|---|---|
+| 5.2 | 1 | |
+| 21.0 | | 0 |
+
+*Kaplan–Meier with log-rank test, Cox regression · survival curves*
+
+**Parts of a whole** — a category and its count or fraction on each row.
+
+*Binomial test and chi-square goodness of fit, confidence interval of a
+proportion (these need whole counts) · pie, donut, count bars*
+
+**Multiple variables** — tidy data: one row per observation, one column per
+variable (numbers and categories).
+
+*Correlation, multiple, logistic and Poisson regression, two-way and N-way
+ANOVA (including three factors), mixed models, PCA and clustering ·
+correlation matrix, XY, heat map*
+
+**Nested** — column groups are treatments, each subcolumn is one subgroup (an
+animal, a culture; rename it from the ▾ menu) and its rows are repeated
+measurements of it.
+
+*Nested t test and nested one-way ANOVA · SuperPlot*
+
+### Individual values or mean and error
+
+Column, Grouped, XY and Nested tables take the individual replicate values;
+the app computes mean, SD, SEM, confidence interval or range. Column, Grouped
+and XY tables can instead take **mean, SD and N** or **mean, SEM and N** that
+were calculated elsewhere (not Nested). Such a table offers only what can be
+computed from summaries:
+
+| Table of means | Analyses | Graphs |
+|---|---|---|
+| Column | t test (two groups), one-way ANOVA, descriptives | bar, column scatter |
+| Grouped | two-way ANOVA, multiple t tests (two column groups), descriptives | grouped bar, grouped points, interaction lines |
+| XY | curve fitting, linear regression, area under the curve, multiple t tests (two data sets), descriptives | XY scatter, lines, regression, dose–response, bubble |
+
+Everything else (rank tests, paired tests, normality checks, graphs of single
+points) needs the individual values, and is greyed out with that explanation.
+
+### Editing a table
+
+- **+ Group / + Data set / + Outcome** adds one; the ▾ on a column (or a click
+  on the group header) renames, moves or deletes it.
+- **Replicates** (or **Subgroups per group**) adds or removes subcolumns; a
+  single subcolumn can be added to one group from its ▾ menu.
+- **Paste** a block from a spreadsheet onto the top-left cell. A header row
+  names the groups (leave the cells to its right blank, or repeat the name,
+  where a group has several subcolumns), and row labels may be included. A
+  table of means per group also accepts rows of *Group, Mean, SD, N*.
+- Leave a cell empty where there is no value. **Excluded** values stay visible
+  and are left out. Neither is ever counted as zero.
+- *Transform* on a table with a layout makes a transformed **copy** with the
+  same layout; normalisations treat all replicates of a data set together.
+
+### Changing the type
+
+Click **Table type: … change / what is this?** above the table. A change that
+keeps every value is made in place (Ctrl/⌘+Z undoes it), and the analyses and
+graphs of the table follow. A change that would lose something says what, and
+makes a converted **copy**, leaving the original as it is.
+
+| From | To | |
+|---|---|---|
+| General, Multiple variables | Column, Grouped, XY, Survival, Contingency, Parts, Nested | you choose which column plays which role; a copy if other columns would be left out |
+| Column, Grouped, XY, Nested, Survival, Contingency, Parts | Multiple variables | one row per observation |
+| Column, Grouped, XY (individual values) | the same type with mean, SD/SEM and N | always a copy |
+| Mean and SD | Mean and SEM, and back | in place when every entry has N |
+| Nested | Column of subgroup means | always a copy |
+| Contingency with one outcome | Parts of a whole | in place |
+
+Projects and imported files without a type keep working exactly as before. In
+them, and in a Multiple variables table, a comparison of groups can be given
+either as one column per group or as a values column plus a grouping column;
+*Transform → Reshape* converts between the two.
+
+Not covered by a table layout: three factors (use Multiple variables with three
+factor columns), and repeated measures in two factors (Multiple variables with
+a subject column).
+
+## 4. Choosing and running an analysis
 
 Click **Analyze**. If you know what you want, search for it. If not, click
 **Not sure which one?** — a few plain-language questions (How many groups?
@@ -110,7 +250,7 @@ In an analysis:
 - When a method here differs from another program's default, the table
   footnote names the method used.
 
-## 4. Graphs
+## 5. Graphs
 
 Click **Graph** and pick a type; the gallery shows what each looks like.
 
@@ -397,7 +537,7 @@ optional `cairosvg` package (`pip install 'analysis-ui[office]'`); SVG export
 always works. The icon
 format, for adding your own, is described in [icons.md](icons.md).
 
-## 5. Working faster
+## 6. Working faster
 
 | | |
 |---|---|
@@ -407,11 +547,16 @@ format, for adding your own, is described in [icons.md](icons.md).
 | Select columns → Analyze | Use only the selected columns |
 | Ctrl/Shift-click in the sidebar | Select several items for bulk actions |
 
-## 6. Saving
+## 7. Saving
 
 *File → Save project* writes one `.aui.json` file with tables, analyses,
 graphs, layouts and styles. The session is also kept in the browser between
 visits.
+
+Exporting a data table keeps its layout readable: subcolumns are headed
+“Group – replicate 1”, “Group – Mean” and so on. The `.pzfx` export keeps the
+subcolumns of XY and Grouped tables of individual values and the Contingency
+and Survival layouts; other tables are written as plain columns.
 
 ## Recent projects
 

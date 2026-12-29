@@ -3,12 +3,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { cleanOptions, missingInputs, referencedColumns, toWire } from './data'
 import { useStore } from './store'
-import type { AnalysisDef, AnalysisItem, GraphDef, GraphItem, OptionDef, Sheet } from './types'
+import { analysisView } from './tables'
+import { unsupported } from './wiring'
+import type { AnalysisDef, AnalysisItem, GraphDef, GraphItem, Sheet } from './types'
 
 const DEBOUNCE_MS = 280
 
-function wireFor(schema: OptionDef[], options: Record<string, any>, sheet: Sheet) {
-  return toWire(sheet, referencedColumns(schema, options))
+/** The columns an analysis or graph type needs, taken from the analysis view of its table. */
+function wireFor(def: AnalysisDef | GraphDef, options: Record<string, any>, table: Sheet) {
+  const sheet = analysisView(table, def.id)
+  return toWire(sheet, referencedColumns(def.options, options))
 }
 
 /** Keeps an analysis up to date with its options and data while it is on screen. */
@@ -23,7 +27,13 @@ export function useAnalysisRunner(item: AnalysisItem, def: AnalysisDef | undefin
       patchItem(item.id, { status: 'error', message: `This analysis is unavailable: ${def.unavailable_reason ?? 'engine missing'}.`, ranKey: key })
       return
     }
-    const missing = missingInputs(def.options, item.options, sheet)
+    const no = unsupported(def, sheet)
+    if (no) {
+      patchItem(item.id, { status: 'error', message: no, ranKey: key })
+      return
+    }
+    const view = analysisView(sheet, def.id)
+    const missing = missingInputs(def.options, item.options, view)
     if (missing.length) {
       patchItem(item.id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
       return
@@ -32,7 +42,7 @@ export function useAnalysisRunner(item: AnalysisItem, def: AnalysisDef | undefin
     const timer = window.setTimeout(async () => {
       patchItem(item.id, { status: 'running' })
       try {
-        const res = await api.runAnalysis(def.id, cleanOptions(def.options, item.options, sheet), wireFor(def.options, item.options, sheet), ctrl.signal)
+        const res = await api.runAnalysis(def.id, cleanOptions(def.options, item.options, view), wireFor(def, item.options, sheet), ctrl.signal)
         if (ctrl.signal.aborted) return
         if (res.status === 'ok') patchItem(item.id, { status: 'ok', results: res.results, message: undefined, ranKey: key })
         else patchItem(item.id, { status: 'error', message: res.message, ranKey: key })
@@ -59,7 +69,13 @@ export function useGraphRunner(item: GraphItem, def: GraphDef | undefined, sheet
 
   useEffect(() => {
     if (!def || !sheet || item.ranKey === key) return
-    const missing = missingInputs(def.options, item.options, sheet)
+    const no = unsupported(def, sheet)
+    if (no) {
+      patchItem(item.id, { status: 'error', message: no, ranKey: key })
+      return
+    }
+    const view = analysisView(sheet, def.id)
+    const missing = missingInputs(def.options, item.options, view)
     if (missing.length) {
       patchItem(item.id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
       return
@@ -68,7 +84,7 @@ export function useGraphRunner(item: GraphItem, def: GraphDef | undefined, sheet
     const timer = window.setTimeout(async () => {
       patchItem(item.id, { status: 'running' })
       try {
-        const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, sheet) }, wireFor(def.options, item.options, sheet), ctrl.signal)
+        const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, view) }, wireFor(def, item.options, sheet), ctrl.signal)
         if (ctrl.signal.aborted) return
         if (res.status === 'ok') patchItem(item.id, res.figure ? { status: 'ok', figure: res.figure, meta: res.meta, message: undefined, ranKey: key } : { status: 'ok', svg: res.svg, figure: undefined, meta: res.meta, message: undefined, ranKey: key })
         else patchItem(item.id, { status: 'error', message: res.message, ranKey: key })
@@ -83,9 +99,7 @@ export function useGraphRunner(item: GraphItem, def: GraphDef | undefined, sheet
   return { rerun: () => setNonce((n) => n + 1) }
 }
 
-export function wireForItem(schema: OptionDef[], options: Record<string, any>, sheet: Sheet) {
-  return wireFor(schema, options, sheet)
-}
+export const wireForItem = wireFor
 
 // ---------------------------------------------------------------------------
 // Running items that are not on screen (assistant, MCP bridge, graph board).
@@ -107,12 +121,15 @@ export function runItemNow(id: string): Promise<void> {
       if (!def || !sheet) return
       const key = JSON.stringify([item.analysisId, item.options, sheet.id, sheet.version, 0])
       if (item.ranKey === key && item.status !== 'running') return
-      const missing = missingInputs(def.options, item.options, sheet)
+      const view = analysisView(sheet, def.id)
+      const missing = missingInputs(def.options, item.options, view)
       if (!def.available) return s.patchItem(id, { status: 'error', message: `This analysis is unavailable: ${def.unavailable_reason ?? 'engine missing'}.`, ranKey: key })
+      const no = unsupported(def, sheet)
+      if (no) return s.patchItem(id, { status: 'error', message: no, ranKey: key })
       if (missing.length) return s.patchItem(id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
       s.patchItem(id, { status: 'running' })
       try {
-        const res = await api.runAnalysis(def.id, cleanOptions(def.options, item.options, sheet), wireFor(def.options, item.options, sheet))
+        const res = await api.runAnalysis(def.id, cleanOptions(def.options, item.options, view), wireFor(def, item.options, sheet))
         if (res.status === 'ok') useStore.getState().patchItem(id, { status: 'ok', results: res.results, message: undefined, ranKey: key })
         else useStore.getState().patchItem(id, { status: 'error', message: res.message, ranKey: key })
       } catch (e: any) {
@@ -123,11 +140,14 @@ export function runItemNow(id: string): Promise<void> {
       if (!def || !sheet) return
       const key = JSON.stringify([item.graphType, item.engine, item.options, sheet.id, sheet.version, 0])
       if (item.ranKey === key && item.status !== 'running') return
-      const missing = missingInputs(def.options, item.options, sheet)
+      const no = unsupported(def, sheet)
+      if (no) return s.patchItem(id, { status: 'error', message: no, ranKey: key })
+      const view = analysisView(sheet, def.id)
+      const missing = missingInputs(def.options, item.options, view)
       if (missing.length) return s.patchItem(id, { status: 'incomplete', message: missing.join(' · '), ranKey: key })
       s.patchItem(id, { status: 'running' })
       try {
-        const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, sheet) }, wireFor(def.options, item.options, sheet))
+        const res = await api.renderGraph({ ...graphSpec(item), options: cleanOptions(def.options, item.options, view) }, wireFor(def, item.options, sheet))
         if (res.status === 'ok' && res.figure) {
           // off-screen (board, assistant): the interactive figure plus a static picture for thumbnails
           useStore.getState().patchItem(id, { status: 'ok', figure: res.figure, meta: res.meta, message: undefined, ranKey: key })

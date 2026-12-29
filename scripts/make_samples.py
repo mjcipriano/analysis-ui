@@ -11,9 +11,11 @@ rng = np.random.default_rng(20240607)
 index = []
 
 
-def save(id, name, description, df, hint):
+def save(id, name, description, df, hint, table=None):
+    """``table``: the kind of data table the example opens as (see frontend/src/tables.ts)."""
     df.to_csv(OUT / f"{id}.csv", index=False)
-    index.append({"id": id, "name": name, "description": description, "file": f"{id}.csv", "hint": hint})
+    index.append({"id": id, "name": name, "description": description, "file": f"{id}.csv", "hint": hint,
+                  **({"table": table} if table else {})})
 
 
 # 1 column table
@@ -22,13 +24,13 @@ save("treatment_groups", "Treatment groups (column table)",
      "Four independent groups, one column each — t tests, one-way ANOVA, column graphs.",
      pd.DataFrame({"Control": rng.normal(100, 12, n).round(1), "Drug A": rng.normal(88, 13, n).round(1),
                    "Drug B": rng.normal(71, 11, n).round(1), "Drug C": rng.normal(96, 15, n).round(1)}),
-     "column")
+     "column", {"kind": "column"})
 # 2 paired
 before = rng.normal(142, 14, 15)
 save("paired_bp", "Blood pressure before / after (paired)",
      "The same 15 patients measured twice — paired t test, Wilcoxon, before–after graph.",
      pd.DataFrame({"Patient": [f"P{i+1:02d}" for i in range(15)], "Before": before.round(0),
-                   "After": (before - rng.normal(9, 7, 15)).round(0)}), "paired")
+                   "After": (before - rng.normal(9, 7, 15)).round(0)}), "paired", {"kind": "column", "paired": True})
 # 3 two-way long
 rows = []
 for sex in ("Female", "Male"):
@@ -64,7 +66,7 @@ sbp = 95 + 0.55 * age + 1.1 * (bmi - 26) + np.where(sex == "Male", 5, 0) + rng.n
 save("regression", "Blood pressure, age and BMI (regression)",
      "Continuous outcome with several predictors — correlation, linear and multiple regression.",
      pd.DataFrame({"Age": age.round(0), "BMI": bmi.round(1), "Sex": sex, "Systolic BP": sbp.round(0),
-                   "Hypertension": np.where(sbp > 135, "Yes", "No")}), "xy")
+                   "Hypertension": np.where(sbp > 135, "Yes", "No")}), "xy", {"kind": "variables"})
 # 7 contingency
 trt = np.repeat(["Placebo", "Drug"], [60, 60])
 resp = np.concatenate([rng.choice(["Responder", "Non-responder"], 60, p=[0.25, 0.75]),
@@ -125,6 +127,74 @@ arm = rng.choice(["Monotherapy", "Combination"], 36)
 chg = np.where(arm == "Combination", rng.normal(-32, 30, 36), rng.normal(-8, 30, 36)).clip(-100, 80)
 save("tumor_response", "Best tumor response (waterfall)", "Best percent change in tumor size per patient.",
      pd.DataFrame({"Patient": [f"{i+1:03d}" for i in range(36)], "Best change (%)": chg.round(0), "Arm": arm}), "waterfall")
+
+# ---- one example per type of data table (their own random stream, so the ones above never change)
+rng2 = np.random.default_rng(31)
+NDASH = "–"
+
+
+def subcolumns(name, values, labels=None):
+    """{"Name – replicate 1": [...], …} from an array of shape (rows, replicates)."""
+    return {f"{name} {NDASH} {labels[i] if labels else f'replicate {i + 1}'}": values[:, i] for i in range(values.shape[1])}
+
+
+def noisy(means, sd, reps):
+    return (np.asarray(means, float)[:, None] + rng2.normal(0, sd, (len(means), reps))).round(1)
+
+
+x = np.array([0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30])
+save("table_xy", "XY table: dose–response in triplicate",
+     "An XY table — concentration in X, two compounds as data sets with three replicates each.",
+     pd.DataFrame({"Concentration (µM)": x, **subcolumns("Compound A", noisy(dr(x, 0.12, 1.1), 4, 3)),
+                   **subcolumns("Compound B", noisy(dr(x, 1.4, 0.9, top=92), 4, 3))}),
+     "xy", {"kind": "xy", "yTitle": "Response (%)"})
+weeks = ["Week 0", "Week 2", "Week 4", "Week 6"]
+save("table_grouped", "Grouped table: tumour volume over time",
+     "A grouped table — time points in the rows, control and treated in the column groups, four mice each.",
+     pd.DataFrame({"Time": weeks, **subcolumns("Control", noisy([102, 190, 325, 540], 26, 4)),
+                   **subcolumns("Treated", noisy([99, 140, 205, 290], 24, 4))}),
+     "grouped", {"kind": "grouped", "rowFactor": "Time", "colFactor": "Treatment"})
+
+
+def means_table(groups):
+    cols = {}
+    for name, (mean, sd, n) in groups.items():
+        cols[f"{name} {NDASH} Mean"], cols[f"{name} {NDASH} SD"], cols[f"{name} {NDASH} N"] = mean, sd, n
+    return pd.DataFrame(cols)
+
+
+save("table_column_means", "Column table of means: enzyme activity",
+     "Mean, SD and N of three groups, one row — t tests, one-way ANOVA and bar graphs from summaries.",
+     means_table({"Wild type": ([48.2], [6.1], [8]), "Heterozygote": ([39.5], [5.4], [8]), "Knockout": ([21.7], [4.8], [7])}),
+     "column", {"kind": "column", "entry": "mean_sd_n"})
+table = means_table({"Vehicle": ([12.1, 18.4, 25.2], [2.0, 2.9, 3.5], [6, 6, 6]), "Inhibitor": ([11.8, 14.0, 16.9], [1.9, 2.4, 2.8], [6, 6, 6])})
+table.insert(0, "Time", ["6 h", "24 h", "48 h"])
+save("table_grouped_means", "Grouped table of means: cytokine release",
+     "Mean, SD and N for two treatments at three time points — two-way ANOVA and grouped bars from summaries.",
+     table, "grouped", {"kind": "grouped", "entry": "mean_sd_n", "rowFactor": "Time", "colFactor": "Treatment"})
+save("table_contingency", "Contingency table: response by treatment",
+     "Counts of responders and non-responders on placebo and drug — chi-square and Fisher’s exact test.",
+     pd.DataFrame({"Treatment": ["Placebo", "Drug"], "Responder": [14, 33], "Non-responder": [46, 27]}),
+     "contingency", {"kind": "contingency"})
+rows = []
+for arm, scale in (("Control", 12), ("Treated", 23)):
+    for i in range(20):
+        t, c = rng2.weibull(1.4) * scale, rng2.uniform(8, 36)
+        rows.append({"Months": round(min(t, c), 1), "Control": "", "Treated": "", arm: int(t <= c)})
+save("table_survival", "Survival table: time to relapse",
+     "One row per subject: months, then 1 (relapsed) or 0 (censored) in the column of the arm.",
+     pd.DataFrame(rows), "survival", {"kind": "survival"})
+save("table_parts", "Parts of a whole: cell-cycle phases",
+     "Number of cells in each phase — pie and donut charts, test against expected proportions.",
+     pd.DataFrame({"Phase": ["G0/G1", "S", "G2/M", "Sub-G1"], "Cells": [1184, 452, 297, 67]}),
+     "parts", {"kind": "parts"})
+nested = {}
+for group, mu, mice in (("Control", 14.0, ["Mouse 1", "Mouse 2", "Mouse 3"]), ("Treated", 18.5, ["Mouse 4", "Mouse 5", "Mouse 6"])):
+    per_mouse = mu + rng2.normal(0, 1.2, 3)
+    nested.update(subcolumns(group, (per_mouse + rng2.normal(0, 1.8, (8, 3))).round(1), mice))
+save("table_nested", "Nested table: cell size in six mice",
+     "Eight cells from each of three control and three treated mice — nested t test and SuperPlot.",
+     pd.DataFrame(nested), "nested", {"kind": "nested"})
 
 # samples that were added by hand (their CSV is not generated here) stay registered
 _have = {e["id"] for e in index}

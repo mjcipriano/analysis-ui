@@ -2,7 +2,35 @@ export type ColType = 'continuous' | 'nominal' | 'ordinal'
 export type Cell = number | string | null
 export type Engine = 'matplotlib' | 'ggplot2' | 'plotly'
 
+/** The layout of a data table. Tables without a kind (imported files, older projects) are "general" tables:
+ *  analyses and graphs see their columns exactly as they are. */
+export type TableKind = 'xy' | 'column' | 'grouped' | 'contingency' | 'survival' | 'parts' | 'variables' | 'nested'
+/** What the value cells hold: individual values, or a mean, an error and n that were calculated elsewhere. */
+export type EntryFormat = 'replicates' | 'mean_sd_n' | 'mean_sem_n'
+/** What a column of a structured table holds. Plain value columns (e.g. one group of a column table) have no role. */
+export type ColRole = 'x' | 'title' | 'y' | 'mean' | 'sd' | 'sem' | 'n'
+
+export interface TableSpec {
+  kind: TableKind
+  entry?: EntryFormat
+  /** column tables: each row is one subject (or matched set) */
+  paired?: boolean
+  /** grouped tables: names of the two factors (rows and column groups) */
+  rowFactor?: string
+  colFactor?: string
+  /** XY tables: name of the measured quantity */
+  yTitle?: string
+}
+
 export interface Column {
+  /** structure of a table with a kind: see tables.ts */
+  role?: ColRole
+  /** name of the data set (group) this subcolumn belongs to */
+  set?: string
+  /** position of the subcolumn within its data set */
+  sub?: number
+  /** nested tables: name of the subgroup (e.g. the animal) */
+  subName?: string
   id: string
   name: string
   type: ColType
@@ -15,7 +43,7 @@ export interface Column {
   excluded?: number[]
 }
 
-export interface Sheet {
+export interface Sheet extends Partial<TableSpec> {
   id: string
   name: string
   columns: Column[]
@@ -147,7 +175,12 @@ export type Selection =
   | { kind: 'board' }
 
 export interface WireColumn { name: string; type: ColType; values: Cell[]; levels?: string[]; /** [row, original value] of values left out of the statistics */ excluded?: [number, number][] }
-export interface WireSheet { name: string; columns: WireColumn[] }
+export interface WireSheet {
+  name: string
+  columns: WireColumn[]
+  /** set for tables that should be created with a layout (examples, the assistant) */
+  table?: TableSpec & { columns?: { role?: ColRole; set?: string; subName?: string }[] }
+}
 
 export type Annotation =
   | { kind: 'text'; x: number; y: number; text: string; size?: number | null; color?: string; bold?: boolean; italic?: boolean; angle?: number; align?: 'left' | 'center' | 'right' }

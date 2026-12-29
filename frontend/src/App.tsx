@@ -14,6 +14,7 @@ import { LayoutView } from './components/LayoutView'
 import { addImagesToLayout, isImageFile } from './figureImport'
 import { AnalysisPicker, GraphGallery } from './components/Pickers'
 import { SheetView } from './components/SheetView'
+import { NewTableDialog, TableTypeDialog } from './components/TableDialogs'
 import { Sidebar } from './components/Sidebar'
 import { EditableText, Icon, Menu, MenuButton, Spinner } from './components/ui'
 import { importFiles, importText, PasteDialog, Welcome } from './components/Welcome'
@@ -36,7 +37,7 @@ export default function App() {
   const toasts = useStore((s) => s.toasts)
   const ui = useStore((s) => s.ui)
   const agentBusy = useStore((s) => s.agentBusy)
-  const { loadCatalog, setDark, setProjectName, newProject, select, addBlankSheet, dismissToast, setUi } = useStore.getState()
+  const { loadCatalog, setDark, setProjectName, newProject, select, dismissToast, setUi } = useStore.getState()
   const [analyzeFor, setAnalyzeFor] = useState<{ sheet: Sheet; only?: string[] } | null>(null)
   const [graphFor, setGraphFor] = useState<{ sheet: Sheet; only?: string[] } | null>(null)
   const [paste, setPaste] = useState(false)
@@ -166,7 +167,8 @@ export default function App() {
         <Assistant />
       </div>
       {dataMenu && <Menu at={dataMenu} onClose={() => setDataMenu(null)} items={[
-        { label: 'Empty table', icon: 'table', onClick: addBlankSheet },
+        { label: 'New data table…', icon: 'table', hint: 'choose a type', onClick: () => setUi({ newTable: {} }) },
+        { label: 'Which table do I need?', icon: 'wand', onClick: () => setUi({ newTable: { tab: 'guide' } }) },
         { label: 'Import file…', icon: 'upload', onClick: () => file.current?.click() },
         { label: 'Paste data…', icon: 'paste', onClick: () => setPaste(true) },
         { label: 'Example data…', icon: 'sparkle', onClick: () => select({ kind: 'welcome' }) },
@@ -180,6 +182,8 @@ export default function App() {
       {methods && <MethodsDialog onClose={() => setMethods(false)} />}
       <AiImport />
       <HelpCenter />
+      <NewTableDialog />
+      <TableTypeDialog />
       <CommandPalette onImport={() => file.current?.click()} />
       {dragging && <div className="drop-overlay"><Icon name="upload" size={34} /><div>{layout ? 'Drop images to add them to this figure (data files are imported as tables)' : 'Drop files to import'}</div>{aiOn && loadAiConfig().importWithAi && <span>AI will work out where the tables are</span>}</div>}
       <div className="toasts">

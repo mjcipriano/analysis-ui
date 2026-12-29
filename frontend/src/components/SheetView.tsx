@@ -7,6 +7,9 @@ import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { isBlank, levelsOf, parseCell } from '../data'
 import { useStore } from '../store'
+import { dataSets, errorName, groupNoun, isSetBased, isSummary, isValueColumn, isWideView, subLabel, TABLE_KINDS } from '../tables'
+import { addDataSet } from '../tableOps'
+import { capital, TableBar, TablePopover, TableTransform } from './TableBar'
 import type { Cell, ColType, Sheet } from '../types'
 import { DATA_FORMATS, exportSheet } from './ExportAll'
 import { EditableText, Icon, MenuButton, Modal, Spinner } from './ui'
@@ -25,7 +28,7 @@ const darkGrid: Partial<Theme> = {
   textBubble: '#E5E7EB', bgIconHeader: '#9CA3AF', fgIconHeader: '#111827', textHeader: '#D1D5DB', textHeaderSelected: '#111827',
   bgCell: '#111827', bgCellMedium: '#0F172A', bgHeader: '#1F2937', bgHeaderHasFocus: '#374151', bgHeaderHovered: '#374151',
   bgBubble: '#374151', bgBubbleSelected: '#818CF8', bgSearchResult: '#423c00', borderColor: 'rgba(255,255,255,0.09)',
-  drilldownBorder: 'rgba(255,255,255,0.3)', linkColor: '#93C5FD',
+  drilldownBorder: 'rgba(255,255,255,0.3)', linkColor: '#93C5FD', textGroupHeader: '#D1D5DB',
 }
 const lightGrid: Partial<Theme> = {
   accentColor: '#4F46E5', accentLight: 'rgba(79,70,229,0.10)', bgHeader: '#F8FAFC', bgHeaderHasFocus: '#EEF2FF', bgHeaderHovered: '#F1F5F9',
@@ -240,13 +243,35 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
   const [transform, setTransform] = useState<{ index?: number } | null>(null)
   const [selection, setSelection] = useState<GridSelection>({ columns: CompactSelection.empty(), rows: CompactSelection.empty() })
 
+  // a table with a kind has a layout of its own; "variables" and general tables are plain grids
+  const laidOut = !!sheet.kind && sheet.kind !== 'variables'
+  const setBased = isSetBased(sheet)
+  const summary = isSummary(sheet)
+  /** tables of means per group have exactly one row */
+  const oneRow = sheet.kind === 'column' && summary
+
   const sheetRef = useRef(sheet)
   sheetRef.current = sheet
 
-  const columns: GridColumn[] = useMemo(() => sheet.columns.map((c) => ({
-    id: c.id, title: c.name, width: widths[c.id] ?? Math.max(110, Math.min(260, c.name.length * 9 + 60)),
-    icon: c.type, hasMenu: true,
-  })), [sheet.columns, widths])
+  const columns: GridColumn[] = useMemo(() => {
+    if (!isSetBased(sheet)) {
+      return sheet.columns.map((c) => ({
+        id: c.id, title: c.name, width: widths[c.id] ?? Math.max(110, Math.min(260, c.name.length * 9 + 60)),
+        icon: c.type, hasMenu: true,
+      }))
+    }
+    const sets = dataSets(sheet)
+    return sheet.columns.map((c) => {
+      if (!isValueColumn(c)) {
+        return { id: c.id, title: c.name, icon: c.type, hasMenu: true, group: c.role === 'x' ? 'X' : ' ', width: widths[c.id] ?? Math.max(120, Math.min(240, c.name.length * 9 + 60)) }
+      }
+      const n = sets.find((d) => d.name === c.set)?.cols.length ?? 1
+      const label = sheet.kind === 'xy' && n === 1 && !isSummary(sheet) ? sheet.yTitle || 'Y' : subLabel(sheet, c)
+      // wide enough for the data set name across its subcolumns, and for the label itself
+      const width = Math.max(78, label.length * 8 + 44, Math.min(240, Math.ceil(((c.set?.length ?? 0) * 8.5 + 40) / n)))
+      return { id: c.id, title: label, group: c.set, hasMenu: true, width: widths[c.id] ?? width }
+    })
+  }, [sheet, widths])
 
   const getCellContent = useCallback(([col, row]: Item): GridCell => {
     const c = sheetRef.current.columns[col]
@@ -273,12 +298,17 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
         toast(`“${c.name}” is now treated as ${c.type === 'continuous' ? 'numbers' : 'categories'}.`)
       }
     })
-    if (list.some((e) => e.row >= s.nrows - 1)) addRows(s.id, 10)
+    if (list.some((e) => e.row >= s.nrows - 1) && !(s.kind === 'column' && isSummary(s))) addRows(s.id, 10)
     return true
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPaste = useCallback((target: Item, values: readonly (readonly string[])[]) => {
     const s = sheetRef.current
+    if (s.kind && s.kind !== 'variables') {
+      const note = useStore.getState().pasteTable(s.id, target[0], target[1], values.map((r) => [...r]))
+      if (note) toast(note)
+      return false
+    }
     let block: Cell[][] = values.map((r) => r.map((t) => parseCell(t)))
     while (block.length && block[block.length - 1].every((v) => v === null)) block.pop()
     if (!block.length) return false
@@ -329,11 +359,12 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
 
   // Columns picked in the grid (whole columns, or the columns spanned by a cell range of 2+ columns)
   const picked = (() => {
+    if (!isWideView(sheet)) return []          // every data set goes into these analyses
     const cols = selection.columns.toArray()
     if (cols.length) return cols
     const r = selection.current?.range
     return r && r.width > 1 ? Array.from({ length: r.width }, (_, i) => r.x + i) : []
-  })().map((i) => sheet.columns[i]?.name).filter((n): n is string => !!n)
+  })().filter((i) => sheet.columns[i]?.role !== 'title').map((i) => sheet.columns[i]?.name).filter((n): n is string => !!n)
   const only = picked.length ? picked : undefined
 
   // cells covered by the current selection (ranges, whole rows, whole columns)
@@ -372,38 +403,49 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
 
   const filled = sheet.columns.reduce((n, c) => Math.max(n, c.values.reduce<number>((m, v, i) => (isBlank(v) ? m : i + 1), 0)), 0)
   const hasData = filled > 0
+  const noun = groupNoun(sheet)
+  const nSets = laidOut ? dataSets(sheet).length : sheet.columns.length
+  const canAdd = sheet.kind !== 'parts'
+  const addGroup = () => (setBased ? useStore.getState().updateSheet(sheet.id, (s) => addDataSet(s)) : addColumn(sheet.id))
 
   return (
     <div className="sheet-view">
       <div className="content-head">
         <EditableText className="content-title" value={sheet.name} onCommit={(v) => renameSheet(sheet.id, v)} />
-        <span className="muted small">{filled.toLocaleString()} rows × {sheet.columns.length} columns</span>
+        <span className="muted small">{oneRow ? '' : `${filled.toLocaleString()} rows × `}{laidOut ? `${nSets} ${noun}${nSets === 1 ? '' : 's'}` : `${sheet.columns.length} columns`}</span>
         <div className="content-actions">
           <button className="icon-btn" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Icon name="undo" /></button>
           <button className="icon-btn" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
-          <button className="btn" onClick={() => addColumn(sheet.id)}><Icon name="plus" /> Column</button>
+          {canAdd && <button className="btn" onClick={addGroup}><Icon name="plus" /> {laidOut ? capital(noun) : 'Column'}</button>}
           <button className="btn" disabled={!hasData} title="Leave the selected values out of analyses and graphs without deleting them (click again to include them)"
             onClick={() => { const cells = selectedCells(); if (cells.length) useStore.getState().toggleExcluded(sheet.id, cells); else toast('Select the values to exclude first.') }}>
             <Icon name="x" /> Exclude{nExcluded ? ` (${nExcluded})` : ''}</button>
-          <button className="btn" onClick={() => setTransform({})} disabled={!hasData}><Icon name="function" /> Transform</button>
+          {!(laidOut && (summary || sheet.kind === 'contingency' || sheet.kind === 'parts')) && <button className="btn" onClick={() => setTransform({})} disabled={!hasData}><Icon name="function" /> Transform</button>}
           {only && <span className="sel-chip" title="Analyze and Graph will use the selected columns">{only.length} column{only.length === 1 ? '' : 's'} selected</span>}
           <MenuButton className="btn" title="Save this table in another program's format" items={DATA_FORMATS.map((f) => ({ label: f.label, hint: f.hint, icon: 'download', onClick: () => { exportSheet(sheet, f.id) } }))}><Icon name="download" /> Export</MenuButton>
           <button className="btn primary" onClick={() => onAnalyze(only)} disabled={!hasData}><Icon name="results" /> Analyze{only ? ' selected' : ''}</button>
           <button className="btn accent" onClick={() => onGraph(only)} disabled={!hasData}><Icon name="graph" /> Graph{only ? ' selected' : ''}</button>
           <MenuButton className="btn" items={[
+            { label: 'Table type: change / what is this?', icon: 'table', onClick: () => useStore.getState().setUi({ tableType: sheet.id }) },
             { label: 'Duplicate table', icon: 'copy', onClick: () => duplicateSheet(sheet.id) },
-            { label: 'Add 100 rows', icon: 'plus', onClick: () => addRows(sheet.id, 100) },
+            { label: 'Add 100 rows', icon: 'plus', disabled: oneRow, onClick: () => addRows(sheet.id, 100) },
             { label: `Include all excluded values${nExcluded ? ` (${nExcluded})` : ''}`, icon: 'refresh', disabled: !nExcluded, onClick: () => useStore.getState().clearExcluded(sheet.id) },
             { divider: true },
             { label: 'Delete table', icon: 'trash', danger: true, onClick: () => { if (confirm(`Delete “${sheet.name}” and its analyses and graphs?`)) deleteSheet(sheet.id) } },
           ]}><Icon name="more" /></MenuButton>
         </div>
       </div>
+      <TableBar sheet={sheet} />
       {!hasData && (
         <div className="hint-bar">
           <Icon name="info" size={15} />
-          <span>Type or paste your data (Ctrl/⌘+V) — a pasted header row becomes the column names. Use the ▾ on a column header (or right-click it) to rename it or change its type.
-            Put each group in its own column <i>or</i> use one column for values and another for group names; both work everywhere.</span>
+          {sheet.kind
+            ? <span>{summary
+              ? `Type the mean, ${errorName(sheet)} and N of each ${sheet.kind === 'column' ? 'group (one row)' : `${noun} on each row`}, or paste them from a spreadsheet. `
+              : `${TABLE_KINDS[sheet.kind].hint} `}
+              Use the ▾ on a column header to rename it{laidOut && canAdd ? ` or to add and remove ${noun}s` : ''}; Ctrl/⌘+V pastes from a spreadsheet.</span>
+            : <span>Type or paste your data (Ctrl/⌘+V) — a pasted header row becomes the column names. Use the ▾ on a column header (or right-click it) to rename it or change its type.
+              Put each group in its own column <i>or</i> use one column for values and another for group names; both work everywhere.</span>}
         </div>
       )}
       {selStats && (
@@ -432,23 +474,28 @@ export function SheetView({ sheet, onAnalyze, onGraph }: { sheet: Sheet; onAnaly
           smoothScrollX
           smoothScrollY
           headerIcons={headerIcons as any}
-          headerHeight={38}
+          headerHeight={setBased ? 30 : 38}
+          groupHeaderHeight={30}
+          freezeColumns={laidOut && sheet.columns[0] && !isValueColumn(sheet.columns[0]) ? 1 : 0}
+          onGroupHeaderClicked={(index, e) => { e.preventDefault(); if (sheet.columns[index] && isValueColumn(sheet.columns[index])) setPopover({ index, bounds: e.bounds }) }}
           rowHeight={30}
           onHeaderMenuClick={(index, bounds) => setPopover({ index, bounds })}
           onHeaderContextMenu={(index, e) => { e.preventDefault(); setPopover({ index, bounds: e.bounds }) }}
           onColumnResize={(c, w) => setWidths((s) => ({ ...s, [c.id as string]: w }))}
           onColumnMoved={(from, to) => moveColumn(sheet.id, from, to)}
-          trailingRowOptions={{ hint: 'Add row…', sticky: false, tint: true }}
-          onRowAppended={() => addRows(sheet.id, 1)}
-          rightElement={<button className="add-col-btn" title="Add column" onClick={() => addColumn(sheet.id)}><Icon name="plus" size={15} /></button>}
+          trailingRowOptions={oneRow ? undefined : { hint: setBased ? '' : 'Add row…', sticky: false, tint: true }}
+          onRowAppended={oneRow ? undefined : () => addRows(sheet.id, 1)}
+          rightElement={canAdd ? <button className="add-col-btn" title={`Add ${laidOut ? noun : 'column'}`} onClick={addGroup}><Icon name="plus" size={15} /></button> : undefined}
           rightElementProps={{ sticky: false, fill: false }}
           theme={dark ? darkGrid : lightGrid}
           width="100%"
           height="100%"
         />
       </div>
-      {popover && <ColumnPopover sheet={sheet} index={popover.index} bounds={popover.bounds} onClose={() => setPopover(null)} onTransform={(index) => setTransform({ index })} />}
-      {transform && <TransformDialog sheet={sheet} initial={transform.index} onClose={() => setTransform(null)} />}
+      {popover && !laidOut && <ColumnPopover sheet={sheet} index={popover.index} bounds={popover.bounds} onClose={() => setPopover(null)} onTransform={(index) => setTransform({ index })} />}
+      {popover && laidOut && <TablePopover key={popover.index} sheet={sheet} index={popover.index} bounds={popover.bounds} onClose={() => setPopover(null)} onTransform={(index) => setTransform({ index })} />}
+      {transform && !laidOut && <TransformDialog sheet={sheet} initial={transform.index} onClose={() => setTransform(null)} />}
+      {transform && laidOut && <TableTransform sheet={sheet} initial={transform.index} onClose={() => setTransform(null)} />}
     </div>
   )
 }

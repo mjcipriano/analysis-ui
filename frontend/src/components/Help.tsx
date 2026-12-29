@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../api'
 import { useStore } from '../store'
 import type { AnalysisDef, Catalog, GlossaryTerm, GraphDef, Guide, OptionDef } from '../types'
+import { KIND_ORDER, TABLE_KINDS } from '../tables'
 import { Icon, Modal } from './ui'
 
 // ------------------------------------------------------------------ glossary
@@ -157,7 +158,7 @@ export async function useAnalysis(def: AnalysisDef, withSample = false) {
     const res = await api.sample(def.guide.sample)
     if (res.status === 'ok') { s.addWireSheets(res.sheets); sheet = useStore.getState().sheets.slice(-1)[0] }
   }
-  if (!sheet) { s.addBlankSheet(); sheet = useStore.getState().sheets.slice(-1)[0] }
+  if (!sheet) { s.setUi({ help: null, newTable: {} }); return }       // first make a table for it
   if (sheet) useStore.getState().addAnalysis(sheet.id, def.id)
   s.setUi({ help: null })
 }
@@ -230,6 +231,7 @@ function ChooserView({ catalog, onGuide }: { catalog: Catalog; onGuide: (id: str
 // -------------------------------------------------------------- help center
 const TABS: { id: NonNullable<ReturnType<typeof useStore.getState>['ui']['help']>['tab']; label: string; icon: string }[] = [
   { id: 'start', label: 'Getting started', icon: 'sparkle' },
+  { id: 'tables', label: 'Data tables', icon: 'table' },
   { id: 'choose', label: 'Which analysis?', icon: 'wand' },
   { id: 'analyses', label: 'Analyses', icon: 'results' },
   { id: 'graphs', label: 'Graphs', icon: 'graph' },
@@ -315,6 +317,32 @@ export function HelpCenter() {
                 <button className="btn primary" onClick={() => go('choose')}><Icon name="wand" /> Which analysis should I use?</button>
                 <button className="btn" onClick={() => go('glossary')}>Open the glossary</button>
               </div>
+            </div>
+          )}
+          {help.tab === 'tables' && (
+            <div className="guide">
+              <h2>Data tables</h2>
+              <p className="guide-summary">The type of a table says how its numbers are laid out. It decides which analyses and graphs are offered first and fills in their columns for you.</p>
+              <div className="guide-actions">
+                <button className="btn primary" onClick={() => setUi({ help: null, newTable: { tab: 'guide' } })}><Icon name="wand" /> Which table do I need?</button>
+                <button className="btn" onClick={() => setUi({ help: null, newTable: {} })}><Icon name="table" /> New data table</button>
+              </div>
+              {KIND_ORDER.map((k) => (
+                <section key={k}>
+                  <h3>{TABLE_KINDS[k].label}</h3>
+                  <p>{TABLE_KINDS[k].holds}</p>
+                  <p className="small muted">Analyses: {TABLE_KINDS[k].analyses}. Graphs: {TABLE_KINDS[k].graphs}.{' '}
+                    <button className="link" onClick={() => setUi({ help: null, newTable: { kind: k } })}>Create one</button></p>
+                </section>
+              ))}
+              <section><h3>Replicates, means, missing and excluded values</h3>
+                <Bullets items={[
+                  'Column, Grouped, XY and Nested tables take the individual replicate values; the app calculates mean, SD, SEM, confidence intervals or range.',
+                  'Column, Grouped and XY tables can instead take a mean, an SD or SEM, and N that were calculated elsewhere. Only analyses and graphs that work from summaries are offered for them.',
+                  'In a column table with matched rows, one row is one subject.',
+                  'Leave missing values empty. Excluded values stay visible in the table and are left out; neither is ever counted as zero.',
+                  'The type can be changed later from the “Table type” chip above the table.',
+                ]} /></section>
             </div>
           )}
           {help.tab === 'choose' && <ChooserView catalog={catalog} onGuide={(id) => go('analyses', id)} />}

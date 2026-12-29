@@ -223,7 +223,7 @@ export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; c
       if (mode === 'key') return { cell, key: [g.id, g.graphType, g.engine, g.options, s.sheets.find((x) => x.id === g.sheetId)?.version] }
       const def = s.catalog?.graphs.find((d) => d.id === g.graphType)
       const sheet = s.sheets.find((x) => x.id === g.sheetId)
-      return { graph: graphSpec(g), data: { columns: def && sheet ? wireForItem(def.options, g.options, sheet) : [] }, cell }
+      return { graph: graphSpec(g), data: { columns: def && sheet ? wireForItem(def, g.options, sheet) : [] }, cell }
     }
     if (p.kind === 'blank') return { kind: 'blank', cell }
     if (p.kind === 'text') return { kind: 'text', cell, text: { title: p.title, body: p.body, size: p.size, align: p.align, valign: p.valign } }

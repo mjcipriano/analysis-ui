@@ -39,14 +39,15 @@ MAX_ROWS = 40               # rows shown per result table
 FORMATS = ("png", "svg", "pdf", "tiff", "jpg")
 
 INSTRUCTIONS = """\
-Analysis UI is a GraphPad-Prism-style statistics and graphing app (Python + R). \
+Analysis UI is a point-and-click statistics and graphing app (Python + R). \
 These tools let you operate the app that the user sees in their browser.
 
 Typical workflow:
 1. start_app - starts the server if needed and opens the app window. App-control tools need that window \
 to be open; if a tool says the window is not connected, ask the user to open the URL.
 2. Load data: import_file (a local CSV/Excel/SPSS/... file), create_table (values you have), import_text, \
-or load_sample (list_samples).
+or load_sample (list_samples). Give create_table a `kind` (column, grouped, xy, contingency, survival, parts, \
+variables, nested): analyses and graphs of such a table fill in their data columns by themselves.
 3. get_state - see tables (with column names and types), analyses, graphs, layouts and styles.
 4. list_analyses / list_graph_types to pick one, then describe_analysis / describe_graph_type to learn its \
 options BEFORE add_analysis / add_graph. Options you omit are filled in automatically.
@@ -301,6 +302,27 @@ def _render_item(item: Any) -> str:
     return _clip("\n".join(out))
 
 
+def _kind_text(t: dict) -> str:
+    """What kind of data table this is, and the columns analyses and graphs see."""
+    if not t.get("kind"):
+        return ""
+    bits = [f"{t['kind']} table"]
+    if t.get("entry") and t["entry"] != "replicates":
+        bits.append({"mean_sd_n": "mean, SD and N", "mean_sem_n": "mean, SEM and N"}.get(t["entry"], t["entry"]))
+    if t.get("paired"):
+        bits.append("matched rows")
+    if t.get("row_factor"):
+        bits.append(f"factors: {t['row_factor']} (rows), {t.get('column_factor')} (columns)")
+    if t.get("y_title"):
+        bits.append(f"Y: {t['y_title']}")
+    if t.get("data_sets"):
+        bits.append("data sets: " + ", ".join(map(str, t["data_sets"])))
+    text = "\nKind: " + "; ".join(bits)
+    if t.get("analysis_columns"):
+        text += "\nAnalyses and graphs see the columns: " + ", ".join(map(str, t["analysis_columns"]))
+    return text
+
+
 def _render_state(st: Any) -> str:
     if not isinstance(st, dict):
         return _clip(_dump(st))
@@ -308,7 +330,8 @@ def _render_state(st: Any) -> str:
     tables = st.get("tables") or []
     out.append(f"\nTables ({len(tables)}):")
     for t in tables:
-        out.append(f"- “{t.get('name')}” (id {t.get('id')}), {t.get('rows', '?')} rows")
+        out.append(f"- “{t.get('name')}” (id {t.get('id')}), {t.get('rows', '?')} rows"
+                   + _kind_text(t).replace("\n", "\n    "))
         cols = t.get("columns") or []
         for c in cols[:60]:
             lv = c.get("levels")
@@ -446,6 +469,9 @@ def _columns(columns: Any) -> list[dict]:
         col["type"] = kind
         if c.get("levels"):
             col["levels"] = c["levels"]
+        for key in ("role", "set", "subgroup"):          # the structure of a table with a kind
+            if c.get(key) is not None:
+                col[key] = c[key]
         out.append(col)
     return out
 
@@ -770,24 +796,70 @@ def get_table(table: str, max_rows: int = 50) -> str:
     header = [f"{c.get('name')} [{str(c.get('type', ''))[:4]}]" for c in cols]
     body = [[_cell(v) for v in r] for r in rows]
     text = (f"Table “{res.get('name')}” (id {res.get('id')}): {res.get('total_rows', len(rows))} rows × {len(cols)} columns"
-            f"\n\n{_grid(['row'] + header, [[str(i)] + r for i, r in enumerate(body)])}")
+            + _kind_text(res)
+            + f"\n\n{_grid(['row'] + header, [[str(i)] + r for i, r in enumerate(body)])}")
     if res.get("total_rows", len(rows)) > len(rows):
         text += f"\n… showing the first {len(rows)} of {res['total_rows']} rows (rows are numbered from 0)"
     return _clip(text)
 
 
+TABLE_KINDS = ("column", "grouped", "xy", "contingency", "survival", "parts", "variables", "nested")
+ENTRIES = ("replicates", "mean_sd_n", "mean_sem_n")
+
+
 @tool
-def create_table(name: str, columns: list[dict]) -> str:
-    """Create a new data table in the app from values you provide.
+def create_table(name: str, columns: list[dict] | None = None, kind: str = "", entry: str = "",
+                 paired: bool = False, row_factor: str = "", column_factor: str = "", y_title: str = "",
+                 data_sets: list[str] | None = None, replicates: int = 0) -> str:
+    """Create a new data table in the app.
 
     `columns` is a list of {"name": str, "type": "continuous" | "nominal" |
     "ordinal" (optional; guessed from the values), "values": [...]}. Use null
-    for missing values; columns may have different lengths. For Prism-style
-    "column" data give one column per group; for "long" data give a values
-    column plus grouping columns. Returns the new table's id and name.
+    for missing values; columns may have different lengths.
+
+    Give `kind` so that the table has the layout that suits the experiment (the
+    app then offers the right analyses and graphs and fills in their columns).
+    The columns of each kind:
+    - "column": one column per group (one factor). paired=true when each row is
+      one subject.
+    - "grouped": first the row labels (levels of one factor, `row_factor`),
+      then "Group – replicate 1", "Group – replicate 2", … for every level of
+      the other factor (`column_factor`).
+    - "xy": first X (numbers), then "Set – replicate 1", … for every Y data
+      set; `y_title` says what Y is.
+    - "contingency": row labels, then one column of whole counts per outcome.
+    - "survival": time, then one column per group holding 1 (event) or 0
+      (censored); each row is one subject.
+    - "parts": category, then its count or fraction.
+    - "variables": one column per variable, one row per observation.
+    - "nested": "Group – Animal 1", "Group – Animal 2", … (subgroups of each
+      group, their repeated measurements down the rows).
+    column, grouped and xy tables can also take summaries: set `entry` to
+    "mean_sd_n" or "mean_sem_n" and give columns "Group – Mean", "Group – SD"
+    (or "– SEM") and "Group – N". Instead of these header names a column may
+    carry "set" (data set name), "role" (x, title, y, mean, sd, sem, n) and
+    "subgroup". With `kind` and no `columns` an empty table is made, with the
+    group names in `data_sets` and `replicates` subcolumns each.
+
+    Without `kind` the table is a general one: columns are used as they are.
+    Returns the new table's id and name.
     """
-    res = _call("create_table", {"name": name, "columns": _columns(columns)})
-    return f"Created table “{res.get('name')}” (id {res.get('id')})." if isinstance(res, dict) else _dump(res)
+    if kind and kind not in TABLE_KINDS:
+        raise ToolError(f"Unknown table kind {kind!r}. Use one of: {', '.join(TABLE_KINDS)}.")
+    if entry and entry not in ENTRIES:
+        raise ToolError(f"Unknown entry {entry!r}. Use one of: {', '.join(ENTRIES)}.")
+    args: dict[str, Any] = {"name": name}
+    if columns is not None or not kind:
+        args["columns"] = _columns(columns)
+    if kind:
+        args.update(kind=kind, entry=entry or None, paired=paired or None, row_factor=row_factor or None,
+                    column_factor=column_factor or None, y_title=y_title or None, data_sets=data_sets,
+                    replicates=replicates or None)
+    res = _call("create_table", args)
+    if not isinstance(res, dict):
+        return _dump(res)
+    what = f"{res['kind']} table" if res.get("kind") else "table"
+    return f"Created {what} “{res.get('name')}” (id {res.get('id')})."
 
 
 def _tables_text(res: Any, verb: str) -> str:

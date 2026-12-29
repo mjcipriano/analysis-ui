@@ -3,7 +3,7 @@
  * the built-in assistant and the MCP bridge call executeAction().
  */
 import { api } from './api'
-import { defaultsOf, inferType, isBlank, levelsOf, toWire, uniqueName } from './data'
+import { defaultsOf, inferType, isBlank, levelsOf, sheetFromWire, toWire, uniqueName } from './data'
 import { addSchematic } from './components/NewSchematic'
 import { layoutPanels } from './figure'
 import { fmtCell, uid } from './format'
@@ -11,7 +11,10 @@ import { graphForAnalysis } from './graphFor'
 import { plotlyImage } from './plotlyImage'
 import { graphSpec, runItemNow, wireForItem } from './runner'
 import { useStore } from './store'
-import type { AnalysisItem, Cell, ColType, GraphItem, LayoutItem, Results, Sheet, WireColumn } from './types'
+import { allowsSummary, analysisView, createSheet, dataSets, isSetBased, isValueColumn, KIND_ORDER, structureSheet } from './tables'
+import { removeDataSet, renameDataSet } from './tableOps'
+import { unsupported } from './wiring'
+import type { AnalysisItem, Cell, ColRole, ColType, EntryFormat, GraphItem, LayoutItem, Results, Sheet, TableKind, WireColumn, WireSheet } from './types'
 
 const S = () => useStore.getState()
 
@@ -51,11 +54,58 @@ function normalizeColumns(cols: any): WireColumn[] {
   })
 }
 
+const ROLES: ColRole[] = ['x', 'title', 'y', 'mean', 'sd', 'sem', 'n']
+const ENTRIES: EntryFormat[] = ['replicates', 'mean_sd_n', 'mean_sem_n']
+
+/** create_table with a kind: the table the arguments describe (checked), as a sheet to add or make. */
+function tableSpec(args: Record<string, any>): NonNullable<WireSheet['table']> {
+  const kind = String(args.kind) as TableKind
+  if (!KIND_ORDER.includes(kind)) fail(`“kind” must be one of ${KIND_ORDER.join(', ')}.`)
+  const entry = (args.entry ?? 'replicates') as EntryFormat
+  if (!ENTRIES.includes(entry)) fail(`“entry” must be one of ${ENTRIES.join(', ')}.`)
+  if (entry !== 'replicates' && !allowsSummary(kind)) fail('Only column, grouped and xy tables take mean, SD or SEM, and N.')
+  return { kind, entry, paired: !!args.paired, rowFactor: args.row_factor ? String(args.row_factor) : undefined,
+    colFactor: args.column_factor ? String(args.column_factor) : undefined, yTitle: args.y_title ? String(args.y_title) : undefined }
+}
+
+function createKindTable(args: Record<string, any>) {
+  const spec = tableSpec(args)
+  const name = String(args.name || '')
+  if (args.columns === undefined) {
+    const id = S().addTable({ ...spec, name, replicates: Number(args.replicates) || undefined, sets: Array.isArray(args.data_sets) ? args.data_sets.map(String) : undefined })
+    return S().sheets.find((x) => x.id === id)!
+  }
+  const columns = normalizeColumns(args.columns)
+  if (spec.kind === 'column' && spec.entry !== 'replicates' && columns.some((c) => c.values.slice(1).some((v) => !isBlank(v)))) {
+    fail('A column table of means has one row: give each “Group – Mean”, “Group – SD” and “Group – N” column a single value.')
+  }
+  const info = (args.columns as any[]).map((c) => {
+    if (c?.role !== undefined && !ROLES.includes(c.role)) fail(`Column “${c.name}”: role must be one of ${ROLES.join(', ')}.`)
+    return { role: c?.role as ColRole | undefined, set: c?.set !== undefined ? String(c.set) : undefined, subName: c?.subgroup !== undefined ? String(c.subgroup) : undefined }
+  })
+  const table = { ...spec, ...(info.some((i) => i.role || i.set || i.subName) ? { columns: info } : {}) }
+  let made: Sheet
+  try { made = structureSheet(sheetFromWire({ name: name || 'Data', columns }), table) }
+  catch (e: any) { return fail(e?.message ?? 'These columns do not fit that kind of table.') }
+  const text = made!.columns.find((c) => isValueColumn(c) && spec.kind !== 'variables' && c.values.some((v) => typeof v === 'string' && v !== ''))
+  if (text) fail(`Column “${text.name}” has text, but in a ${spec.kind} table it holds numbers. ${spec.kind === 'survival' ? 'A survival table has a time column, then one column of 1 (event) / 0 (censored) codes per group.' : 'See the layout of each kind in the tool description.'}`)
+  S().addWireSheets([{ name: name || 'Data', columns, table }])
+  return S().sheets[S().sheets.length - 1]
+}
+
 function tableInfo(sh: Sheet) {
   const rows = sh.columns.reduce((n, c) => Math.max(n, c.values.reduce<number>((m, v, i) => (isBlank(v) ? m : i + 1), 0)), 0)
+  // for a table with a kind: the columns that analyses and graphs see
+  const view = analysisView(sh)
   return {
     id: sh.id, name: sh.name, rows,
-    columns: sh.columns.filter((c) => c.values.some((v) => !isBlank(v))).map((c) => {
+    ...(sh.kind ? {
+      kind: sh.kind, ...(sh.entry ? { entry: sh.entry } : {}), ...(sh.paired ? { paired: true } : {}),
+      ...(sh.kind === 'grouped' ? { row_factor: sh.rowFactor, column_factor: sh.colFactor } : {}),
+      ...(sh.kind === 'xy' ? { y_title: sh.yTitle } : {}),
+      ...(isSetBased(sh) ? { data_sets: dataSets(sh).map((d) => d.name) } : {}),
+    } : {}),
+    columns: view.columns.filter((c) => c.values.some((v) => !isBlank(v))).map((c) => {
       const out: any = { name: c.name, type: c.type }
       if (c.type !== 'continuous') { const l = levelsOf(c); if (l.length <= 12) out.levels = l; else out.n_levels = l.length }
       return out
@@ -211,10 +261,14 @@ export async function executeAction(action: string, args: Record<string, any> = 
       const sh = findSheet(args.table)
       const info = tableInfo(sh)
       const max = Math.max(1, Math.min(Number(args.max_rows) || 50, 2000))
-      const cols = sh.columns.filter((c) => info.columns.some((x) => x.name === c.name))
-      return { id: sh.id, name: sh.name, total_rows: info.rows, columns: info.columns.map((c) => ({ name: c.name, type: c.type })), rows: Array.from({ length: Math.min(info.rows, max) }, (_, i) => cols.map((c) => c.values[i] ?? null)) }
+      // the rows as they are in the grid; a table with a kind also says which columns analyses see
+      const cols = sh.columns.filter((c) => c.values.some((v) => !isBlank(v)))
+      const { columns: seen, ...about } = info
+      return { ...about, total_rows: info.rows, columns: cols.map((c) => ({ name: c.name, type: c.type })), rows: Array.from({ length: Math.min(info.rows, max) }, (_, i) => cols.map((c) => c.values[i] ?? null)),
+        ...(sh.kind ? { analysis_columns: seen.map((c) => c.name) } : {}) }
     }
     case 'create_table': {
+      if (args.kind) { const sh = createKindTable(args); return { id: sh.id, name: sh.name, kind: sh.kind, ...(sh.entry ? { entry: sh.entry } : {}) } }
       const columns = normalizeColumns(args.columns)
       s.addWireSheets([{ name: String(args.name || 'Data'), columns }])
       const sh = S().sheets[S().sheets.length - 1]
@@ -236,15 +290,36 @@ export async function executeAction(action: string, args: Record<string, any> = 
     }
     case 'update_table': {
       const sh = findSheet(args.table)
-      const idx = (name: string) => { const i = S().sheets.find((x) => x.id === sh.id)!.columns.findIndex((c) => c.name === name); return i < 0 ? fail(`Table “${sh.name}” has no column “${name}”.`) : i }
+      const now = () => S().sheets.find((x) => x.id === sh.id)!
+      // in a table with data sets, a data set name stands for its subcolumns
+      const setOf = (name: string) => (isSetBased(sh) ? dataSets(now()).find((d) => d.name === name || d.cols.some((c) => now().columns[c].name === name))?.name : undefined)
+      const idx = (name: string) => {
+        let i = now().columns.findIndex((c) => c.name === name)
+        const d = i < 0 && isSetBased(sh) ? dataSets(now()).find((x) => x.name === name && x.cols.length === 1) : undefined
+        if (d) i = d.cols[0]
+        return i < 0 ? fail(`Table “${sh.name}” has no column “${name}”. Columns: ${now().columns.map((c) => c.name).join(', ')}.`) : i
+      }
       if (args.name) s.renameSheet(sh.id, String(args.name))
-      for (const [from, to] of Object.entries(args.rename ?? {})) S().renameColumn(sh.id, idx(from), String(to))
+      for (const [from, to] of Object.entries(args.rename ?? {})) {
+        const set = setOf(from)
+        if (set !== undefined) S().updateSheet(sh.id, (x) => renameDataSet(x, set, String(to)))
+        else S().renameColumn(sh.id, idx(from), String(to))
+      }
       for (const [col, type] of Object.entries(args.types ?? {})) {
         if (!['continuous', 'nominal', 'ordinal'].includes(String(type))) fail(`Unknown column type “${type}”.`)
+        if (sh.kind && sh.kind !== 'variables') fail(`The column types of a ${sh.kind} table are fixed by its layout.`)
         S().setColumnType(sh.id, idx(col), type as ColType)
       }
-      if (Array.isArray(args.delete_columns) && args.delete_columns.length) S().deleteColumns(sh.id, args.delete_columns.map((c: string) => idx(c)))
-      if (Array.isArray(args.add_columns) && args.add_columns.length) S().addWireColumns(sh.id, normalizeColumns(args.add_columns))
+      if (Array.isArray(args.delete_columns) && args.delete_columns.length) {
+        const whole = args.delete_columns.filter((c: string) => isSetBased(sh) && dataSets(now()).some((d) => d.name === c))
+        for (const set of whole) S().updateSheet(sh.id, (x) => removeDataSet(x, set))
+        const rest = args.delete_columns.filter((c: string) => !whole.includes(c))
+        if (rest.length) S().deleteColumns(sh.id, rest.map((c: string) => idx(c)))
+      }
+      if (Array.isArray(args.add_columns) && args.add_columns.length) {
+        if (isSetBased(sh)) fail(`“${sh.name}” has data sets with subcolumns; columns cannot be added one by one. Create a new table with create_table instead.`)
+        S().addWireColumns(sh.id, normalizeColumns(args.add_columns))
+      }
       if (Array.isArray(args.set_cells) && args.set_cells.length) {
         S().editCells(sh.id, args.set_cells.map((c: any) => ({ col: idx(String(c.column)), row: Math.max(0, Number(c.row) || 0), value: c.value === '' || c.value === undefined ? null : c.value })))
       }
@@ -273,7 +348,9 @@ export async function executeAction(action: string, args: Record<string, any> = 
     case 'graph_from_analysis': {
       const it = findItem(args.item)
       if (it.kind !== 'analysis') fail('“item” must be an analysis.')
-      const sug = graphForAnalysis(it as AnalysisItem) ?? fail(`There is no matching graph for ${(it as AnalysisItem).analysisId}; use add_graph instead.`)
+      const sug = graphForAnalysis(it as AnalysisItem, s.sheets.find((x) => x.id === it.sheetId)) ?? fail(`There is no matching graph for ${(it as AnalysisItem).analysisId}; use add_graph instead.`)
+      const blocked = unsupported(catalog.graphs.find((g) => g.id === sug.type)!, s.sheets.find((x) => x.id === it.sheetId))
+      if (blocked) fail(blocked)
       const id = s.addGraph(it.sheetId, sug.type, sug.options) ?? fail('Could not create the graph.')
       return { ...(await settle(id)), note: `Created from “${it.name}”: ${sug.why}.` }
     }
@@ -282,6 +359,8 @@ export async function executeAction(action: string, args: Record<string, any> = 
       const sh = findSheet(args.table)
       const def = catalog.analyses.find((a) => a.id === args.analysis) ?? fail(`Unknown analysis “${args.analysis}”. Use the catalog to find valid ids.`)
       const options = checkOptions(def.options, args.options, `analysis ${def.id}`)
+      const no = unsupported(def, sh)
+      if (no) fail(no)
       const id = s.addAnalysis(sh.id, def.id) ?? fail('Could not create the analysis.')
       if (Object.keys(options).length) S().setOptions(id, options)
       if (args.name) S().renameItem(id, String(args.name))
@@ -291,6 +370,8 @@ export async function executeAction(action: string, args: Record<string, any> = 
       const sh = findSheet(args.table)
       const def = catalog.graphs.find((g) => g.id === args.graph_type) ?? fail(`Unknown graph type “${args.graph_type}”. Use the catalog to find valid ids.`)
       const options = checkOptions(def.options, args.options, `graph type ${def.id}`)
+      const no = unsupported(def, sh)
+      if (no) fail(no)
       const id = s.addGraph(sh.id, def.id) ?? fail('Could not create the graph.')
       if (args.engine) {
         if (!['matplotlib', 'ggplot2', 'plotly'].includes(args.engine)) fail('engine must be "matplotlib", "ggplot2" or "plotly".')
@@ -438,7 +519,7 @@ export async function executeAction(action: string, args: Record<string, any> = 
       if (it.kind !== 'graph') return fail(`“${it.name}” is an analysis, not a graph.`)
       const def = catalog.graphs.find((g) => g.id === it.graphType)!
       const sh = s.sheets.find((x) => x.id === it.sheetId) ?? fail('The table of this graph was deleted.')
-      return { graph: graphSpec(it), columns: wireForItem(def.options, it.options, sh) }
+      return { graph: graphSpec(it), columns: wireForItem(def, it.options, sh) }
     }
     case 'get_layout_export': {
       // image, text and blank panels added in the app are included (images as data URLs)

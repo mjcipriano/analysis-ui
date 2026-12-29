@@ -184,6 +184,16 @@ Alpha is high when subjects who score high on one item of a questionnaire tend t
 
 See also: [Intraclass correlation](#intraclass-correlation), [Correlation coefficient](#correlation-coefficient), [Factor loading](#factor-loading)
 
+## Data table type
+
+*Also shown as: table kind, table layout, column table, grouped table, XY table, nested table, parts of a whole, multiple variables table*
+
+**How the numbers of a table are laid out: it decides which analyses and graphs suit it and which column plays which role.**
+
+Column: one column per group. Grouped: two factors, one in rows and one in column groups. XY: X with measured Y values. Contingency: counts by group and outcome. Survival: time and event codes. Parts of a whole: categories adding up to a total. Multiple variables: one row per observation. Nested: repeated measurements within animals or dishes. Choose with “Which table do I need?” in the New data table dialog; the type can be changed later.
+
+See also: [Replicate (technical and biological)](#replicate-technical-and-biological), [Paired and unpaired data](#paired-and-unpaired-data)
+
 ## Degrees of freedom
 
 *Also shown as: df, DF, DFn, DFd, df1, df2, df (numerator), df (denominator), df numerator, df denominator, Residual df, df error, ddf*
@@ -983,6 +993,16 @@ See also: [Standard deviation](#standard-deviation), [Principal component](#prin
 “Significant” in statistics means only that the data would be surprising if there were no effect. With a large sample a tiny, irrelevant difference can be significant; with a small sample a large, important one may not be. The stars used in tables and on graphs are shorthand: ns P ≥ 0.05, * P < 0.05, ** P < 0.01, *** P < 0.001, **** P < 0.0001. A non-significant result is “no evidence of a difference”, not “evidence of no difference”; look at the confidence interval to see how large an effect the data still allow.
 
 See also: [P value](#p-value), [Significance level (alpha)](#significance-level-alpha), [Effect size](#effect-size), [Confidence interval](#confidence-interval)
+
+## Subcolumn
+
+*Also shown as: replicate column, replicate subcolumn*
+
+**One of several narrow columns under the same group name, holding replicate values, subgroups, or a mean, its error and N.**
+
+In grouped and XY tables the subcolumns of a data set hold replicates measured under the same conditions. In nested tables each subcolumn is one subgroup, such as one animal. In a table of means the subcolumns are Mean, SD or SEM, and N.
+
+See also: [Replicate (technical and biological)](#replicate-technical-and-biological), [Data table type](#data-table-type)
 
 ## Sum of squares
 

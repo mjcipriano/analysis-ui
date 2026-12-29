@@ -4,14 +4,21 @@
   "name": "Treatment groups (column table)",
   "description": "Four independent groups, one column each — t tests, one-way ANOVA, column graphs.",
   "file": "treatment_groups.csv",
-  "hint": "column"
+  "hint": "column",
+  "table": {
+   "kind": "column"
+  }
  },
  {
   "id": "paired_bp",
   "name": "Blood pressure before / after (paired)",
   "description": "The same 15 patients measured twice — paired t test, Wilcoxon, before–after graph.",
   "file": "paired_bp.csv",
-  "hint": "paired"
+  "hint": "paired",
+  "table": {
+   "kind": "column",
+   "paired": true
+  }
  },
  {
   "id": "two_way",
@@ -39,7 +46,10 @@
   "name": "Blood pressure, age and BMI (regression)",
   "description": "Continuous outcome with several predictors — correlation, linear and multiple regression.",
   "file": "regression.csv",
-  "hint": "xy"
+  "hint": "xy",
+  "table": {
+   "kind": "variables"
+  }
  },
  {
   "id": "contingency",
@@ -103,6 +113,93 @@
   "description": "Best percent change in tumor size per patient.",
   "file": "tumor_response.csv",
   "hint": "waterfall"
+ },
+ {
+  "id": "table_xy",
+  "name": "XY table: dose–response in triplicate",
+  "description": "An XY table — concentration in X, two compounds as data sets with three replicates each.",
+  "file": "table_xy.csv",
+  "hint": "xy",
+  "table": {
+   "kind": "xy",
+   "yTitle": "Response (%)"
+  }
+ },
+ {
+  "id": "table_grouped",
+  "name": "Grouped table: tumour volume over time",
+  "description": "A grouped table — time points in the rows, control and treated in the column groups, four mice each.",
+  "file": "table_grouped.csv",
+  "hint": "grouped",
+  "table": {
+   "kind": "grouped",
+   "rowFactor": "Time",
+   "colFactor": "Treatment"
+  }
+ },
+ {
+  "id": "table_column_means",
+  "name": "Column table of means: enzyme activity",
+  "description": "Mean, SD and N of three groups, one row — t tests, one-way ANOVA and bar graphs from summaries.",
+  "file": "table_column_means.csv",
+  "hint": "column",
+  "table": {
+   "kind": "column",
+   "entry": "mean_sd_n"
+  }
+ },
+ {
+  "id": "table_grouped_means",
+  "name": "Grouped table of means: cytokine release",
+  "description": "Mean, SD and N for two treatments at three time points — two-way ANOVA and grouped bars from summaries.",
+  "file": "table_grouped_means.csv",
+  "hint": "grouped",
+  "table": {
+   "kind": "grouped",
+   "entry": "mean_sd_n",
+   "rowFactor": "Time",
+   "colFactor": "Treatment"
+  }
+ },
+ {
+  "id": "table_contingency",
+  "name": "Contingency table: response by treatment",
+  "description": "Counts of responders and non-responders on placebo and drug — chi-square and Fisher’s exact test.",
+  "file": "table_contingency.csv",
+  "hint": "contingency",
+  "table": {
+   "kind": "contingency"
+  }
+ },
+ {
+  "id": "table_survival",
+  "name": "Survival table: time to relapse",
+  "description": "One row per subject: months, then 1 (relapsed) or 0 (censored) in the column of the arm.",
+  "file": "table_survival.csv",
+  "hint": "survival",
+  "table": {
+   "kind": "survival"
+  }
+ },
+ {
+  "id": "table_parts",
+  "name": "Parts of a whole: cell-cycle phases",
+  "description": "Number of cells in each phase — pie and donut charts, test against expected proportions.",
+  "file": "table_parts.csv",
+  "hint": "parts",
+  "table": {
+   "kind": "parts"
+  }
+ },
+ {
+  "id": "table_nested",
+  "name": "Nested table: cell size in six mice",
+  "description": "Eight cells from each of three control and three treated mice — nested t test and SuperPlot.",
+  "file": "table_nested.csv",
+  "hint": "nested",
+  "table": {
+   "kind": "nested"
+  }
  },
  {
   "id": "superplot_cells",

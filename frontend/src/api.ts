@@ -125,8 +125,13 @@ export const api = {
 
   transform: (body: object) => post<Reply<{ columns: WireColumn[] }>>('/api/transform', body),
 
-  samples: async (): Promise<{ id: string; name: string; description: string; hint: string }[]> =>
+  samples: async (): Promise<{ id: string; name: string; description: string; hint: string; table?: WireSheet['table'] }[]> =>
     (await fetch('/api/samples')).json(),
 
-  sample: async (id: string): Promise<Reply<{ sheets: WireSheet[] }>> => (await fetch(`/api/samples/${id}`)).json(),
+  sample: async (id: string): Promise<Reply<{ sheets: WireSheet[] }>> => {
+    const res = await (await fetch(`/api/samples/${id}`)).json()
+    // an example may say what kind of data table it is
+    if (res.status === 'ok' && res.sample?.table && res.sheets?.[0]) res.sheets[0].table = res.sample.table
+    return res
+  },
 }

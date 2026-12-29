@@ -1,11 +1,20 @@
-import type { AnalysisItem } from './types'
+import type { AnalysisItem, Sheet } from './types'
+import { analysisView, errorName, isSummary, titleColumn } from './tables'
 
 type Suggestion = { type: string; options: Record<string, any>; why: string }
 
 const pick = (o: Record<string, any>, keys: string[]) => Object.fromEntries(keys.filter((k) => o[k] != null && o[k] !== '').map((k) => [k, o[k]]))
 /** XY graphs take one or more Y series */
 const xy = (o: Record<string, any>) => ({ ...pick(o, ['x', 'group']), ...(o.y && o.y.length ? { y: Array.isArray(o.y) ? o.y : [o.y] } : {}) })
-const groupsOf = (o: Record<string, any>) => pick(o, ['layout', 'columns', 'dep', 'group'])
+/** The summary columns of an analysis, as graph types name them. */
+const summaryOf = (o: Record<string, any>) => ({ ...pick(o, ['layout', 'mean', 'error_type', 'n']), ...(o.error ? { error_col: o.error } : {}) })
+const groupsOf = (o: Record<string, any>) => (o.layout === 'summary' ? { ...summaryOf(o), ...pick(o, ['group']) } : pick(o, ['layout', 'columns', 'dep', 'group']))
+/** XY graph of an analysis of a table of means: the graph draws the means with their error bars. */
+const summaryXY = (a: AnalysisItem, sheet: Sheet, extra: Record<string, any>) => {
+  const view = analysisView(sheet)
+  const err = errorName(sheet)
+  return { layout: 'summary', x: a.options.x, group: 'Series', mean: 'Mean', error_col: err, error_type: err.toLowerCase(), n: view.columns.some((c) => c.name === 'N') ? 'N' : undefined, ...extra }
+}
 
 /** Significance-bracket settings that reproduce an analysis's follow-up comparisons on a graph. */
 function comparisons(o: Record<string, any>, test: string) {
@@ -15,8 +24,27 @@ function comparisons(o: Record<string, any>, test: string) {
 }
 
 /** The graph that shows what an analysis tested, set up with the same columns and the same test. */
-export function graphForAnalysis(a: AnalysisItem): Suggestion | null {
+export function graphForAnalysis(a: AnalysisItem, sheet?: Sheet): Suggestion | null {
   const o = a.options
+  // tables with a layout of their own
+  if (sheet?.kind === 'parts' && (a.analysisId === 'binomial' || a.analysisId === 'proportions_ci')) {
+    const value = sheet.columns.find((c) => c.role !== 'title' && c.type === 'continuous')?.name
+    return value ? { type: 'pie', options: { pie_data: 'values', label: titleColumn(sheet)?.name, value }, why: 'the parts of the whole' } : null
+  }
+  // comparisons at every X value: the curves themselves
+  if (sheet?.kind === 'xy' && a.analysisId === 'multiple_ttests' && o.by) {
+    return { type: 'xy_line', options: isSummary(sheet) ? summaryXY(a, sheet, { x: o.by }) : { x: o.by, y: [o.dep], group: o.group, xy_mode: 'summary' }, why: 'both data sets along X' }
+  }
+  // summaries split by a second variable
+  if (sheet && isSummary(sheet) && a.analysisId === 'descriptives' && o.x) {
+    return sheet.kind === 'grouped' ? { type: 'grouped_bar', options: { ...summaryOf(o), x: o.x, group: o.group }, why: 'bars grouped by both factors' }
+      : { type: 'xy_line', options: summaryXY(a, sheet, {}), why: 'means with error bars' }
+  }
+  if (sheet?.kind === 'xy' && isSummary(sheet)) {
+    if (a.analysisId === 'linear_regression') return { type: 'xy_regression', options: summaryXY(a, sheet, { fit: 'linear' }), why: 'means with error bars and the fitted line' }
+    if (a.analysisId === 'nonlinear_regression') return { type: 'xy', options: summaryXY(a, sheet, { fit: o.model ?? '4pl', ...(String(o.model ?? '4pl').match(/^(4pl|3pl|5pl)$/) ? { x_scale: 'log10' } : {}) }), why: 'means with error bars and the same fitted model' }
+    if (a.analysisId === 'auc') return { type: 'xy_line', options: summaryXY(a, sheet, {}), why: 'the curves whose area was measured' }
+  }
   switch (a.analysisId) {
     case 'ttest_unpaired':
       return { type: 'column_bar', options: { ...groupsOf(o), stat_test: o.test === 'student' ? 't' : 'welch' }, why: 'bars with the same t test' }
@@ -54,9 +82,10 @@ export function graphForAnalysis(a: AnalysisItem): Suggestion | null {
       return { type: 'histogram', options: groupsOf(o), why: 'histogram' }
     case 'anova_factorial': {
       const f = (o.factors ?? []) as string[]
-      if (!o.dep || !f.length) return null
-      return f.length === 1 ? { type: 'column_bar', options: { layout: 'long', dep: o.dep, group: f[0] }, why: 'bars by group' }
-        : { type: 'grouped_bar', options: { layout: 'long', dep: o.dep, x: f[0], group: f[1] }, why: 'bars grouped by both factors' }
+      const data = o.layout === 'summary' ? summaryOf(o) : o.dep ? { layout: 'long', dep: o.dep } : null
+      if (!data || !f.length) return null
+      return f.length === 1 ? { type: 'column_bar', options: { ...data, group: f[0] }, why: 'bars by group' }
+        : { type: 'grouped_bar', options: { ...data, x: f[0], group: f[1] }, why: 'bars grouped by both factors' }
     }
     case 'linear_regression': case 'deming':
       return { type: 'xy_regression', options: { ...xy(o), fit: 'linear' }, why: 'scatter with the fitted line' }
@@ -77,7 +106,15 @@ export function graphForAnalysis(a: AnalysisItem): Suggestion | null {
     case 'bland_altman':
       return { type: 'bland_altman', options: pick(o, ['method_a', 'method_b']), why: 'Bland–Altman plot' }
     case 'contingency':
+      if (o.data_form === 'counts') {
+        return o.count_cols?.length ? { type: 'grouped_bar', options: { layout: 'wide', label: o.labels, columns: o.count_cols, show_points: false, y_label: 'Number of subjects' }, why: 'the counts by group and outcome' } : null
+      }
       return o.rows && o.cols ? { type: 'count_bar', options: { x: o.rows, group: o.cols }, why: 'counts by category' } : null
+    case 'multiple_ttests':
+      if (!o.by || !o.group) return null
+      return { type: 'grouped_bar', options: o.layout === 'summary' ? { ...summaryOf(o), x: o.by, group: o.group } : { layout: 'long', dep: o.dep, x: o.by, group: o.group }, why: 'bars of both groups at each level' }
+    case 'nested_anova':
+      return o.dep && o.group && o.nested ? { type: 'superplot', options: { dep: o.dep, group: o.group, replicate: o.nested }, why: 'every value with the subgroup means' } : null
     default:
       return null
   }

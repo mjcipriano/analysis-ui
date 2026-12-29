@@ -294,6 +294,18 @@ def test_bridged_actions(browser):
     assert sent["name"] == "New" and [c["type"] for c in sent["columns"]] == ["continuous", "nominal"]
     assert "Every column needs" in m.create_table("Bad", [{"name": "x"}])
 
+    # a table with a kind: the layout goes to the app, and columns may be left out
+    m.create_table("G", [{"name": "Time", "values": ["0 h"]}, {"name": "Ctl – replicate 1", "values": [1]}],
+                   kind="grouped", row_factor="Time", column_factor="Drug")
+    sent = browser.last("create_table")
+    assert (sent["kind"], sent["row_factor"], sent["column_factor"]) == ("grouped", "Time", "Drug") and "entry" not in sent
+    m.create_table("Empty", kind="column", entry="mean_sd_n", data_sets=["WT", "KO"])
+    assert browser.last("create_table") == {"name": "Empty", "kind": "column", "entry": "mean_sd_n", "data_sets": ["WT", "KO"]}
+    m.create_table("M", [{"name": "a", "set": "WT", "role": "mean", "values": [1]}], kind="column", entry="mean_sd_n")
+    assert browser.last("create_table")["columns"][0]["role"] == "mean"
+    assert "Unknown table kind" in m.create_table("Bad", kind="matrix")
+    assert "Unknown entry" in m.create_table("Bad", kind="column", entry="median")
+
     assert "“Pasted” (id t3)" in m.import_text("a\tb\n1\t2", name="Pasted")
     assert browser.last("import_text") == {"text": "a\tb\n1\t2", "name": "Pasted"}
     assert "t4" in m.load_sample("treatment_groups")
@@ -434,3 +446,15 @@ def test_end_to_end_over_stdio(browser):
     assert image.content[0].type == "image" and "image/png" in image.content[0].model_dump().values()
     import base64
     assert base64.b64decode(image.content[0].data).startswith(PNG)
+
+
+def test_table_kind_is_reported():
+    from analysis_ui import mcp_server as m
+    table = {"kind": "grouped", "entry": "mean_sem_n", "row_factor": "Time", "column_factor": "Drug",
+             "data_sets": ["Ctl", "Rx"], "analysis_columns": ["Time", "Drug", "Mean", "SEM", "N"]}
+    text = m._kind_text(table)
+    for part in ("grouped table", "mean, SEM and N", "Time (rows), Drug (columns)", "Ctl, Rx", "Time, Drug, Mean, SEM, N"):
+        assert part in text
+    assert m._kind_text({"name": "general"}) == ""
+    state = m._render_state({"tables": [{"name": "G", "id": "s1", "rows": 2, "columns": [], **table}]})
+    assert "grouped table" in state

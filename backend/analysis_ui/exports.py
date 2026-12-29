@@ -272,6 +272,8 @@ def _tables(tables: Any) -> list[tuple[str, pd.DataFrame]]:
         if len(df) > MAX_ROWS:
             raise AnalysisError(f"Table “{name}” has {len(df):,} rows; the limit is {MAX_ROWS:,}.")
         df.attrs["excluded"] = _excluded_cells(t.get("columns") or [], df)
+        # a table with a layout (app: data table kinds) says what each column is
+        df.attrs["table"] = t.get("table") if isinstance(t.get("table"), dict) else None
         out.append((name, df))
     return out
 
@@ -417,10 +419,85 @@ def _pzfx_decimals(values: list) -> int:
     return min(d, 9)
 
 
+def _pzfx_layout(df: pd.DataFrame) -> dict | None:
+    """The layout of a data table in the terms of the .pzfx format, when the format can hold it as it is:
+    XY and grouped tables of replicates (subcolumns), contingency tables and survival tables. Everything else
+    (column tables, means with errors, parts of a whole, variables, nested) is written as plain columns."""
+    meta = df.attrs.get("table") or {}
+    kind, cols = meta.get("kind"), meta.get("columns")
+    if kind not in ("xy", "grouped", "contingency", "survival") or meta.get("entry") not in (None, "replicates"):
+        return None
+    if not isinstance(cols, list) or len(cols) != df.shape[1] or not all(isinstance(c, dict) for c in cols):
+        return None
+    x = title = None
+    sets: dict[str, list[str]] = {}
+    for name, c in zip(df.columns, cols):
+        if c.get("role") == "x":
+            x = name
+        elif c.get("role") == "title":
+            title = name
+        else:
+            sets.setdefault(str(c.get("set") or name), []).append(name)
+    values = [n for names in sets.values() for n in names] + ([x] if x is not None else [])
+    if not sets or not all(_is_number_col(df[n]) or df[n].isna().all() for n in values):
+        return None
+    if (kind in ("xy", "survival")) != (x is not None):
+        return None
+    return {"kind": kind, "x": x, "title": title, "sets": sets}
+
+
+def _pzfx_column(parent, tag: str, title: str | None, df: pd.DataFrame, names: list, width: int = 89, pad: int = 0):
+    """One column of a .pzfx table with a subcolumn per name (``pad``: subcolumns in all)."""
+    left = df.attrs.get("excluded") or {}
+    every = [v for n in names for v in [_num(v) for v in df[n].tolist()] + list((left.get(str(n)) or {}).values())]
+    count = max(len(names), pad)
+    column = ET.SubElement(parent, tag, {"Width": str(width), "Decimals": str(_pzfx_decimals(every)), "Subcolumns": str(count)})
+    if title is not None:
+        ET.SubElement(column, "Title").text = title
+    for i in range(count):
+        sub = ET.SubElement(column, "Subcolumn")
+        if i >= len(names):
+            for _ in range(len(df)):
+                ET.SubElement(sub, "d")
+            continue
+        out = left.get(str(names[i])) or {}
+        for row, v in enumerate(_num(v) for v in df[names[i]].tolist()):
+            d = ET.SubElement(sub, "d")
+            if v is not None:
+                d.text = _pzfx_number(v)
+            elif row in out:                    # the format's own marker for an excluded value
+                d.set("Excluded", "1")
+                d.text = _pzfx_number(out[row])
+
+
+def _pzfx_structured(root, ref: str, name: str, df: pd.DataFrame, layout: dict) -> None:
+    kind, sets = layout["kind"], layout["sets"]
+    reps = max(len(names) for names in sets.values())
+    attrs = {"ID": ref, "XFormat": "numbers" if layout["x"] is not None else "none",
+             "TableType": {"xy": "XY", "grouped": "TwoWay", "contingency": "Contingency", "survival": "Survival"}[kind]}
+    if kind in ("xy", "grouped") and reps > 1:
+        attrs.update(YFormat="replicates", Replicates=str(reps))
+    attrs["EVFormat"] = "AsteriskAfterNumber"
+    table = ET.SubElement(root, "Table", attrs)
+    ET.SubElement(table, "Title").text = name
+    if layout["title"] is not None:
+        rows = ET.SubElement(table, "RowTitlesColumn", {"Width": "81"})
+        sub = ET.SubElement(rows, "Subcolumn")
+        for v in _text_col(df[layout["title"]]):
+            d = ET.SubElement(sub, "d")
+            if v is not None:
+                d.text = v
+    if layout["x"] is not None:
+        _pzfx_column(table, "XColumn", str(layout["x"]), df, [layout["x"]], width=81)
+    for set_name, names in sets.items():
+        _pzfx_column(table, "YColumn", set_name, df, names, pad=reps if kind in ("xy", "grouped") else 0)
+
+
 def _data_pzfx(tables: list[tuple[str, pd.DataFrame]]) -> bytes:
     """GraphPad Prism XML (.pzfx), following the structure the R package
-    ``pzfx`` writes. Numeric columns become Y columns of a Column ("OneWay")
-    table; the first text column, if any, becomes the row titles."""
+    ``pzfx`` writes. Tables with a layout keep it where the format can
+    (:func:`_pzfx_layout`); otherwise numeric columns become Y columns of a
+    Column ("OneWay") table and the first text column, if any, the row titles."""
     root = ET.Element("GraphPadPrismFile", {"xmlns": "http://graphpad.com/prism/Prism.htm", "PrismXMLVersion": "5.00"})
     created = ET.SubElement(root, "Created")
     ET.SubElement(created, "OriginalVersion", {
@@ -439,6 +516,10 @@ def _data_pzfx(tables: list[tuple[str, pd.DataFrame]]) -> bytes:
     for i in range(len(tables)):
         ET.SubElement(tseq, "Ref", {"ID": f"Table{i}", "Selected": "1"} if i == 0 else {"ID": f"Table{i}"})
     for i, (name, df) in enumerate(tables):
+        layout = _pzfx_layout(df)
+        if layout:
+            _pzfx_structured(root, f"Table{i}", name, df, layout)
+            continue
         numeric = [c for c in df.columns if _is_number_col(df[c])]
         text = [c for c in df.columns if not _is_number_col(df[c])]
         if not numeric:

@@ -3,6 +3,8 @@ import { download, safeName } from '../format'
 import { graphForAnalysis } from '../graphFor'
 import { useAnalysisRunner } from '../runner'
 import { useStore } from '../store'
+import { analysisView, type ViewColumn } from '../tables'
+import { unsupported } from '../wiring'
 import type { AnalysisItem } from '../types'
 import { runExport } from './ExportAll'
 import { GuideView } from './Help'
@@ -23,11 +25,17 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
   const flagged: { col: number; row: number }[] = []
   if (item.analysisId === 'outliers' && sheet && item.results && item.status === 'ok') {
     const table = item.results.elements.find((e: any) => e.type === 'table' && e.title === 'Outliers found') as any
+    const view = analysisView(sheet, def.id)
     for (const r of table?.rows ?? []) {
       const name = item.options.layout === 'long' ? item.options.dep : r.group
-      const col = sheet.columns.findIndex((c) => c.name === name)
-      const row = Number(r.row) - 1
-      if (col >= 0 && row >= 0 && Number(sheet.columns[col].values[row]) === Number(r.value)) flagged.push({ col, row })
+      const source = view.columns.find((c) => c.name === name) as ViewColumn | undefined
+      let row = Number(r.row) - 1
+      if (!source || row < 0 || Number(source.values[row]) !== Number(r.value)) continue
+      // in a table with a layout the row of the view is not the row of the grid
+      let col = sheet.columns.findIndex((c) => c.id === source.id)
+      const at = source.src?.[row]
+      if (at) [col, row] = at
+      if (col >= 0) flagged.push({ col, row })
     }
   }
   const excludeFlagged = () => {
@@ -35,7 +43,10 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
     st.toggleExcluded(item.sheetId, flagged)
     st.toast(`${flagged.length} value${flagged.length === 1 ? '' : 's'} excluded. Report exclusions and the rule used in your methods.`)
   }
-  const suggestion = graphForAnalysis(item)
+  const found = graphForAnalysis(item, sheet)
+  const graphDef = found && useStore.getState().catalog?.graphs.find((g) => g.id === found.type)
+  // no button for a graph that could not be drawn from this table
+  const suggestion = graphDef && !unsupported(graphDef, sheet) ? found : null
   const makeGraph = () => {
     if (!suggestion) return
     const st = useStore.getState()
@@ -65,7 +76,7 @@ export function AnalysisView({ item }: { item: AnalysisItem }) {
           <button className="icon-btn" title="Reset options to defaults" onClick={() => resetOptions(item.id)}><Icon name="refresh" /></button>
         </div>
         {def.description && <div className="panel-desc">{def.description}</div>}
-        <OptionsForm schema={def.options} values={item.options} sheet={sheet} scope={`a:${def.id}`}
+        <OptionsForm schema={def.options} values={item.options} sheet={sheet && analysisView(sheet, def.id)} scope={`a:${def.id}`}
           onChange={(patch) => setOptions(item.id, patch)} openSections={['Data', 'Options', 'Model', 'Test']} />
       </aside>
       <section className="content">

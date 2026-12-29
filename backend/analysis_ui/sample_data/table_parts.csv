@@ -1,0 +1,5 @@
+Phase,Cells
+G0/G1,1184
+S,452
+G2/M,297
+Sub-G1,67

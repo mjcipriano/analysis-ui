@@ -734,6 +734,20 @@
       "short": "The mean of a group as predicted by the model, averaged evenly over the other factors and at the average value of any covariates.",
       "long": "In a balanced design without covariates, estimated marginal means equal the ordinary group means. They differ when group sizes are unequal or when a covariate is in the model. Example: if treated animals happened to be heavier and weight affects the outcome, the estimated marginal means compare the groups as if both had the same average weight. Post hoc comparisons in factorial ANOVA and ANCOVA are made between these model-based means.",
       "see": ["Covariate", "ANOVA", "Post hoc test", "Main effect"]
+    },
+    {
+      "term": "Data table type",
+      "aliases": ["table kind", "table layout", "column table", "grouped table", "XY table", "nested table", "parts of a whole", "multiple variables table"],
+      "short": "How the numbers of a table are laid out: it decides which analyses and graphs suit it and which column plays which role.",
+      "long": "Column: one column per group. Grouped: two factors, one in rows and one in column groups. XY: X with measured Y values. Contingency: counts by group and outcome. Survival: time and event codes. Parts of a whole: categories adding up to a total. Multiple variables: one row per observation. Nested: repeated measurements within animals or dishes. Choose with “Which table do I need?” in the New data table dialog; the type can be changed later.",
+      "see": ["Replicate (technical and biological)", "Paired and unpaired data"]
+    },
+    {
+      "term": "Subcolumn",
+      "aliases": ["replicate column", "replicate subcolumn"],
+      "short": "One of several narrow columns under the same group name, holding replicate values, subgroups, or a mean, its error and N.",
+      "long": "In grouped and XY tables the subcolumns of a data set hold replicates measured under the same conditions. In nested tables each subcolumn is one subgroup, such as one animal. In a table of means the subcolumns are Mean, SD or SEM, and N.",
+      "see": ["Replicate (technical and biological)", "Data table type"]
     }
   ]
 }

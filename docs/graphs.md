@@ -20,7 +20,7 @@ Shows every individual value of each group as a dot, with a line at the mean or 
 
 **Data**
 
-Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored.
+Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored. A summary table also works (choose the summary layout): one row per group with its mean, SD or SEM, and N. Individual points cannot be drawn then.
 
 **Making it read well**
 
@@ -40,12 +40,19 @@ Either one column per group (Control | Low | High), or one column of values plus
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
+  - *Summary values: mean, SD or SEM, and N*: Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
 - **Values** — The column holding the measured values (the outcome).
 - **Grouping variable** — The column that says which group each row belongs to.
+- **Means** — The column holding the mean of each group.
+- **SD or SEM** — The column holding the standard deviation or the standard error of each mean.
+- **That column holds** — Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.
+  - *SD (standard deviation)*: Standard deviation: the scatter of the individual values.
+  - *SEM (standard error of the mean)*: Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N.
+- **N (number of values)** — The column holding how many values each mean was calculated from.
 - **Group order** — The order in which the groups appear along the axis. Put the control first and keep related groups next to each other; readers compare neighbors most easily. Sorting by mean makes a ranking easy to read but should not be used when the groups have a natural order such as dose or time.
   - *As in data*: Wide data: the order in which you picked the columns. Tidy data: the order of the levels of the grouping column.
   - *Alphabetical*: Alphabetical by group name.
@@ -138,7 +145,7 @@ Shows the mean or median of each group as a bar with error bars, optionally with
 
 **Data**
 
-Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored.
+Either one column per group (Control | Low | High), or one column of values plus a column naming the group of each row. Groups may have different numbers of values; empty cells are ignored. A summary table also works (choose the summary layout): one row per group with its mean, SD or SEM, and N. Individual points cannot be drawn then.
 
 **Making it read well**
 
@@ -160,12 +167,19 @@ Either one column per group (Control | Low | High), or one column of values plus
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
+  - *Summary values: mean, SD or SEM, and N*: Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
 - **Values** — The column holding the measured values (the outcome).
 - **Grouping variable** — The column that says which group each row belongs to.
+- **Means** — The column holding the mean of each group.
+- **SD or SEM** — The column holding the standard deviation or the standard error of each mean.
+- **That column holds** — Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.
+  - *SD (standard deviation)*: Standard deviation: the scatter of the individual values.
+  - *SEM (standard error of the mean)*: Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N.
+- **N (number of values)** — The column holding how many values each mean was calculated from.
 - **Group order** — The order in which the groups appear along the axis. Put the control first and keep related groups next to each other; readers compare neighbors most easily. Sorting by mean makes a ranking easy to read but should not be used when the groups have a natural order such as dose or time.
   - *As in data*: Wide data: the order in which you picked the columns. Tidy data: the order of the levels of the grouping column.
   - *Alphabetical*: Alphabetical by group name.
@@ -286,7 +300,7 @@ Either one column per group (Control | Low | High), or one column of values plus
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -404,7 +418,7 @@ Either one column per group (Control | Low | High), or one column of values plus
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -523,7 +537,7 @@ Either one column per group (Control | Low | High), or one column of values plus
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -622,7 +636,7 @@ Either one column per condition with one row per subject (the pairing is by row)
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — One column per condition, in the order to show them. Each row is one subject.
@@ -828,7 +842,7 @@ Either one numeric column per group, or a column of values plus a grouping colum
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -879,7 +893,7 @@ Shows the mean or median of every subgroup within each category as bars, side by
 
 **Data**
 
-Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.
+Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates. A summary table also works (choose the summary layout): one row per category and subgroup with its mean, SD or SEM, and N. Individual points cannot be drawn then.
 
 **Making it read well**
 
@@ -903,9 +917,16 @@ Tidy layout: one column of values, one column for the categories on the X axis (
 - **Data layout** — How the two grouping factors are arranged in the table. Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.
   - *Values + two grouping columns*: One column of values, one column for the X axis categories and one for the subgroups (tidy data).
   - *Row labels + one column per subgroup*: A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates.
+  - *Summary values: mean, SD or SEM, and N*: Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available.
 - **Values** — The column holding the measured values (the outcome).
 - **Categories on the X axis** — The column whose categories are spread along the X axis (for example time point or genotype).
 - **Subgroups (colors)** — The column that defines the subgroups shown in different colors within each X category. Leave it empty to draw a single series. Put the factor whose levels you most want to compare side by side here, and the other factor on the X axis.
+- **Means** — The column holding the mean of each group.
+- **SD or SEM** — The column holding the standard deviation or the standard error of each mean.
+- **That column holds** — Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.
+  - *SD (standard deviation)*: Standard deviation: the scatter of the individual values.
+  - *SEM (standard error of the mean)*: Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N.
+- **N (number of values)** — The column holding how many values each mean was calculated from.
 - **Row labels (X axis categories)** — The column whose values name the categories along the X axis. Rows with the same label are replicates.
 - **Subgroups (one column each)** — One numeric column per subgroup; each becomes a color in the legend.
 - **Split into panels by** — Draws one small panel per value of this column, so groups can be compared side by side.
@@ -1182,7 +1203,7 @@ Shows every individual value of each subgroup within each category, with a line 
 
 **Data**
 
-Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.
+Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates. A summary table also works (choose the summary layout): one row per category and subgroup with its mean, SD or SEM, and N. Individual points cannot be drawn then.
 
 **Making it read well**
 
@@ -1202,9 +1223,16 @@ Tidy layout: one column of values, one column for the categories on the X axis (
 - **Data layout** — How the two grouping factors are arranged in the table. Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.
   - *Values + two grouping columns*: One column of values, one column for the X axis categories and one for the subgroups (tidy data).
   - *Row labels + one column per subgroup*: A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates.
+  - *Summary values: mean, SD or SEM, and N*: Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available.
 - **Values** — The column holding the measured values (the outcome).
 - **Categories on the X axis** — The column whose categories are spread along the X axis (for example time point or genotype).
 - **Subgroups (colors)** — The column that defines the subgroups shown in different colors within each X category. Leave it empty to draw a single series. Put the factor whose levels you most want to compare side by side here, and the other factor on the X axis.
+- **Means** — The column holding the mean of each group.
+- **SD or SEM** — The column holding the standard deviation or the standard error of each mean.
+- **That column holds** — Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.
+  - *SD (standard deviation)*: Standard deviation: the scatter of the individual values.
+  - *SEM (standard error of the mean)*: Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N.
+- **N (number of values)** — The column holding how many values each mean was calculated from.
 - **Row labels (X axis categories)** — The column whose values name the categories along the X axis. Rows with the same label are replicates.
 - **Subgroups (one column each)** — One numeric column per subgroup; each becomes a color in the legend.
 - **Split into panels by** — Draws one small panel per value of this column, so groups can be compared side by side.
@@ -1281,7 +1309,7 @@ Plots the mean of every subgroup across the categories and joins them with lines
 
 **Data**
 
-Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates.
+Tidy layout: one column of values, one column for the categories on the X axis (for example time point) and optionally one for the subgroups shown in color (for example treatment); replicates are simply repeated rows. Wide layout: one column of row labels that name the X categories and one numeric column per subgroup; rows with the same label are replicates. A summary table also works (choose the summary layout): one row per category and subgroup with its mean, SD or SEM, and N. Individual points cannot be drawn then.
 
 **Making it read well**
 
@@ -1302,9 +1330,16 @@ Tidy layout: one column of values, one column for the categories on the X axis (
 - **Data layout** — How the two grouping factors are arranged in the table. Both arrangements give the same graph. Tidy data has one row per measurement and names both factors in columns of their own. The wide arrangement resembles a GraphPad Prism grouped table: each row label is a category on the X axis and each numeric column is a subgroup.
   - *Values + two grouping columns*: One column of values, one column for the X axis categories and one for the subgroups (tidy data).
   - *Row labels + one column per subgroup*: A column of row labels (X axis categories) and one numeric column per subgroup; repeated labels are replicates.
+  - *Summary values: mean, SD or SEM, and N*: Each row is one group already summarised: its mean, its SD or SEM, and N. Use it when the raw values are not available.
 - **Values** — The column holding the measured values (the outcome).
 - **Categories on the X axis** — The column whose categories are spread along the X axis (for example time point or genotype).
 - **Subgroups (colors)** — The column that defines the subgroups shown in different colors within each X category. Leave it empty to draw a single series. Put the factor whose levels you most want to compare side by side here, and the other factor on the X axis.
+- **Means** — The column holding the mean of each group.
+- **SD or SEM** — The column holding the standard deviation or the standard error of each mean.
+- **That column holds** — Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.
+  - *SD (standard deviation)*: Standard deviation: the scatter of the individual values.
+  - *SEM (standard error of the mean)*: Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N.
+- **N (number of values)** — The column holding how many values each mean was calculated from.
 - **Row labels (X axis categories)** — The column whose values name the categories along the X axis. Rows with the same label are replicates.
 - **Subgroups (one column each)** — One numeric column per subgroup; each becomes a color in the legend.
 - **Split into panels by** — Draws one small panel per value of this column, so groups can be compared side by side.
@@ -1363,7 +1398,7 @@ Plots one numeric variable against another as points, with optional connecting l
 
 **Data**
 
-One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates.
+One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates. A summary table also works (choose the summary layout): one row per series and X value with the mean, SD or SEM, and N. Points are drawn at the means with those error bars; a least-squares curve, its confidence band and R² are the same as for the raw replicates.
 
 **Making it read well**
 
@@ -1385,9 +1420,18 @@ One numeric X column and one or more numeric Y columns (each Y column is a serie
 
 **Options**
 
+- **Data layout** — Raw values (one per row), or a table of means with SD or SEM and N. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
+  - *Raw values (one row per value)*: Every row is one measured value; rows sharing an X are replicates.
+  - *Summary values: mean, SD or SEM, and N*: One row per series and X value: mean, SD or SEM, and N.
 - **X** — The column with the X values (the quantity you set or the predictor), numeric. By convention X is the variable you controlled or that comes first in time (dose, time, concentration) and Y is the measured response. Rows with the same X value are treated as replicates.
 - **Y (one or more series)** — One or more columns of Y values. Each column becomes its own series (color). To plot several series, either pick several Y columns that share the X column, or pick one Y column and name a grouping column below. Rows with the same X value are treated as replicates.
 - **Group into series by** — Optional column that splits the rows into separate series, each with its own color and fit. Use it with a single Y column. Without it, every Y column you picked is a series.
+- **Means** — The column holding the mean of each group.
+- **SD or SEM** — The column holding the standard deviation or the standard error of each mean.
+- **That column holds** — Say whether the numbers are standard deviations (SD) or standard errors (SEM). Mixing them up changes every result.
+  - *SD (standard deviation)*: Standard deviation: the scatter of the individual values.
+  - *SEM (standard error of the mean)*: Standard error of the mean, SD / √n: the precision of the mean. It is converted to SD with N.
+- **N (number of values)** — The column holding how many values each mean was calculated from.
 - **Bubble size** — Optional column that sets the size of each point (bubble chart). The area of each bubble, not its diameter, is proportional to the value, because the eye judges area. Values of zero or below are drawn as tiny dots. Size is read much less accurately than position, so use it for a rough impression only.
 - **Point labels** — Optional column whose text is written next to each point (for example sample or gene names). With many points the labels crowd each other; label only the points that matter by leaving the other cells of the label column empty.
 - **Split into panels by** — Draws one small panel per value of this column, so groups can be compared side by side.
@@ -1491,7 +1535,7 @@ Joins the mean Y value at each X with lines, with error bars for the replicates 
 
 **Data**
 
-One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates. For a time course with groups, use tidy data: time, value and a group column.
+One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates. For a time course with groups, use tidy data: time, value and a group column. A summary table also works (choose the summary layout): one row per series and X value with the mean, SD or SEM, and N. Points are drawn at the means with those error bars; a least-squares curve, its confidence band and R² are the same as for the raw replicates.
 
 **Making it read well**
 
@@ -1524,7 +1568,7 @@ Shows a scatter plot with the best-fit straight line and the 95% confidence band
 
 **Data**
 
-One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates.
+One numeric X column and one or more numeric Y columns (each Y column is a series), or one Y column plus a grouping column that splits the rows into series. Every row is one point; rows that share the same X value are treated as replicates. A summary table also works (choose the summary layout): one row per series and X value with the mean, SD or SEM, and N. Points are drawn at the means with those error bars; a least-squares curve, its confidence band and R² are the same as for the raw replicates.
 
 **Making it read well**
 
@@ -1557,7 +1601,7 @@ Plots response against concentration on a log axis with a fitted sigmoidal (four
 
 **Data**
 
-A column of concentrations (the actual values, not their logarithms — the axis does the log transformation) and one or more response columns, or one response column plus a grouping column for the compounds. Replicates are repeated rows with the same concentration. A zero concentration cannot be shown on a log axis.
+A column of concentrations (the actual values, not their logarithms — the axis does the log transformation) and one or more response columns, or one response column plus a grouping column for the compounds. Replicates are repeated rows with the same concentration. A zero concentration cannot be shown on a log axis. A summary table also works (choose the summary layout): one row per series and X value with the mean, SD or SEM, and N. Points are drawn at the means with those error bars; a least-squares curve, its confidence band and R² are the same as for the raw replicates.
 
 **Making it read well**
 
@@ -1643,7 +1687,7 @@ One or more numeric columns (each column is a group), or one column of values pl
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -1703,7 +1747,7 @@ One or more numeric columns (each column is a group), or one column of values pl
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -1786,7 +1830,7 @@ One or more numeric columns (each column is a group), or one column of values pl
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -1843,7 +1887,7 @@ One or more numeric columns (each column is a group), or one column of values pl
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.
@@ -1894,7 +1938,7 @@ One column per group, or one column of values plus a grouping column. Values are
 
 **Options**
 
-- **Data layout** — How your groups are arranged in the table. Both arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS).
+- **Data layout** — How your groups are arranged in the table. The two raw-data arrangements give identical results. Use “each column is a group” when you typed or pasted one column per group (as in GraphPad Prism). Use “values + grouping column” for tidy data where every row is one observation and a second column says which group it belongs to (as in R, jamovi or SPSS). Use the summary layout when you only have the mean, SD or SEM and N of each group (for example from a paper): tests that need the individual values are then not available.
   - *Each column is a group*: Each group has its own column.
   - *Values column + grouping column*: One column of values plus one column naming the group of each row.
 - **Groups (columns)** — The columns to use — one per group. Drag the chips to change the order.

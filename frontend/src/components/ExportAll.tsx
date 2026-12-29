@@ -25,15 +25,24 @@ export const DATA_FORMATS: { id: string; label: string; hint: string }[] = [
   { id: 'parquet', label: 'Parquet', hint: 'Python / R / DuckDB' },
 ]
 
+/** A data table as sent to the data export: its columns as shown, plus what kind of table they form. */
+function exportTable(sheet: Sheet) {
+  const table = sheet.kind && {
+    kind: sheet.kind, entry: sheet.entry, yTitle: sheet.yTitle, rowFactor: sheet.rowFactor, colFactor: sheet.colFactor,
+    columns: sheet.columns.map((c) => ({ role: c.role, set: c.set })),
+  }
+  return { name: sheet.name, columns: toWire(sheet), ...(table ? { table } : {}) }
+}
+
 export function exportSheet(sheet: Sheet, format: string) {
-  return runExport('/api/export/data', { tables: [{ name: sheet.name, columns: toWire(sheet) }], format, name: sheet.name }, `${safeName(sheet.name)}.${format}`)
+  return runExport('/api/export/data', { tables: [exportTable(sheet)], format, name: sheet.name }, `${safeName(sheet.name)}.${format}`)
 }
 
 export function graphPanel(g: GraphItem) {
   const s = useStore.getState()
   const def = s.catalog?.graphs.find((d) => d.id === g.graphType)
   const sheet = s.sheets.find((x) => x.id === g.sheetId)
-  return { graph: graphSpec(g), data: { columns: def && sheet ? wireForItem(def.options, g.options, sheet) : [] } }
+  return { graph: graphSpec(g), data: { columns: def && sheet ? wireForItem(def, g.options, sheet) : [] } }
 }
 
 export function layoutBody(layoutId: string) {
@@ -57,7 +66,7 @@ export function ExportAll({ onClose }: { onClose: () => void }) {
     setBusy(true)
     const ok = await runExport('/api/export/bundle', {
       name: s.name,
-      tables: s.sheets.map((sh) => ({ name: sh.name, columns: toWire(sh) })),
+      tables: s.sheets.map(exportTable),
       results: analyses.map((a: any) => ({ name: a.name, results: a.results })),
       graphs: graphs.map((g) => ({ name: g.name, ...graphPanel(g) })),
       layouts: s.layouts.map((l) => ({ name: l.name, layout: layoutBody(l.id) })),

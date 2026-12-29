@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api, exportFile } from '../api'
 import { download, safeName, svgUrl } from '../format'
 import { graphSpec, useGraphRunner, wireForItem } from '../runner'
+import { analysisView } from '../tables'
 import { useStore } from '../store'
 import type { GraphDef, GraphItem, Palette, Sheet } from '../types'
 import { AnnotationLayer, AnnotationTool } from './AnnotationLayer'
@@ -39,7 +40,7 @@ function ExportDialog({ item, def, sheet, onClose }: { item: GraphItem; def: Gra
     setBusy(true)
     try {
       const spec = graphSpec({ ...item, options: { ...item.options, transparent: transparent && format !== 'jpg' && !office } })
-      const columns = wireForItem(def.options, item.options, sheet)
+      const columns = wireForItem(def, item.options, sheet)
       if (office) {
         await exportFile('/api/export/graph', { graph: spec, data: { columns }, format, dpi, name: item.name, options: { native_chart: native, slide } }, `${safeName(item.name)}.${format}`)
       } else {
@@ -203,7 +204,7 @@ export function GraphView({ item }: { item: GraphItem }) {
   const copyImage = async () => {
     if (!sheet) return
     try {
-      const blob = await api.exportGraph(graphSpec(item), wireForItem(def.options, item.options, sheet), 'png', 300, false)
+      const blob = await api.exportGraph(graphSpec(item), wireForItem(def, item.options, sheet), 'png', 300, false)
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
       toast('Graph copied to the clipboard (300 dpi PNG).')
     } catch (e: any) {
@@ -340,7 +341,7 @@ export function GraphView({ item }: { item: GraphItem }) {
             </div>
           </div>
         </div>
-        <OptionsForm schema={def.options} values={item.options} sheet={sheet} scope={`g:${def.render_type}`} searchable
+        <OptionsForm schema={def.options} values={item.options} sheet={sheet && analysisView(sheet, def.id)} scope={`g:${def.render_type}`} searchable
           groups={item.meta?.groups} onChange={(patch) => setOptions(item.id, patch)} focus={focus}
           openSections={['Data', 'Titles & labels', ...geometrySections.slice(0, 1)]} />
       </aside>

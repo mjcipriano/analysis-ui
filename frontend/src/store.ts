@@ -1,10 +1,13 @@
 import { create } from 'zustand'
 import { api } from './api'
-import { autofill, blankSheet, defaultsOf, inferType, isBlank, migrateOptions, newColumn, sheetFromWire, uniqueName, columnLetter } from './data'
+import { blankSheet, defaultsOf, inferType, isBlank, migrateOptions, newColumn, sheetFromWire, uniqueName, columnLetter } from './data'
 import { uid } from './format'
 import type { Engine } from './types'
-import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, StyleSet, WireColumn, WireSheet } from './types'
+import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, TableKind, StyleSet, WireColumn, WireSheet } from './types'
 import { setDesktop } from './desktop'
+import { createSheet, dataSets, isSetBased, isValueColumn, nameColumns, nextSetName, structureSheet, valueColumn, analysisView, isSummary, type NewTable } from './tables'
+import { addDataSet, pasteIntoTable } from './tableOps'
+import { autofillFor, defOf, refill, syncItems } from './wiring'
 
 export type Item = AnalysisItem | GraphItem
 
@@ -31,7 +34,7 @@ interface State extends Project {
   /** true while an external agent (MCP) or the assistant is driving the app */
   agentBusy: boolean
   /** which overlay is open */
-  ui: { assistant: boolean; aiSettings: boolean; palette: boolean; aiImport: { files?: File[]; text?: string } | null; help: { tab: 'start' | 'choose' | 'analyses' | 'graphs' | 'glossary' | 'keys'; id?: string } | null }
+  ui: { assistant: boolean; aiSettings: boolean; palette: boolean; newTable: { tab?: 'types' | 'guide'; kind?: TableKind } | null; tableType: string | null; aiImport: { files?: File[]; text?: string } | null; help: { tab: 'start' | 'tables' | 'choose' | 'analyses' | 'graphs' | 'glossary' | 'keys'; id?: string } | null }
   setUi: (patch: Partial<State['ui']>) => void
   allStyles: () => StyleSet[]
   applyStyle: (styleId: string, graphIds?: string[]) => number
@@ -66,6 +69,14 @@ interface State extends Project {
 
   addBlankSheet: () => void
   addWireSheets: (sheets: WireSheet[]) => void
+  /** a new, empty table of a given kind */
+  addTable: (spec: NewTable) => string
+  /** add a finished sheet (e.g. a converted copy); it gets its own ids */
+  addSheet: (sheet: Sheet) => string
+  /** change a table's structure; analyses and graphs follow renamed and removed columns */
+  updateSheet: (sheetId: string, fn: (s: Sheet) => Sheet | null) => void
+  /** paste a block of texts into a table that has a kind; returns a note for the user */
+  pasteTable: (sheetId: string, col: number, row: number, block: string[][]) => string | undefined
   renameSheet: (id: string, name: string) => void
   deleteSheet: (id: string) => void
   duplicateSheet: (id: string) => void
@@ -113,6 +124,23 @@ function withSheet(state: State, sheetId: string, fn: (s: Sheet) => Sheet | null
   const sheets = state.sheets.slice()
   sheets[idx] = { ...next, version: state.sheets[idx].version + 1 }
   return remember ? { sheets, past: [...state.past.slice(-MAX_UNDO + 1), state.sheets], future: [] } : { sheets }
+}
+
+/** withSheet, plus: analyses and graphs of a table with a kind follow its columns. */
+function withStructure(state: State, sheetId: string, fn: (s: Sheet) => Sheet | null): Partial<State> {
+  const before = state.sheets.find((s) => s.id === sheetId)
+  const patch = withSheet(state, sheetId, fn)
+  const after = patch.sheets?.find((s) => s.id === sheetId)
+  if (!before || !after) return patch
+  return { ...patch, items: syncItems(state.items, state.catalog, before, after) }
+}
+
+/** After undo / redo, let the items of tables with a kind follow the restored columns. */
+function followSheets(state: State, sheets: Sheet[]): Item[] {
+  return sheets.reduce((items, after) => {
+    const before = state.sheets.find((x) => x.id === after.id)
+    return before && (before.kind || after.kind) ? syncItems(items, state.catalog, before, after) : items
+  }, state.items)
 }
 
 /** Re-detect the type of columns that were edited (unless the user fixed it). */
@@ -181,7 +209,7 @@ export const useStore = create<State>((set, get) => ({
   defaultStyle: null,
   multi: [],
   agentBusy: false,
-  ui: { assistant: false, aiSettings: false, palette: false, aiImport: null, help: null },
+  ui: { assistant: false, aiSettings: false, palette: false, newTable: null, tableType: null, aiImport: null, help: null },
   setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
   catalog: null,
   catalogError: null,
@@ -235,13 +263,38 @@ export const useStore = create<State>((set, get) => ({
   addWireSheets: (wire) => set((s) => {
     const taken = s.sheets.map((x) => x.name)
     const added = wire.map((w) => {
-      const sheet = sheetFromWire(w, taken)
+      let sheet = sheetFromWire(w, taken)
+      if (w.table) {
+        try { sheet = structureSheet(sheet, w.table) } catch { /* shown as a general table */ }
+      }
       taken.push(sheet.name)
       return sheet
     })
     if (!added.length) return {}
     return { sheets: [...s.sheets, ...added], selection: { kind: 'sheet', id: added[0].id } }
   }),
+
+  addTable: (spec) => {
+    const made = createSheet(spec)
+    const sheet = { ...made, name: uniqueName(made.name, get().sheets.map((x) => x.name)) }
+    set((s) => ({ sheets: [...s.sheets, sheet], selection: { kind: 'sheet', id: sheet.id } }))
+    return sheet.id
+  },
+  addSheet: (from) => {
+    const sheet: Sheet = { ...from, id: uid('s'), version: 1, name: uniqueName(from.name, get().sheets.map((x) => x.name)), columns: from.columns.map((c) => ({ ...c, id: uid('c') })) }
+    set((s) => ({ sheets: [...s.sheets, sheet], selection: { kind: 'sheet', id: sheet.id } }))
+    return sheet.id
+  },
+  updateSheet: (sheetId, fn) => set((s) => withStructure(s, sheetId, fn)),
+  pasteTable: (sheetId, col, row, block) => {
+    let note: string | undefined
+    set((s) => withStructure(s, sheetId, (sheet) => {
+      const res = pasteIntoTable(sheet, col, row, block)
+      note = res?.note
+      return res?.sheet ?? null
+    }))
+    return note
+  },
 
   renameSheet: (id, name) => set((s) => ({
     sheets: s.sheets.map((x) => (x.id === id ? { ...x, name: uniqueName(name, s.sheets.filter((y) => y.id !== id).map((y) => y.name)) } : x)),
@@ -297,7 +350,18 @@ export const useStore = create<State>((set, get) => ({
     return { ...sheet, columns, nrows }
   })),
 
-  addColumn: (sheetId, at) => set((s) => withSheet(s, sheetId, (sheet) => {
+  addColumn: (sheetId, at) => set((s) => withStructure(s, sheetId, (sheet) => {
+    // in a table with a kind a new column is a new data set
+    if (isSetBased(sheet)) {
+      const before = at === undefined ? -1 : dataSets(sheet).findIndex((d) => d.cols[0] >= at)
+      return addDataSet(sheet, undefined, before < 0 ? undefined : before)
+    }
+    if (sheet.kind && sheet.kind !== 'variables') {
+      const columns = sheet.columns.slice()
+      const first = columns.findIndex(isValueColumn)
+      columns.splice(at === undefined ? columns.length : Math.max(at, first), 0, valueColumn(nextSetName(sheet), sheet.nrows))
+      return { ...sheet, columns }
+    }
     const col = newColumn(uniqueName(columnLetter(sheet.columns.length), sheet.columns.map((c) => c.name)), sheet.nrows)
     const columns = sheet.columns.slice()
     columns.splice(at ?? columns.length, 0, col)
@@ -319,6 +383,12 @@ export const useStore = create<State>((set, get) => ({
   deleteColumns: (sheetId, indexes) => set((s) => {
     const sheet = s.sheets.find((x) => x.id === sheetId)
     if (!sheet) return {}
+    if (sheet.kind && sheet.kind !== 'variables') {
+      // the X, time and row-title columns are part of the layout; one value column must stay
+      const gone = indexes.filter((i) => sheet.columns[i] && (isValueColumn(sheet.columns[i]) || sheet.columns[i].role === 'title' && sheet.kind === 'column'))
+      if (!gone.length || sheet.columns.filter(isValueColumn).length <= gone.filter((i) => isValueColumn(sheet.columns[i])).length) return {}
+      return withStructure(s, sheetId, (sh) => nameColumns({ ...sh, columns: sh.columns.filter((_, i) => !gone.includes(i)) }))
+    }
     let items = s.items
     for (const i of indexes) if (sheet.columns[i]) items = renameInOptions(items, s.catalog, sheetId, sheet.columns[i].name, null)
     return { ...withSheet(s, sheetId, (sh) => ({ ...sh, columns: sh.columns.filter((_, i) => !indexes.includes(i)) })), items }
@@ -330,6 +400,7 @@ export const useStore = create<State>((set, get) => ({
     if (!sheet || !col) return {}
     const next = uniqueName(name, sheet.columns.filter((_, i) => i !== index).map((c) => c.name))
     if (next === col.name) return {}
+    if (sheet.kind) return withStructure(s, sheetId, (sh) => ({ ...sh, columns: sh.columns.map((c, i) => (i === index ? { ...c, name: next } : c)) }))
     return {
       ...withSheet(s, sheetId, (sh) => ({ ...sh, columns: sh.columns.map((c, i) => (i === index ? { ...c, name: next } : c)) })),
       items: renameInOptions(s.items, s.catalog, sheetId, col.name, next),
@@ -354,6 +425,8 @@ export const useStore = create<State>((set, get) => ({
 
   moveColumn: (sheetId, from, to) => set((s) => withSheet(s, sheetId, (sheet) => {
     if (from === to) return null
+    // data sets are moved as a whole (tableOps); the X and title columns stay in front
+    if (isSetBased(sheet) || (sheet.kind && sheet.kind !== 'variables' && (!isValueColumn(sheet.columns[from]) || !isValueColumn(sheet.columns[to])))) return null
     const columns = sheet.columns.slice()
     const [c] = columns.splice(from, 1)
     columns.splice(to, 0, c)
@@ -429,10 +502,17 @@ export const useStore = create<State>((set, get) => ({
     if (!it || !sheet) return {}
     const schema = it.kind === 'analysis' ? s.catalog?.analyses.find((a) => a.id === it.analysisId)?.options : s.catalog?.graphs.find((g) => g.id === it.graphType)?.options
     const names = new Set(sheet.columns.map((c) => c.name))
-    const options = JSON.parse(JSON.stringify(it.options))
+    let options = JSON.parse(JSON.stringify(it.options))
+    const def = defOf(s.catalog, it)
+    const columns = def ? new Set(analysisView(sheet, def.id).columns.map((c) => c.name)) : names
     for (const o of schema ?? []) {
-      if (o.type === 'variable' && options[o.name] && !names.has(options[o.name])) options[o.name] = null
-      if (o.type === 'variables' && Array.isArray(options[o.name])) options[o.name] = options[o.name].filter((n: string) => names.has(n))
+      if (o.type === 'variable' && options[o.name] && !columns.has(options[o.name])) options[o.name] = null
+      if (o.type === 'variables' && Array.isArray(options[o.name])) options[o.name] = options[o.name].filter((n: string) => columns.has(n))
+    }
+    // a table with another layout: give the roles that no longer fit afresh
+    if (def && sheet.kind) {
+      const stale = isSummary(sheet) || def.options.some((o) => (o.type === 'variable' && o.required && !options[o.name]) || (o.type === 'variables' && (options[o.name]?.length ?? 0) < (o.min ?? 0)))
+      if (stale) options = refill({ ...it, options } as Item, def, sheet).options
     }
     const copy = { ...it, id: uid(it.kind === 'analysis' ? 'a' : 'g'), sheetId, options, status: 'idle', results: undefined, svg: undefined, figure: undefined, meta: undefined, ranKey: undefined, message: undefined,
       name: uniqueName(`${it.name} — ${sheet.name}`, s.items.map((i) => i.name)) } as unknown as Item
@@ -444,24 +524,23 @@ export const useStore = create<State>((set, get) => ({
     const prev = s.past[s.past.length - 1]
     // bump versions so dependent results refresh
     const sheets = prev.map((p) => ({ ...p, version: (s.sheets.find((x) => x.id === p.id)?.version ?? p.version) + 1 }))
-    return { sheets, past: s.past.slice(0, -1), future: [s.sheets, ...s.future].slice(0, MAX_UNDO) }
+    return { sheets, items: followSheets(s, sheets), past: s.past.slice(0, -1), future: [s.sheets, ...s.future].slice(0, MAX_UNDO) }
   }),
   redo: () => set((s) => {
     if (!s.future.length) return {}
     const next = s.future[0]
     const sheets = next.map((p) => ({ ...p, version: (s.sheets.find((x) => x.id === p.id)?.version ?? p.version) + 1 }))
-    return { sheets, future: s.future.slice(1), past: [...s.past, s.sheets] }
+    return { sheets, items: followSheets(s, sheets), future: s.future.slice(1), past: [...s.past, s.sheets] }
   }),
 
   addAnalysis: (sheetId, analysisId, only) => {
    let created: string | null = null
    set((s) => {
     const def = s.catalog?.analyses.find((a) => a.id === analysisId)
-    const full = s.sheets.find((x) => x.id === sheetId)
-    // "only": restrict the automatic column assignment to the columns the user selected
-    const sheet = full && only?.length ? { ...full, columns: full.columns.filter((c) => only.includes(c.name)) } : full
+    const sheet = s.sheets.find((x) => x.id === sheetId)
     if (!def) return {}
-    const options = sheet ? autofill(def.options, sheet, { twoGroups: def.category === 'Compare two groups' }) : defaultsOf(def.options)
+    // "only": restrict the automatic column assignment to the columns the user selected
+    const options = sheet ? autofillFor(def, sheet, only) : defaultsOf(def.options)
     const item: AnalysisItem = {
       id: uid('a'), kind: 'analysis', sheetId, analysisId, options, status: 'idle',
       name: uniqueName(def.name, s.items.map((i) => i.name)),
@@ -476,15 +555,14 @@ export const useStore = create<State>((set, get) => ({
    let created: string | null = null
    set((s) => {
     const def = s.catalog?.graphs.find((g) => g.id === graphType)
-    const full = s.sheets.find((x) => x.id === sheetId)
-    const sheet = full && only?.length ? { ...full, columns: full.columns.filter((c) => only.includes(c.name)) } : full
+    const sheet = s.sheets.find((x) => x.id === sheetId)
     if (!def) return {}
     let options: Record<string, any>
     if (given && Object.keys(given).length) {
       options = { ...defaultsOf(def.options) }
       for (const [k, v] of Object.entries(given)) if (v !== null && v !== undefined && def.options.some((o) => o.name === k)) options[k] = v
     } else {
-      options = sheet ? autofill(def.options, sheet) : defaultsOf(def.options)
+      options = sheet ? autofillFor(def, sheet, only) : defaultsOf(def.options)
     }
     const item: GraphItem = {
       id: uid('g'), kind: 'graph', sheetId, graphType, engine: s.defaultEngine, options, status: 'idle',
@@ -610,7 +688,18 @@ export const useStore = create<State>((set, get) => ({
     const next = s.catalog?.graphs.find((g) => g.id === graphType)
     if (!it || it.kind !== 'graph' || !next) return {}
     const prev = s.catalog?.graphs.find((g) => g.id === it.graphType)
-    const options = prev ? migrateOptions(it.options, next.options, prev.options) : defaultsOf(next.options)
+    let options = prev ? migrateOptions(it.options, next.options, prev.options) : defaultsOf(next.options)
+    const sheet = s.sheets.find((x) => x.id === it.sheetId)
+    if (sheet?.kind) {
+      // another graph of the same data may need other roles (e.g. labels and values for a pie)
+      const fresh = autofillFor(next, sheet)
+      const columns = new Set(analysisView(sheet, next.id).columns.map((c) => c.name))
+      for (const o of next.options) {
+        const v = options[o.name]
+        const empty = o.type === 'variable' ? !v || !columns.has(v) : o.type === 'variables' ? !v?.length || !v.every((n: string) => columns.has(n)) : false
+        if (empty || (['layout', 'pie_data', 'error_type'].includes(o.name) && (isSummary(sheet) || o.name === 'pie_data'))) options = { ...options, [o.name]: fresh[o.name] }
+      }
+    }
     const autoNamed = prev && it.name.startsWith(prev.name)
     return {
       items: s.items.map((x) => (x.id === id ? ({ ...it, graphType, options, name: autoNamed ? uniqueName(next.name, s.items.filter((i) => i.id !== id).map((i) => i.name)) : it.name } as Item) : x)),

@@ -3,6 +3,7 @@ import { openNewSchematic } from './NewSchematic'
 import { createPortal } from 'react-dom'
 import { useStore } from '../store'
 import { Icon } from './ui'
+import { recommendedFor, unsupported } from '../wiring'
 
 interface Cmd { id: string; label: string; hint?: string; icon: string; group: string; run: () => void; disabled?: boolean }
 
@@ -26,7 +27,10 @@ export function CommandPalette({ onImport }: { onImport: () => void }) {
     const out: Cmd[] = []
     const close = () => setUi({ palette: false })
     const add = (c: Omit<Cmd, 'run'> & { run: () => void }) => out.push({ ...c, run: () => { close(); c.run() } })
-    add({ id: 'new', label: 'New data table', icon: 'table', group: 'Actions', run: s.addBlankSheet })
+    add({ id: 'new', label: 'New data table…', hint: 'choose a type', icon: 'table', group: 'Actions', run: () => setUi({ newTable: {} }) })
+    add({ id: 'which-table', label: 'Which table do I need?', hint: 'guide', icon: 'wand', group: 'Actions', run: () => setUi({ newTable: { tab: 'guide' } }) })
+    add({ id: 'blank', label: 'New empty grid (no table type)', icon: 'table', group: 'Actions', run: s.addBlankSheet })
+    if (sheet) add({ id: 'table-type', label: `Table type of “${sheet.name}”: change / what is this?`, icon: 'table', group: 'Actions', run: () => { s.select({ kind: 'sheet', id: sheet.id }); setUi({ tableType: sheet.id }) } })
     add({ id: 'import', label: 'Import a file…', icon: 'upload', group: 'Actions', run: onImport })
     add({ id: 'assistant', label: 'Ask the assistant', hint: 'AI', icon: 'sparkle', group: 'Actions', run: () => setUi({ assistant: true }) })
     add({ id: 'ai', label: 'AI settings (API key)…', icon: 'sliders', group: 'Actions', run: () => setUi({ aiSettings: true }) })
@@ -42,8 +46,10 @@ export function CommandPalette({ onImport }: { onImport: () => void }) {
     for (const it of s.items) add({ id: `i:${it.id}`, label: it.name, hint: it.kind === 'graph' ? 'graph' : 'results', icon: it.kind === 'graph' ? 'graph' : 'results', group: 'Go to', run: () => s.select({ kind: it.kind, id: it.id }) })
     for (const l of s.layouts) add({ id: `l:${l.id}`, label: l.name, hint: 'figure', icon: 'layers', group: 'Go to', run: () => s.select({ kind: 'layout', id: l.id }) })
     if (sheet) {
-      for (const a of s.catalog.analyses) add({ id: `a:${a.id}`, label: a.name, hint: a.category, icon: 'results', group: `Analyze “${sheet.name}”`, disabled: !a.available, run: () => { s.addAnalysis(sheet.id, a.id) } })
-      for (const g of s.catalog.graphs) add({ id: `g:${g.id}`, label: g.name, hint: g.category, icon: 'graph', group: `Graph “${sheet.name}”`, run: () => { s.addGraph(sheet.id, g.id) } })
+      // what suits the table's type comes first
+      const lead = <T extends { id: string; name: string; options: any[] }>(list: T[], what: 'analyses' | 'graphs') => { const first = recommendedFor(sheet, what, list); return [...first, ...list.filter((d) => !first.includes(d))] }
+      for (const a of lead(s.catalog.analyses, 'analyses')) add({ id: `a:${a.id}`, label: a.name, hint: a.category, icon: 'results', group: `Analyze “${sheet.name}”`, disabled: !a.available || !!unsupported(a, sheet), run: () => { s.addAnalysis(sheet.id, a.id) } })
+      for (const g of lead(s.catalog.graphs, 'graphs')) add({ id: `g:${g.id}`, label: g.name, hint: g.category, icon: 'graph', group: `Graph “${sheet.name}”`, disabled: !!unsupported(g, sheet), run: () => { s.addGraph(sheet.id, g.id) } })
     }
     return out
   }, [open, s.catalog, s.sheets, s.items, s.layouts, s.dark, sheet])   // eslint-disable-line react-hooks/exhaustive-deps

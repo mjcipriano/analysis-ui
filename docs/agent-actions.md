@@ -20,8 +20,8 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | action | args | result |
 |---|---|---|
 | `get_state` | – | `{project, tables: [{id, name, rows, columns: [{name, type, levels?}]}], analyses: [{id, name, analysis, table, status, message?}], graphs: [{id, name, graph_type, engine, table, status, message?}], layouts: [{id, name, graphs}], styles: [{id, label, builtin}], default_style, selection}` |
-| `get_table` | `table`, `max_rows` (default 50) | `{id, name, total_rows, columns: [{name, type}], rows: [[cell, …], …]}` |
-| `create_table` | `name`, `columns: [{name, type?, values: […]}]` | `{id, name}` |
+| `get_table` | `table`, `max_rows` (default 50) | `{id, name, total_rows, columns: [{name, type}], rows: [[cell, …], …]}`; a table with a kind also has `kind, entry?, paired?, row_factor?, column_factor?, y_title?, data_sets?, analysis_columns` |
+| `create_table` | `name`, `columns?: [{name, type?, values: […], set?, role?, subgroup?}]`, `kind?`, `entry?`, `paired?`, `row_factor?`, `column_factor?`, `y_title?`, `data_sets?`, `replicates?` | `{id, name, kind?, entry?}` (see *Table kinds*) |
 | `import_text` | `text` (CSV / TSV), `name?` | `{tables: [{id, name}]}` |
 | `load_sample` | `sample` (id from `GET /api/samples`) | `{tables: [{id, name}]}` |
 | `update_table` | `table`, any of: `name`, `rename: {old: new}`, `types: {column: "continuous" \| "nominal" \| "ordinal"}`, `delete_columns: […]`, `add_columns: [{name, type?, values}]`, `set_cells: [{column, row, value}]` (row is 0-based) | `{id, name, rows, columns}` |
@@ -46,6 +46,25 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | `get_graph_export` | `item` | `{graph: {type, engine, options}, columns: […]}` — POST as `{graph, data: {columns}, format, dpi}` to `/api/graphs/export` to get the image |
 | `get_layout_export` | `layout` | `{layout: {...}}` — POST as `{layout, format, dpi}` to `/api/layouts/export`. Image, text and blank panels that the user added in the app are included (`kind: "image" \| "text" \| "blank"`, images as data URLs — this can be several MB) |
 | `select` | `id` (table, item or layout) | `{selected}` |
+
+**Table kinds.** `kind` is `column`, `grouped`, `xy`, `contingency`,
+`survival`, `parts`, `variables` or `nested`; without it the table is general.
+The columns of each: column – one per group (`paired: true` when a row is one
+subject); grouped – row labels, then `Group – replicate 1`, …; xy – X, then
+`Set – replicate 1`, …; contingency – row labels, then counts per outcome;
+survival – time, then 1/0 codes per group; parts – category, value;
+variables – one per variable; nested – `Group – Animal 1`, …. With `entry`
+`mean_sd_n` or `mean_sem_n` (column, grouped, xy) the columns are
+`Group – Mean`, `Group – SD` or `– SEM`, `Group – N`. `set`, `role` (`x`,
+`title`, `y`, `mean`, `sd`, `sem`, `n`) and `subgroup` can say the same without
+the header names. With `kind` and no `columns` an empty table is made.
+
+For a table with a kind, `get_state` lists the columns that analyses and graphs
+see (the *analysis view*, e.g. row factor, column factor and `Value` for a
+grouped table); use those names in options. `add_analysis` and `add_graph` fill
+them in from the kind, and refuse what cannot be computed from a table of
+means. `update_table` addresses the table's own columns (`get_table`); a data
+set name stands for its subcolumns in `rename` and `delete_columns`.
 
 **Item result** (analyses and graphs): `{id, name, kind, status: "ok" | "error"
 | "incomplete", message?, warnings?, results?}`. The action waits until the

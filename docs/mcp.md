@@ -100,8 +100,8 @@ Without the console script, use the interpreter directly:
 | tool | what it does |
 |---|---|
 | `get_state()` | Tables with their columns, analyses, graphs, layouts, styles, selection. |
-| `get_table(table, max_rows=50)` | Columns and first rows of a table. |
-| `create_table(name, columns)` | New table from values: `[{"name", "type"?, "values"}]`. |
+| `get_table(table, max_rows=50)` | Columns and first rows of a table, its kind and the columns analyses see. |
+| `create_table(name, columns?, kind?, entry?, …)` | New table from values: `[{"name", "type"?, "values"}]`. `kind` (column, grouped, xy, contingency, survival, parts, variables, nested) gives it a layout; `entry` (`mean_sd_n`, `mean_sem_n`) takes summaries. Also `paired`, `row_factor`, `column_factor`, `y_title`, `data_sets`, `replicates`. See [Table types](user-guide.md#3-table-types) and [agent actions](agent-actions.md). |
 | `import_text(text, name="")` | New table from CSV / TSV text. |
 | `import_file(path, name="")` | Import a local CSV, TSV, Excel, SPSS, Stata, SAS, R, JSON or Parquet file (one table per sheet). |
 | `load_sample(sample)` | Load a bundled example dataset. |

@@ -3,6 +3,8 @@ import { useStore } from '../store'
 import type { AnalysisDef, GraphDef, Sheet } from '../types'
 import { GuideView } from './Help'
 import { Icon, Modal } from './ui'
+import { TABLE_KINDS } from '../tables'
+import { recommendedFor, unsupported } from '../wiring'
 
 function matches(q: string, ...texts: string[]) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
@@ -10,15 +12,24 @@ function matches(q: string, ...texts: string[]) {
   return words.every((w) => hay.includes(w))
 }
 
+const SUITED = '·suited'
+
 export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose: () => void; only?: string[] }) {
   const catalog = useStore((s) => s.catalog)!
   const addAnalysis = useStore((s) => s.addAnalysis)
   const [q, setQ] = useState('')
-  const [cat, setCat] = useState<string | null>(null)
+  // a table with a kind leads with what suits it; everything else stays under "All"
+  const suited = useMemo(() => recommendedFor(sheet, 'analyses', catalog.analyses), [sheet, catalog])
+  const [cat, setCat] = useState<string | null>(suited.length ? SUITED : null)
   const [hover, setHover] = useState<AnalysisDef | null>(null)
-  const list = useMemo(() => catalog.analyses.filter((a) => (q ? matches(q, a.name, a.description, a.keywords, a.category) : !cat || a.category === cat)), [catalog, q, cat])
+  const list = useMemo(() => (q ? catalog.analyses.filter((a) => matches(q, a.name, a.description, a.keywords, a.category))
+    : cat === SUITED ? suited : catalog.analyses.filter((a) => !cat || a.category === cat)), [catalog, q, cat, suited])
   const cats = catalog.analysis_categories.filter((c) => catalog.analyses.some((a) => a.category === c))
-  const pick = (a: AnalysisDef) => { if (!a.available) return; addAnalysis(sheet.id, a.id, only); onClose() }
+  const no = (a: AnalysisDef) => (a.available ? unsupported(a, sheet) : `Unavailable — ${a.unavailable_reason}`)
+  const pick = (a: AnalysisDef) => { if (no(a)) return; addAnalysis(sheet.id, a.id, only); onClose() }
+  const sections: { title: string; items: AnalysisDef[] }[] = !q && cat === SUITED
+    ? [{ title: `For this ${TABLE_KINDS[sheet.kind!].label.toLowerCase()} table`, items: suited }]
+    : (q || !cat ? cats : [cat]).map((c) => ({ title: c, items: list.filter((a) => a.category === c) }))
   return (
     <Modal title={<>Analyze <span className="muted">“{sheet.name}”{only?.length ? ` — ${only.length} selected column${only.length === 1 ? '' : 's'}` : ''}</span></>} onClose={onClose} width={1120}>
       <div className="picker">
@@ -26,11 +37,12 @@ export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose
           <div className="picker-search">
             <Icon name="search" size={14} />
             <input autoFocus placeholder="Search analyses… (e.g. anova, t test)" value={q} onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && list.length) pick(list.find((a) => a.available) ?? list[0]) }} />
+              onKeyDown={(e) => { if (e.key === 'Enter' && list.length) pick(list.find((a) => !no(a)) ?? list[0]) }} />
           </div>
           <button className="picker-help" onClick={() => { onClose(); useStore.getState().setUi({ help: { tab: 'choose' } }) }}>
             <Icon name="wand" size={15} /><span><b>Not sure which one?</b><span>Answer a few questions</span></span>
           </button>
+          {suited.length > 0 && <button className={`picker-cat ${cat === SUITED && !q ? 'on' : ''}`} onClick={() => { setCat(SUITED); setQ('') }}>For this table <span>{suited.length}</span></button>}
           <button className={`picker-cat ${!cat && !q ? 'on' : ''}`} onClick={() => { setCat(null); setQ('') }}>All analyses <span>{catalog.analyses.length}</span></button>
           {cats.map((c) => (
             <button key={c} className={`picker-cat ${cat === c && !q ? 'on' : ''}`} onClick={() => { setCat(c); setQ('') }}>
@@ -39,19 +51,18 @@ export function AnalysisPicker({ sheet, onClose, only }: { sheet: Sheet; onClose
           ))}
         </div>
         <div className="picker-list">
-          {(q || !cat ? cats : [cat]).map((c) => {
-            const items = list.filter((a) => a.category === c)
+          {sections.map(({ title, items }) => {
             if (!items.length) return null
             return (
-              <div key={c}>
-                <div className="picker-group">{c}</div>
+              <div key={title}>
+                <div className="picker-group">{title}</div>
                 {items.map((a) => (
-                  <button key={a.id} className={`picker-item ${a.available ? '' : 'disabled'} ${hover?.id === a.id ? 'hover' : ''}`} onClick={() => pick(a)}
+                  <button key={a.id} data-id={a.id} className={`picker-item ${no(a) ? 'disabled' : ''} ${hover?.id === a.id ? 'hover' : ''}`} onClick={() => pick(a)}
                     onMouseEnter={() => setHover(a)} onFocus={() => setHover(a)}
-                    title={a.available ? '' : a.unavailable_reason ?? ''}>
+                    title={no(a) ?? ''}>
                     <div className="picker-item-main">
                       <div className="picker-item-name">{a.name}</div>
-                      <div className="picker-item-desc">{a.available ? (a.guide?.summary ?? a.description) : `Unavailable — ${a.unavailable_reason}`}</div>
+                      <div className="picker-item-desc">{no(a) ?? a.guide?.summary ?? a.description}</div>
                     </div>
                     <span className={`engine-badge ${a.engine}`}>{a.engine === 'r' ? 'R' : 'Python'}</span>
                   </button>
@@ -128,6 +139,17 @@ export function GraphGallery({ sheet, onClose, only }: { sheet: Sheet; onClose: 
   const engine = useStore((s) => s.defaultEngine)
   const [q, setQ] = useState('')
   const list = catalog.graphs.filter((g) => !q || matches(q, g.name, g.description, g.category))
+  const suited = recommendedFor(sheet, 'graphs', catalog.graphs)
+  const card = (g: GraphDef) => {
+    const no = unsupported(g, sheet)
+    return (
+      <button key={g.id} className={`gallery-card ${no ? 'disabled' : ''}`} data-graph={g.id} title={no ?? `${g.guide?.summary ?? g.description}${g.guide?.when?.length ? '\n\nUse it when: ' + g.guide.when.join(' ') : ''}`}
+        onClick={() => { if (no) return; addGraph(sheet.id, g.id, undefined, only); onClose() }}>
+        <div className="gallery-thumb"><GraphThumb def={g} /></div>
+        <div className="gallery-name">{g.name}</div>
+      </button>
+    )
+  }
   return (
     <Modal title={<>New graph of <span className="muted">“{sheet.name}”{only?.length ? ` — ${only.length} selected column${only.length === 1 ? '' : 's'}` : ''}</span></>} onClose={onClose} width={920}>
       <div className="gallery-top">
@@ -145,20 +167,20 @@ export function GraphGallery({ sheet, onClose, only }: { sheet: Sheet; onClose: 
         </div>
       </div>
       <div className="gallery">
+        {!q && suited.length > 0 && (
+          <div className="gallery-group suited">
+            <div className="picker-group">For this {TABLE_KINDS[sheet.kind!].label.toLowerCase()} table</div>
+            <div className="gallery-grid">{suited.map(card)}</div>
+          </div>
+        )}
+        {!q && suited.length > 0 && <div className="picker-group all">All graph types</div>}
         {catalog.graph_categories.map((c) => {
           const items = list.filter((g) => g.category === c)
           if (!items.length) return null
           return (
             <div key={c} className="gallery-group">
               <div className="picker-group">{c}</div>
-              <div className="gallery-grid">
-                {items.map((g) => (
-                  <button key={g.id} className="gallery-card" title={`${g.guide?.summary ?? g.description}${g.guide?.when?.length ? '\n\nUse it when: ' + g.guide.when.join(' ') : ''}`} onClick={() => { addGraph(sheet.id, g.id, undefined, only); onClose() }}>
-                    <div className="gallery-thumb"><GraphThumb def={g} /></div>
-                    <div className="gallery-name">{g.name}</div>
-                  </button>
-                ))}
-              </div>
+              <div className="gallery-grid">{items.map(card)}</div>
             </div>
           )
         })}

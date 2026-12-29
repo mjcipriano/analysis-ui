@@ -78,7 +78,7 @@ const TASKS: { id: string; title: string; text: string; sample: string; analysis
 ]
 
 export function Welcome() {
-  const { addBlankSheet, addWireSheets, addAnalysis, addGraph, select, toast, setUi } = useStore.getState()
+  const { addWireSheets, addAnalysis, addGraph, select, toast, setUi } = useStore.getState()
   const catalog = useStore((s) => s.catalog)
   const hasProject = useStore((s) => s.sheets.length > 0)
   const [samples, setSamples] = useState<{ id: string; name: string; description: string; hint: string }[]>([])
@@ -123,7 +123,7 @@ export function Welcome() {
               {n && <> {n.a} analyses and {n.g} graph types, computed by <b>R</b> and <b>Python</b> — and every step explains itself.</>}
             </p>
             <div className="hero-actions">
-              <button className="btn primary big" onClick={addBlankSheet}><Icon name="table" /> New data table</button>
+              <button className="btn primary big" onClick={() => setUi({ newTable: {} })}><Icon name="table" /> New data table</button>
               <button className="btn big" onClick={() => file.current?.click()}><Icon name="upload" /> Import a file</button>
               <button className="btn big" onClick={() => setPaste(true)}><Icon name="paste" /> Paste data</button>
             </div>
@@ -131,7 +131,7 @@ export function Welcome() {
           </div>
           <div className="hero-steps">
             {[
-              { n: 1, icon: 'table', title: 'Add your data', text: 'One column per group, or a values column plus a group column — both work everywhere.' },
+              { n: 1, icon: 'table', title: 'Add your data', text: 'Pick a table type that matches your experiment, or paste and import what you already have.' },
               { n: 2, icon: 'results', title: 'Analyze', text: 'Choose a test, or answer a few questions to find the right one. Results start with a plain-language conclusion.' },
               { n: 3, icon: 'graph', title: 'Graph', text: 'Pick a graph, restyle everything, and export for a paper or a slide. Results and graphs update when the data change.' },
             ].map((st) => (
@@ -171,6 +171,12 @@ export function Welcome() {
             </button>
           ))}
         </div>
+
+        <button className="choose-banner" onClick={() => setUi({ newTable: { tab: 'guide' } })}>
+          <Icon name="table" size={20} />
+          <span><b>Not sure how to lay out your data?</b><span>A few questions lead to the right table type, with a worked example.</span></span>
+          <Icon name="chevron" size={16} />
+        </button>
 
         <button className="choose-banner" onClick={() => setUi({ help: { tab: 'choose' } })}>
           <Icon name="wand" size={20} />
