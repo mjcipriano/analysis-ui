@@ -116,6 +116,13 @@ interface State extends Project {
 
 const MAX_UNDO = 40
 
+/** Add new tables. They also join the earlier and later undo states, so that undoing an edit elsewhere never
+ *  removes a table as a side effect (creating a table is not itself an undo step). */
+function withAdded(state: State, added: Sheet[]): Pick<State, 'sheets' | 'past' | 'future'> {
+  const join = (snapshot: Sheet[]) => [...snapshot, ...added]
+  return { sheets: join(state.sheets), past: state.past.map(join), future: state.future.map(join) }
+}
+
 function withSheet(state: State, sheetId: string, fn: (s: Sheet) => Sheet | null, remember = true): Partial<State> {
   const idx = state.sheets.findIndex((s) => s.id === sheetId)
   if (idx < 0) return {}
@@ -257,7 +264,7 @@ export const useStore = create<State>((set, get) => ({
 
   addBlankSheet: () => set((s) => {
     const sheet = blankSheet(uniqueName('Data 1', s.sheets.map((x) => x.name)))
-    return { sheets: [...s.sheets, sheet], selection: { kind: 'sheet', id: sheet.id } }
+    return { ...withAdded(s, [sheet]), selection: { kind: 'sheet', id: sheet.id } }
   }),
 
   addWireSheets: (wire) => set((s) => {
@@ -271,18 +278,18 @@ export const useStore = create<State>((set, get) => ({
       return sheet
     })
     if (!added.length) return {}
-    return { sheets: [...s.sheets, ...added], selection: { kind: 'sheet', id: added[0].id } }
+    return { ...withAdded(s, added), selection: { kind: 'sheet', id: added[0].id } }
   }),
 
   addTable: (spec) => {
     const made = createSheet(spec)
     const sheet = { ...made, name: uniqueName(made.name, get().sheets.map((x) => x.name)) }
-    set((s) => ({ sheets: [...s.sheets, sheet], selection: { kind: 'sheet', id: sheet.id } }))
+    set((s) => ({ ...withAdded(s, [sheet]), selection: { kind: 'sheet', id: sheet.id } }))
     return sheet.id
   },
   addSheet: (from) => {
     const sheet: Sheet = { ...from, id: uid('s'), version: 1, name: uniqueName(from.name, get().sheets.map((x) => x.name)), columns: from.columns.map((c) => ({ ...c, id: uid('c') })) }
-    set((s) => ({ sheets: [...s.sheets, sheet], selection: { kind: 'sheet', id: sheet.id } }))
+    set((s) => ({ ...withAdded(s, [sheet]), selection: { kind: 'sheet', id: sheet.id } }))
     return sheet.id
   },
   updateSheet: (sheetId, fn) => set((s) => withStructure(s, sheetId, fn)),
@@ -314,7 +321,7 @@ export const useStore = create<State>((set, get) => ({
       ...src, id: uid('s'), name: uniqueName(`${src.name} copy`, s.sheets.map((x) => x.name)),
       columns: src.columns.map((c) => ({ ...c, id: uid('c'), values: c.values.slice() })),
     }
-    return { sheets: [...s.sheets, copy], selection: { kind: 'sheet', id: copy.id } }
+    return { ...withAdded(s, [copy]), selection: { kind: 'sheet', id: copy.id } }
   }),
 
   editCells: (sheetId, edits) => set((s) => withSheet(s, sheetId, (sheet) => {

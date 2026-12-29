@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.10.0
+
+**Data table types**
+- Eight kinds of table: column, grouped, XY, contingency, survival, parts of a
+  whole, multiple variables and nested, with grouped headers and replicate
+  subcolumns where they apply.
+- "Which table do I need?": a few plain questions lead to a recommendation
+  with a worked example. Every kind has an example dataset.
+- Analyses and graphs lead with what suits the table and fill in their options
+  from it. The table type can be changed later; when a change would lose
+  information, a converted copy is made instead.
+- Column, grouped and XY tables accept mean, SD or SEM and N instead of
+  individual values. The unpaired t test, one-way and two-way ANOVA, multiple
+  t tests, descriptive statistics and bar, grouped and XY graphs work from
+  them; paired and rank-based tests need individual values and say so.
+
+**Fixed**
+- In a one-way ANOVA, one group with a single value no longer blanks every
+  follow-up comparison.
+- Undo no longer removes a newly created table as a side effect.
+
+**Known limitations**
+- No table layout for three-way ANOVA or two-factor repeated measures (use a
+  multiple-variables table), or for means in nested tables.
+- Projects saved earlier open unchanged and have no table type until you give
+  them one.
+
 ## 0.9.1
 
 - Fixed: making a figure from an interactive (Plotly) graph could stay at

@@ -38,6 +38,10 @@ library of 837 original, recolourable SVG biology icons
   signalling, lab equipment, organisms, organs, clinical …) to draw
   schematics without leaving the app.
 
+* **Table types** — column, grouped, XY, contingency, survival, parts of a
+  whole, multiple variables and nested tables, each wired to the analyses and
+  graphs that suit it, with a short guide to choosing one. Several also accept
+  mean, SD or SEM and N when the individual values are not available.
 * **Data** — a fast spreadsheet (type, paste from Excel, fill, undo/redo).
   Import CSV/TSV, Excel, SPSS, Stata, SAS, R (`.rds`/`.RData`), JSON and
   Parquet, or drop a file on the window. Columns are numeric, categorical or
