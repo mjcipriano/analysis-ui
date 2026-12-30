@@ -1,7 +1,7 @@
 /** Adding image files to a figure layout (the "Add image" button and files dropped on the figure). */
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
-import { layoutPanels, newImagePanel, panelsPatch, replaceImage } from './figure'
+import { depthOf, layoutPanels, newImagePanel, panelsPatch, replaceImage } from './figure'
 import { commitElements, elementsOf } from './elements'
 import { uid } from './format'
 import { useStore } from './store'
@@ -35,7 +35,7 @@ export async function addImagesToLayout(layoutId: string, files: File[]): Promis
       if (layout.canvas) {               // a schematic has no panels: the image becomes a free element in the middle of the canvas
         const img = res.image, pageH = layout.canvas.height / layout.width, n = elementsOf(layoutId).length % 8
         const w = Math.min(0.3, pageH * 0.6 * img.width / img.height), id = uid('el')
-        commitElements(layoutId, [...elementsOf(layoutId), { id, kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height,
+        commitElements(layoutId, [...elementsOf(layoutId), { id, kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height, ...depthOf(img), ...(img.levels ? { adjust: { black: img.levels.black, white: img.levels.white } } : {}),
           x: Math.round((0.5 - w / 2 + n * 0.02) * 1e5) / 1e5, y: Math.round((Math.max(0, pageH / 2 - w * img.height / img.width / 2) + n * 0.02) * 1e5) / 1e5, w: Math.round(w * 1e5) / 1e5 }])
         added.push(id)
         continue
@@ -43,7 +43,7 @@ export async function addImagesToLayout(layoutId: string, files: File[]): Promis
       const panel = newImagePanel(res.image)
       patchLayout(layoutId, panelsPatch([...layoutPanels(layout), panel]))
       added.push(panel.id)
-      if (res.image.pdf && res.image.pages > 1) toast(`“${file.name}” has ${res.image.pages} pages; page 1 is used. Choose another page in the image panel's settings.`)
+      if (res.image.pages > 1) toast(`“${file.name}” has ${res.image.pages} ${res.image.pdf ? 'pages' : 'frames'}; the first is used. Choose another one in the image panel's settings.`)
       else if (res.image.downscaled) toast(`“${file.name}” was ${res.image.original_width} × ${res.image.original_height} px and has been reduced to ${res.image.width} × ${res.image.height} px to keep the project small.`)
       else if (res.image.calibration) toast(`“${file.name}”: calibration read from the file (${res.image.calibration.pixels_per_unit} px per ${res.image.calibration.unit}).`)
     } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be added.`, 'error') }

@@ -60,6 +60,10 @@ options BEFORE add_analysis / add_graph. Options you omit are filled in automati
 get_layout_image to check them.
 7. export_graph / export_layout to save PNG, SVG, PDF, TIFF or JPG files.
 
+Schematics and figure finishing: create_schematic (empty, or from a template), search_icons, \
+add_figure_elements (text, icons, arrows that stay attached to objects, shapes, own polygons and curves), \
+set_image_display (brightness and colour of microscopy or blot images; report what was applied).
+
 Tables, analyses, graphs and layouts can be referred to by id or by name everywhere. \
 run_analysis_on_data and render_graph_from_data work without an app window (nothing is added to the project).
 """
@@ -1246,25 +1250,42 @@ def _figure_text(res: Any) -> str:
     page = res.get("page") or {}
     lines = [f"Figure {res.get('name')} ({res.get('id')}): page width 1, height {page.get('height') if page.get('height') is not None else 'unknown until drawn'} "
              f"(element units = fractions of the figure width; {res.get('width_in')} in wide)."]
+    if res.get("panels"):
+        lines.append("Panels: " + ", ".join(f"{p.get('label') or p.get('number')} = {p.get('kind')}" + (f" “{p.get('name')}”" if p.get("name") else "")
+                                            for p in res["panels"]))
     els = res.get("elements") or []
     lines.append(f"{len(els)} free element(s):" if els else "No free elements.")
     for e in els[:200]:
-        what = e.get("text", "")[:40] if e.get("kind") == "text" else e.get("icon") or e.get("shape")
+        what = e.get("text", "")[:40] if e.get("kind") == "text" else e.get("icon") or e.get("shape") or e.get("name")
         size = f" w={e.get('w')}" if e.get("w") is not None else ""
         end = f" → ({e.get('x2')}, {e.get('y2')})" if e.get("x2") is not None else ""
-        lines.append(f"  [{e.get('index')}] {e.get('kind')} {what!r} at ({e.get('x')}, {e.get('y')}){end}{size}")
+        for key, word in (("from", "starts on"), ("to", "ends on")):
+            at = e.get(key)
+            if at:
+                end += f", {word} " + (f"element {at.get('element')}" if at.get("element") else f"panel {at.get('panel')}")
+        lines.append(f"  [{e.get('index')}] {e.get('kind')} {what!r} (id {e.get('id')}) at ({e.get('x')}, {e.get('y')}){end}{size}")
     return _clip("\n".join(lines))
 
 
 @tool
-def create_schematic(width_mm: float = 183, height_mm: float = 100, name: str = "", background: str = "white") -> str:
-    """Create an empty schematic canvas — a figure with no panels — to draw on
-    with add_figure_elements (icons from search_icons, text, arrows, shapes).
-    Sizes are in millimetres; typical journal widths are 89 (one column) and
-    183 (two columns). `background`: "white", "transparent" or "#RRGGBB".
-    Returns the figure's id and its page height in element units (fractions
-    of the figure width). Look at the result with get_layout_image."""
-    res = _call("create_schematic", {"width_mm": width_mm, "height_mm": height_mm, "name": name or None, "background": background})
+def create_schematic(width_mm: float = 0, height_mm: float = 0, name: str = "", background: str = "white",
+                     template: str = "") -> str:
+    """Create a schematic canvas — a figure with no panels — to draw on with
+    add_figure_elements (icons from search_icons, text, arrows, shapes).
+    Sizes are in millimetres (default 183 × 100, or the template's); typical
+    journal widths are 89 (one column) and 183 (two columns). `background`:
+    "white", "transparent" or "#RRGGBB". `template` starts from an editable
+    drawing instead of an empty page: "timeline" (experimental timeline),
+    "animal_study" (treatment scheme of an animal study), "cell_assay"
+    (cell-assay workflow), "signalling" (signalling pathway) or "bispecific"
+    (mechanism of a bispecific antibody) — read it with get_figure and change
+    its words and icons to the user's with update_figure_elements. Returns the
+    figure's id and its page height in element units (fractions of the figure
+    width). Look at the result with get_layout_image."""
+    args = {"width_mm": width_mm or None, "height_mm": height_mm or None, "name": name or None, "background": background}
+    if template:
+        args["template"] = template
+    res = _call("create_schematic", args)
     if not isinstance(res, dict):
         return _dump(res)
     return (f"Created schematic {_dump(res.get('name'))} ({res.get('id')}): {res.get('width_mm')} × {res.get('height_mm')} mm; "
@@ -1321,6 +1342,16 @@ def add_figure_elements(layout: str, elements: list[dict]) -> str:
       "solid"|"dashed"|"dotted"}.
     - box: {"kind": "shape", "shape": "rect"|"roundrect"|"ellipse"|"bracket"|
       "brace", "x", "y", "w", "h", "stroke", "fill", "fill_opacity", "rotation"}.
+    - own shape: {"kind": "shape", "shape": "path", "points": [[x, y], …]
+      (figure units), "smooth": true for a curve, "closed": true for a filled
+      outline, "fill", "stroke", "width", "head", "tail"}.
+
+    Attached arrows: give an element an "id" (e.g. "tumour"; any element may
+    have one) and give a line "from": {"element": "tumour"} and/or "to":
+    {"element": …} — or {"panel": "B"} for a panel — optionally with "side":
+    "auto" (default)|"top"|"bottom"|"left"|"right"|"center", and "gap" (pt).
+    The attached ends need no coordinates and follow the object when it moves.
+    The id may be that of an element added in the same call.
 
     Returns the figure's elements with indices; look at the result with
     get_layout_image."""
@@ -1332,10 +1363,40 @@ def update_figure_elements(layout: str, updates: list[dict] | None = None, remov
     """Change or remove free elements of a figure. `updates` is a list of
     {"index": n, "set": {field: value}} using the fields of
     add_figure_elements; `remove` is a list of indices (as listed by
-    get_figure before this call). The user can undo in the app."""
+    get_figure before this call). Images already in the figure can be moved
+    and resized (x, y, w, rotation, flips, opacity). The user can undo in the
+    app."""
     if not updates and not remove:
         return "Nothing to change: give updates and/or remove."
     return _figure_text(_call("update_figure_elements", {"layout": layout, "updates": updates or [], "remove": remove or []}))
+
+
+@tool
+def set_image_display(layout: str, image: str, settings: dict | None = None, channels: list[dict] | None = None,
+                      reset: bool = False) -> str:
+    """Change how a microscopy, blot or gel image of a figure is displayed.
+    The file is never changed, and preview and exports look the same.
+
+    `image`: panel letter, image name or element index. `settings` (any of):
+    "black", "white" (values of the file shown as black and as full
+    brightness: 0–255, or 0–65535 for 16-bit data — a linear change),
+    "brightness" (-1…1), "contrast" (0.1…10, 1 = unchanged), "gamma" (1 =
+    linear; anything else is non-linear and journals require it to be stated),
+    "invert", "grayscale", "color" ("#00FF00" pseudo-colour, "" none).
+    For a colour composite give `channels`: [{"index", "color", "black",
+    "white", "gamma", "visible"}]. `reset` drops the earlier settings first.
+
+    Images compared with each other must be displayed with the same settings.
+    Returns what is now applied, worded for the methods section: tell the user,
+    and do not clip away real signal or background to improve a result."""
+    res = _call("set_image_display", {"layout": layout, "image": image, "settings": settings or {},
+                                      "channels": channels or [], "reset": reset})
+    if not isinstance(res, dict):
+        return _dump(res)
+    text = f"Display of {_dump(res.get('image'))} ({res.get('bit_depth')}-bit) updated."
+    for c in res.get("channels") or []:
+        text += f"\n  channel [{c.get('index')}] {_dump(c.get('name'))} {c.get('color')}" + ("" if c.get("visible") else " (hidden)")
+    return _clip(text + "\n" + (res.get("applied") or "Nothing is applied to the images of this figure."))
 
 
 @tool

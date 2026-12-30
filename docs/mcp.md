@@ -183,11 +183,12 @@ Without the console script, use the interpreter directly:
 | `get_item(item)` | Status, options and (for analyses) results of one item. |
 | `exclude_values(table, cells, include)` | Leave values out of analyses and graphs without deleting them, or put them back. |
 | `graph_from_analysis(item)` | Create the graph that matches an analysis, with the same test for its brackets. |
-| `create_schematic(width_mm, height_mm, name, background)` | Create an empty canvas to draw a schematic on. |
+| `create_schematic(width_mm, height_mm, name, background, template)` | Create a canvas to draw a schematic on, empty or from a template. |
 | `search_icons(query, category, limit)` | Search the built-in biology icon library for icon ids. |
 | `get_figure(layout)` | Page size in element units and the free elements of a figure. |
-| `add_figure_elements(layout, elements)` | Draw on a figure: free text, icons, arrows and shapes. |
+| `add_figure_elements(layout, elements)` | Draw on a figure: free text, icons, arrows (attached to objects), shapes, own polygons and curves. |
 | `update_figure_elements(layout, updates, remove)` | Change or remove free elements by index. |
+| `set_image_display(layout, image, settings, channels, reset)` | Brightness, levels and colour of a microscopy or blot image (the file is not changed). |
 | `delete_item(item)` | Delete an analysis or graph. |
 | `apply_style(style, graphs?, set_default=false)` | Give some or all graphs the same look. |
 | `save_style(name, from_graph)` | Save a graph's look as a reusable style. |

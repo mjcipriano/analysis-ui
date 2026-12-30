@@ -7,6 +7,7 @@ Everything here is content, kept apart from the code that computes:
 ``style_options.json``           help for the look-and-feel options every graph shares
 ``glossary.json``                statistical terms in plain language
 ``chooser.json``                 the "Which analysis should I use?" decision tree
+``figures.json``                 the guide to making figures (topics with text and points)
 
 A guide may carry an ``options`` section that adds a tooltip (``help``), a
 longer explanation (``info``) and a description of every choice (``choices``)
@@ -72,6 +73,12 @@ def common_option_help() -> dict:
 def glossary() -> list[dict]:
     p = HERE / "glossary.json"
     return _load(p)["terms"] if p.exists() else []
+
+
+@lru_cache(maxsize=1)
+def figure_guide() -> dict:
+    p = HERE / "figures.json"
+    return _load(p) if p.exists() else {}
 
 
 @lru_cache(maxsize=1)

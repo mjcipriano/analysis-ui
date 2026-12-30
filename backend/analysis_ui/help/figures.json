@@ -1,0 +1,117 @@
+{
+  "title": "Making figures",
+  "summary": "How to put a clear, honest figure together without being a designer: layout, icons and arrows, drawing, and microscopy or blot images.",
+  "topics": [
+    {
+      "id": "plan",
+      "title": "Before you start: one figure, one message",
+      "text": ["Say in one sentence what the reader should take away. Everything that does not help that sentence can go."],
+      "points": [
+        "Set the final printed size first (journal column width, under Page or Canvas). What you see is then what will be printed, and text sizes are true points.",
+        "Lay things out in reading order: left to right for a time course or workflow, top to bottom for a pathway.",
+        "Keep text between 5 and 8 pt at final size, in one font. Bold only for headings and panel letters.",
+        "Leave space. Crowded figures are read as complicated science.",
+        "Press “Check figure” before you submit: it reports text that is too small, images with too few pixels and things off the page."
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Start from a template",
+      "text": ["“New schematic” offers an empty canvas or a starting point: an experimental timeline, a treatment scheme for an animal study, a cell-assay workflow, a signalling pathway and the mechanism of a bispecific antibody."],
+      "points": [
+        "Every part of a template is an ordinary icon, shape, text or arrow: change the words, swap an icon with “Replace…”, delete what you do not need.",
+        "The names, doses and times in a template are placeholders. Replace all of them with yours.",
+        "Related parts are grouped. Ungroup (Ctrl/⌘+Shift+G) to change one of them on its own."
+      ]
+    },
+    {
+      "id": "colour",
+      "title": "Icons and colour",
+      "text": ["Colour should mean something. Give each thing (a cell type, a treatment, a molecule) one colour and keep it in every panel, including your graphs."],
+      "points": [
+        "Two or three colours plus grey are usually enough. Use grey for what is only context.",
+        "Do not rely on red against green: many readers cannot tell them apart. Check with the colour-vision preview under “Check figure”.",
+        "Select an icon to change each of its colours; “Apply to all icons” makes the whole figure match.",
+        "Use icons at a similar scale and in the same style; one drawing per idea is enough."
+      ]
+    },
+    {
+      "id": "arrows",
+      "title": "Arrows that stay attached",
+      "text": ["Drag from one object to another with the Arrow tool, or drag an end of an existing line onto an icon, shape, text or panel. A green outline shows what it will hold on to. The arrow then follows when you move or resize the object."],
+      "points": [
+        "By default the end leaves from the point of the outline that faces the other end. Select the line to choose a fixed side instead, to change the gap, or to detach it.",
+        "Hold Alt/Option or Ctrl/⌘ while dropping an end to leave it free. Dragging the whole arrow also detaches it.",
+        "Use the line ends consistently: an arrow means activates, leads to or moves to; a T-bar means inhibits; a ball means binds. Say what they mean in the legend.",
+        "A dashed line usually means an indirect or proposed step.",
+        "In PowerPoint, straight attached lines remain connectors between the same objects. Bent arrows are placed as shapes of the right form that do not follow afterwards."
+      ]
+    },
+    {
+      "id": "draw",
+      "title": "Draw your own shapes",
+      "text": ["When no icon fits, draw it: a membrane, a tissue outline, a free-form arrow."],
+      "points": [
+        "Draw: hold the mouse button and draw. The line is smoothed; ending where you started closes the shape. The pen stays on for the next stroke until you press Esc.",
+        "Polygon: click each corner. Blob / curve: click a few points and a smooth curve passes through them. Click the first point to close, or double-click or press Enter to finish.",
+        "Double-click a drawn shape (or press Enter) to edit its points: drag to move one, drag a small circle to add one, double-click a point to remove it.",
+        "Closed shapes can be filled; open ones can have arrowheads or T-bars at their ends."
+      ]
+    },
+    {
+      "id": "tidy",
+      "title": "Line things up",
+      "text": ["Alignment is most of what makes a figure look professional."],
+      "points": [
+        "While you drag, pink guides show where edges and centres line up with other objects and panels. Hold Ctrl/⌘ to move freely.",
+        "Select several objects (drag a rectangle, or Shift-click) to align their edges or centres, give them equal gaps, or the same width or height.",
+        "Group what belongs together (Ctrl/⌘+G), and lock what should not move.",
+        "Keys: arrows nudge (Shift: further), Tab selects the next object, Ctrl/⌘+D duplicates, [ and ] change the stacking order, Ctrl/⌘+Z undoes."
+      ]
+    },
+    {
+      "id": "images",
+      "title": "Microscopy and blot images",
+      "text": [
+        "Select an image panel (or a free image) to find “Brightness and colour”. The file is never changed: only the settings are stored, and they look the same in the preview and in every export. 16-bit TIFF files keep their full depth.",
+        "Black and White set which values of the file are shown as black and as full brightness. This is a linear adjustment. Values outside the range are clipped and can no longer be told apart."
+      ],
+      "points": [
+        "Images that are compared with each other (treated and control) must be acquired and displayed with the same settings. Use “Match image settings”.",
+        "Start with “Auto”, then check that dim structures and the background are still visible. Do not set Black so high that the background disappears.",
+        "Avoid gamma. It is non-linear and most journals require you to say so in the legend. The app warns you.",
+        "Inverting (dark signal on white) often shows faint fluorescence or bands better than colour on black.",
+        "Never adjust only a part of an image, and keep your original files: a journal may ask for them.",
+        "The note “Applied to this image” lists what was done. It is also added to “Methods paragraph…” in the File menu."
+      ]
+    },
+    {
+      "id": "merge",
+      "title": "Merge channels into a colour picture",
+      "text": ["Add one channel as the image, then choose “Merge channels…” and pick the other single-channel files of the same field (same pixel size). Each gets a colour and its own black and white points; the colours are added. A TIFF that holds several frames gives one channel per frame."],
+      "points": [
+        "Green and magenta are easier to tell apart than green and red. Where they overlap they look white.",
+        "Show the single channels beside the merge, in grey, when fine detail matters: the eye sees it best that way.",
+        "Name the channels and their colours in a caption or in the legend."
+      ]
+    },
+    {
+      "id": "myicons",
+      "title": "Your own icons",
+      "text": ["In the icon library, “Import SVG…” adds a drawing of yours. For safety only its shapes and colours are read and a new drawing is written from them: scripts, links, embedded pictures and text are left out (convert text to outlines in your drawing program first). The icon is kept in the project and can be recoloured like the others."],
+      "points": [
+        "Use only drawings you are allowed to publish, and credit them as their licence asks.",
+        "A simple drawing with a few flat colours works best; up to 8 colours can be changed."
+      ]
+    },
+    {
+      "id": "export",
+      "title": "Export",
+      "points": [
+        "PDF or SVG keep lines and text sharp at any size: prefer them for journals.",
+        "TIFF or PNG at 300 dpi or more for figures with micrographs, or where a journal asks for them.",
+        "PowerPoint keeps each object separate and editable, for talks and posters. Open it and look it over: fonts and wrapping can differ between computers."
+      ]
+    }
+  ]
+}

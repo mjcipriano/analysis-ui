@@ -4,8 +4,9 @@
  */
 import { api } from './api'
 import { defaultsOf, inferType, isBlank, levelsOf, sheetFromWire, toWire, uniqueName } from './data'
-import { addSchematic } from './components/NewSchematic'
-import { layoutPanels } from './figure'
+import { addSchematic, templateElements } from './components/NewSchematic'
+import { commitElements } from './elements'
+import { layoutPanels, notesSpec, panelLetters } from './figure'
 import { fmtCell, uid } from './format'
 import { graphForAnalysis } from './graphFor'
 import { plotlyImage } from './plotlyImage'
@@ -160,34 +161,67 @@ function checkOptions(schema: { name: string }[], options: any, what: string) {
 }
 
 // ---- free elements of a figure (text, icons, shapes) ------------------------------------------------------
-let iconLib: Promise<{ categories: { id: string; name: string; icons: any[] }[]; ids: Map<string, any> }> | null = null
-function iconLibrary() {
+type IconSet = { categories: { id: string; name: string; icons: any[] }[]; ids: Map<string, any> }
+let iconLib: Promise<IconSet> | null = null
+/** The built-in icons, and the ones the user imported into this project. */
+async function iconLibrary(): Promise<IconSet> {
   iconLib ??= fetch('/api/icons').then((r) => r.json()).then((d) => {
     const categories = d.categories ?? []
     return { categories, ids: new Map<string, any>(categories.flatMap((c: any) => c.icons.map((i: any) => [i.id, i]))) }
   }).catch((e) => { iconLib = null; throw e })
-  return iconLib
+  const base = await iconLib, mine = S().icons
+  if (!mine.length) return base
+  return { categories: [{ id: 'my_icons', name: 'My icons', icons: mine }, ...base.categories], ids: new Map([...base.ids, ...mine.map((i) => [i.id, i] as [string, any])]) }
 }
 
 const COLOR = /^#[0-9a-fA-F]{6}$/
 const ELEMENT_KEYS: Record<string, string[]> = {
-  text: ['x', 'y', 'w', 'text', 'font', 'size', 'bold', 'italic', 'underline', 'color', 'align', 'rotation', 'background', 'border', 'opacity', 'line_spacing'],
-  icon: ['x', 'y', 'w', 'icon', 'rotation', 'flip_h', 'flip_v', 'opacity', 'colors'],
-  line: ['x', 'y', 'x2', 'y2', 'shape', 'head', 'tail', 'bend', 'stroke', 'width', 'dash', 'opacity'],
-  box: ['x', 'y', 'w', 'h', 'shape', 'rotation', 'stroke', 'width', 'dash', 'fill', 'fill_opacity', 'radius', 'opacity'],
+  text: ['id', 'x', 'y', 'w', 'text', 'font', 'size', 'bold', 'italic', 'underline', 'color', 'align', 'rotation', 'background', 'border', 'opacity', 'line_spacing'],
+  icon: ['id', 'x', 'y', 'w', 'icon', 'rotation', 'flip_h', 'flip_v', 'opacity', 'colors'],
+  line: ['id', 'x', 'y', 'x2', 'y2', 'shape', 'head', 'tail', 'bend', 'stroke', 'width', 'dash', 'opacity', 'head_size', 'from', 'to', 'gap'],
+  box: ['id', 'x', 'y', 'w', 'h', 'shape', 'rotation', 'stroke', 'width', 'dash', 'fill', 'fill_opacity', 'radius', 'opacity', 'flip_h'],
+  path: ['id', 'x', 'y', 'w', 'h', 'shape', 'points', 'smooth', 'closed', 'head', 'tail', 'head_size', 'rotation', 'stroke', 'width', 'dash', 'fill', 'fill_opacity', 'opacity'],
 }
 /** An element without its editor-only fields and without embedded image data. */
 function wireElement(e: any) {
-  const { id, locked, group, preview, src, ...rest } = e
+  const { locked, group, preview, src, channels, bitDepth, valueRange, importRange, ...rest } = e
   return rest
+}
+/** `from` / `to` of an attached line as given (ids and panels are checked once all elements are there). */
+function attachment(v: any, where: string) {
+  const at = typeof v === 'string' ? { element: v } : v
+  if (!at || typeof at !== 'object' || (at.element === undefined) === (at.panel === undefined)) fail(`${where} must be {"element": id} or {"panel": letter or number}, optionally with "side".`)
+  const sides = ['auto', 'top', 'bottom', 'left', 'right', 'center']
+  if (at.side !== undefined && !sides.includes(at.side)) fail(`${where}: side must be one of ${sides.join(', ')}.`)
+  return { ...(at.element !== undefined ? { element: String(at.element) } : { panel: String(at.panel) }), ...(at.side ? { side: at.side } : {}) }
+}
+/** Connectors must hold on to something that exists and can be held on to. */
+function checkAttachments(list: any[], l: LayoutItem) {
+  const ids = new Map(list.map((e) => [e.id, e]))
+  if (ids.size !== list.length) fail('Two elements have the same id.')
+  const panels = l.canvas ? [] : layoutPanels(l), letters = panelLetters(panels, l.labels)
+  for (const e of list) for (const key of ['from', 'to']) {
+    const at = e[key]
+    if (!at) continue
+    if (at.element !== undefined) {
+      const t = ids.get(at.element)
+      if (!t) fail(`A connector is attached to “${at.element}”, but no element has this id.`)
+      if (t === e || (t.kind === 'shape' && ['line', 'arrow', 'curve'].includes(t.shape))) fail(`A connector cannot be attached to a line (“${at.element}”).`)
+    } else {
+      const ref = String(at.panel)
+      const p = panels.find((x) => x.id === ref) ?? panels.find((_, i) => letters[i] === ref) ?? panels[Number(ref) - 1]
+      if (!p) fail(`There is no panel “${ref}” in this figure.`)
+      at.panel = p!.id
+    }
+  }
 }
 function normalizeElement(raw: any, where: string, lib: { ids: Map<string, any> }): any {
   if (!raw || typeof raw !== 'object') fail(`${where}: an element is an object with a “kind”.`)
   const kind = String(raw.kind ?? '')
   const lines = ['line', 'arrow', 'curve'], boxes = ['rect', 'roundrect', 'ellipse', 'bracket', 'brace']
-  const family = kind === 'text' ? 'text' : kind === 'icon' ? 'icon' : kind === 'shape' ? (lines.includes(raw.shape) ? 'line' : boxes.includes(raw.shape) ? 'box' : '') : ''
+  const family = kind === 'text' ? 'text' : kind === 'icon' ? 'icon' : kind === 'shape' ? (lines.includes(raw.shape) ? 'line' : boxes.includes(raw.shape) ? 'box' : raw.shape === 'path' ? 'path' : '') : ''
   if (kind === 'image') fail(`${where}: images cannot be added through this action.`)
-  if (!family) fail(`${where}: kind must be "text", "icon" or "shape" (shape: ${[...lines, ...boxes].join(', ')}).`)
+  if (!family) fail(`${where}: kind must be "text", "icon" or "shape" (shape: ${[...lines, ...boxes, 'path'].join(', ')}).`)
   const allowed = ELEMENT_KEYS[family]
   const unknown = Object.keys(raw).filter((k) => k !== 'kind' && !allowed.includes(k))
   if (unknown.length) fail(`${where}: unknown field(s) ${unknown.join(', ')}. Valid for this element: ${allowed.join(', ')}.`)
@@ -203,7 +237,12 @@ function normalizeElement(raw: any, where: string, lib: { ids: Map<string, any> 
     return v
   }
   const pick = <T extends string>(k: string, choices: readonly T[], dflt: T): T => { const v = (raw[k] ?? dflt) as T; if (!choices.includes(v)) fail(`${where}: “${k}” must be one of ${choices.join(', ')}.`); return v }
-  const base = { id: uid('el'), x: num('x', -1, 3), y: num('y', -1, 6), ...(raw.opacity !== undefined ? { opacity: num('opacity', 0, 1) } : {}) }
+  if (raw.id !== undefined && !/^[A-Za-z0-9_-]{1,40}$/.test(String(raw.id))) fail(`${where}: “id” may hold letters, digits, _ and - (at most 40).`)
+  // an attached end is placed from its target, so its coordinates may be left out
+  const free = (k: string, lo: number, hi: number, attached: any) => (attached && raw[k] === undefined ? 0 : num(k, lo, hi))
+  const whole = family === 'path' && raw.w === undefined && raw.h === undefined          // points given in figure units
+  const base = { id: raw.id !== undefined ? String(raw.id) : uid('el'), x: whole ? 0 : free('x', -1, 3, family === 'line' && raw.from), y: whole ? 0 : free('y', -1, 6, family === 'line' && raw.from),
+    ...(raw.opacity !== undefined ? { opacity: num('opacity', 0, 1) } : {}) }
   if (family === 'text') {
     const text = String(raw.text ?? '')
     if (!text.trim()) fail(`${where}: “text” is required.`)
@@ -224,10 +263,37 @@ function normalizeElement(raw: any, where: string, lib: { ids: Map<string, any> 
   const stroke = { stroke: col('stroke', '#111111'), width: num('width', 0.1, 20, 1.25), dash: pick('dash', ['solid', 'dashed', 'dotted'] as const, 'solid') }
   if (family === 'line') {
     const ends = ['none', 'triangle', 'open', 'tbar', 'circle'] as const
-    return { ...base, kind: 'shape', shape: raw.shape, x2: num('x2', -1, 3), y2: num('y2', -1, 6), head: pick('head', ends, raw.shape === 'line' ? 'none' : 'triangle'), tail: pick('tail', ends, 'none'), bend: num('bend', -2, 2, raw.shape === 'curve' ? 0.2 : 0), ...stroke }
+    return { ...base, kind: 'shape', shape: raw.shape, x2: free('x2', -1, 3, raw.to), y2: free('y2', -1, 6, raw.to), head: pick('head', ends, raw.shape === 'line' ? 'none' : 'triangle'), tail: pick('tail', ends, 'none'), bend: num('bend', -2, 2, raw.shape === 'curve' ? 0.2 : 0), ...stroke,
+      ...(raw.head_size ? { head_size: num('head_size', 0, 60) } : {}), ...(raw.from ? { from: attachment(raw.from, `${where}: “from”`) } : {}), ...(raw.to ? { to: attachment(raw.to, `${where}: “to”`) } : {}), ...(raw.gap !== undefined ? { gap: num('gap', 0, 40) } : {}) }
+  }
+  if (family === 'path') {
+    const ends = ['none', 'triangle', 'open', 'tbar', 'circle'] as const
+    const pts: [number, number][] = Array.isArray(raw.points) && raw.points.length >= 2 && raw.points.length <= 2000
+      ? raw.points.map((p: any) => (Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 20) ? [Number(p[0]), Number(p[1])] : fail(`${where}: each point is [x, y].`)))
+      : fail(`${where}: “points” must be a list of 2 to 2000 [x, y] points.`)
+    let box = { x: base.x, y: base.y, w: 0, h: 0 }, points = pts
+    if (whole) {
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys)
+      box = { x: +x.toFixed(5), y: +y.toFixed(5), w: +Math.max(0.002, Math.max(...xs) - x).toFixed(5), h: +Math.max(0.002, Math.max(...ys) - y).toFixed(5) }
+      points = pts.map((p) => [+((p[0] - box.x) / box.w).toFixed(5), +((p[1] - box.y) / box.h).toFixed(5)])
+    } else box = { ...box, w: num('w', 0.002, 3), h: num('h', 0.002, 6) }
+    const closed = !!raw.closed && points.length > 2
+    return { ...base, ...box, kind: 'shape', shape: 'path', points, smooth: !!raw.smooth, closed, head: pick('head', ends, 'none'), tail: pick('tail', ends, 'none'), ...stroke, fill: col('fill', '', true),
+      ...(raw.head_size ? { head_size: num('head_size', 0, 60) } : {}), ...(raw.fill_opacity !== undefined ? { fill_opacity: num('fill_opacity', 0, 1) } : {}), ...(raw.rotation ? { rotation: num('rotation', -360, 360) } : {}) }
   }
   return { ...base, kind: 'shape', shape: raw.shape, w: num('w', 0.002, 3), h: num('h', 0.002, 6), ...stroke, fill: col('fill', '', true), ...(raw.fill_opacity !== undefined ? { fill_opacity: num('fill_opacity', 0, 1) } : {}),
-    ...(raw.rotation ? { rotation: num('rotation', -360, 360) } : {}), ...(raw.shape === 'roundrect' ? { radius: num('radius', 0, 60, 6) } : {}) }
+    ...(raw.rotation ? { rotation: num('rotation', -360, 360) } : {}), ...(raw.shape === 'roundrect' ? { radius: num('radius', 0, 60, 6) } : {}), ...(raw.flip_h ? { flip_h: true } : {}) }
+}
+/** Position and look of a free image (its display settings are set by set_image_display). */
+function updateImage(old: any, set: Record<string, any>, where: string) {
+  const limits: Record<string, [number, number]> = { x: [-1, 3], y: [-1, 6], w: [0.005, 3], rotation: [-360, 360], opacity: [0, 1] }
+  const out = { ...old }
+  for (const [k, v] of Object.entries(set)) {
+    if (k === 'flip_h' || k === 'flip_v') out[k] = !!v
+    else if (limits[k]) { const n = Number(v); if (!Number.isFinite(n) || n < limits[k][0] || n > limits[k][1]) fail(`${where}: “${k}” must be between ${limits[k][0]} and ${limits[k][1]}.`); out[k] = n }
+    else fail(`${where}: unknown field ${k} for an image. Valid: ${[...Object.keys(limits), 'flip_h', 'flip_v'].join(', ')} (brightness and colour: set_image_display).`)
+  }
+  return out
 }
 function figureInfo(l: LayoutItem) {
   // page height in the unit elements use (fractions of the figure width), read from the composed preview
@@ -236,6 +302,7 @@ function figureInfo(l: LayoutItem) {
   const height = canvas && l.width ? +(Number(canvas) / l.width).toFixed(4) : m ? +(Number(m[2]) / Number(m[1])).toFixed(4) : null
   return {
     id: l.id, name: l.name, width_in: l.width,
+    panels: l.canvas ? [] : layoutPanels(l).map((p, i, all) => ({ number: i + 1, label: panelLetters(all, l.labels)[i], kind: p.kind, ...(p.kind === 'image' ? { name: p.name } : {}) })),
     page: { width: 1, height, note: 'x, y, x2, y2, w and h of elements are fractions of the figure WIDTH measured from the top-left corner; y runs from 0 to page.height.' + (height === null ? ' The height is not known until the figure has been drawn once.' : '') },
     elements: (l.elements ?? []).map((e, index) => ({ index, ...wireElement(e) })),
   }
@@ -447,12 +514,19 @@ export async function executeAction(action: string, args: Record<string, any> = 
       return { id, name: l.name, status: 'ok', panels: l.graphIds.length, template: l.template ?? 'grid' }
     }
     case 'create_schematic': {
-      // a free canvas with no panels, to draw on with add_figure_elements
-      const w = Number(args.width_mm) || 183, h = Number(args.height_mm) || 100
+      // a free canvas with no panels, to draw on with add_figure_elements; optionally from a template
+      let template: any
+      if (args.template) {
+        const res = await api.figureTemplates(false)
+        const list = res.status === 'ok' ? res.templates : fail(res.message)
+        template = list.find((t) => t.id === args.template) ?? fail(`Unknown template “${args.template}”. Templates: ${list.map((t) => t.id).join(', ')}.`)
+      }
+      const w = Number(args.width_mm) || template?.width_mm || 183, h = Number(args.height_mm) || template?.height_mm || 100
       if (w < 20 || w > 500 || h < 20 || h > 500) fail('width_mm and height_mm must be between 20 and 500.')
       const bg = args.background === undefined || args.background === null || args.background === 'white' ? '' : String(args.background)
       if (!(bg === '' || bg === 'transparent' || COLOR.test(bg))) fail('background must be "white", "transparent" or a colour like #F8FAFC.')
-      const id = addSchematic(w, h, bg, args.name ? String(args.name) : undefined)
+      const id = addSchematic(w, h, bg, args.name ? String(args.name) : template?.name)
+      if (template) S().patchLayout(id, { elements: templateElements(template) })
       S().select({ kind: 'layout', id })
       const l = S().layouts.find((x) => x.id === id)!
       return { id, name: l.name, width_mm: w, height_mm: h, page: { width: 1, height: +(h / w).toFixed(4) }, note: 'Element positions and sizes are fractions of the figure WIDTH from the top-left corner; y runs from 0 to page.height.' }
@@ -494,7 +568,8 @@ export async function executeAction(action: string, args: Record<string, any> = 
       const added = args.elements.map((e: any, i: number) => normalizeElement(e, `elements[${i}]`, lib))
       const all = [...(l.elements ?? []), ...added]
       if (all.length > 400) fail('A figure can hold at most 400 free elements.')
-      s.patchLayout(l.id, { elements: all })
+      checkAttachments(all, l)
+      commitElements(l.id, all)
       S().select({ kind: 'layout', id: l.id })
       return { ...figureInfo(S().layouts.find((x) => x.id === l.id)!), added: added.length, first_index: all.length - added.length }
     }
@@ -506,13 +581,80 @@ export async function executeAction(action: string, args: Record<string, any> = 
       for (const u of Array.isArray(args.updates) ? args.updates : []) {
         const i = at(u?.index)
         if (!u.set || typeof u.set !== 'object') fail('Each update needs {index, set: {…}}.')
-        const { id, locked, group } = els[i] as any
-        els[i] = { ...normalizeElement({ ...wireElement(els[i]), ...u.set }, `updates[index ${i}]`, lib), id, ...(locked ? { locked } : {}), ...(group ? { group } : {}) }
+        const old = els[i] as any
+        if (old.kind === 'image') { els[i] = updateImage(old, u.set, `updates[index ${i}]`); continue }
+        const merged: any = { ...wireElement(old), ...u.set }
+        // new points without a box are in figure units; moving an end of an attached line lets go of it
+        if (old.shape === 'path' && u.set.points && u.set.w === undefined && u.set.h === undefined) for (const k of ['x', 'y', 'w', 'h']) delete merged[k]
+        if (u.set.x !== undefined || u.set.y !== undefined) { if (u.set.from === undefined) delete merged.from }
+        if (u.set.x2 !== undefined || u.set.y2 !== undefined) { if (u.set.to === undefined) delete merged.to }
+        const { id, locked, group } = old
+        els[i] = { ...normalizeElement(merged, `updates[index ${i}]`, lib), id, ...(locked ? { locked } : {}), ...(group ? { group } : {}) }
       }
       const drop = new Set((Array.isArray(args.remove) ? args.remove : []).map(at))
       els = els.filter((_, i) => !drop.has(i))
-      s.patchLayout(l.id, { elements: els })
+      // connectors let go of what was removed
+      const kept = new Set(els.map((e) => e.id))
+      els = els.map((e: any) => { const o = { ...e }; for (const k of ['from', 'to']) if (o[k]?.element !== undefined && !kept.has(o[k].element)) delete o[k]; return o })
+      checkAttachments(els, l)
+      commitElements(l.id, els)
       return figureInfo(S().layouts.find((x) => x.id === l.id)!)
+    }
+    case 'set_image_display': {
+      // brightness, levels, colour … of an image panel or a free image (non-destructive)
+      const l = findLayout(args.layout)
+      const panels = l.canvas ? [] : layoutPanels(l), letters = panelLetters(panels, l.labels)
+      const ref = String(args.image ?? '')
+      const byName = (x: any) => x.kind === 'image' && (x.id === ref || x.name.toLowerCase() === ref.toLowerCase())
+      const panel: any = panels.find(byName) ?? panels.find((p, i) => p.kind === 'image' && (letters[i] === ref || String(i + 1) === ref))
+      const element: any = panel ? undefined : (l.elements ?? []).find(byName) ?? (l.elements ?? []).find((e, i) => e.kind === 'image' && String(i) === ref)
+      const image: any = panel ?? element ?? fail(`There is no image “${ref}” in this figure. Images: ${[...panels, ...(l.elements ?? [])].filter((x: any) => x.kind === 'image').map((x: any) => x.name).join(', ') || 'none'}.`)
+      if (image.vector) fail('Display settings apply to pixel images, not to vector or PDF files.')
+      const units = (bits?: number, range?: [number, number]) => { const [lo, hi] = range ?? [0, (bits ?? 8) > 8 ? 65535 : 255]; return (v: any, name: string) => { const n = Number(v); if (!Number.isFinite(n)) fail(`“${name}” must be a number.`); return Math.min(1, Math.max(0, (n - lo) / ((hi - lo) || 1))) } }
+      const within = (v: any, name: string, lo: number, hi: number) => { const n = Number(v); if (!Number.isFinite(n) || n < lo || n > hi) fail(`“${name}” must be between ${lo} and ${hi}.`); return n }
+      const colour = (v: any) => (v === '' || v === null ? '' : COLOR.test(String(v)) ? String(v).toUpperCase() : fail('A colour looks like #00FF00 (or "" for none).'))
+      const next: any = { ...image }
+      if (args.reset) { delete next.adjust }
+      const set = args.settings ?? {}
+      const unknown = Object.keys(set).filter((k) => !['black', 'white', 'brightness', 'contrast', 'gamma', 'invert', 'grayscale', 'color'].includes(k))
+      if (unknown.length) fail(`Unknown setting(s) ${unknown.join(', ')}.`)
+      if (Object.keys(set).length) {
+        if (next.channels?.length) fail('This image is a colour composite: set its channels with “channels”.')
+        const level = units(image.bitDepth, image.valueRange), a: any = { ...(next.adjust ?? {}) }
+        if (set.black !== undefined) a.black = level(set.black, 'black')
+        if (set.white !== undefined) a.white = level(set.white, 'white')
+        if (set.brightness !== undefined) a.brightness = within(set.brightness, 'brightness', -1, 1)
+        if (set.contrast !== undefined) a.contrast = within(set.contrast, 'contrast', 0.1, 10)
+        if (set.gamma !== undefined) a.gamma = within(set.gamma, 'gamma', 0.1, 10)
+        if (set.invert !== undefined) a.invert = !!set.invert
+        if (set.grayscale !== undefined) a.grayscale = !!set.grayscale
+        if (set.color !== undefined) a.color = colour(set.color)
+        next.adjust = a
+      }
+      if (Array.isArray(args.channels) && args.channels.length) {
+        if (!next.channels?.length) fail('This image has no channels. Channels are added by the user in the app (“Merge channels”).')
+        const list = next.channels.map((c: any) => ({ ...c }))
+        for (const u of args.channels) {
+          const c = list[Number(u?.index)] ?? fail(`There is no channel with index ${u?.index}; the image has ${list.length}.`)
+          const level = units(c.bitDepth, c.valueRange)
+          if (u.black !== undefined) c.black = level(u.black, 'black')
+          if (u.white !== undefined) c.white = level(u.white, 'white')
+          if (u.gamma !== undefined) c.gamma = within(u.gamma, 'gamma', 0.1, 10)
+          if (u.color !== undefined) c.color = colour(u.color) || '#FFFFFF'
+          if (u.visible !== undefined) c.visible = !!u.visible
+        }
+        next.channels = list
+      }
+      if (panel) s.patchLayout(l.id, { panels: panels.map((p) => (p.id === panel.id ? next : p)) })
+      else commitElements(l.id, (l.elements ?? []).map((e) => (e.id === element.id ? next : e)))
+      S().select({ kind: 'layout', id: l.id })
+      const spec = notesSpec(S().layouts.find((x) => x.id === l.id)!)
+      const notes = spec ? await api.figureNotes([{ name: l.name, layout: spec }]) : null
+      return {
+        image: image.name, bit_depth: image.bitDepth ?? 8,
+        ...(next.channels?.length ? { channels: next.channels.map((c: any, i: number) => ({ index: i, name: c.name, color: c.color, visible: c.visible !== false, bit_depth: c.bitDepth ?? 8 })) } : {}),
+        applied: notes?.status === 'ok' ? notes.paragraph : '',
+      }
     }
     case 'get_graph_export': {
       const it = findItem(args.item)

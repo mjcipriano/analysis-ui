@@ -354,7 +354,7 @@ def test_add_status_remove_and_download(claude_home):
     ext = c.get("/api/claude/extension")
     assert ext.status_code == 200 and "analysis-ui.mcpb" in ext.headers["content-disposition"]
     manifest = json.loads(zipfile.ZipFile(io.BytesIO(ext.content)).read("manifest.json"))
-    assert manifest["server"]["mcp_config"]["command"] == sys.executable and len(manifest["tools"]) == 39
+    assert manifest["server"]["mcp_config"]["command"] == sys.executable and len(manifest["tools"]) == 40
     removed = c.post("/api/claude/remove", json={}, headers=SAME).json()
     assert removed["status"] == "ok" and not removed["connected"]
     put(path, "{oops")

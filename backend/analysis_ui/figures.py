@@ -26,7 +26,10 @@ A layout panel has a ``kind`` (default ``"graph"``):
         "markers": {"side": "left" | "right", "labels": [{"text": "250", "y": 0.08}, ...], "unit": "kDa",
                     "size": 7, "color": "#111111", "tick": true},
         "lanes": {"labels": ["Ctrl", "KO", ...], "left": 0.05, "right": 0.95, "rotation": 0 | 45 | 90,
-                  "size": 7, "color": "#111111"}}}
+                  "size": 7, "color": "#111111"},
+        "adjust": {...},                          display range, brightness, contrast, gamma, invert,
+                                                  grayscale, pseudo-colour; see ``adjust``
+        "channels": [{...}, ...]}}                a colour composite instead of ``src``; see ``adjust``
     {"kind": "text", "text": {"title": "", "body": "", "size": 8, "title_size": 9, "align": "left",
                               "valign": "top", "color": "#111111", "background": "none"}}
     {"kind": "blank"}
@@ -65,6 +68,7 @@ import threading
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from . import adjust as _adjust
 from .core.errors import AnalysisError
 from .fonts import text_width as font_width
 
@@ -254,6 +258,39 @@ def _open_raster(data: bytes, load: bool = True):
     return im
 
 
+def _deep_colour(data: bytes, im):
+    """A colour TIFF with 16 bits per channel as ``(8-bit image, largest value)``, else None.
+
+    Pillow reads such a file by keeping only the upper byte of every value, which turns a 12-bit camera image
+    almost black. Here both bytes are read and the range 0 … largest value is mapped linearly to 0 … 255, the same
+    for the three channels, so their balance is kept."""
+    import numpy as np
+    from PIL import Image
+    if (im.format or "").upper() != "TIFF" or im.mode not in ("RGB", "RGBA", "RGBX"):
+        return None
+    bits = getattr(im, "tag_v2", {}).get(258)
+    if not bits or set(bits) != {16}:
+        return None
+    try:
+        frame = im.tell()
+        hi_im, lo_im = Image.open(io.BytesIO(data)), Image.open(io.BytesIO(data))
+        hi_im.seek(frame)
+        lo_im.seek(frame)
+        swap = {"16L": "16B", "16N": "16B", "16B": "16L"}
+        tiles = []
+        for t in lo_im.tile:
+            args = list(t.args) if isinstance(t.args, tuple) else [t.args]
+            mode, _, order = str(args[0]).partition(";")
+            args[0] = f"{mode};{swap[order]}"
+            tiles.append(t._replace(args=tuple(args)))
+        lo_im.tile = tiles
+        arr = (np.asarray(hi_im.convert("RGB")).astype(np.uint32) << 8) + np.asarray(lo_im.convert("RGB"))
+    except (KeyError, ValueError, OSError, AttributeError, SyntaxError):
+        return None
+    top = int(arr.max()) or 1
+    return Image.fromarray((arr * (255.0 / top) + 0.5).astype(np.uint8), "RGB"), top
+
+
 def _to_display(im):
     """Convert any PIL mode to 8-bit RGB / RGBA. Returns (image, notes)."""
     import numpy as np
@@ -282,11 +319,40 @@ def _to_display(im):
     return im, notes
 
 
+def _processed(data: bytes, settings: dict) -> Picture:
+    """A raster with its display settings applied, as a PNG picture."""
+    png, w, h = _adjust.cached_png([data], settings, lambda: _adjust.apply(_open_raster(data), settings))
+    return Picture(False, png, "image/png", w, h, w, h)
+
+
+def _composite(channels) -> Picture:
+    channels = _adjust.check_channels(channels)
+    datas = []
+    for i, ch in enumerate(channels):
+        try:
+            mime, data = _decode_data_url(ch.get("src"))
+        except AnalysisError as exc:
+            raise AnalysisError(f"channel {i + 1}: {exc}") from None
+        if mime in ("image/svg+xml", "application/pdf") or _looks_like_svg(data) or _looks_like_pdf(data):
+            raise AnalysisError(f"channel {i + 1}: only pixel images can be merged into a composite.")
+        datas.append(data)
+    settings = [_adjust.channel_settings(ch) for ch in channels]
+    png, w, h = _adjust.cached_png(
+        datas, {"composite": settings},
+        lambda: _adjust.compose([_open_raster(d) if settings[i]["visible"] else None for i, d in enumerate(datas)],
+                                channels))
+    return Picture(False, png, "image/png", w, h, w, h)
+
+
 def load_picture(spec: dict) -> Picture:
     """Decode the ``image`` object of an image panel (raises AnalysisError
-    with a user-facing reason; the caller adds the panel number)."""
+    with a user-facing reason; the caller adds the panel number). Display
+    settings (``adjust``) and colour composites (``channels``) are applied here,
+    so the preview and every export show the same pixels."""
     if not isinstance(spec, dict):
         raise AnalysisError("the image is missing.")
+    if spec.get("channels"):
+        return _referenced(_composite(spec["channels"]), spec)
     mime, data = _decode_data_url(spec.get("src"))
     if mime == "application/pdf" or _looks_like_pdf(data):
         one, w, h, _n = pdf_page(data, spec.get("page"))
@@ -300,21 +366,117 @@ def load_picture(spec: dict) -> Picture:
     else:
         im = _open_raster(data, load=False)
         fmt = (im.format or "").upper()
-        if fmt not in ("PNG", "JPEG"):               # browsers and PowerPoint cannot show TIFF: re-encode
+        settings = _adjust.normalise(spec.get("adjust"))
+        if im.mode in _adjust.HIGH_MODES or not _adjust.is_identity(settings):
+            pic = _processed(data, settings)
+        elif fmt not in ("PNG", "JPEG"):             # browsers and PowerPoint cannot show TIFF: re-encode
             im = _open_raster(data)
-            shown, _ = _to_display(im)
+            deep = _deep_colour(data, im)
+            shown = deep[0] if deep else _to_display(im)[0]
             buf = io.BytesIO()
             shown.save(buf, "PNG")
             pic = Picture(False, buf.getvalue(), "image/png", shown.width, shown.height, shown.width, shown.height,
                           shown)
         else:
             pic = Picture(False, data, RASTER_MIME[fmt], im.width, im.height, im.width, im.height)
+    return _referenced(pic, spec)
+
+
+def _referenced(pic: Picture, spec: dict) -> Picture:
     rw, rh = spec.get("px_width"), spec.get("px_height")
     if rw and rh:
         rw, rh = _num(rw, pic.ref_w, 1, 1e7), _num(rh, pic.ref_h, 1, 1e7)
         if abs(rw / rh - pic.w / pic.h) <= 0.02 * (pic.w / pic.h):       # same picture at another resolution
             pic.ref_w, pic.ref_h = rw, rh
     return pic
+
+
+def _data_url_of(im, fmt: str, **save) -> str:
+    buf = io.BytesIO()
+    im.save(buf, fmt, **save)
+    return f"data:image/{fmt.lower()};base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _import_high_depth(name: str, fmt: str, im, notes: list[str]) -> dict:
+    """A 16- or 32-bit grey picture: kept with 16 bits per pixel (lossless);
+    the display range is a setting, not a change of the data."""
+    import numpy as np
+    from PIL import Image
+    arr = np.asarray(im)
+    a = arr.astype("float64")
+    finite = a[np.isfinite(a)]
+    lo, hi = (float(finite.min()), float(finite.max())) if finite.size else (0.0, 1.0)
+    bits = 32 if arr.dtype.kind == "f" or arr.dtype.itemsize > 2 else 16
+    if arr.dtype.kind in "ui" and lo >= 0 and hi <= 65535:       # integers that fit: stored unchanged
+        value_range = [0.0, 65535.0]
+        data = arr.astype(np.uint16)
+        bits = 16
+    else:                                                        # floating point, signed or wider: mapped onto 16 bits
+        value_range = [lo, hi if hi > lo else lo + 1.0]
+        data = np.floor((np.nan_to_num(a, nan=lo, posinf=hi, neginf=lo) - value_range[0])
+                        / (value_range[1] - value_range[0]) * 65535.0 + 0.5).astype(np.uint16)
+        notes.append(f"The {bits}-bit values ({lo:g} – {hi:g}) are stored on a 16-bit scale of the same range.")
+    span = value_range[1] - value_range[0]
+    black = min(max((lo - value_range[0]) / span, 0.0), 1.0)
+    white = min(max((hi - value_range[0]) / span, 0.0), 1.0)
+    if white <= black:
+        black, white = 0.0, 1.0
+    oh, ow = data.shape
+
+    def resized(k: float):
+        small = Image.fromarray(data.astype("float32")).resize((max(1, round(ow * k)), max(1, round(oh * k))), Image.LANCZOS)
+        return Image.fromarray(np.clip(np.asarray(small) + 0.5, 0, 65535).astype(np.uint16))
+
+    downscaled = max(ow, oh) > MAX_IMAGE_SIDE
+    full = resized(MAX_IMAGE_SIDE / max(ow, oh)) if downscaled else Image.fromarray(data)
+    if downscaled:
+        notes.append(f"The image was {ow} × {oh} px and has been reduced to {full.width} × {full.height} px (the "
+                     f"largest size kept in a project is {MAX_IMAGE_SIDE} px on the long side). A scale-bar "
+                     "calibration is still entered in pixels of the original file.")
+    preview = None
+    if max(full.size) > PREVIEW_SIDE:
+        preview = _data_url_of(resized(PREVIEW_SIDE / max(ow, oh)), "PNG")
+    notes.append(f"The {bits}-bit image is kept with its full depth. It is shown with the display range set linearly "
+                 f"to its own minimum and maximum ({lo:g} – {hi:g}); change it under “Brightness and colour”. To "
+                 "compare images, give them the same range.")
+    src = _data_url_of(full, "PNG")
+    return {"name": name, "format": (fmt or "image").lower(), "vector": False, "src": src, "preview": preview,
+            "width": full.width, "height": full.height, "original_width": ow, "original_height": oh,
+            "downscaled": downscaled, "bytes": len(src) * 3 // 4, "bit_depth": bits, "value_range": value_range,
+            "levels": {"black": black, "white": white}, "notes": notes}
+
+
+def displayed_image(spec: dict, max_side: int = PREVIEW_SIDE, stats: bool = False) -> dict:
+    """The picture of an ``image`` object as it will be drawn (adjustments and composite applied), for the screen:
+    ``{"src", "width", "height"}`` (``width``/``height`` are those of the full picture). With ``stats`` the intensity
+    distribution of the unadjusted file (or of each channel) is added."""
+    from PIL import Image
+    pic = load_picture(spec)
+    if pic.pdf:
+        out = {"src": pic.data_url(), "width": pic.w, "height": pic.h}
+    elif pic.vector:
+        out = {"src": "data:image/svg+xml;base64," + base64.b64encode(pic.data).decode("ascii"), "width": pic.w,
+               "height": pic.h}
+    else:
+        data, mime = pic.data, pic.mime
+        if max(pic.w, pic.h) > max_side:
+            k = max_side / max(pic.w, pic.h)
+            im = pic.pil().resize((max(1, round(pic.w * k)), max(1, round(pic.h * k))), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, "PNG", compress_level=3)
+            data, mime = buf.getvalue(), "image/png"
+        out = {"src": f"data:{mime};base64," + base64.b64encode(data).decode("ascii"), "width": pic.w, "height": pic.h}
+    if stats:
+        def one(src):
+            mime, data = _decode_data_url(src)
+            if mime in ("image/svg+xml", "application/pdf") or _looks_like_svg(data) or _looks_like_pdf(data):
+                return None
+            return _adjust.stats(_open_raster(data))
+        if spec.get("channels"):
+            out["channels"] = [one(c.get("src")) for c in spec["channels"]]
+        else:
+            out["stats"] = one(spec.get("src"))
+    return out
 
 
 def import_image(filename: str, content: bytes, page: int | None = None) -> dict:
@@ -354,12 +516,25 @@ def import_image(filename: str, content: bytes, page: int | None = None) -> dict
     except AnalysisError as exc:
         raise AnalysisError(f"“{name}”: {exc}") from None
     fmt = (im.format or "").upper()
-    if getattr(im, "n_frames", 1) > 1:
-        notes.append(f"The file holds {im.n_frames} frames or pages; the first one is used.")
-        im.seek(0)
+    frames, frame = getattr(im, "n_frames", 1), 1
+    if frames > 1:
+        frame = int(_num(page, 1, 1, frames))
+        im.seek(frame - 1)
+        notes.append(f"The file holds {frames} frames or pages; number {frame} is used.")
     calibration = _calibration(im)
     ow, oh = im.size
-    shown, more = _to_display(im)
+    if im.mode in _adjust.HIGH_MODES:
+        first_notes = list(notes)
+        out = _import_high_depth(name, fmt, im, first_notes)
+        out["calibration"] = calibration
+        return _with_frames(out, frame, frames)
+    deep = _deep_colour(content, im)
+    if deep:
+        shown, top = deep
+        more = [f"The 16-bit colour image was converted to 8-bit by mapping 0 – {top} linearly to 0 – 255 (the "
+                "same for the three channels). Keep your original file."]
+    else:
+        shown, more = _to_display(im)
     notes += more
     keep_bytes = fmt in ("PNG", "JPEG") and not more and getattr(im, "n_frames", 1) == 1
     downscaled = max(ow, oh) > MAX_IMAGE_SIDE
@@ -399,7 +574,14 @@ def import_image(filename: str, content: bytes, page: int | None = None) -> dict
     return {"name": name, "format": (fmt or "image").lower(), "vector": False,
             "src": f"data:{mime};base64," + base64.b64encode(data).decode("ascii"), "preview": preview,
             "width": shown.width, "height": shown.height, "original_width": ow, "original_height": oh,
-            "downscaled": downscaled, "bytes": len(data), "calibration": calibration, "notes": notes}
+            "downscaled": downscaled, "bytes": len(data), "calibration": calibration, "notes": notes,
+            **({"import_range": [0, deep[1]]} if deep else {}), **_with_frames({}, frame, frames)}
+
+
+def _with_frames(out: dict, frame: int, frames: int) -> dict:
+    if frames > 1:
+        out.update(page=frame, pages=frames)
+    return out
 
 
 def _calibration(im) -> dict | None:
@@ -1072,8 +1254,21 @@ def replace_image(image: dict, imported: dict) -> tuple[dict, list[str]]:
     so. A scale-bar calibration is in pixels of the original file: it is kept
     when the pixel size is unchanged, replaced when the new file carries its
     own calibration, and otherwise kept with a warning."""
-    out = {k: v for k, v in (image or {}).items() if k not in ("src", "px_width", "px_height", "page")}
+    drop = ("src", "px_width", "px_height", "page", "channels", "bit_depth", "value_range", "import_range")
+    out = {k: v for k, v in (image or {}).items() if k not in drop}
     out["src"] = imported["src"]
+    for key in ("bit_depth", "value_range", "import_range"):
+        if imported.get(key):
+            out[key] = imported[key]
+    old_bits, new_bits = (image or {}).get("bit_depth") or 8, imported.get("bit_depth") or 8
+    if imported.get("levels") or old_bits != new_bits:
+        # the display range is in the units of the file: with 16-bit data (or a change of depth) start again from
+        # the new file's own range
+        adjust = {k: v for k, v in (out.get("adjust") or {}).items() if k not in ("black", "white")}
+        adjust.update(imported.get("levels") or {})
+        out.pop("adjust", None)
+        if adjust:
+            out["adjust"] = adjust
     nw, nh = imported.get("original_width") or imported["width"], imported.get("original_height") or imported["height"]
     out["px_width"], out["px_height"] = nw, nh
     notes = []
@@ -1400,6 +1595,17 @@ def check_layout(spec: dict, min_pt: float = 5.0, min_dpi: float = 300.0, max_he
             f"{min_dpi:g} dpi at print size (lowest: {min(r['dpi'] for r in rasters)} dpi).")
     if any(r["kind"] == "image" and r.get("vector") for r in rows):
         add("info", "resolution_vector", "Vector (SVG, PDF) image panels have no pixel resolution and were not checked.")
+
+    # --- what was done to the images (journals ask for this to be stated)
+    adjusted = _adjust.figure_notes(spec)
+    if adjusted:
+        listing = " · ".join(f"{a['panel']}: {a['text']}" for a in adjusted)
+        if all(a["linear"] for a in adjusted):
+            add("info", "image_adjustments", "Images with adjusted display settings (state them in the legend or the "
+                f"methods) — {listing}.")
+        else:
+            add("warn", "image_adjustments", "A non-linear adjustment (gamma) is used: journals require it to be "
+                f"stated in the figure legend — {listing}.")
 
     # --- free elements: fonts, position on the page, resolution of free images
     if el_texts:

@@ -116,6 +116,7 @@ export interface Catalog {
   stylesets: StyleSet[]
   glossary: GlossaryTerm[]
   chooser: Chooser
+  figure_guide?: { title: string; summary: string; topics: { id: string; title: string; text?: string[]; points?: string[] }[] }
   ai: { configured: boolean; base_url: string; model: string; has_key: boolean }
   transforms: { id: string; label: string; group: string }[]
   import_extensions: string[]
@@ -270,8 +271,18 @@ export interface LaneLabels {
   color: string
 }
 
-export interface ImagePanel {
+/** Display settings of a pixel image; the stored file is never changed (see backend adjust.py). `black` and
+ *  `white` are the display range as fractions of the full scale of the file (16-bit: 1 = 65535). */
+export interface ImageAdjust { black?: number; white?: number; brightness?: number; contrast?: number; gamma?: number; invert?: boolean; grayscale?: boolean; color?: string }
+/** One single-channel picture of a colour composite. */
+export interface ImageChannel { id: string; name: string; src: string; preview?: string; color: string; black?: number; white?: number; gamma?: number; visible?: boolean; bitDepth?: number; valueRange?: [number, number] }
+/** What the picture of an image panel or free image can carry besides the file. */
+export interface ImageProcessing { adjust?: ImageAdjust; channels?: ImageChannel[]; bitDepth?: number; valueRange?: [number, number]; importRange?: [number, number] }
+
+export interface ImagePanel extends ImageProcessing {
   id: string
+  /** which frame of a multi-frame TIFF is shown */
+  frames?: { page: number; pages: number }
   kind: 'image'
   name: string
   /** the stored image as a data URL (PNG, JPEG, SVG or a one-page PDF; rasters at most 4000 px on the long side) */
@@ -326,15 +337,21 @@ export interface TextElement extends ElementBase {
 export interface IconElement extends ElementBase { kind: 'icon'; icon: string; w: number; flip_h?: boolean; flip_v?: boolean; colors?: Record<string, string> }
 export type LineEnd = 'none' | 'triangle' | 'open' | 'tbar' | 'circle'
 export type Dash = 'solid' | 'dashed' | 'dotted'
+export type AttachSide = 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'center'
+/** What one end of a connector holds on to: another element, or a panel of the figure. */
+export interface Attach { element?: string; panel?: string; side: AttachSide }
 export interface LineElement extends ElementBase {
   kind: 'shape'; shape: 'line' | 'arrow' | 'curve'; x2: number; y2: number; head: LineEnd; tail: LineEnd; head_size?: number; bend: number
   stroke: string; width: number; dash: Dash
+  from?: Attach; to?: Attach; gap?: number
 }
 export interface BoxElement extends ElementBase {
-  kind: 'shape'; shape: 'rect' | 'roundrect' | 'ellipse' | 'bracket' | 'brace'; w: number; h: number; flip_h?: boolean; radius?: number
+  kind: 'shape'; shape: 'rect' | 'roundrect' | 'ellipse' | 'bracket' | 'brace' | 'path'; w: number; h: number; flip_h?: boolean; radius?: number
   stroke: string; width: number; dash: Dash; fill: string; fill_opacity?: number
+  /** `path` only: polygon, curve or freehand drawing, points as fractions of the box */
+  points?: [number, number][]; smooth?: boolean; closed?: boolean; head?: LineEnd; tail?: LineEnd; head_size?: number
 }
-export interface FreeImageElement extends ElementBase { kind: 'image'; name: string; src: string; preview?: string; px: number; py: number; w: number; flip_h?: boolean; flip_v?: boolean }
+export interface FreeImageElement extends ElementBase, ImageProcessing { kind: 'image'; name: string; src: string; preview?: string; px: number; py: number; w: number; flip_h?: boolean; flip_v?: boolean }
 export type FigElement = TextElement | IconElement | LineElement | BoxElement | FreeImageElement
 
 export interface IconDef { id: string; name: string; keywords: string; viewBox: string; colors: Record<string, string>; svg: string }
