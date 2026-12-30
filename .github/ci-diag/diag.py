@@ -85,3 +85,19 @@ print("--- inline -e")
 r(probe, args=(str(rds),), inline=True)
 print("--- from a script file")
 r(probe, args=(str(rds),))
+
+print("=== R's locale, and what the .rds export keeps of characters outside it")
+print({k: v for k, v in os.environ.items() if k.startswith("LC_") or k in ("LANG", "LANGUAGE")})
+r('str(l10n_info()); print(Sys.getlocale())')
+import pandas as pd  # noqa: E402
+from analysis_ui import exports  # noqa: E402
+
+name = "Gr\u00f6\u00dfe \u03c1 \u2265 \u4e2d"
+df = pd.DataFrame({name: [1.0, 2.0], "g": pd.Categorical(["\u03b2 cells", "\u00b5"], ["\u03b2 cells", "\u00b5"])})
+try:
+    rds.write_bytes(exports._data_rds(df))
+    r('d <- readRDS(commandArgs(TRUE)[1]); for (x in c(names(d), levels(d$g), as.character(d$g))) print(utf8ToInt(enc2utf8(x)))',
+      args=(str(rds),))
+    print("expected", [[ord(c) for c in x] for x in (name, "g", "\u03b2 cells", "\u00b5")])
+except Exception as exc:
+    print("export failed:", exc)
