@@ -1163,6 +1163,22 @@ class Suite:
         need(len([p for c in self.app.browser.contexts for p in c.pages if "desktop=1" in p.url]) == 1, "a second window was opened")
         return f"handed over in {seconds:.1f} s; the file opened in the first window"
 
+    def bring_forward_repeatedly(self):
+        """What a second start asks of the running window, many times over: it froze the app now and then."""
+        if not (IS_WINDOWS and self.app.mode == "window"):
+            raise Skip("needs the Windows window")
+        lock = self.app.lock()
+        url = f"http://127.0.0.1:{lock['port']}/api/desktop/"
+        for i in range(40):
+            try:
+                reply = http_json(url + "activate", {"token": lock["token"], "open": []}, timeout=10)
+                need(reply.get("status") == "ok", f"activate: {reply}")
+                need(http_json(url + "ping", timeout=10).get("app") == "analysis-ui", "ping")
+            except OSError as exc:
+                raise AssertionError(f"the app stopped answering after it was brought forward {i + 1} times: {exc}") from None
+        need(self.page.evaluate("() => document.title.length >= 0"), "the page does not answer")
+        return "brought forward 40 times; the app and the page kept answering"
+
     # ------------------------------------------------------------------- zoom
     def zoom_level(self, action: str = "get") -> float:
         out = self.page.evaluate("""async (action) => (await (await fetch('/api/desktop/zoom', { method: 'POST',
@@ -1349,6 +1365,7 @@ class Suite:
                 ("connect to Claude", self.connect_to_claude),
                 ("reload keeps the session", self.reload),
                 ("second start of the application", self.second_instance),
+                ("bringing the window forward", self.bring_forward_repeatedly),
                 ("zoom controls", self.zoom_controls),
                 ("zoom with real mouse and keyboard", self.zoom_real_input),
                 ("the Alt key", self.alt_key),

@@ -413,6 +413,51 @@ def window_zoom(window, platform: str | None = None) -> Callable[[str], float] |
     return None
 
 
+# ---------------------------------------------------------- bring to front
+def _winforms_activate(window) -> Callable[[], None]:
+    """Windows: show the window again, on its own thread and without waiting for it. Setting ``TopMost`` from
+    another thread (what ``window.on_top`` does there) can deadlock the whole program: the caller holds Python's
+    lock while Windows waits for the window's thread, which needs that lock to run its event handlers."""
+
+    def activate() -> None:
+        import System
+        from System.Windows.Forms import FormWindowState
+
+        form = window.native
+
+        def bring():
+            try:
+                if form.WindowState == FormWindowState.Minimized:
+                    form.WindowState = FormWindowState.Normal
+                form.Show()
+                form.Activate()
+                form.TopMost = True
+                form.TopMost = False
+            except Exception:      # pragma: no cover
+                log.exception("The window could not be brought to the front")
+            return None
+
+        form.BeginInvoke(System.Func[System.Object](bring))
+
+    return activate
+
+
+def window_activate(window, platform: str | None = None) -> Callable[[], None]:
+    """Bring the app's own window to the front (a second start of the application)."""
+    if (platform or sys.platform) == "win32":
+        return _winforms_activate(window)
+
+    def activate() -> None:      # on macOS and Linux the window library does these on the right thread
+        for step in (window.restore, window.show, lambda: setattr(window, "on_top", True),
+                     lambda: setattr(window, "on_top", False)):
+            try:
+                step()
+            except Exception:      # pragma: no cover
+                pass
+
+    return activate
+
+
 # ---------------------------------------------- settings of the web view
 def debug_port(env: dict | None = None) -> int | None:
     """``AUI_DEBUG_PORT``: open the Chrome DevTools protocol of the app's window on this port of this computer, so
@@ -551,14 +596,6 @@ def run_native(server: Server, data_dir: Path, state) -> bool:
         last_dir["path"] = os.path.dirname(path)
         return path
 
-    def activate():
-        for step in (lambda: window.restore(), lambda: window.show(),
-                     lambda: setattr(window, "on_top", True), lambda: setattr(window, "on_top", False)):
-            try:
-                step()
-            except Exception:      # pragma: no cover
-                pass
-
     def pending():
         try:
             window.evaluate_js("window.dispatchEvent(new Event('aui-desktop-open'))")
@@ -578,7 +615,7 @@ def run_native(server: Server, data_dir: Path, state) -> bool:
                                        text_select=True, zoomable=True)
         window.events.shown += lambda *a: shown.set()
         window.events.closed += lambda *a: None
-        state.save_dialog, state.on_activate, state.on_pending = save_dialog, activate, pending
+        state.save_dialog, state.on_activate, state.on_pending = save_dialog, window_activate(window), pending
         state.zoom = window_zoom(window)
         state.on_quit = lambda: window.destroy()
         (data_dir / "webview").mkdir(parents=True, exist_ok=True)
