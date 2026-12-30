@@ -178,4 +178,8 @@ I("tissue_tumor","Tumour mass","tumor tumour cancer neoplasm xenograft mass",[
 I("organ_torso","Body outline (torso)","torso body outline human anatomy organ placement silhouette",[
  c(50,16,11.5,F,fo=.7),
  p("M39 28 L61 28 Q62 36 74 38 Q89 40 91 54 L95 98 L82 100 L78 64 L77 124 L23 124 L22 64 L18 100 L5 98 L9 54 Q11 40 26 38 Q38 36 39 28Z",fo=.7)],vb=(100,130),colors={"fill":"#F1D2B6"})
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import more_anatomy
+more_anatomy.build(L)
 L.save()

@@ -143,4 +143,6 @@ for cy in (-9,27,63,99):
     s+=stroke("M24,45 Q70,%s 116,45"%cy,D,1.8); ys.append((45+cy)/2)
 s+="".join(rect(66,y-6.5,8,13,rx=4,fill=A,sw=1.6) for y in ys)+circ(24,45,5,fill=D,sw=1.8)+circ(116,45,5,fill=D,sw=1.8)
 add("organelle_spindle","Mitotic spindle","mitosis metaphase microtubules kinetochore centrosome division",s,vb=(140,90),fill=PEACH,accent=BLUE,detail=TEAL)
+import more_organelles
+more_organelles.build(L)
 L.save()
