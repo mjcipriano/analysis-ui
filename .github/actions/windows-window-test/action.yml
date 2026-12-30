@@ -1,0 +1,90 @@
+# Installs the Windows setup program that was just built (or downloaded), starts the installed application and
+# drives its real window with tests/e2e/desktop_e2e.py. Used by build-desktop.yml (so a broken window stops the
+# release) and windows-test.yml (to try again quickly). The report is uploaded even when the test fails.
+name: Windows window test
+description: Install AnalysisUI-*-Setup.exe and test the real application window end to end
+
+inputs:
+  setup-dir:
+    description: Folder that holds AnalysisUI-*-Setup.exe (searched with its subfolders)
+    required: true
+  edition:
+    description: '"full" (R is expected inside the installation) or "lite" (no R)'
+    required: true
+  time-limit:
+    description: Minutes after which the test gives up
+    required: false
+    default: "25"
+
+runs:
+  using: composite
+  steps:
+    - name: Window test – the screen and the WebView2 runtime
+      shell: pwsh
+      run: |
+        # the runner's screen is 1024x768: give the window the room of an ordinary PC
+        try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Get-DisplayResolution }
+        catch { Write-Host "::warning::the screen resolution stays as it is: $_" }
+        function Get-WebView2 {
+          $key = "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          foreach ($root in "HKLM:\SOFTWARE\WOW6432Node", "HKLM:\SOFTWARE", "HKCU:\SOFTWARE") {
+            $v = (Get-ItemProperty -Path "$root\$key" -Name pv -ErrorAction SilentlyContinue).pv
+            if ($v -and $v -ne "0.0.0.0") { return $v }
+          }
+        }
+        $version = Get-WebView2
+        if (-not $version) {
+          Write-Host "WebView2 runtime not found: installing it"
+          $exe = Join-Path $env:RUNNER_TEMP "MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $exe
+          Start-Process -FilePath $exe -ArgumentList "/silent", "/install" -Wait
+          $version = Get-WebView2
+          if (-not $version) { throw "the WebView2 runtime could not be installed" }
+        }
+        Write-Host "WebView2 runtime $version"
+        Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version
+
+    - name: Window test – install the setup program
+      shell: pwsh
+      run: |
+        $setup = Get-ChildItem -Path "${{ inputs.setup-dir }}" -Recurse -Filter "*-Setup.exe" | Select-Object -First 1
+        if (-not $setup) { Get-ChildItem -Recurse "${{ inputs.setup-dir }}"; throw "no *-Setup.exe in ${{ inputs.setup-dir }}" }
+        Write-Host "installing $($setup.FullName)"
+        $dir = Join-Path $env:RUNNER_TEMP "e2e installed"          # a space, as in "Program Files"
+        $setupLog = Join-Path $env:RUNNER_TEMP "e2e-setup.log"
+        $p = Start-Process -FilePath $setup.FullName -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/DIR=`"$dir`"", "/LOG=`"$setupLog`""
+        Write-Host "setup exit code: $($p.ExitCode)"
+        if ($p.ExitCode -ne 0) { Get-Content $setupLog -Tail 60; throw "the installer failed" }
+        if (-not (Test-Path "$dir\analysis-ui.exe")) { throw "analysis-ui.exe was not installed" }
+        "AUI_E2E_APP=$dir\analysis-ui.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Window test – Playwright (it attaches to the app's own window; no browser is downloaded)
+      shell: pwsh
+      run: |
+        python -m pip install --disable-pip-version-check playwright
+        python -m pip show playwright
+
+    - name: Window test – drive the real window
+      shell: pwsh
+      run: |
+        $edition = if ("${{ inputs.edition }}" -eq "full") { "--expect-r" } else { "--no-system-r" }
+        python tests\e2e\desktop_e2e.py --app "$env:AUI_E2E_APP" --out e2e-report --time-limit ${{ inputs.time-limit }} $edition
+        if ($LASTEXITCODE -ne 0) { throw "the window test failed: see the table above, and the e2e-report artifact (screenshots, app log)" }
+
+    - name: Window test – the installer's log, next to the report
+      if: always()
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force e2e-report | Out-Null
+        $log = Join-Path $env:RUNNER_TEMP "e2e-setup.log"
+        if (Test-Path $log) { Copy-Item $log e2e-report }
+
+    - name: Window test – report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: e2e-report-${{ inputs.edition }}
+        overwrite: true               # "Re-run failed jobs" uploads again
+        path: e2e-report
+        retention-days: 14
+        if-no-files-found: warn

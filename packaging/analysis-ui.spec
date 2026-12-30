@@ -36,6 +36,9 @@ datas += [(str(ROOT / "packaging" / "icon.png"), "."),
           (str(ROOT / "scripts" / "install_r_packages.R"), "."),
           (str(ROOT / "LICENSE"), "."),
           (str(ROOT / "packaging" / "THIRD-PARTY-NOTICES.txt"), ".")]
+# python-pptx and python-docx open "<package folder>/../templates/x.xml": on Linux and macOS that needs the folder
+# itself on disk, and their Python modules are inside the program's archive (PowerPoint export failed without this)
+datas += [(str(ROOT / "packaging" / "keep_folder.txt"), folder) for folder in ("pptx/oxml", "docx/parts")]
 # kaleido drives an installed browser through choreographer; its helper script is started as a file name
 datas += collect_data_files("choreographer") + collect_data_files("logistro")
 datas += collect_data_files("plotly", includes=["package_data/plotly.min.js"])

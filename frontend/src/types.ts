@@ -53,7 +53,7 @@ export interface Sheet extends Partial<TableSpec> {
 }
 
 export interface OptionDef {
-  type: 'variable' | 'variables' | 'choice' | 'bool' | 'number' | 'integer' | 'text' | 'level' | 'color' | 'group_colors' | 'annotations'
+  type: 'variable' | 'variables' | 'choice' | 'bool' | 'number' | 'integer' | 'text' | 'level' | 'color' | 'group_colors' | 'annotations' | 'series_styles'
   name: string
   label: string
   default: any
@@ -121,7 +121,7 @@ export interface Catalog {
   import_extensions: string[]
   image_extensions?: string[]
   /** set by the desktop application */
-  desktop?: { native: boolean; save_dialog: boolean } | null
+  desktop?: { native: boolean; save_dialog: boolean; zoom?: boolean } | null
 }
 
 export type ResultElement =
@@ -149,6 +149,34 @@ export interface AnalysisItem {
   ranKey?: string
 }
 
+/** How one data set of a graph looks. Every key is optional: absent = as the graph type, theme and palette draw it. */
+export interface SeriesStyle {
+  color?: string
+  /** one of the `point_shape` choices */
+  shape?: string
+  size?: number
+  line_style?: 'solid' | 'dashed' | 'dotted'
+  line_width?: number
+  pattern?: 'none' | 'diagonal' | 'back_diagonal' | 'cross' | 'horizontal' | 'vertical' | 'dots'
+  fill?: 'solid' | 'open'
+  axis?: 'left' | 'right'
+  hidden?: boolean
+}
+
+export interface GraphSeries { name: string; color: string; axis?: 'left' | 'right'; hidden?: boolean }
+
+/** What the server says about a drawn graph. */
+export interface GraphMeta {
+  groups: { name: string; color: string }[]
+  warnings: string[]
+  /** the data sets of the graph, in drawing order */
+  series?: GraphSeries[]
+  /** the titles as drawn (automatic ones filled in) */
+  texts?: { title?: string; x_label?: string; y_label?: string; y2_label?: string }
+  /** the SeriesStyle keys this graph type honours */
+  series_features?: (keyof SeriesStyle)[]
+}
+
 export interface GraphItem {
   id: string
   kind: 'graph'
@@ -161,7 +189,7 @@ export interface GraphItem {
   /** the interactive figure (Plotly engine) */
   figure?: any
   svg?: string
-  meta?: { groups: { name: string; color: string }[]; warnings: string[] }
+  meta?: GraphMeta
   message?: string
   ranKey?: string
 }

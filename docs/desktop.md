@@ -83,6 +83,11 @@ start `analysis-ui` in the folder.
 * **Saving and exporting.** In the app's own window every export and *Save project* opens the system's
   **Save as** dialog. In the browser the file goes to your downloads folder as usual.
 * **Closing the window quits the app** and stops its R processes.
+* **Zoom.** **Ctrl+0** (macOS: ⌘0) returns to actual size; **Ctrl+plus** and **Ctrl+minus** (and Ctrl with the
+  mouse wheel) zoom in and out. Whenever the window is zoomed, a small control at the bottom left shows the
+  percentage with **−**, **+** and **Actual size**; the same entries are in the **File** menu. Pinch zoom (touch
+  screen gestures) is switched off in the Windows window. When the app runs in a browser (Linux), use the
+  browser's own zoom (the same keys).
 
 ## Use it with your Claude account
 
@@ -182,10 +187,20 @@ The MCP server for Claude adds about 10 MB installed (measured on Linux, version
 The scientific Python stack accounts for most of it (pyarrow 95 MB, SciPy 70 MB, the Python runtime, NumPy,
 pandas, scikit-learn, matplotlib …); UMAP adds numba and LLVM (about 180 MB).
 
+## Testing the window
+
+Every Windows Full build installs its own setup program and drives the installed application's real window
+(`tests/e2e/desktop_e2e.py`, see the [developer guide](developing.md#testing-the-desktop-application)). A release
+is created as a draft and published only when that build succeeded.
+
+`AUI_DEBUG_PORT=<port>` opens the Chrome DevTools protocol of the app's window (Windows) on that port of this
+computer, which is how the test drives it. It is off unless the variable is set. Do not set it otherwise: any
+program on the computer that can reach the port controls the app.
+
 ## Building the installers yourself
 
-The builds are made by GitHub Actions (`.github/workflows/build-desktop.yml`): automatically when a new
-release is created, or by hand under *Actions → Build desktop apps → Run workflow* (optionally with the tag of
+The builds are made by GitHub Actions (`.github/workflows/build-desktop.yml`): automatically when there is a
+new version to release, or by hand under *Actions → Build desktop apps → Run workflow* (optionally with the tag of
 a release to attach the files to). To build on your own machine:
 
 ```bash
@@ -210,7 +225,8 @@ Then, per platform:
   `iscc /DAppVersion=0.8.1 /DSourceDir=<full path>\dist\analysis-ui /DOutputDir=<full path>\artifacts /DEdition=Full packaging\windows\analysis-ui.iss`.
 
 `analysis-ui --smoke-test` starts the server without a window and checks the web app, the sample data, the
-fonts, a Python analysis, a matplotlib graph, a figure with an icon exported as PNG and PDF (cairo), t-SNE,
+fonts, a Python analysis, a matplotlib graph, a figure with an icon exported as PNG and PDF (cairo), a
+PowerPoint and a Word export, t-SNE,
 UMAP, an interactive graph and its static export, the MCP server (`analysis-ui-mcp` started over stdio:
 initialize, the list of tools, one call) and — when R is found — an R analysis and a ggplot2 graph.
 `--expect-r`, `--expect-umap` and `--expect-plotly-export` turn “not available” into a failure.

@@ -1,15 +1,17 @@
 """The few HTTP endpoints that only exist in the desktop application (``analysis_ui.desktop`` switches them on
 with ``AUI_DESKTOP``): opening a file handed over by the operating system, saving an export through a native
-"Save as" dialog, and the messages of a second start of the application (single instance)."""
+"Save as" dialog, zooming the app's window, and the messages of a second start of the application (single
+instance)."""
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import re
 import secrets
 import threading
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -18,6 +20,7 @@ from pydantic import BaseModel
 from . import __version__
 
 MAX_OPEN_BYTES = 512 * 1024 * 1024
+log = logging.getLogger("analysis_ui.desktop")
 
 
 class State:
@@ -32,6 +35,7 @@ class State:
         self.on_activate: Callable[[], None] | None = None               # bring the window to the front
         self.on_quit: Callable[[], None] | None = None
         self.on_pending: Callable[[], None] | None = None                # tell the web app that a file is waiting
+        self.zoom: Callable[[str], float] | None = None                  # zoom of the own window (not on Linux)
 
     # ---- files to open
     def queue_file(self, path: str | os.PathLike) -> str | None:
@@ -73,7 +77,8 @@ def info() -> dict | None:
     """For the catalog: tells the web app that it runs inside the desktop application."""
     if not mode():
         return None
-    return {"native": mode() == "native", "save_dialog": state.save_dialog is not None or bool(os.environ.get("AUI_DESKTOP_SAVE_DIR"))}
+    return {"native": mode() == "native", "save_dialog": state.save_dialog is not None or bool(os.environ.get("AUI_DESKTOP_SAVE_DIR")),
+            "zoom": state.zoom is not None}
 
 
 def _foreign(request: Request) -> bool:
@@ -97,6 +102,10 @@ class Activate(BaseModel):
 
 class Quit(BaseModel):
     token: str
+
+
+class Zoom(BaseModel):
+    action: Literal["get", "in", "out", "reset"]
 
 
 @router.get("/ping")
@@ -125,6 +134,22 @@ def quit_(req: Quit):
     if state.on_quit:
         threading.Timer(0.2, state.on_quit).start()
     return {"status": "ok"}
+
+
+@router.post("/zoom")
+def zoom(req: Zoom, request: Request):
+    """Read or change the zoom of the app's own window (a page cannot do that itself). ``unavailable`` when the
+    app is shown in a browser, which has its own zoom."""
+    if _foreign(request):
+        return _denied()
+    if state.zoom is None:
+        return {"status": "unavailable"}
+    try:
+        factor = state.zoom(req.action)
+    except Exception as exc:
+        log.warning("zoom failed: %s", exc)
+        return {"status": "error", "message": f"The zoom could not be changed ({exc})."}
+    return {"status": "ok", "zoom": round(float(factor), 3)}
 
 
 @router.get("/pending")

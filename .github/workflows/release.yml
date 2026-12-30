@@ -1,7 +1,12 @@
 # Every push to main creates a GitHub release (and its tag) for the version in backend/pyproject.toml,
 # with that version's section of CHANGELOG.md as the notes. If that version is already released it does nothing:
-# a few seconds per run. Only when a release has just been created, the desktop applications are built
+# a few seconds per run. Only when there is a new version, the desktop applications are built
 # (build-desktop.yml) and attached to it; pushes that do not create a release build nothing.
+#
+# The release is a DRAFT while the applications are built and is published only when the Windows Full build
+# succeeded, which includes driving the real application window end to end. A broken window therefore leaves the
+# draft (with the files of the builds that worked) unpublished: fix it and push again (the draft is moved to the
+# new commit and built again), or publish it by hand under Releases.
 name: Release
 
 on:
@@ -18,6 +23,9 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release              # two pushes must not build the same draft at once
 
 jobs:
   release:
@@ -50,15 +58,20 @@ jobs:
           [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" >/dev/null 2>&1; then
-            echo "Release v$version already exists; nothing to do."
-            echo "created=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if draft="$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$draft" != "true" ]; then
+              echo "Release v$version already exists; nothing to do."
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Release v$version is still a draft (an earlier build did not pass): building it again from this commit."
+            gh release edit "v$version" --draft --target "$(git rev-parse HEAD)" --notes-file notes.md
+          else
+            gh release create "v$version" --draft --target "$(git rev-parse HEAD)" --title "Analysis UI $version" --notes-file notes.md
           fi
-          gh release create "v$version" --target "$(git rev-parse HEAD)" --title "Analysis UI $version" --notes-file notes.md
           echo "created=true" >> "$GITHUB_OUTPUT"
 
-  # Desktop installers for the release that was just created (Windows Full + Lite, macOS, Linux).
+  # Desktop installers for the draft that was just created (Windows Full + Lite, macOS, Linux).
   desktop:
     needs: release
     if: needs.release.outputs.created == 'true'
@@ -68,3 +81,26 @@ jobs:
     with:
       version: ${{ needs.release.outputs.version }}
       upload_to_release: ${{ needs.release.outputs.tag }}
+
+  publish:
+    needs: [release, desktop]
+    if: ${{ !cancelled() && needs.release.outputs.created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish, if the Windows Full build and its window test succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" --jq '.jobs[] | [.name, .conclusion] | @tsv')"
+          echo "$jobs"
+          if ! grep -qP '(^|/ )windows-full\tsuccess$' <<< "$jobs"; then
+            echo "::error::The Windows Full build (with the window test) did not succeed: $TAG stays a draft and is not published."
+            exit 1
+          fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

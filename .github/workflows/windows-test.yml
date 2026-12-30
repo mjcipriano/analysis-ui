@@ -1,0 +1,77 @@
+# A quick round for Windows only: build the Windows installer, install it, and drive the real application window
+# (tests/e2e/desktop_e2e.py). Screenshots, the app's log and report.md are in the artifact "e2e-report-<edition>";
+# the table is also on the run's summary page.
+#
+# Start it: Actions > Windows window test > Run workflow, or
+#   gh workflow run windows-test.yml [--ref my-branch] [-f edition=lite] [-f backend_tests=true]
+#   gh workflow run windows-test.yml -f reuse_run=123456789      # test that run's installer again, without building
+# (GitHub offers "Run workflow" only once this file is on the default branch. Before that, pushing to a branch named
+# windows-test/... starts it with the defaults.)
+name: Windows window test
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "Which installer"
+        type: choice
+        options: [full, lite, both]
+        default: full
+      reuse_run:
+        description: "Run id of an earlier run: test its installer again with today's test script (no build)"
+        type: string
+        required: false
+      backend_tests:
+        description: "Also run the backend tests on Windows"
+        type: boolean
+        default: false
+  push:
+    branches: ["windows-test/**"]
+
+concurrency:
+  group: windows-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write          # build-desktop.yml asks for it (nothing is released from here)
+  actions: read            # the installer of an earlier run
+
+jobs:
+  build:
+    if: ${{ !inputs.reuse_run }}
+    uses: ./.github/workflows/build-desktop.yml
+    with:
+      platforms: ${{ inputs.edition == 'both' && 'windows-full,windows-lite' || format('windows-{0}', inputs.edition || 'full') }}
+      window_test_lite: true
+
+  retest:
+    if: ${{ inputs.reuse_run }}
+    name: retest windows-${{ matrix.edition }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(inputs.edition == 'both' && '["full","lite"]' || format('["{0}"]', inputs.edition || 'full')) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The installer of run ${{ inputs.reuse_run }}
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.edition }}
+          path: downloaded
+          run-id: ${{ inputs.reuse_run }}
+          github-token: ${{ github.token }}
+      - uses: ./.github/actions/windows-window-test
+        with:
+          setup-dir: downloaded
+          edition: ${{ matrix.edition }}
+
+  backend-tests:
+    if: ${{ inputs.backend_tests }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      os: '["windows-latest"]'

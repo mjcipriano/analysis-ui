@@ -104,14 +104,14 @@ def area(x, y) -> float:
 def test_new_types_are_registered_with_guides_gallery_cases_thumbnails_and_samples():
     from analysis_ui.graphs import mpl, plotly_engine
     cases = {c[0] for c in gallery.CASES}
-    r = (ROOT / "backend" / "analysis_ui" / "r" / "graphs" / "90_extra.R").read_text()
+    r = (ROOT / "backend" / "analysis_ui" / "r" / "graphs" / "90_extra.R").read_text(encoding="utf-8")
     for gid in NEW_TYPES:
         assert gid in GRAPHS and gid in cases
         pub = GRAPHS[gid].public()
         assert pub["guide"]["summary"] and pub["guide"].get("references")
         assert (ROOT / "frontend" / "public" / "thumbs" / f"{gid}.png").exists()
         assert gid in mpl.DRAWERS and gid in plotly_engine.DRAWERS and f'register("{gid}"' in r
-    ids = {s["id"] for s in json.loads((ROOT / "backend" / "analysis_ui" / "sample_data" / "index.json").read_text())}
+    ids = {s["id"] for s in json.loads((ROOT / "backend" / "analysis_ui" / "sample_data" / "index.json").read_text(encoding="utf-8"))}
     assert {"circadian", "deseq_results", "gwas_small", "attrition"} <= ids
 
 

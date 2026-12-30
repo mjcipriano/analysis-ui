@@ -1,0 +1,2 @@
+Keeps this folder on disk in the frozen application: python-pptx and python-docx read their templates through
+“<this folder>/../templates/…”, which Linux and macOS can only open when the folder itself exists.

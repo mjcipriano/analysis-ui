@@ -1,0 +1,129 @@
+# The backend test suite on Windows, macOS and Linux, with R, cairo and a Chrome-family browser, as a user's
+# computer has them. Not in UTF-8 mode on purpose: Windows' own encoding (cp1252) is where reading or writing a
+# file without naming one goes wrong.
+#
+# Left out, and why (pytest -rs lists every skip with its reason at the end of the log):
+#   * Windows: the test of a symbolic link as Claude's configuration (creating links needs special rights there).
+#   * Windows: POSIX file permissions (0600/0640) are not asserted; the rest of those tests runs.
+# The desktop window itself is not tested here: see windows-test.yml.
+name: Backend tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: 'JSON list of runners, e.g. ["windows-latest"]'
+        type: string
+        default: '["windows-latest", "macos-latest", "ubuntu-latest"]'
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        default: '["windows-latest", "macos-latest", "ubuntu-latest"]'
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: pytest ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Linux – cairo
+        if: runner.os == 'Linux'
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libcairo2
+      - name: macOS – cairo
+        if: runner.os == 'macOS'
+        run: |
+          set -euxo pipefail
+          brew list cairo >/dev/null 2>&1 || brew install cairo
+          echo "DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+      - name: Windows – cairo from MSYS2
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false
+          update: false
+          install: mingw-w64-ucrt-x86_64-cairo
+      - name: Windows – where cairocffi finds cairo
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "ucrt64\bin"
+          Get-ChildItem $bin -Filter "libcairo*"
+          "CAIROCFFI_DLL_DIRECTORIES=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true          # binary packages, also on Linux
+      - name: R – where the packages go
+        run: |
+          set -euxo pipefail
+          lib="$(Rscript -e 'cat(normalizePath(Sys.getenv("R_LIBS_USER"), winslash = "/", mustWork = FALSE))')"
+          mkdir -p "$lib"
+          echo "R_LIBS_USER=$lib" >> "$GITHUB_ENV"
+          echo "R_VERSION_FULL=$(Rscript -e 'cat(as.character(getRversion()))')" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.R_LIBS_USER }}
+          key: r-tests-${{ matrix.os }}-${{ env.R_VERSION_FULL }}-${{ hashFiles('scripts/install_r_packages.R') }}
+      - name: R – packages
+        run: Rscript scripts/install_r_packages.R
+
+      - name: Python packages
+        run: |
+          set -euxo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -e "./backend[dev,mcp,office,export,desktop,embed]"
+          python -m pip list
+          python -c "import locale, sys; print(sys.platform, locale.getpreferredencoding(False), 'utf8 mode', sys.flags.utf8_mode)"
+          python -c "import cairocffi; print('cairo', cairocffi.cairo_version_string())"
+          Rscript --version
+
+      - name: Tests
+        working-directory: backend
+        run: |
+          set -uo pipefail
+          python -m pytest -v -rs --durations=25 -o faulthandler_timeout=900 --junitxml=../junit-${{ matrix.os }}.xml 2>&1 | tee ../pytest-${{ matrix.os }}.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "### Backend tests on ${{ matrix.os }}"
+            echo '```'
+            grep -E "^(FAILED|ERROR|SKIPPED)|=+ .*(passed|failed).* =+" ../pytest-${{ matrix.os }}.log | cut -c1-300 | tail -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-${{ matrix.os }}
+          path: |
+            junit-${{ matrix.os }}.xml
+            pytest-${{ matrix.os }}.log
+          retention-days: 14

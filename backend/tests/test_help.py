@@ -10,7 +10,7 @@ from analysis_ui.graphs import GRAPHS
 
 registry.discover()
 ANALYSES = {k: v for k, v in registry.ANALYSES.items() if not k.startswith("_")}
-SAMPLES = {s["id"] for s in json.loads((Path(H.HERE).parent / "sample_data" / "index.json").read_text())}
+SAMPLES = {s["id"] for s in json.loads((Path(H.HERE).parent / "sample_data" / "index.json").read_text(encoding="utf-8"))}
 REQUIRED = ["summary", "when", "data", "assumptions", "alternatives", "interpret", "pitfalls", "details", "options"]
 
 

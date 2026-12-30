@@ -5,11 +5,13 @@
 #   macOS    AnalysisUI-<v>-macOS-arm64.dmg          (Lite; ad-hoc signed)
 #   Linux    AnalysisUI-<v>-Linux-x86_64.AppImage and .tar.gz   (Lite)
 #
-# Runs ONLY when started by hand (Actions > Build desktop apps > Run workflow) or when called by release.yml
-# right after it created a new release — never on ordinary pushes.
+# Runs ONLY when started by hand (Actions > Build desktop apps > Run workflow) or when called: by release.yml for
+# a new release, or by windows-test.yml (the Windows installers only) — never on ordinary pushes.
 # Every build is tested before it is packaged: the frozen program is started with --smoke-test, which prints a
 # JSON report (look for "status": "failed") and stops the job when something does not work. It includes starting
 # analysis-ui-mcp (the MCP server that Claude Desktop launches) over stdio: initialize, tools/list, one call.
+# Windows Full is then installed and its REAL window is driven end to end (tests/e2e/desktop_e2e.py, the report
+# is the artifact "e2e-report-full"); a broken window fails the build, and release.yml does not publish.
 name: Build desktop apps
 
 on:
@@ -23,6 +25,15 @@ on:
         description: "Tag of an existing release to attach the files to, e.g. v0.8.1 (empty: only workflow artifacts)"
         required: false
         type: string
+      platforms:
+        description: "Only these, comma separated: windows-full, windows-lite, macos-arm64, linux-x86_64 (empty: all)"
+        required: false
+        type: string
+      window_test_lite:
+        description: "Also run the window test on the Windows Lite installer (Full is always tested)"
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       version:
@@ -31,6 +42,13 @@ on:
       upload_to_release:
         required: false
         type: string
+      platforms:
+        required: false
+        type: string
+      window_test_lite:
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write          # to attach the files to a release
@@ -43,18 +61,35 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Which platforms
+        id: matrix
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          # linux-x86_64 is built on an old system (old glibc) so that the AppImage runs on older systems too
+          all='[{"id":"windows-full","os":"windows-latest","umap":"1","r":"1"},
+                {"id":"windows-lite","os":"windows-latest","umap":"0","r":"0"},
+                {"id":"macos-arm64","os":"macos-latest","umap":"1","r":"0"},
+                {"id":"linux-x86_64","os":"ubuntu-22.04","umap":"1","r":"0"}]'
+          chosen="$(jq -c --arg want "${PLATFORMS// /}" 'if $want == "" then . else map(select(.id as $id | $want | split(",") | index($id))) end' <<< "$all")"
+          [ "$chosen" != "[]" ] || { echo "::error::no platform matches '$PLATFORMS'"; exit 1; }
+          echo "matrix={\"include\":$chosen}" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
     name: ${{ matrix.id }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { id: windows-full, os: windows-latest, umap: "1", r: "1" }
-          - { id: windows-lite, os: windows-latest, umap: "0", r: "0" }
-          - { id: macos-arm64,  os: macos-latest,   umap: "1", r: "0" }
-          - { id: linux-x86_64, os: ubuntu-22.04,   umap: "1", r: "0" }      # old glibc: the AppImage runs on older systems too
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -272,6 +307,13 @@ jobs:
           python -c "import json; r = json.load(open('build/smoke-installed.json', encoding='utf-8')); print('INSTALLED:', 'PASSED' if r.get('ok') else 'FAILED'); [print(' ', c['status'], c['name'], str(c.get('detail', ''))[:200]) for c in r.get('checks', []) if c['status'] != 'ok']"
           if ($code -ne 0) { throw "the installed program failed its smoke test" }
 
+      - name: Windows – drive the real window of the installed application (end to end)
+        if: runner.os == 'Windows' && (matrix.r == '1' || inputs.window_test_lite)
+        uses: ./.github/actions/windows-window-test
+        with:
+          setup-dir: artifacts
+          edition: ${{ matrix.r == '1' && 'full' || 'lite' }}
+
       - name: macOS – sign (ad hoc) and make the .dmg
         if: runner.os == 'macOS'
         run: |
@@ -303,6 +345,7 @@ jobs:
         if: always()
         with:
           name: ${{ matrix.id }}
+          overwrite: true               # "Re-run failed jobs" uploads again
           path: |
             artifacts/*
             build/smoke-*.json

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -209,8 +210,9 @@ def test_data_rds(tmp_path):
     code = ('d <- readRDS(commandArgs(TRUE)[1]); cat(paste(names(d), collapse="|"), "\\n"); '
             'cat(class(d$Sex), levels(d$Sex), as.character(d$Sex), "\\n"); cat(d[[2]], class(d[[2]]), nrow(d), "\\n"); '
             'cat(class(d[[1]]), "\\n")')
+    env = None if os.name == "nt" else {"LC_ALL": "C.UTF-8", "PATH": "/usr/bin:/bin:/usr/local/bin"}
     out = subprocess.run([rscript_path(), "--vanilla", "-e", code, str(p)], capture_output=True, text=True,
-                         timeout=120, env={"LC_ALL": "C.UTF-8", "PATH": "/usr/bin:/bin:/usr/local/bin"}).stdout.splitlines()
+                         encoding="utf-8", timeout=120, env=env).stdout.splitlines()
     assert out[0].strip() == "Subject ID|Dose (mg)|Sex|Größe µ"
     assert out[1].split() == ["factor", "M", "F", "F", "M", "NA", "F"]           # level order kept: M before F
     assert out[2].split() == ["1", "2.5", "NA", "1e-06", "numeric", "4"] and out[3].strip() == "factor"
