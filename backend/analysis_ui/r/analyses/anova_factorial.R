@@ -78,7 +78,7 @@ run <- function(data, options) {
                     if (length(empty) > 3) "; \u2026" else "", "). Estimated marginal means involving these cells are not available."))
   }
 
-  a <- as.data.frame(st_try(car::Anova(fit, type = type), "The ANOVA table could not be computed for this design."))
+  a <- st_try(st_car_anova(fit, type = type), "The ANOVA table could not be computed for this design.")
   a <- a[rownames(a) != "(Intercept)", , drop = FALSE]
   is_res <- rownames(a) == "Residuals"
   df_res <- a$Df[is_res]; ms_res <- a$`Sum Sq`[is_res] / df_res

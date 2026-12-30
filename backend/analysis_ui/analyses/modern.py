@@ -1581,6 +1581,7 @@ def tsne(ctx: Context) -> Results:
 def _reml_tau2(y: np.ndarray, v: np.ndarray, start: float) -> tuple[float, bool]:
     """REML estimate of the between-study variance by Fisher scoring."""
     tau2 = max(0.0, start)
+    unit = float(np.median(v))             # tolerances in the unit of the effects, squared
     for _ in range(500):
         w = 1 / (v + tau2)
         mu = (w * y).sum() / w.sum()
@@ -1588,11 +1589,11 @@ def _reml_tau2(y: np.ndarray, v: np.ndarray, start: float) -> tuple[float, bool]
         den = (w ** 2).sum() - 2 * (w ** 3).sum() / w.sum() + ((w ** 2).sum() / w.sum()) ** 2
         step = num / den
         new = tau2 + step
-        while new < 0 and abs(step) > 1e-14:        # step-halving keeps the estimate non-negative
+        while new < 0 and abs(step) > 1e-14 * unit:        # step-halving keeps the estimate non-negative
             step /= 2
             new = tau2 + step
         new = max(0.0, new)
-        if abs(new - tau2) < 1e-12 * max(1.0, tau2):
+        if abs(new - tau2) <= 1e-12 * max(unit, tau2):
             return new, True
         tau2 = new
     return tau2, False

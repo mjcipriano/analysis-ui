@@ -61,7 +61,7 @@ def model_frame(ctx: Context, roles: list[tuple[str, str, str]], dropna: bool = 
     for c in df.columns:
         if isinstance(df[c].dtype, pd.CategoricalDtype):
             df[c] = df[c].cat.remove_unused_categories()
-    df.attrs["rows"] = rows
+    df.attrs["rows"] = tuple(rows)      # not an array: pandas compares attrs when it concatenates
     return df, names, n0 - len(df)
 
 

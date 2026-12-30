@@ -34,6 +34,7 @@ class Model:
     upper: Sequence[float] | None = None
     description: str = ""
     fixed: dict = field(default_factory=dict)   # parameters held constant (see constrain_model)
+    more_starts: Callable[[np.ndarray, np.ndarray], list] | None = None   # further starting points, always tried
 
     @property
     def log_dose(self) -> bool:
@@ -55,6 +56,16 @@ def _xmid(x, y):
     return float(xs[idx])
 
 
+def _pos_mid(x, y):
+    """``_xmid`` as a positive start for a concentration-like parameter (EC50,
+    Kd, Km), whatever unit X is in: 10 nM entered in mol/L is 1e-8."""
+    mid = _xmid(x, y)
+    if mid > 0:
+        return mid
+    pos = x[x > 0]
+    return float(np.min(pos)) if len(pos) else 1.0
+
+
 def _rate(x):
     r = float(np.nanmax(x) - np.nanmin(x))
     return 1.0 / (r / 3 if r > 0 else 1.0)
@@ -73,7 +84,7 @@ def _trend(x, y):
 
 def _g_4pl(x, y):
     hill = 1.0 if _trend(x, y) >= 0 else -1.0
-    return [float(np.min(y)), float(np.max(y)), max(_xmid(x, y), 1e-12), hill]
+    return [float(np.min(y)), float(np.max(y)), _pos_mid(x, y), hill]
 
 
 def _g_4pl_log(x, y):
@@ -85,6 +96,36 @@ def _g_decay(x, y):
     order = np.argsort(x)
     y0, plateau = float(y[order][0]), float(y[order][-1])
     return [y0, plateau, _rate(x)]
+
+
+def _g_exp2_grid(x, y):
+    """Starting point for two exponential phases: try pairs of rate constants
+    from a wide grid, solving the plateau and both spans by linear least
+    squares for each pair (they enter the model linearly), and keep the best."""
+    x0, y0 = np.unique(x), np.asarray(y, dtype=float)
+    width = float(x0[-1] - x0[0])
+    if len(x0) < 5 or not width > 0:
+        return []
+    fastest = min(max(5.0 / float(np.min(np.diff(x0))), 50.0 / width), 1000.0 / width)
+    rates = np.geomspace(0.2 / width, fastest, 40)
+    with np.errstate(all="ignore"):
+        E = np.exp(-np.outer(x, rates))
+    usable = np.isfinite(E).all(axis=0) & (np.abs(E).max(axis=0) > 0)
+    limit = 20 * _span(y0)                # larger phases would only cancel each other out
+    best = None
+    for i in range(len(rates)):
+        for j in range(i + 1, len(rates)):
+            if not (usable[i] and usable[j]) or rates[j] < 1.3 * rates[i]:
+                continue
+            A = np.column_stack([np.ones(len(x)), E[:, j], E[:, i]])
+            scale = np.abs(A).max(axis=0)
+            coef = np.linalg.lstsq(A / scale, y0, rcond=None)[0] / scale
+            if not np.all(np.isfinite(coef)) or np.max(np.abs(coef[1:] * scale[1:])) > limit:
+                continue
+            ss = float(np.sum((y0 - A @ coef) ** 2))
+            if best is None or ss < best[0]:
+                best = (ss, [coef[0], coef[1], rates[j], coef[2], rates[i]])
+    return [] if best is None else [[float(v) for v in best[1]]]
 
 
 def _g_gauss(x, y):
@@ -110,7 +151,7 @@ def _g_expgrowth(x, y):
 
 
 def _g_logistic(x, y):
-    y0 = max(float(np.min(y)), 1e-6)
+    y0 = max(float(np.min(y)), 1e-6 * min(1.0, float(np.max(np.abs(y))) or 1.0))   # in tiny units too
     return [float(np.max(y)) * 1.05, y0, _rate(x) * 3]
 
 
@@ -159,17 +200,17 @@ _add(Model("4pl_log", "Dose–response: 4-parameter logistic (X = log10 concentr
            _g_4pl_log, group="Dose–response"))
 _add(Model("michaelis_menten", "Michaelis–Menten", "Y = Vmax·X / (Km + X)", ["Vmax", "Km"],
            lambda x, vmax, km: vmax * x / (km + x),
-           lambda x, y: [float(np.max(y)) * 1.1, max(_xmid(x, y), 1e-9)],
+           lambda x, y: [float(np.max(y)) * 1.1, _pos_mid(x, y)],
            group="Enzyme kinetics & binding"))
 _add(Model("hill", "Specific binding with Hill slope", "Y = Bmax·X^h / (Kd^h + X^h)",
            ["Bmax", "h", "Kd"],
            lambda x, bmax, h, kd: bmax * _safe_pow(x, h) / (_safe_pow(kd, h) + _safe_pow(x, h)),
-           lambda x, y: [float(np.max(y)) * 1.1, 1.0, max(_xmid(x, y), 1e-9)],
+           lambda x, y: [float(np.max(y)) * 1.1, 1.0, _pos_mid(x, y)],
            group="Enzyme kinetics & binding", positive_x=True, lower=[-np.inf, 1e-3, 1e-300]))
 _add(Model("one_site_total", "One site: total binding", "Y = Bmax·X / (Kd + X) + NS·X + Background",
            ["Bmax", "Kd", "NS", "Background"],
            lambda x, bmax, kd, ns, bg: bmax * x / (kd + x) + ns * x + bg,
-           lambda x, y: [_span(y), max(_xmid(x, y), 1e-9), 0.0, float(np.min(y))],
+           lambda x, y: [_span(y), _pos_mid(x, y), 0.0, float(np.min(y))],
            group="Enzyme kinetics & binding"))
 _add(Model("exp_decay", "One-phase exponential decay", "Y = (Y0 − Plateau)·exp(−K·X) + Plateau",
            ["Y0", "Plateau", "K"],
@@ -181,7 +222,7 @@ _add(Model("exp_decay2", "Two-phase exponential decay",
            lambda x, plateau, sf, kf, ss, ks: plateau + sf * np.exp(-kf * x) + ss * np.exp(-ks * x),
            lambda x, y: [_g_decay(x, y)[1], (_g_decay(x, y)[0] - _g_decay(x, y)[1]) * 0.6, _rate(x) * 3,
                          (_g_decay(x, y)[0] - _g_decay(x, y)[1]) * 0.4, _rate(x) / 3],
-           group="Exponential"))
+           group="Exponential", more_starts=_g_exp2_grid))
 _add(Model("exp_assoc", "One-phase association", "Y = Y0 + (Plateau − Y0)·(1 − exp(−K·X))",
            ["Y0", "Plateau", "K"],
            lambda x, y0, plateau, k: y0 + (plateau - y0) * (1 - np.exp(-k * x)),
@@ -267,13 +308,122 @@ def constrain_model(model: Model, fixed: dict[str, float] | None) -> Model:
         g = list(model.guess(x, y))
         return [g[i] for i in free_idx]
 
+    more = None
+    if model.more_starts is not None:
+        def more(x, y):
+            return [[g[i] for i in free_idx] for g in model.more_starts(x, y)]
+
     eq = model.equation + "   [fixed: " + ", ".join(f"{k} = {v:g}" for k, v in fixed.items()) + "]"
     return Model(id=model.id, name=model.name, equation=eq,
                  params=[model.params[i] for i in free_idx], func=func, guess=guess,
                  group=model.group, positive_x=model.positive_x,
                  lower=None if model.lower is None else [model.lower[i] for i in free_idx],
                  upper=None if model.upper is None else [model.upper[i] for i in free_idx],
-                 description=model.description, fixed=dict(fixed))
+                 description=model.description, fixed=dict(fixed), more_starts=more)
+
+
+def jacobian(func: Callable, x, p) -> np.ndarray | None:
+    """Derivatives of ``func(x, *p)`` with respect to every parameter, by the
+    complex-step method: exact to rounding error whatever the size of the
+    parameter (finite differences fail for an EC50 of 1e-9 mol/L, or for a
+    plateau near zero). ``None`` when the function cannot be differentiated so."""
+    x = np.asarray(x, dtype=float)
+    p = np.asarray(p, dtype=float)
+    J = np.empty((len(x), len(p)))
+    try:
+        with np.errstate(all="ignore"):
+            value = np.broadcast_to(np.asarray(func(x, *p), dtype=float), x.shape)
+            for i in range(len(p)):
+                h = max(1e-20 * abs(p[i]), 1e-200) if p[i] != 0 else 1e-20
+                q = p.astype(complex)
+                q[i] += 1j * h
+                J[:, i] = np.imag(func(x, *q)) / h
+    except (TypeError, ValueError):
+        return None
+    # overflow in complex arithmetic (a curve far on its plateau): the slope there is zero
+    J[~np.isfinite(J) & np.isfinite(value)[:, None]] = 0.0
+    return J if np.all(np.isfinite(J)) else None
+
+
+def _covariance(m: "Model", x, y, sigma, popt) -> np.ndarray | None:
+    """Asymptotic covariance of the parameters, (JᵀWJ)⁻¹·SS/df, computed with
+    exact derivatives and column scaling so that parameters of very different
+    size do not lose precision. Infinite when the data do not determine every
+    parameter; ``None`` when it cannot be computed here."""
+    J = jacobian(m.func, x, popt)
+    n, p = len(x), len(popt)
+    if J is None or n <= p:
+        return None
+    with np.errstate(all="ignore"):
+        res = y - m.func(x, *popt)
+        if sigma is not None:
+            J, res = J / sigma[:, None], res / sigma
+        ss = float(np.sum(res ** 2))
+        norm = np.linalg.norm(J, axis=0)
+        if not np.isfinite(ss) or not np.all(np.isfinite(norm)):
+            return None
+        if np.any(norm == 0):
+            return np.full((p, p), np.inf)
+        _, sv, vt = np.linalg.svd(J / norm, full_matrices=False)
+        if sv[-1] <= np.finfo(float).eps * max(n, p) * sv[0]:
+            return np.full((p, p), np.inf)
+        return (vt.T / sv ** 2) @ vt / np.outer(norm, norm) * (ss / (n - p))
+
+
+def _refine(m: "Model", x, y, sigma, popt) -> np.ndarray:
+    """Gauss–Newton steps with exact derivatives from a least-squares solution.
+    The solvers stop when the sum of squares no longer changes much, which
+    leaves the parameters with only about five correct digits on hard problems.
+    A step is kept only if it does not increase the sum of squares, and none is
+    taken where the parameters are barely determined."""
+    w = np.ones(len(x)) if sigma is None else 1 / sigma
+    bounds = _bounds(m)
+    p = np.asarray(popt, dtype=float)
+
+    def residuals(q):
+        with np.errstate(all="ignore"):
+            return (y - m.func(x, *q)) * w
+
+    def newton(q, res):
+        """The Gauss–Newton step at ``q`` and its size (the change it predicts in
+        the residuals), or ``None`` where the parameters are barely determined."""
+        J = jacobian(m.func, x, q)
+        if J is None:
+            return None
+        J = J * w[:, None]
+        norm = np.linalg.norm(J, axis=0)
+        if not np.all(np.isfinite(norm)) or np.any(norm == 0):
+            return None
+        u, sv, vt = np.linalg.svd(J / norm, full_matrices=False)
+        if sv[-1] <= 1e-8 * sv[0]:
+            return None
+        along = u.T @ res
+        step = vt.T @ (along / sv) / norm
+        return step, float(np.linalg.norm(along))
+
+    res = residuals(p)
+    with np.errstate(over="ignore"):
+        ss = float(np.sum(res ** 2))
+    here = newton(p, res) if np.isfinite(ss) else None
+    for _ in range(40):
+        if here is None or np.all(np.abs(here[0]) <= 1e-12 * np.abs(p)):
+            break
+        for fraction in (1.0, 0.5, 0.25, 0.125):
+            new = p + fraction * here[0]
+            if bounds is not None and (np.any(new < bounds[0]) or np.any(new > bounds[1])):
+                continue
+            new_res = residuals(new)
+            with np.errstate(over="ignore"):
+                new_ss = float(np.sum(new_res ** 2))
+            if not new_ss <= ss * (1 + 1e-10):
+                continue
+            there = newton(new, new_res)
+            if there is not None and there[1] < here[1]:     # only while the steps shrink
+                p, res, ss, here = new, new_res, min(ss, new_ss), there
+                break
+        else:
+            break
+    return p
 
 
 @dataclass
@@ -322,9 +472,12 @@ class Fit:
 
     def _jac(self, x: np.ndarray) -> np.ndarray:
         p = self.popt
+        exact = jacobian(self.model.func, x, p)
+        if exact is not None:
+            return exact
         J = np.empty((len(x), len(p)))
         for i in range(len(p)):
-            h = 1e-6 * max(abs(p[i]), 1e-6)
+            h = 1e-6 * (abs(p[i]) or 1e-6)
             up, dn = p.copy(), p.copy()
             up[i] += h
             dn[i] -= h
@@ -484,8 +637,10 @@ class Fit:
         # prefer a crossing inside the observed x range
         best = min(sign, key=lambda i: 0 if lo <= grid[i] <= hi else 1)
         try:
+            # tolerance relative to the bracket: X may be 1e-12 mol/L
             return float(optimize.brentq(lambda v: float(self.predict([v])[0]) - y_target,
-                                         grid[best], grid[best + 1]))
+                                         grid[best], grid[best + 1],
+                                         xtol=max(abs(grid[best + 1] - grid[best]) * 1e-10, 1e-300)))
         except ValueError:
             return float("nan")
 
@@ -529,8 +684,13 @@ def fit_model(model_id: str | Model, x, y, weighting: str = "none", maxfev: int 
     except Exception:
         p0 = [1.0] * len(m.params)
     p0 = [v if np.isfinite(v) else 1.0 for v in p0]
-    bounds = _bounds(m)
     starts = [p0]
+    if m.more_starts is not None:
+        try:
+            starts += [s for s in m.more_starts(x, y) if np.all(np.isfinite(s))]
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+            pass
+    informed = len(starts)
     rng = np.random.default_rng(0)
     for _ in range(6):
         starts.append([v * float(rng.uniform(0.3, 3.0)) if v != 0 else float(rng.normal(0, 1)) for v in p0])
@@ -545,10 +705,10 @@ def fit_model(model_id: str | Model, x, y, weighting: str = "none", maxfev: int 
                 continue
             if best is None or ss < best[0] * (1 - 1e-9):
                 best = (ss, popt, pcov)
-            if best is not None and i_start == 0 and np.all(np.isfinite(pcov)):
-                break   # the informed start converged cleanly; good enough
         except Exception as exc:  # RuntimeError (no convergence) / ValueError
             last_err = exc
+        if i_start >= informed - 1 and best is not None and np.all(np.isfinite(best[2])):
+            break   # the informed starts converged cleanly; good enough
     if best is None:
         raise AnalysisError(
             f"The fit of “{m.name}” did not converge. The model may not describe these data; "
@@ -561,24 +721,46 @@ def fit_model(model_id: str | Model, x, y, weighting: str = "none", maxfev: int 
         for _ in range(100):
             sigma = _sigma_from(weighting, m.func(x, *popt), y)
             try:
-                new, pcov = _lsq(m, x, y, sigma, popt, maxfev)
+                new, pcov = _lsq(m, x, y, sigma, popt, maxfev, tight=True)
+                new = _refine(m, x, y, sigma, new)
             except Exception as exc:
                 raise AnalysisError(
                     f"The weighted fit of “{m.name}” did not converge ({exc}). "
                     "Try no weighting or a different model.") from None
-            change = np.max(np.abs(new - popt) / (np.abs(popt) + 1e-12))
+            moved = np.abs(new - popt)
+            change = np.max(moved / (np.abs(popt) + 1e-12))
             popt = new
             if change < 1e-9:
                 converged = True
                 break
+        if not converged:
+            # rounding can keep an ill-conditioned fit moving in the last digits:
+            # settled all the same if that is negligible next to the uncertainty
+            with np.errstate(invalid="ignore"):
+                converged = bool(np.all(moved <= 1e-4 * np.sqrt(np.diag(pcov))))
         if not converged or not np.all(np.isfinite(popt)):
             raise AnalysisError(
                 f"The weighted fit of “{m.name}” did not settle on stable weights. "
                 "Try no weighting or a different model.")
         sigma = _sigma_from(weighting, m.func(x, *popt), y)
+    else:
+        popt = _refine(m, x, y, sigma, popt)
+    cov = _covariance(m, x, y, sigma, popt)
+    if cov is not None:
+        pcov = cov
+    popt, pcov = _fast_phase_first(m, np.asarray(popt, dtype=float), np.asarray(pcov, dtype=float))
     weights = None if sigma is None else 1 / sigma ** 2
     return Fit(model=m, x=x, y=y, popt=np.asarray(popt, dtype=float),
                pcov=np.asarray(pcov, dtype=float), weights=weights, weighting=weighting)
+
+
+def _fast_phase_first(m: Model, popt: np.ndarray, pcov: np.ndarray):
+    """The two phases of a two-phase decay are interchangeable: report the one
+    with the larger rate constant as the fast one."""
+    if m.id == "exp_decay2" and not m.fixed and popt[2] < popt[4]:
+        order = [0, 3, 4, 1, 2]
+        return popt[order], pcov[np.ix_(order, order)]
+    return popt, pcov
 
 
 WEIGHTINGS = {
@@ -632,17 +814,49 @@ def _bounds(m: Model):
     return lo, hi
 
 
-def _lsq(m: Model, x, y, sigma, p0, maxfev: int = 20000):
+def _unit_sensitive(p0, y) -> bool:
+    """Are the numbers so small or large that the bounded solver's absolute
+    step and tolerances (which assume values near 1) would go wrong?"""
+    sizes = [abs(v) for v in p0 if v != 0]
+    top = float(np.max(np.abs(y))) if len(y) else 1.0
+    return bool((sizes and (min(sizes) < 1e-5 or max(sizes) > 1e6)) or not 1e-4 <= top <= 1e6)
+
+
+def _lsq(m: Model, x, y, sigma, p0, maxfev: int = 20000, tight: bool = False):
     """One (weighted) least-squares fit from ``p0``; raises when it fails."""
     bounds = _bounds(m)
     kw = dict(p0=list(p0), sigma=sigma, absolute_sigma=False, maxfev=maxfev)
+    if tight:
+        kw.update(ftol=1e-13, xtol=1e-13)
     if bounds is not None:
-        kw["p0"] = [min(max(v, l + (1e-12 if np.isfinite(l) else 0)), h)
-                    for v, l, h in zip(p0, bounds[0], bounds[1])]
+        # a start below a lower bound moves just inside it (an EC50 bound of
+        # 1e-300 must not lift a start of 1e-9 mol/L to something larger)
+        inside = [l * (1 + 1e-9) if l > 0 else l + 1e-12 if np.isfinite(l) else l for l in bounds[0]]
+        kw["p0"] = [min(max(v, l), h) for v, l, h in zip(p0, inside, bounds[1])]
         kw["bounds"] = bounds
-    with np.errstate(all="ignore"), warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        popt, pcov = optimize.curve_fit(m.func, x, y, **kw)
+    def solve(**extra):
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return optimize.curve_fit(m.func, x, y, **{**kw, **extra})
+
+    # The bounded solver's own finite differences use a step of at least 1.5e-8,
+    # which is meaningless for an EC50 or Kd of 1e-9. For such values give it exact
+    # derivatives, scale each parameter by its effect, and drop the absolute
+    # gradient test. (With no finite bound, curve_fit uses the unbounded solver.)
+    if (bounds is not None and np.any(np.isfinite(bounds)) and _unit_sensitive(kw["p0"], y)
+            and jacobian(m.func, x, kw["p0"]) is not None):
+        def derivatives(xx, *p):
+            J = jacobian(m.func, xx, p)
+            if J is None:
+                raise RuntimeError("the model cannot be differentiated here")
+            return J
+        scaled = dict(jac=derivatives, x_scale="jac", gtol=None)
+        try:
+            popt, pcov = solve(**scaled)
+        except (RuntimeError, ValueError):
+            popt, pcov = solve()
+    else:
+        popt, pcov = solve()
     return np.asarray(popt, dtype=float), np.asarray(pcov, dtype=float)
 
 

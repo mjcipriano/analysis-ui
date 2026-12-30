@@ -51,10 +51,10 @@ run <- function(data, options) {
   if (aui_flag(options, "anova_table", TRUE) && length(attr(stats::terms(fit), "term.labels"))) {
     a <- NULL
     if (type == 3L) {
-      a <- tryCatch(as.data.frame(car::Anova(st_with_sum_contrasts(fit_model()), type = 3)), error = function(e) NULL)
+      a <- tryCatch(st_car_anova(st_with_sum_contrasts(fit_model()), type = 3), error = function(e) NULL)
       if (is.null(a)) type <- 2L
     }
-    if (is.null(a)) a <- tryCatch(as.data.frame(car::Anova(fit, type = 2)), error = function(e) NULL)
+    if (is.null(a)) a <- tryCatch(st_car_anova(fit, type = 2), error = function(e) NULL)
     if (!is.null(a)) {
       a <- a[rownames(a) != "(Intercept)", , drop = FALSE]
       is_res <- rownames(a) == "Residuals"

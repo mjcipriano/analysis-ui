@@ -103,7 +103,7 @@
   k <- length(lev)
   q <- st_quiet(st_try(st_with_sum_contrasts(lmerTest::lmer(value ~ group + (1 | subject), data = data, REML = TRUE)),
                        "The mixed-effects model could not be fitted."))
-  fit <- q$value
+  fit <- st_lmer_units(q$value)
   n_inc <- as.integer(options[["_n_incomplete"]] %||% 0)
   a <- as.data.frame(st_quiet(stats::anova(fit, type = 3, ddf = "Satterthwaite"))$value)
   f_t <- a$`F value`[1]; p_t <- a$`Pr(>F)`[1]

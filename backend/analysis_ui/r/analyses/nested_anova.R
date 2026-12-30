@@ -10,7 +10,7 @@ run <- function(data, options) {
 
   q <- st_quiet(st_try(st_with_sum_contrasts(lmerTest::lmer(y ~ group + (1 | sub), data = data, REML = TRUE)),
                        "The nested model could not be fitted."))
-  fit <- q$value
+  fit <- st_lmer_units(q$value)
   singular <- lme4::isSingular(fit)
   # subgroup means (one value per independent unit)
   sm <- stats::aggregate(y ~ sub + nested + group, data = data, FUN = mean)
