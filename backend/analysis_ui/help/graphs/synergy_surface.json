@@ -1,0 +1,98 @@
+{
+ "summary": "The dose matrix drawn as a tilted surface, height and colour giving the response or the excess over a synergy model.",
+ "when": [
+  "To give an overall impression of where in the dose plane an interaction lies.",
+  "To show the shape of a combination response in a talk or summary figure."
+ ],
+ "data": "The same table as for the synergy analysis. Doses are spaced evenly (not to scale), lowest doses at the front corner; excess surfaces cover the doses above 0 of both drugs.",
+ "tips": [
+  "Pair the surface with the heat map: values are easier to read from the cells.",
+  "Turn and tilt until no part of the surface hides another.",
+  "Keep the colour limit and rotation identical between panels."
+ ],
+ "avoid": [
+  "A 3D surface can hide cells behind a peak; do not use it as the only presentation of the data."
+ ],
+ "options": {
+  "layout": {
+   "help": "How the dose matrix is laid out in the table.",
+   "info": "A dose-combination (checkerboard) experiment tests every dose of drug A with every dose of drug B, including each drug alone and neither. Enter it either as a list with one row per well, or as the matrix itself with one row per dose of A and one column per dose of B.",
+   "choices": {
+    "long": "Three columns: the dose of A, the dose of B and the response of that well. Repeat rows for replicate wells.",
+    "matrix": "The first column holds the dose of A; every other column is headed by a dose of B (0, 0.1, 1 …) and holds the responses. Repeat a dose of A on several rows for replicates."
+   }
+  },
+  "dose_a": {
+   "help": "The column with the dose of the first drug. Use 0 where that drug is absent."
+  },
+  "dose_b": {
+   "help": "The column with the dose of the second drug. Use 0 where that drug is absent."
+  },
+  "response": {
+   "help": "The measured effect of each well, as a percentage already normalized to untreated and full-effect controls."
+  },
+  "row_dose": {
+   "help": "The column that holds the dose of drug A for each row of the matrix, including 0."
+  },
+  "columns": {
+   "help": "The response columns of the matrix. The dose of drug B is read from each column header, including the column for dose 0."
+  },
+  "response_type": {
+   "help": "Whether higher numbers mean more effect (inhibition) or more surviving cells (viability).",
+   "info": "All models here are computed on percent inhibition. Viability is converted as 100 − viability. Normalize to your controls first: untreated wells should read about 0 % inhibition (100 % viability). Values far outside 0–100 usually mean the normalization or this setting is wrong.",
+   "choices": {
+    "inhibition": "0 means no effect and 100 complete effect.",
+    "viability": "100 means like untreated and 0 complete effect."
+   }
+  },
+  "replicate": {
+   "help": "Column naming the replicate matrix (1, 2, 3 or plate name). Each replicate is scored on its own, which gives an interval for the synergy score.",
+   "info": "Use it when the whole matrix was repeated. Each replicate should cover the same dose combinations. Without it, repeated wells are averaged and no uncertainty can be stated for the score."
+  },
+  "single_agent": {
+   "help": "What HSA and Bliss take as the effect of each drug alone.",
+   "info": "The observed means keep the models free of any curve assumption but carry the noise of the single-drug wells into every expected value. Fitted curves smooth that noise, at the price of assuming a log-logistic shape.",
+   "choices": {
+    "observed": "The mean measured effect of each drug alone at that dose.",
+    "fitted": "The value of the curve fitted to each drug alone."
+   }
+  },
+  "zip_efficacy": {
+   "help": "The upper end of the curves that the ZIP model fits.",
+   "info": "The ZIP paper derives the model assuming both drugs can reach complete inhibition (maximum 100 %). Many compounds do not; fitting the maximum avoids forcing a curve through 100 % that the data never approach. Report which you used.",
+   "choices": {
+    "fitted": "The maximum effect of every curve is estimated from its data (four-parameter form with no effect at dose 0).",
+    "full": "Every curve is assumed to reach 100 % inhibition."
+   }
+  },
+  "block": {
+   "help": "For a table with several matrices (drug pairs, cell lines): the column that tells them apart."
+  },
+  "level": {
+   "help": "Which of those matrices to draw; empty shows the first."
+  },
+  "color_limit": {
+   "help": "Largest value of the colour scale (the smallest is its negative for excess). Set it to the same number on graphs you want to compare."
+  },
+  "value": {
+   "help": "The quantity shown: the measured response, or the excess over one synergy model.",
+   "info": "Excess is observed minus expected inhibition in percentage points; positive values mean synergy under that model. The definitions are those of the Drug-combination synergy analysis.",
+   "choices": {
+    "response": "Percent inhibition as measured, including each drug alone.",
+    "zip": "ZIP δ: change of potency and efficacy relative to no interaction.",
+    "bliss": "Observed minus the Bliss independence expectation.",
+    "hsa": "Observed minus the better single drug.",
+    "loewe": "Observed minus the Loewe additive effect."
+   }
+  },
+  "azimuth": {
+   "help": "Turns the surface around its vertical axis."
+  },
+  "elevation": {
+   "help": "How steeply you look down on the surface."
+  },
+  "z_height": {
+   "help": "Vertical stretch of the value axis relative to the base."
+  }
+ }
+}

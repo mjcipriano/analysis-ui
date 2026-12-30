@@ -796,8 +796,12 @@ def _prep_xy(ctx: Context) -> Prepared:
     df = df[df["x"].notna() & df["y"].notna() & df["group"].notna()].reset_index(drop=True)
     warnings = []
     log_x = ctx.opt("x_scale", "linear") in ("log10", "log2")
+    hidden = df.iloc[:0]
     if log_x and (df["x"] <= 0).any():
         warnings.append(f"{int((df['x'] <= 0).sum())} point(s) with X ≤ 0 cannot be shown on a log axis.")
+        if compute.keeps_zero_x(ctx.opt("fit", "none")):
+            hidden = df[df["x"] <= 0]      # not drawn, but still part of the curve fit
+            warnings[-1] += " The fitted curve still uses them."
         df = df[df["x"] > 0]
     lost = _log_y(ctx, df["group"]) & (df["y"] <= 0).to_numpy()
     if lost.any():
@@ -823,7 +827,8 @@ def _prep_xy(ctx: Context) -> Prepared:
         for c in ("center", "lo", "hi"):
             sm[c] = pd.to_numeric(sm[c], errors="coerce")
         frames["summary"] = sm.sort_values(["group", "x"]).reset_index(drop=True)
-    fits, frame = _fit_frame(ctx, {g: (df.loc[df["group"] == g, "x"], df.loc[df["group"] == g, "y"])
+    fitted = df if hidden.empty else pd.concat([df.astype({"group": object}), hidden], ignore_index=True)
+    fits, frame = _fit_frame(ctx, {g: (fitted.loc[fitted["group"] == g, "x"], fitted.loc[fitted["group"] == g, "y"])
                                    for g in series}, series, log_x, warnings)
     if frame is not None:
         frames["fit"] = frame
@@ -851,10 +856,28 @@ def _fit_frame(ctx: Context, data: dict, series: list, log_x: bool, warnings: li
     fits, fit_rows = [], []
     model = ctx.opt("fit", "none")
     if model != "none":
+        settings = {k: ctx.opt(f"fit_{k}", "") for k in ("constraints", "bounds", "start", "values", "shared")}
+        settings["equation"] = ctx.opt("fit_equation", "")
+        settings["weighting"] = ctx.opt("fit_weighting", "none")
+        together = None
+        if model in compute.CURVE_MODEL_IDS and (ctx.opt("fit_global", False) or model in compute.NEEDS_VALUES):
+            word = str(settings["shared"] or "").strip().lower()     # “auto”, “all” and “none” as in the analysis
+            settings["sharing"] = ((word if word in ("auto", "all", "none") else "choose")
+                                   if ctx.opt("fit_global", False) else "none")
+            try:
+                together = compute.fit_global_series({g: data[g] for g in series}, model, settings, log_x=log_x,
+                                                     band=bool(ctx.opt("fit_band", True)) and not no_spread)
+            except AnalysisError as exc:
+                warnings.append(f"Global fit: {exc}")
+                together = {}
         for g in series:
             try:
-                f = compute.fit_series(*data[g], model, log_x=log_x, span=float(ctx.opt("loess_span", 0.75)),
-                                       band=bool(ctx.opt("fit_band", True)) and g not in no_spread)
+                if together is not None:
+                    f = together.get(g)
+                else:
+                    f = compute.fit_series(*data[g], model, log_x=log_x, span=float(ctx.opt("loess_span", 0.75)),
+                                           band=bool(ctx.opt("fit_band", True)) and g not in no_spread,
+                                           settings=settings)
             except AnalysisError as exc:
                 warnings.append(f"{g}: {exc}")
                 continue
@@ -967,6 +990,30 @@ _xy_options = [
                                             ("auto", "Different per series")], default="solid", section="Points & lines"),
     opt.number("size_max", "Largest bubble (pt)", 22, min=4, max=80, step=1, section="Points & lines"),
     opt.choice("fit", "Fit a curve", compute.FIT_CHOICES, default="none", section="Curve fit"),
+    opt.text("fit_equation", "Your equation", "", multiline=True, section="Curve fit", visible={"fit": "custom"},
+             placeholder="Y = Bottom + (Top - Bottom) / (1 + (x / IC50)^Hill)",
+             help="x is the X value; every other name is a parameter to fit."),
+    opt.boolean("fit_global", "Fit all series together (global fit)", False, section="Curve fit",
+                visible={"fit": compute.CURVE_MODEL_IDS},
+                help="One joint fit of all series, so parameters can be shared between them."),
+    opt.text("fit_shared", "Shared parameters", "", section="Curve fit", placeholder="e.g. Bottom, Top",
+             visible={"fit": compute.CURVE_MODEL_IDS, "fit_global": True},
+             help="Parameters with one value for all series, separated by commas; or “auto” (the usual choice for the "
+                  "model) or “all”."),
+    opt.text("fit_values", "Known values for each series", "", section="Curve fit", placeholder="e.g. I = 0, 1, 3, 10",
+             visible={"fit": compute.NEEDS_VALUES + ["custom"]},
+             help="Concentrations that are not fitted: one value per series in order, or one for all."),
+    opt.text("fit_constraints", "Fix parameters", "", section="Curve fit", placeholder="e.g. Bottom=0",
+             visible={"fit": compute.CURVE_MODEL_IDS}, help="Name=value pairs separated by commas."),
+    opt.text("fit_start", "Starting values", "", section="Curve fit", placeholder="automatic",
+             visible={"fit": compute.CURVE_MODEL_IDS}, help="Name=value pairs; leave empty for automatic."),
+    opt.text("fit_bounds", "Bounds", "", section="Curve fit", placeholder="e.g. Hill > 0",
+             visible={"fit": compute.CURVE_MODEL_IDS}, help="Limits such as k > 0 or 0 < f < 1."),
+    opt.choice("fit_weighting", "Weighting of the fit", [
+        ("none", "No weighting"), ("1/y", "1/Y"), ("1/y2", "1/Y²"), ("1/y_obs", "1/Y (observed Y)"),
+        ("1/y2_obs", "1/Y² (observed Y)"), ("1/sd2", "1/SD² of the replicates")], default="none",
+        section="Curve fit", visible={"fit": compute.CURVE_MODEL_IDS},
+        help="Use the same weighting as in the analysis, so the curve matches it."),
     opt.boolean("fit_band", "Show 95% confidence band", True, section="Curve fit"),
     opt.boolean("fit_legend", "Show fit results in the legend", True, section="Curve fit"),
     opt.number("loess_span", "LOWESS span", 0.75, min=0.15, max=1, step=0.05, section="Curve fit",

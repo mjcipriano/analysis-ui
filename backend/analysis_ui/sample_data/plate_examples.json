@@ -1,0 +1,234 @@
+[
+ {
+  "id": "dose_response_96",
+  "name": "96-well dose–response (two compounds)",
+  "description": "Cell viability: blanks in rows A and H, vehicle in column 1, a kill control in column 12, two compounds in triplicate as 10-point 3-fold series.",
+  "file": "plate_dose_response_96.txt",
+  "layout": {
+   "format": 96,
+   "regions": [
+    {
+     "wells": "A1:A12,H1:H12",
+     "role": "blank"
+    },
+    {
+     "wells": "B1:G1",
+     "role": "negative",
+     "name": "Vehicle"
+    },
+    {
+     "wells": "B12:G12",
+     "role": "positive",
+     "name": "Kill control"
+    },
+    {
+     "wells": "B2:D11",
+     "role": "sample",
+     "name": "Compound A",
+     "unit": "µM",
+     "series": {
+      "start": 30,
+      "factor": 3,
+      "direction": "right"
+     }
+    },
+    {
+     "wells": "E2:G11",
+     "role": "sample",
+     "name": "Compound B",
+     "unit": "µM",
+     "series": {
+      "start": 30,
+      "factor": 3,
+      "direction": "right"
+     }
+    }
+   ]
+  },
+  "settings": {
+   "blank": "mean",
+   "normalise": "percent_effect"
+  }
+ },
+ {
+  "id": "elisa_96",
+  "name": "96-well ELISA standard curve",
+  "description": "Seven standards and a blank in columns 1–2, sixteen unknowns in duplicate, read at 450 nm with a 620 nm reference.",
+  "file": "plate_elisa_96.csv",
+  "layout": {
+   "format": 96,
+   "regions": [
+    {
+     "wells": "A1:A2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 2000,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "B1:B2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 1000,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "C1:C2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 500,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "D1:D2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 250,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "E1:E2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 125,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "F1:F2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 62.5,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "G1:G2",
+     "role": "standard",
+     "name": "Standard",
+     "conc": 31.25,
+     "unit": "pg/mL"
+    },
+    {
+     "wells": "H1:H2",
+     "role": "blank"
+    },
+    {
+     "wells": "A3:A4",
+     "role": "sample",
+     "name": "Serum 1"
+    },
+    {
+     "wells": "B3:B4",
+     "role": "sample",
+     "name": "Serum 2"
+    },
+    {
+     "wells": "C3:C4",
+     "role": "sample",
+     "name": "Serum 3"
+    },
+    {
+     "wells": "D3:D4",
+     "role": "sample",
+     "name": "Serum 4"
+    },
+    {
+     "wells": "E3:E4",
+     "role": "sample",
+     "name": "Serum 5"
+    },
+    {
+     "wells": "F3:F4",
+     "role": "sample",
+     "name": "Serum 6"
+    },
+    {
+     "wells": "G3:G4",
+     "role": "sample",
+     "name": "Serum 7"
+    },
+    {
+     "wells": "H3:H4",
+     "role": "sample",
+     "name": "Serum 8"
+    },
+    {
+     "wells": "A5:A6",
+     "role": "sample",
+     "name": "Serum 9"
+    },
+    {
+     "wells": "B5:B6",
+     "role": "sample",
+     "name": "Serum 10"
+    },
+    {
+     "wells": "C5:C6",
+     "role": "sample",
+     "name": "Serum 11"
+    },
+    {
+     "wells": "D5:D6",
+     "role": "sample",
+     "name": "Serum 12"
+    },
+    {
+     "wells": "E5:E6",
+     "role": "sample",
+     "name": "Control low"
+    },
+    {
+     "wells": "F5:F6",
+     "role": "sample",
+     "name": "Control mid"
+    },
+    {
+     "wells": "G5:G6",
+     "role": "sample",
+     "name": "Control high"
+    },
+    {
+     "wells": "H5:H6",
+     "role": "sample",
+     "name": "Pool"
+    }
+   ]
+  },
+  "settings": {
+   "blank": "mean",
+   "normalise": "none",
+   "read": 0,
+   "reference_read": 1,
+   "reference": "subtract"
+  }
+ },
+ {
+  "id": "screen_384",
+  "name": "384-well screen (Z′)",
+  "description": "Single-concentration screen as a well list: vehicle in columns 1–2, reference inhibitor in columns 23–24, 320 test wells with a few hits.",
+  "file": "plate_screen_384.csv",
+  "layout": {
+   "format": 384,
+   "regions": [
+    {
+     "wells": "A1:P2",
+     "role": "negative",
+     "name": "Vehicle"
+    },
+    {
+     "wells": "A23:P24",
+     "role": "positive",
+     "name": "Reference inhibitor"
+    },
+    {
+     "wells": "A3:P22",
+     "role": "sample",
+     "name": "Test wells"
+    }
+   ]
+  },
+  "settings": {
+   "blank": "none",
+   "normalise": "percent_effect"
+  }
+ }
+]

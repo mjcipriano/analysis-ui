@@ -4,7 +4,8 @@
     "You measured a response (Y) at several values of a controlled quantity (X) such as concentration, dose or time, and Y is not a straight-line function of X.",
     "You have a model in mind — a sigmoidal dose–response curve, Michaelis–Menten kinetics, exponential decay — and want its parameters with confidence intervals.",
     "You want to compare curves (do two treatments share one curve?) or compare two candidate models for the same data.",
-    "You want to read values off the fitted curve, for example the concentration that gives a 50% response."
+    "You want to read values off the fitted curve, for example the concentration that gives a 50% response.",
+    "Your model is not in the list: you can type it as your own equation."
   ],
   "data": "One numeric X column (concentration, dose, time) and one or more numeric Y columns. Each Y column is fitted as a separate data set; alternatively use a single Y column and a grouping column that names the data set of each row. Replicates are entered as several rows with the same X. For the dose–response models with “X = concentration” enter concentrations, not logarithms, and note that a zero concentration cannot be used (rows with X ≤ 0 are left out with a warning). Rows with a missing X or Y are ignored.",
   "assumptions": [
@@ -30,6 +31,10 @@
     }
   ],
   "alternatives": [
+    {
+      "analysis": "global_curve_fit",
+      "when": "several data sets have to be fitted together with shared parameters (kinetics at several concentrations, inhibition constants, parallel dose–response curves)"
+    },
     {
       "analysis": "linear_regression",
       "when": "the relationship is a straight line; you get the same fit plus tests of the slope and prediction bands"
@@ -72,7 +77,7 @@
     "Reading the AICc percentages as the probability that a model is true. They only rank the two models you supplied.",
     "Extrapolating: interpolated values flagged “extrapolated” lie outside the range of the data, where the curve is a guess."
   ],
-  "details": "Least squares via scipy.optimize.curve_fit: Levenberg–Marquardt (MINPACK) for unbounded models, trust-region reflective for models with built-in bounds (EC50, Kd > 0; Hill coefficient and asymmetry > 0.001; Gompertz YM, Y0 > 0). Initial values are computed from the data; if the first fit does not give a finite covariance matrix, six randomly perturbed starts are tried and the lowest SS is kept. Standard errors are the square roots of the diagonal of s²(JᵀWJ)⁻¹ with s² = SS/(N − P). Symmetric (asymptotic) CI: estimate ± t(0.975, N − P) × SE. Asymmetric CI: profile likelihood — each limit is the parameter value at which SS, re-minimized over the other parameters, equals SS_min × (1 + F(0.95; 1, N − P)/(N − P)); this is Prism's default and close to R's confint() for nls. With weighting the weights from the best fit are held fixed during profiling; each limit is allowed 70 refits and is left empty if not found. Weighting 1/Y and 1/Y² use the predicted Y with iteratively reweighted least squares (Prism's definition); the “observed Y” variants use fixed weights as R's nls(weights =). R², SS and Sy.x are weighted; R² = 1 − SS_res/SS_tot about the (weighted) mean, adjusted R² uses N − P df. AICc = N·ln(SS/N) + 2K + 2K(K + 1)/(N − K − 1), K = P + 1; fixed parameters do not count. Model probabilities are Akaike weights for the two candidates, which must be fitted to the same points and with the same weighting. Runs test: Wald–Wolfowitz on the signs of the (weighted) residuals averaged at each X, exact one-tailed P for that few runs or fewer. Replicates test: lack-of-fit F test, (SS_lof/(n_X − P)) / (SS_pure error/(N − n_X)). Shared-curve test: extra-sum-of-squares F with all parameters shared (one fit to the pooled data) against all parameters separate, df = (df_shared − Σdf_separate, Σdf_separate). CIs of monotone transforms (LogEC50, half-life, 1/slope) transform the CI limits; combinations (span, Vmax/Km, X intercept, percent fast) use the delta method with the asymptotic covariance. Confidence band and CI of predicted Y: delta method, ± t × √(g ᵀ Cov g). Residual normality: Shapiro–Wilk and D'Agostino–Pearson on weighted residuals. Limitations: no user-defined equations; constraints can only fix a parameter to a constant (no inequality constraints and no sharing of selected parameters between data sets, so there is no direct test that only the EC50s differ); no robust fitting or automatic outlier removal; no confidence interval for interpolated X values. Equivalents: Prism “Nonlinear regression”; R nls(), or drc::drm(fct = LL.4()) whose slope parameter has the opposite sign to HillSlope.",
+  "details": "Least squares via scipy.optimize.curve_fit: Levenberg–Marquardt (MINPACK) for unbounded models, trust-region reflective for models with built-in bounds (EC50, Kd > 0; Hill coefficient and asymmetry > 0.001; Gompertz YM, Y0 > 0). Initial values are computed from the data; if the first fit does not give a finite covariance matrix, six randomly perturbed starts are tried and the lowest SS is kept. Standard errors are the square roots of the diagonal of s²(JᵀWJ)⁻¹ with s² = SS/(N − P). Symmetric (asymptotic) CI: estimate ± t(0.975, N − P) × SE. Asymmetric CI: profile likelihood — each limit is the parameter value at which SS, re-minimized over the other parameters, equals SS_min × (1 + F(0.95; 1, N − P)/(N − P)); this is Prism's default and close to R's confint() for nls. With weighting the weights from the best fit are held fixed during profiling; each limit is allowed 70 refits and is left empty if not found. Weighting 1/Y and 1/Y² use the predicted Y with iteratively reweighted least squares (Prism's definition); the “observed Y” variants use fixed weights as R's nls(weights =). R², SS and Sy.x are weighted; R² = 1 − SS_res/SS_tot about the (weighted) mean, adjusted R² uses N − P df. AICc = N·ln(SS/N) + 2K + 2K(K + 1)/(N − K − 1), K = P + 1; fixed parameters do not count. Model probabilities are Akaike weights for the two candidates, which must be fitted to the same points and with the same weighting. Runs test: Wald–Wolfowitz on the signs of the (weighted) residuals averaged at each X, exact one-tailed P for that few runs or fewer. Replicates test: lack-of-fit F test, (SS_lof/(n_X − P)) / (SS_pure error/(N − n_X)). Shared-curve test: extra-sum-of-squares F with all parameters shared (one fit to the pooled data) against all parameters separate, df = (df_shared − Σdf_separate, Σdf_separate). CIs of monotone transforms (LogEC50, half-life, 1/slope) transform the CI limits; combinations (span, Vmax/Km, X intercept, percent fast) use the delta method with the asymptotic covariance. Confidence band and CI of predicted Y: delta method, ± t × √(g ᵀ Cov g). Residual normality: Shapiro–Wilk and D'Agostino–Pearson on weighted residuals. Parameters can be fixed or bounded; sharing selected parameters between data sets, and testing whether one of them (for example only the EC50) differs, is done by “Global curve fit”. Limitations: no robust fitting or automatic outlier removal; no confidence interval for interpolated X values. Equivalents: Prism “Nonlinear regression”; R nls(), or drc::drm(fct = LL.4()) whose slope parameter has the opposite sign to HillSlope. Your own equation: parsed by the app itself (no program code is executed) and differentiated exactly by forward-mode automatic differentiation. Automatic starting values: parameters are drawn at random over ranges suited to the data, those that enter linearly are solved by linear least squares for each draw, and the best draws are refined; this usually succeeds but cannot be guaranteed for equations with many parameters. Kinetics, competition and inhibition models need known experimental values, entered under “Fix parameters”; to give different values to different data sets, or to share parameters between them, use “Global curve fit”.",
   "references": [
     "Motulsky HJ, Christopoulos A (2004). Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. Oxford University Press.",
     "Motulsky HJ, Ransnas LA (1987). Fitting curves to data using nonlinear regression: a practical and nonmathematical review. FASEB Journal 1:365–374.",
@@ -114,7 +119,18 @@
         "gompertz": "S-shaped growth to a ceiling in which the slowing-down phase is longer than the take-off phase; often used for tumor volume. YM is the maximal size, Y0 the starting size, and K sets how fast growth slows.",
         "gaussian": "A symmetric bell-shaped peak. Amplitude is the height of the peak, Mean is the X value at its center, and SD is its width (about 68% of the area lies within Mean ± SD).",
         "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
-        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase."
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase.",
+        "assoc_kinetics": "Binding over time after adding a ligand at concentration L. kon is the association rate constant, koff the dissociation rate constant, Bmax the binding at full occupancy; Kd = koff / kon. Needs L, and several concentrations (global fit) to tell kon from koff.",
+        "dissoc_kinetics": "Binding that decays once rebinding is prevented (dilution or excess unlabelled ligand). X is the time since dissociation started; koff is the dissociation rate constant and ln 2 / koff the half-life of the complex. NS is what remains at long times.",
+        "assoc_dissoc": "A single trace that records association up to time T0 and dissociation afterwards. Needs the ligand concentration L and T0. Gives kon, koff and Kd from both phases together.",
+        "competitive_ki": "A labelled ligand displaced by increasing concentrations of an unlabelled compound (X, zero allowed). Gives the compound's Ki directly (Cheng–Prusoff). Needs the labelled ligand's concentration L and its Kd (KdL).",
+        "ki_enzyme": "An IC50 curve of a competitive enzyme inhibitor, reported as Ki. Needs the substrate concentration S and its Km: Ki = IC50 / (1 + S/Km).",
+        "inhib_competitive": "Velocity against substrate at several inhibitor concentrations I; the inhibitor competes with the substrate, so it raises the apparent Km and leaves Vmax unchanged.",
+        "inhib_uncompetitive": "The inhibitor binds only the enzyme–substrate complex: apparent Vmax and Km fall together.",
+        "inhib_noncompetitive": "The inhibitor binds enzyme and enzyme–substrate complex equally well: Vmax falls, Km is unchanged.",
+        "inhib_mixed": "The general case. Ki is the constant for the free enzyme and Alpha·Ki for the enzyme–substrate complex; Alpha near 1 is non-competitive, large Alpha competitive, small Alpha uncompetitive.",
+        "morrison": "A very potent (tight-binding) inhibitor, where binding to the enzyme noticeably lowers the free inhibitor concentration, so IC50 depends on enzyme concentration. Needs the active enzyme concentration E, substrate S and Km.",
+        "custom": "Type any equation of x and your own parameter names, for example Y = a*exp(-k*x) + c. Use it when no built-in model describes your system."
       }
     },
     "constraints": {
@@ -180,7 +196,18 @@
         "gompertz": "S-shaped growth to a ceiling in which the slowing-down phase is longer than the take-off phase; often used for tumor volume. YM is the maximal size, Y0 the starting size, and K sets how fast growth slows.",
         "gaussian": "A symmetric bell-shaped peak. Amplitude is the height of the peak, Mean is the X value at its center, and SD is its width (about 68% of the area lies within Mean ± SD).",
         "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
-        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase."
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase.",
+        "assoc_kinetics": "Binding over time after adding a ligand at concentration L. kon is the association rate constant, koff the dissociation rate constant, Bmax the binding at full occupancy; Kd = koff / kon. Needs L, and several concentrations (global fit) to tell kon from koff.",
+        "dissoc_kinetics": "Binding that decays once rebinding is prevented (dilution or excess unlabelled ligand). X is the time since dissociation started; koff is the dissociation rate constant and ln 2 / koff the half-life of the complex. NS is what remains at long times.",
+        "assoc_dissoc": "A single trace that records association up to time T0 and dissociation afterwards. Needs the ligand concentration L and T0. Gives kon, koff and Kd from both phases together.",
+        "competitive_ki": "A labelled ligand displaced by increasing concentrations of an unlabelled compound (X, zero allowed). Gives the compound's Ki directly (Cheng–Prusoff). Needs the labelled ligand's concentration L and its Kd (KdL).",
+        "ki_enzyme": "An IC50 curve of a competitive enzyme inhibitor, reported as Ki. Needs the substrate concentration S and its Km: Ki = IC50 / (1 + S/Km).",
+        "inhib_competitive": "Velocity against substrate at several inhibitor concentrations I; the inhibitor competes with the substrate, so it raises the apparent Km and leaves Vmax unchanged.",
+        "inhib_uncompetitive": "The inhibitor binds only the enzyme–substrate complex: apparent Vmax and Km fall together.",
+        "inhib_noncompetitive": "The inhibitor binds enzyme and enzyme–substrate complex equally well: Vmax falls, Km is unchanged.",
+        "inhib_mixed": "The general case. Ki is the constant for the free enzyme and Alpha·Ki for the enzyme–substrate complex; Alpha near 1 is non-competitive, large Alpha competitive, small Alpha uncompetitive.",
+        "morrison": "A very potent (tight-binding) inhibitor, where binding to the enzyme noticeably lowers the free inhibitor concentration, so IC50 depends on enzyme concentration. Needs the active enzyme concentration E, substrate S and Km.",
+        "custom": "Type any equation of x and your own parameter names, for example Y = a*exp(-k*x) + c. Use it when no built-in model describes your system."
       }
     },
     "constraints2": {
@@ -229,6 +256,22 @@
         "linear": "Evenly spaced X axis. Best when X is time, or already a logarithm.",
         "log": "Logarithmic X axis, so 0.1, 1 and 10 are equally spaced. Points with X ≤ 0 cannot be drawn."
       }
+    },
+    "equation": {
+      "help": "Your model, written with x for the X value and a name for each parameter.",
+      "info": "Example: Y = Bottom + (Top - Bottom) / (1 + (x / IC50)^Hill). Every name other than x, pi and e is a parameter. Operators + - * / ^ and brackets; write * for every multiplication. Functions: exp, ln or log (both natural), log10, log2, sqrt, abs, sin, cos, tan, atan, erf, min, max, floor, ceil, round and where(condition, value if true, value if false), e.g. where(x < 10, a, a*exp(-k*(x - 10))). Intermediate quantities can go on earlier lines: kobs = kon*L + koff. To hold a name constant, list it under “Fix parameters”. Derivatives are computed exactly, also for abs, min, max and where. A parameter that only changes the curve in steps (inside floor or a condition) cannot be estimated and has to be fixed."
+    },
+    "equation2": {
+      "help": "The equation of the second model, written like the first.",
+      "info": "Example: Y = Bottom + (Top - Bottom) / (1 + (x / IC50)^Hill). Every name other than x, pi and e is a parameter. Operators + - * / ^ and brackets; write * for every multiplication. Functions: exp, ln or log (both natural), log10, log2, sqrt, abs, sin, cos, tan, atan, erf, min, max, floor, ceil, round and where(condition, value if true, value if false), e.g. where(x < 10, a, a*exp(-k*(x - 10))). Intermediate quantities can go on earlier lines: kobs = kon*L + koff. To hold a name constant, list it under “Fix parameters”. Derivatives are computed exactly, also for abs, min, max and where. A parameter that only changes the curve in steps (inside floor or a condition) cannot be estimated and has to be fixed."
+    },
+    "start": {
+      "help": "Optional first guesses, as Name=value pairs. Leave empty to let the app choose.",
+      "info": "Built-in models and typed equations find their own starting values. Give your own when the curve on the graph misses the points, which can happen for equations with many parameters or several peaks or phases: for example k=0.1, A=50. You do not need to give all of them."
+    },
+    "bounds": {
+      "help": "Limits a parameter must stay within, e.g. k > 0 or 0 < Fraction < 1.",
+      "info": "Use limits you can justify physically (a rate constant cannot be negative). If a parameter ends at a limit, the app warns you: its standard error and interval then mean little. To hold a value exactly, fix it instead."
     }
   },
   "sample": "dose_response"

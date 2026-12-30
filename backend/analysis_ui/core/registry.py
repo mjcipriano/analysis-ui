@@ -46,6 +46,7 @@ CATEGORIES = [
     "Survival",
     "Diagnostics & agreement",
     "Multivariate",
+    "Drug discovery",
     "Planning",
 ]
 

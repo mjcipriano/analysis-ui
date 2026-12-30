@@ -31,6 +31,9 @@ EXTRA = {
     "clustered_heatmap": {"show_colorbar": False, "label": None, "row_annotation": None, "dendrogram_size": 0.3},
     "rose": {"direction_labels": "none", "show_rings": False}, "ma_plot": {"label_top": 0, "point_size": 2},
     "manhattan": {"label_top": 0, "point_size": 1.6}, "flow_diagram": {"reason": None, "box_chars": 16},
+    "synergy_map": {"show_colorbar": False, "show_values": False}, "swimmer": {"point_size": 4},
+    "spider": {"show_thresholds": True, "threshold_labels": False, "label_subjects": False, "point_size": 2},
+    "synergy_surface": {"font_size": 7},
 }
 
 done = set()

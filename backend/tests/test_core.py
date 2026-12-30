@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from analysis_ui import importer, transforms
 from analysis_ui.app import app
 from analysis_ui.core import AnalysisError, Context, opt, registry
-from analysis_ui.core.curvefit import MODELS, compare_fits, fit_model
+from analysis_ui.core.curvefit import MODELS, compare_fits, fit_model, constrain_model
 from analysis_ui.core.dataset import frame_to_wire, jsonable, to_frame
 from analysis_ui.graphs import GRAPHS, build_payload
 from analysis_ui.graphs import compute
@@ -145,7 +145,13 @@ def test_every_model_fits_its_own_curve(model):
              "hill": [100, 1.6, 4], "one_site_total": [80, 3, 1.5, 4], "exp_decay": [100, 10, .4],
              "exp_decay2": [5, 60, 1.5, 40, .15], "exp_assoc": [3, 90, .35], "exp_growth": [2, .3],
              "logistic_growth": [100, 3, .9], "gompertz": [100, 3, .5], "gaussian": [50, 6, 1.5],
-             "power": [3, 1.4], "log_line": [4, 7]}[model]
+             "power": [3, 1.4], "log_line": [4, 7], "assoc_kinetics": [.05, .1, 100], "dissoc_kinetics": [90, .35, 5],
+             "assoc_dissoc": [.05, .2, 100], "competitive_ki": [5, 90, 2], "ki_enzyme": [5, 90, 2],
+             "inhib_competitive": [100, 3, 2], "inhib_uncompetitive": [100, 3, 2], "inhib_noncompetitive": [100, 3, 2],
+             "inhib_mixed": [100, 3, 2, 3], "morrison": [100, 1.5]}[model]
+    if m.constants:       # known experimental values are held, not fitted
+        known = {"L": 5, "T0": 6, "KdL": 1, "S": 10, "Km": 4, "E": 3, "I": 2}
+        model = m = constrain_model(m, {c: known[c] for c in m.constants})
     y = m.func(x, *truth)
     fit = fit_model(model, x, y + np.random.default_rng(3).normal(0, 0.01 * np.ptp(y), len(x)))
     assert fit.r2 > 0.98, (model, fit.params)

@@ -252,3 +252,79 @@ _nls("Rat43", "rat43", "5pl",
      note="The 5-parameter logistic with Bottom = 0 and X = exp(x); S = 1/b4.")
 _nls("MGH17", "mgh17", "exp_decay2",
      lambda b: {"Plateau": b["b1"], "SpanFast": b["b3"], "KFast": b["b5"], "SpanSlow": b["b2"], "KSlow": b["b4"]})
+
+
+# ------------------------------------------------------------------ nonlinear regression, typed equations
+# The other 19 NIST problems, each equation typed into the app as a user-defined equation. Every problem is run from
+# both of NIST's starting points (typed as starting values) and, where the search succeeds, with the app's own
+# automatic starting values. Parameters of the sum-of-exponentials and two-peak problems can come out in another
+# order then, so only the sum of squares is compared for the automatic run.
+_PEAKS = "b1*exp(-b2*x) + b3*exp(-(x-b4)^2/b5^2) + b6*exp(-(x-b7)^2/b8^2)"
+_EXPS = "b1*exp(-b2*x) + b3*exp(-b4*x) + b5*exp(-b6*x)"
+_CUBIC = "(b1 + b2*x + b3*x^2 + b4*x^3) / (1 + b5*x + b6*x^2 + b7*x^3)"
+_TYPED = {
+    "Chwirut1": "exp(-b1*x) / (b2 + b3*x)", "Chwirut2": "exp(-b1*x) / (b2 + b3*x)",
+    "Lanczos1": _EXPS, "Lanczos2": _EXPS, "Lanczos3": _EXPS, "Gauss1": _PEAKS, "Gauss2": _PEAKS, "Gauss3": _PEAKS,
+    "Misra1b": "b1 * (1 - (1 + b2*x/2)^(-2))", "Misra1c": "b1 * (1 - (1 + 2*b2*x)^(-0.5))",
+    "Kirby2": "(b1 + b2*x + b3*x^2) / (1 + b4*x + b5*x^2)", "Hahn1": _CUBIC, "Thurber": _CUBIC,
+    "Roszman1": "b1 - b2*x - atan(b3/(x - b4))/pi",
+    "ENSO": "b1 + b2*cos(2*pi*x/12) + b3*sin(2*pi*x/12) + b5*cos(2*pi*x/b4) + b6*sin(2*pi*x/b4) "
+            "+ b8*cos(2*pi*x/b7) + b9*sin(2*pi*x/b7)",
+    "MGH09": "b1*(x^2 + x*b2) / (x^2 + x*b3 + b4)", "MGH10": "b1*exp(b2/(x + b3))", "Bennett5": "b1*(b2 + x)^(-1/b3)",
+}
+_NO_AUTO = ("Gauss2", "ENSO")     # automatic starting values end in another minimum on these two
+
+
+def _typed(name: str, equation: str):
+    def func(c):
+        d = nist_nonlinear(name)
+        # Lanczos1's data are exact to 14 digits, so its residuals (and the SEs from them) are rounding noise
+        rss_digits, se_digits = (2, 2) if name == "Lanczos1" else (8, NLS_SE_DIGITS)
+        for k, start in enumerate((*d["starts"], None)):
+            if start is None and name in _NO_AUTO:
+                c.remark("With automatic starting values the app does not find this solution; NIST's (typed as "
+                         "starting values) are needed.")
+                continue
+            label = f"start {k + 1}" if start else "automatic start"
+            out = app("nonlinear_regression", {"x": d["x"], "y": d["y"]}, x="x", y=["y"], model="custom",
+                      equation="y = " + equation, ci_method="asymptotic",
+                      start=", ".join(f"{p}={v!r}" for p, v in (start or {}).items()))
+            gof = out.rows("Goodness of fit")[0]
+            if start:
+                for param, (value, se) in d["certified"].items():
+                    row = out.row("Best-fit values", param=param)
+                    c.check(f"{param}, {label}", value, row["value"], NLS_DIGITS)
+                    c.check(f"SE of {param}, {label}", se, row["se"], se_digits)
+            c.check(f"Residual sum of squares, {label}", d["rss"], gof["ss"], rss_digits)
+            c.check(f"Residual standard deviation, {label}", d["resid_sd"], gof["syx"], rss_digits)
+        c.remark(f"NIST difficulty: {d['difficulty'].lower()}.")
+
+    func.__name__ = "typed_" + name.lower()
+    case("nonlinear_regression", f"StRD nonlinear regression: {name} as a typed equation", "certified",
+         f"{_NIST}, {name} (data/{name}.dat)")(func)
+
+
+for _name, _equation in _TYPED.items():
+    _typed(_name, _equation)
+
+
+@case("global_curve_fit", "StRD nonlinear regression: Nelson as a global fit", "certified",
+      f"{_NIST}, Nelson (data/Nelson.dat)")
+def nelson(c):
+    d = nist_nonlinear("Nelson")
+    temps = [f"{t:g}" for t in sorted(set(d["x2"]))]      # second predictor: a known value per data set
+    data = {"x1": d["x"], "logy": [math.log(v) for v in d["y"]], "temp": [f"{t:g}" for t in d["x2"]]}
+    for k, start in enumerate((*d["starts"], None)):
+        label = f"start {k + 1}" if start else "automatic start"
+        out = app("global_curve_fit", data, x="x1", y=["logy"], group="temp", model="custom",
+                  equation="y = b1 - b2*x*exp(-b3*x2)", values="x2 = " + ", ".join(temps), sharing="all", test="none",
+                  ci_method="asymptotic", start=", ".join(f"{p}={v!r}" for p, v in (start or {}).items()))
+        for param, (value, se) in d["certified"].items():
+            row = out.row("Best-fit values", param=param)
+            c.check(f"{param}, {label}", value, row["value"], NLS_DIGITS)
+            c.check(f"SE of {param}, {label}", se, row["se"], NLS_SE_DIGITS)
+        gof = out.rows("Goodness of fit")[0]
+        c.check(f"Residual sum of squares, {label}", d["rss"], gof["ss"], 8)
+        c.check(f"Residual standard deviation, {label}", d["resid_sd"], gof["syx"], 8)
+    c.remark("The response is log(y) and the second predictor (temperature) is the known value of each of the four "
+             "data sets; all parameters are shared.")

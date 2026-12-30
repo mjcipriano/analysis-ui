@@ -263,5 +263,54 @@
   "description": "Number of patients at each step of a two-arm trial with the reasons for exclusion — CONSORT-style flow diagram.",
   "file": "attrition.csv",
   "hint": "grouped"
+ },
+ {
+  "id": "synergy_matrix",
+  "name": "Drug combination matrix (two drugs)",
+  "description": "A 6 × 6 dose matrix in triplicate, % inhibition — synergy by Bliss, HSA, Loewe and ZIP.",
+  "file": "synergy_matrix.csv",
+  "hint": "synergy"
+ },
+ {
+  "id": "pk_oral",
+  "name": "Pharmacokinetics after an oral dose",
+  "description": "Concentration–time profiles of eight subjects on two formulations — non-compartmental analysis.",
+  "file": "pk_oral.csv",
+  "hint": "pk"
+ },
+ {
+  "id": "spider_tumour",
+  "name": "Tumour change over time (spider plot)",
+  "description": "Percent change from baseline of sixteen patients in two arms.",
+  "file": "spider_tumour.csv",
+  "hint": "spider"
+ },
+ {
+  "id": "swimmer_trial",
+  "name": "Time on treatment (swimmer plot)",
+  "description": "Eighteen patients in three dose cohorts with response, progression and adverse events.",
+  "file": "swimmer_trial.csv",
+  "hint": "swimmer"
+ },
+ {
+  "id": "binding_kinetics",
+  "name": "Binding kinetics (association, four concentrations)",
+  "description": "Specific binding over time at four ligand concentrations — global fit of kon, koff and Kd.",
+  "file": "binding_kinetics.csv",
+  "hint": "xy"
+ },
+ {
+  "id": "enzyme_inhibition",
+  "name": "Enzyme inhibition (four inhibitor concentrations)",
+  "description": "Velocity against substrate at 0, 1, 3 and 10 µM inhibitor — global fit of Ki and the mechanism.",
+  "file": "enzyme_inhibition.csv",
+  "hint": "xy"
+ },
+ {
+  "id": "competition_binding",
+  "name": "Competition binding (two compounds)",
+  "description": "Radioligand (2 nM, Kd 1.5 nM) displaced by two competitors — Ki by Cheng–Prusoff.",
+  "file": "competition_binding.csv",
+  "hint": "xy"
  }
 ]

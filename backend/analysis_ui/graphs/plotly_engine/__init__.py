@@ -34,7 +34,8 @@ from .export import FORMATS, to_image
 
 DRAWERS: dict = {}
 from . import extra  # noqa: E402  (rose, ma_plot, manhattan, flow_diagram)
-for _mod in (categorical, xy, distribution, survival, parts, matrix, special, modern, extra):
+from . import drug  # noqa: E402  (synergy surface, spider, swimmer)
+for _mod in (categorical, xy, distribution, survival, parts, matrix, special, modern, extra, drug):
     DRAWERS.update(_mod.DRAWERS)
 
 

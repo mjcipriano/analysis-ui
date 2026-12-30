@@ -64,6 +64,14 @@ Schematics and figure finishing: create_schematic (empty, or from a template), s
 add_figure_elements (text, icons, arrows that stay attached to objects, shapes, own polygons and curves), \
 set_image_display (brightness and colour of microscopy or blot images; report what was applied).
 
+Curve fitting: nonlinear_regression fits built-in or typed equations to each data set; global_curve_fit fits \
+several data sets together with shared parameters (binding kinetics, enzyme inhibition, Ki).
+
+Drug discovery: analyze_plate reads a plate-reader export, takes the plate layout and returns blank-corrected, \
+normalised values, Z′ and (with `create`) dose-response or standard-curve tables; read_plate shows what is in a file. \
+Analyses drug_synergy (Bliss, HSA, Loewe, ZIP, combination index) and pk_nca (pharmacokinetics); graph types \
+synergy_map, synergy_surface, spider and swimmer.
+
 Tables, analyses, graphs and layouts can be referred to by id or by name everywhere. \
 run_analysis_on_data and render_graph_from_data work without an app window (nothing is added to the project).
 """
@@ -1510,6 +1518,121 @@ def render_graph_from_data(graph_type: str, columns: list[dict], options: dict |
         "graph": {"type": g["id"], "engine": engine, "options": options or {}},
         "data": {"columns": _columns(columns)}, "format": "png", "dpi": _dpi(dpi, 40, 300)})
     return Image(data=png, format="png")
+
+
+# ------------------------------------------------------------- plate reader
+PLATE_TABLES = ("dose_response", "standard_curve", "summary", "wells", "grid")
+
+
+def _plate_reads(path: str, text: str) -> dict:
+    if bool(path) == bool(text):
+        raise ToolError("Give either `path` (a plate-reader export on this computer) or `text` (its contents).")
+    if path:
+        src = Path(path).expanduser()
+        if not src.is_file():
+            raise ToolError(f"File not found: {src}")
+        reply = _json("POST", "/api/plate/parse-file", 120,
+                      files={"file": (src.name, src.read_bytes(), "application/octet-stream")})
+    else:
+        reply = _json("POST", "/api/plate/parse-text", 120, json={"text": text})
+    if reply.get("status") != "ok":
+        raise ToolError(f"The plate could not be read: {reply.get('message') or reply.get('detail') or 'unknown error'}")
+    return reply
+
+
+def _reads_text(reply: dict) -> str:
+    lines = [f"{reply['format']}-well plate, {len(reply['reads'])} read(s):"]
+    for i, r in enumerate(reply["reads"][:40]):
+        values = [v for row in r["values"] for v in row if v is not None]
+        span = f"{len(values)} wells, {min(values):g} to {max(values):g}" if values else "no values"
+        lines.append(f"  {i}: “{r['name']}” ({span})")
+    lines += [f"Warning: {w}" for w in reply.get("warnings") or []]
+    return "\n".join(lines)
+
+
+@tool
+def read_plate(path: str = "", text: str = "") -> str:
+    """Read a plate-reader export and say what is in it (plate format, reads,
+    value ranges). Nothing is added to the project.
+
+    Give `path` (CSV, TSV, TXT or XLSX on this computer) or `text` (pasted
+    contents). Grid-shaped blocks (row letters × column numbers), several reads
+    in one file and well lists (Well, value) are recognised.
+    """
+    return _clip(_reads_text(_plate_reads(path, text)))
+
+
+@tool
+def analyze_plate(layout: dict, path: str = "", text: str = "", blank: str = "mean", normalise: str = "none",
+                  read: str = "", reference_read: str = "", reference: str = "subtract", cv_limit: float = 20,
+                  create: list[str] | None = None) -> str:
+    """Analyse a plate read with a layout: blank subtraction, normalisation,
+    replicate statistics, Z′ and signal window, and optionally create tables.
+
+    `layout`: {"format": 96, "regions": [...]} and/or {"wells": {"B2": {...}}}.
+    A region is {"wells": "A1:A12,H1:H12", "role": "blank" | "positive" |
+    "negative" | "standard" | "sample" | "exclude", "name", "conc", "unit",
+    "series": {"start": 30, "factor": 3, "direction": "right" | "left" |
+    "down" | "up"}}. A series dilutes from `start` across the region in that
+    direction; wells with the same role, name and concentration are replicates.
+    "positive" controls are 100 % effect, "negative" (vehicle) 0 %.
+    `blank`: mean | median | none. `normalise`: none | percent_effect |
+    percent_of_negative | fold. `read` / `reference_read`: read name or number
+    from read_plate; the reference is subtracted or divided ("ratio").
+    `create`: tables to make in the open app, any of "dose_response" (XY table
+    for nonlinear_regression), "standard_curve" (for
+    interpolate_standard_curve), "summary", "wells", "grid" (plate shaped, for
+    a heatmap graph). Without `create` nothing is added and no window is needed.
+    """
+    wanted = list(create or [])
+    bad = [k for k in wanted if k not in PLATE_TABLES]
+    if bad:
+        raise ToolError(f"Unknown table {bad[0]!r}. Use any of: {', '.join(PLATE_TABLES)}.")
+    parsed = _plate_reads(path, text)
+    settings: dict[str, Any] = {"blank": blank, "normalise": normalise, "reference": reference, "cv_limit": cv_limit}
+    if read != "":
+        settings["read"] = read
+    if reference_read != "":
+        settings["reference_read"] = reference_read
+    reply = _json("POST", "/api/plate/analyze", 120,
+                  json={"reads": parsed["reads"], "layout": layout, "settings": settings})
+    if reply.get("status") != "ok":
+        raise ToolError(f"The plate could not be analysed: {reply.get('message') or reply.get('detail') or 'unknown error'}")
+    r = reply["result"]
+    q = r["qc"]
+    out = [f"Read “{r['read']}”" + (f", reference “{r['reference']}”" if r.get("reference") else "")
+           + f"; {r['format']}-well plate. Values: {r['value_label']}."]
+    if r["blank"]["value"] is not None:
+        out.append(f"Blank ({r['blank']['method']} of {r['blank']['n']} wells): {_num(r['blank']['value'])}")
+    if q["zprime"] is not None:
+        out.append(f"Z′ {q['zprime']:.3f} (robust {_num(q['zprime_robust'])}), signal window {_num(q['signal_window'])}, "
+                   f"S/B {_num(q['signal_background'])}, S/N {_num(q['signal_noise'])}. {q['verdict']}")
+    groups = r["groups"]
+    if groups:
+        rows = [[g["role"], g["name"], "" if g["conc"] is None else f"{g['conc']:.4g} {g['unit']}".strip(),
+                 str(g["n"]), _num(g["mean"]), _num(g["cv"]), _num(g["shown_mean"])] for g in groups[:MAX_ROWS]]
+        out.append(_grid(["Role", "Name", "Concentration", "n", "Mean signal", "CV %", r["value_label"]], rows,
+                         [False, False, True, True, True, True, True]))
+        if len(groups) > MAX_ROWS:
+            out.append(f"… {len(groups) - MAX_ROWS} more replicate groups (create the “summary” table to see all).")
+    out += [f"Warning: {w}" for w in r.get("warnings") or []]
+    for key in wanted:
+        t = r["tables"].get(key)
+        if not t:
+            out.append(f"No {key} table: it needs "
+                       + {"dose_response": "sample wells with concentrations.",
+                          "standard_curve": "standard wells with concentrations.",
+                          "summary": "marked wells."}.get(key, "values."))
+            continue
+        args: dict[str, Any] = {"name": t["name"], "columns": t["columns"]}
+        kind = (t.get("table") or {}).get("kind")
+        if kind:
+            info = t["table"]["columns"]
+            args = {"name": t["name"], "kind": kind, "y_title": t["table"].get("yTitle"),
+                    "columns": [{**c, **i} for c, i in zip(t["columns"], info)]}
+        res = _call("create_table", args, 120)
+        out.append(f"Created table “{res.get('name', t['name'])}” (id {res.get('id')}).")
+    return _clip("\n".join(out))
 
 
 def main():

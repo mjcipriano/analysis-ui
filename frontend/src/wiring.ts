@@ -6,6 +6,7 @@
 import { autofill, defaultsOf, levelsOf, referencedColumns } from './data'
 import { analysisView, countProblem, dataSets, errorName, isSummary, isWideView, replicateCount, TABLE_KINDS, titleColumn, xColumn } from './tables'
 import type { AnalysisItem, Catalog, GraphItem, OptionDef, Sheet, TableKind } from './types'
+import { drugRoles } from './drugRoles'
 
 export interface Def { id: string; name: string; category?: string; options: OptionDef[] }
 type Item = AnalysisItem | GraphItem
@@ -89,7 +90,7 @@ export function autofillFor(def: Def, table: Sheet, only?: string[]): Record<str
   const sheet = subset(table, only)
   const twoGroups = def.category === 'Compare two groups'
   const view = analysisView(sheet, def.id)
-  const values = autofill(def.options, view, { twoGroups })
+  const values = drugRoles(def.id, view, autofill(def.options, view, { twoGroups }))
   if (!sheet.kind) return values
 
   const byName = new Map(def.options.map((o) => [o.name, o]))

@@ -185,6 +185,24 @@ def derived_values(fit: Fit, ci: dict | None = None) -> list[dict]:
         se = math.sqrt(var) if var >= 0 else float("nan")
         out.append({"name": label, "value": v0, "lo": v0 - tcrit * se, "hi": v0 + tcrit * se})
 
+    def logged(label, fn):
+        """A positive function of several parameters: delta-method CI on its logarithm."""
+        v0 = fn(dict(p, **fixed))
+        if not v0 > 0:
+            return
+        grad = np.zeros(len(names))
+        for i, nm in enumerate(names):
+            h = 1e-6 * (abs(p[nm]) or 1e-6)
+            up, dn = dict(p, **fixed), dict(p, **fixed)
+            up[nm] += h
+            dn[nm] -= h
+            a, b = fn(up), fn(dn)
+            grad[i] = (math.log(a) - math.log(b)) / (2 * h) if a > 0 and b > 0 else float("nan")
+        var = float(grad @ fit.pcov @ grad) if np.all(np.isfinite(fit.pcov)) else float("nan")
+        half = tcrit * math.sqrt(var) if var >= 0 else float("nan")
+        out.append({"name": label, "value": v0, "lo": v0 * math.exp(-half) if half < 690 else 0.0,
+                    "hi": v0 * math.exp(half) if half < 690 else float("inf") if half == half else float("nan")})
+
     positive = lambda v: v > 0  # noqa: E731
     mono("LogEC50", "EC50", math.log10, positive)
     mono("EC50", "LogEC50", lambda v: 10 ** v, lambda v: abs(v) < 300)
@@ -214,10 +232,30 @@ def derived_values(fit: Fit, ci: dict | None = None) -> list[dict]:
             out[-1]["lo"] = out[-1]["hi"] = float("nan")   # CI of the slope spans zero
     elif mid == "michaelis_menten" and val("Vmax") is not None and val("Km") is not None:
         delta("Vmax / Km", lambda q: q["Vmax"] / q["Km"])
+    elif mid in ("assoc_kinetics", "assoc_dissoc", "dissoc_kinetics"):
+        if val("kon") is not None and val("koff") is not None and ("kon" in p or "koff" in p):
+            logged("Kd = koff / kon", lambda q: q["koff"] / q["kon"])
+            if mid == "assoc_kinetics" and val("L") is not None:
+                logged("kobs = kon·L + koff", lambda q: q["kon"] * q["L"] + q["koff"])
+        mono("Dissociation half-life (ln 2 / koff)", "koff", lambda v: math.log(2) / v, positive)
+        mono("Residence time (1 / koff)", "koff", lambda v: 1 / v, positive)
+    elif mid in ("competitive_ki", "ki_enzyme"):
+        conc, k = ("L", "KdL") if mid == "competitive_ki" else ("S", "Km")
+        if val(conc) is not None and val(k):
+            factor = 1 + val(conc) / val(k)
+            mono(f"IC50 = Ki·(1 + {conc}/{k})", "Ki", lambda v: v * factor, positive)
+        mono("LogKi", "Ki", math.log10, positive)
+    elif mid.startswith("inhib_") or mid == "morrison":
+        mono("LogKi", "Ki", math.log10, positive)
+        if mid == "inhib_mixed" and val("Ki") is not None and val("Alpha") is not None \
+                and ("Ki" in p or "Alpha" in p):
+            logged("Ki′ = Alpha·Ki (binding to the enzyme–substrate complex)", lambda q: q["Alpha"] * q["Ki"])
+        if mid == "morrison" and val("S") and val("Km"):
+            mono("Apparent Ki = Ki·(1 + S/Km)", "Ki", lambda v: v * (1 + val("S") / val("Km")), positive)
     return out
 
 
-_SCALE_PARAMS = ("EC50", "Km", "Kd", "K", "KFast", "KSlow", "k", "Vmax", "Bmax")
+_SCALE_PARAMS = ("EC50", "Km", "Kd", "K", "KFast", "KSlow", "k", "Vmax", "Bmax", "kon", "koff", "Ki", "IC50")
 
 
 def dependencies(fit: Fit) -> np.ndarray:
@@ -290,6 +328,46 @@ def _ci_of(fit: Fit, method: str) -> dict:
     return fit.profile_ci() if method == "profile" else fit.ci
 
 
+CUSTOM = ("custom", "Your own equation (type it below)")
+MODEL_CHOICES = curvefit.model_choices() + [CUSTOM]
+EQUATION_PLACEHOLDER = "Y = Bottom + (Top - Bottom) / (1 + (x / IC50)^Hill)"
+
+
+def chosen_model(model_id: str, equation: str) -> curvefit.Model:
+    """The built-in model, or the one typed by the user."""
+    return curvefit.custom_model(equation) if model_id == "custom" else MODELS[model_id]
+
+
+def user_settings(model: curvefit.Model, bounds: str, start: str) -> curvefit.Model:
+    return curvefit.with_settings(model, curvefit.parse_bounds(bounds, model),
+                                  curvefit.parse_constraints(start, model, "starting value"))
+
+
+def constant_e_warning(r: Results, model: curvefit.Model) -> None:
+    """``e`` as a factor or divisor in a typed equation is easily meant as a parameter."""
+    if model.id == "custom" and re.search(r"(?<![\w.])e(?!\w)(?!\s*(?:\^|\*\*))", model.equation):
+        r.warn("“e” in your equation is Euler’s number (2.718…), not a parameter. If you meant a parameter, give it "
+               "another name.")
+
+
+def setting_warnings(r: Results, fit: Fit, who: str = "") -> None:
+    stuck = curvefit.at_bounds(fit)
+    if stuck:
+        r.warn(f"{who}{', '.join(stuck)} ended at a bound you set. The data ask for a value outside it, and its "
+               "standard error and confidence interval cannot be relied on.")
+    if getattr(fit, "start_beaten", False):
+        r.warn(f"{who}your starting values led to a worse solution than one found automatically; the better one "
+               "is shown.")
+    m = fit.model
+    if m.auto and m.id.startswith("custom") and len(m.params) >= 5 and not m.user_starts:
+        r.warn(f"{who}starting values were found automatically by searching. With this many parameters the search "
+               "can miss the best solution, so check the plot and, if the curve is off, type starting values.")
+    switching = [p for p in fit.model.switching if p in fit.model.params]
+    if switching:
+        r.warn(f"{who}{', '.join(switching)} sets where the equation switches or steps. Its standard error assumes "
+               "the curve changes smoothly with it; consider fixing it.")
+
+
 # ====================================================== nonlinear regression
 @analysis(
     id="nonlinear_regression", name="Nonlinear regression (curve fit)", category=CATEGORY,
@@ -301,9 +379,13 @@ def _ci_of(fit: Fit, method: str) -> dict:
         opt.variables("y", "Y (each column is a data set)", opt.CONTINUOUS, min=1),
         opt.variable("group", "Split Y into data sets by", opt.ANY, required=False,
                      help="Optional. Use with a single Y column."),
-        opt.choice("model", "Model", curvefit.model_choices(), default="4pl"),
+        opt.choice("model", "Model", MODEL_CHOICES, default="4pl"),
+        opt.text("equation", "Your equation", "", placeholder=EQUATION_PLACEHOLDER, multiline=True,
+                 visible={"model": "custom"}),
         opt.text("constraints", "Fix parameters to constants", "", placeholder="e.g. Bottom=0, Top=100",
                  section="Fitting", help="Name=value pairs separated by commas."),
+        opt.text("start", "Starting values", "", placeholder="automatic", section="Fitting"),
+        opt.text("bounds", "Bounds on parameters", "", placeholder="e.g. Hill > 0, 0 < f < 1", section="Fitting"),
         opt.choice("ci_method", "Confidence intervals", [
             ("profile", "Asymmetrical (profile likelihood)"), ("asymptotic", "Symmetrical (asymptotic)")],
             default="profile", section="Fitting"),
@@ -315,8 +397,10 @@ def _ci_of(fit: Fit, method: str) -> dict:
             ("none", "None"),
             ("shared", "Do the data sets share one curve? (extra sum-of-squares F test)"),
             ("aicc", "Compare with a second model (AICc)")], default="none", section="Compare"),
-        opt.choice("model2", "Second model", curvefit.model_choices(), default="3pl",
+        opt.choice("model2", "Second model", MODEL_CHOICES, default="3pl",
                    section="Compare", visible={"compare": "aicc"}),
+        opt.text("equation2", "Equation of the second model", "", placeholder=EQUATION_PLACEHOLDER, multiline=True,
+                 section="Compare", visible={"compare": "aicc", "model2": "custom"}),
         opt.text("constraints2", "Fix parameters of the second model", "", placeholder="e.g. Bottom=0",
                  section="Compare", visible={"compare": "aicc"}),
         opt.text("interp_y", "Interpolate X at these Y values", "", placeholder="e.g. 50, 90",
@@ -334,7 +418,8 @@ def _ci_of(fit: Fit, method: str) -> dict:
     ])
 def nonlinear_regression(ctx: Context) -> Results:
     xname, sets, dropped = _xy_datasets(ctx)
-    model = MODELS[ctx.opt("model", "4pl")]
+    model = chosen_model(ctx.opt("model", "4pl"), ctx.opt("equation", ""))
+    model = user_settings(model, ctx.opt("bounds", ""), ctx.opt("start", ""))
     fixed = curvefit.parse_constraints(ctx.opt("constraints", ""), model)
     cmodel = curvefit.constrain_model(model, fixed)
     weighting = ctx.opt("weighting", "none")
@@ -371,6 +456,7 @@ def nonlinear_regression(ctx: Context) -> Results:
         prob = _fit_problem(fit)
         if prob:
             r.warn(f"Data set “{name}”: {prob}. Consider fixing a parameter or a simpler model.")
+        setting_warnings(r, fit, f"Data set “{name}”: ")
         n_in = len(data_used[name][0])
         if fit.n < n_in:
             r.warn(f"Data set “{name}”: {n_in - fit.n} point(s) with X ≤ 0 were excluded because "
@@ -378,8 +464,13 @@ def nonlinear_regression(ctx: Context) -> Results:
     if dropped:
         r.warn(f"{dropped} row(s) with a missing X or Y value were ignored.")
 
-    r.text(f"{model.name}\n{cmodel.equation}" + (f"\n{model.description}" if model.description else ""),
-           title="Model")
+    constant_e_warning(r, cmodel)
+
+    description = model.description
+    if model.id == "custom":
+        description = (f"x is {xname}; fitted parameters: {', '.join(cmodel.params)}."
+                       + (" log is the natural logarithm." if "log(" in model.equation else ""))
+    r.text(f"{model.name}\n{cmodel.equation}" + (f"\n{description}" if description else ""), title="Model")
 
     ds_col = [("dataset", "Data set", "text")] if multi else []
 
@@ -509,6 +600,7 @@ def nonlinear_regression(ctx: Context) -> Results:
 
     # ---- plots
     log_x = _use_log_x(ctx.opt("x_axis", "auto"), model, [d[0] for d in data_used.values()])
+    zero_x = model.nonneg_x or model.auto        # points at X ≤ 0 may be in the fit but not on a log axis
     yname = ctx.options["y"][0] if len(ctx.options["y"]) == 1 else "Y"
     if ctx.opt("show_plot", True):
         fig, ax = new_figure(6, 4)
@@ -518,7 +610,10 @@ def nonlinear_regression(ctx: Context) -> Results:
             ax.scatter(x[m], y[m], s=18, color=c, alpha=0.8, label=name if multi else None, zorder=3)
             fit = fits.get(name)
             if fit is not None:
-                g = _grid(float(fit.x.min()), float(fit.x.max()), log_x)
+                x_lo = float(fit.x.min())
+                if log_x and zero_x and np.any(fit.x > 0):
+                    x_lo = float(fit.x[fit.x > 0].min())
+                g = _grid(x_lo, float(fit.x.max()), log_x)
                 with np.errstate(all="ignore"):
                     ax.plot(g, fit.predict(g), color=c, lw=1.6, zorder=2)
                     if ctx.opt("show_band", False):
@@ -548,6 +643,13 @@ def nonlinear_regression(ctx: Context) -> Results:
         r.plot("Residuals", fig)
 
     gopts = {"x": xname, "y": list(ctx.options["y"]), "group": ctx.options.get("group"), "fit": model.id}
+    if model.auto or model.user_starts or model.user_bounded:     # so that the graph draws the same curve
+        for graph_key, key in (("fit_equation", "equation"), ("fit_constraints", "constraints"),
+                               ("fit_start", "start"), ("fit_bounds", "bounds")):
+            if ctx.opt(key, "") and (key != "equation" or model.id == "custom"):
+                gopts[graph_key] = ctx.opt(key)
+        if weighting != "none":
+            gopts["fit_weighting"] = weighting
     if log_x:
         gopts["x_scale"] = "log10"
     r.graph("Create an XY graph with this fit", "xy", gopts)
@@ -555,7 +657,8 @@ def nonlinear_regression(ctx: Context) -> Results:
 
 
 def _nlr_summary(model, fits: dict[str, Fit], failed: dict, ci_method: str = "asymptotic") -> str:
-    key = next((k for k in ("EC50", "LogEC50", "Km", "Kd", "K", "k", "Slope") if k in next(iter(fits.values())).params), None)
+    key = next((k for k in ("EC50", "LogEC50", "Km", "Kd", "K", "k", "Slope", "Ki", "koff", "IC50")
+                if k in next(iter(fits.values())).params), None)
     parts = []
     for name, fit in fits.items():
         lead = f"{name}: " if len(fits) + len(failed) > 1 else ""
@@ -611,8 +714,8 @@ def _compare_shared(r: Results, model, fixed, fits: dict[str, Fit], weighting: s
 
 
 def _compare_aicc(r: Results, ctx: Context, model, fits: dict[str, Fit], weighting: str, multi: bool) -> str:
-    model2 = MODELS[ctx.opt("model2", "3pl")]
-    if model2.id == model.id:
+    model2 = chosen_model(ctx.opt("model2", "3pl"), ctx.opt("equation2", ""))
+    if model2.id == model.id and model2.equation == model.equation:
         r.warn("The second model is the same as the first; choose a different model to compare.")
         return ""
     fixed2 = curvefit.parse_constraints(ctx.opt("constraints2", ""), model2)

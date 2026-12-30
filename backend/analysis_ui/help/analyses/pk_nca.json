@@ -1,0 +1,177 @@
+{
+ "summary": "Non-compartmental pharmacokinetics: Cmax, Tmax, AUC, terminal half-life, clearance, volume of distribution and MRT for every subject, with group summaries.",
+ "when": [
+  "You measured drug concentrations at several times after a single dose and want exposure and disposition parameters without fitting a compartment model.",
+  "You compare exposure between formulations, doses or species.",
+  "You have one sample per animal at each time and want the parameters of the mean profile."
+ ],
+ "data": "Time after dose and concentration, either one row per sample with subject (and optionally group and dose) columns, or one time column and one column per subject. Entries such as BLQ or <0.5 are understood.",
+ "assumptions": [
+  {
+   "text": "Sampling covers the peak and enough of the decline to estimate the terminal slope.",
+   "check": "Look at the profile plot: at least three points should fall on the dashed line, spanning about two half-lives or more."
+  },
+  {
+   "text": "Elimination is first order (linear kinetics) over the concentration range.",
+   "check": "Compare dose-normalised AUC across doses; it should not change with dose."
+  },
+  {
+   "text": "The dose is a single dose given to a drug-free subject.",
+   "check": "Pre-dose samples should be below the limit of quantification. Multiple-dose (steady-state) intervals need a different analysis."
+  },
+  {
+   "text": "Less than about 20 % of AUC(0–∞) is extrapolated.",
+   "check": "See the Extrapolated (%) column; profiles above 20 % are flagged."
+  }
+ ],
+ "alternatives": [
+  {
+   "analysis": "auc",
+   "when": "You only need the area under a curve that is not a drug concentration, such as a glucose tolerance test."
+  },
+  {
+   "analysis": "nonlinear_regression",
+   "when": "You want to fit an explicit exponential model to the curve instead."
+  },
+  {
+   "analysis": "ttest_unpaired",
+   "when": "You then compare one parameter (often log AUC or log Cmax) between two groups."
+  }
+ ],
+ "interpret": [
+  "Cmax and Tmax are simply the highest sample and its time: they depend on how densely you sampled.",
+  "AUC(0–∞) adds Clast/λz to the measured area; if that part is large, the half-life and clearance are uncertain.",
+  "After an oral or other extravascular dose only CL/F and Vz/F are identifiable, because the fraction absorbed F is unknown.",
+  "A very long apparent half-life after oral dosing may reflect slow absorption (flip-flop kinetics) rather than slow elimination.",
+  "Summarise exposure parameters with geometric means and geometric CV, Tmax with median and range."
+ ],
+ "report": "Give the method (non-compartmental), the AUC rule, how the terminal points were chosen and how values below the limit of quantification were treated; report geometric mean (CV%) and median (range) for Tmax, with the number of subjects.",
+ "pitfalls": [
+  "Entering concentrations and dose in units that do not match the unit settings, which shifts clearance by orders of magnitude.",
+  "Replacing BLQ values with half the limit after the peak, which bends the terminal slope.",
+  "Accepting a half-life fitted to three points in a distribution phase.",
+  "Averaging subjects' concentrations first and then computing parameters when individual profiles are available."
+ ],
+ "details": "AUC and AUMC are computed from time 0 to the last quantifiable sample by linear trapezoids, or linear up / log down. λz is the negative slope of ln C against t over the last n ≥ 3 points (after Tmax; after the end of an infusion), choosing the best adjusted R² and preferring more points when within 0.0001. AUC(0–∞) = AUClast + Clast/λz; AUMC(0–∞) = AUMClast + Tlast·Clast/λz + Clast/λz²; MRT = AUMC/AUC (minus Tinf/2 for infusion); CL = dose/AUC; Vz = dose/(λz·AUC); Vss = CL·MRT for intravenous doses. For an IV bolus C0 is back-extrapolated from the first two samples.",
+ "references": [
+  "Gibaldi M, Perrier D. Pharmacokinetics, 2nd ed. New York: Marcel Dekker; 1982.",
+  "Gabrielsson J, Weiner D. Non-compartmental analysis. Methods in Molecular Biology 2012;929:377–389."
+ ],
+ "sample": "pk_oral",
+ "options": {
+  "layout": {
+   "help": "How the concentrations are arranged.",
+   "info": "Either layout gives the same results; use the one your laboratory system exports.",
+   "choices": {
+    "long": "One row for every sample, with the subject's name in its own column.",
+    "wide": "Samples at shared times: one row per time and one column per subject."
+   }
+  },
+  "time": {
+   "help": "Time after the dose of every sample, in the unit chosen below. Actual times are better than planned times."
+  },
+  "conc": {
+   "help": "Measured concentration. Text such as BLQ, BLOQ, ND or <1 marks a sample below the limit of quantification; an empty cell means no sample."
+  },
+  "subject": {
+   "help": "Identifies the animal or person. Without it, samples sharing a time are averaged into one profile per group.",
+   "info": "With destructive sampling (one animal per time point, as in many mouse studies) leave this empty: the mean concentration at each time is analysed, which gives one set of parameters per group and no between-subject variability."
+  },
+  "group": {
+   "help": "Optional column such as treatment, dose level or formulation; summaries are given per group."
+  },
+  "columns": {
+   "help": "One concentration column per subject, all measured at the times in the time column."
+  },
+  "route": {
+   "help": "How the dose was given; it sets how the profile starts and which parameters are defined.",
+   "info": "For intravenous doses the bioavailability is complete, so CL, Vz and Vss are true values; otherwise only CL/F and Vz/F can be obtained.",
+   "choices": {
+    "extravascular": "Oral, subcutaneous, intraperitoneal and others: concentration 0 at time 0; MRT includes absorption.",
+    "iv_bolus": "Rapid injection: the concentration at time 0 (C0) is back-extrapolated from the first two samples.",
+    "iv_infusion": "Constant-rate infusion: enter its duration; half of it is subtracted from MRT."
+   }
+  },
+  "dose": {
+   "help": "The dose given to every subject, in the dose unit below. Needed for clearance and volume."
+  },
+  "dose_column": {
+   "help": "Use when subjects received different doses (or doses per body weight): the dose of each row's subject.",
+   "info": "Every row of one subject must show the same dose. It takes precedence over the single dose."
+  },
+  "tinf": {
+   "help": "Duration of the infusion, in the same unit as the sampling times."
+  },
+  "auc_method": {
+   "help": "How the area between two samples is calculated.",
+   "info": "Concentrations fall exponentially after absorption ends, so straight lines overestimate the area on the way down, especially with widely spaced samples. The logarithmic rule follows the exponential exactly.",
+   "choices": {
+    "linlog": "Straight lines while concentrations rise or stay level, logarithmic interpolation where they fall.",
+    "linear": "Straight lines everywhere. Some protocols ask for it."
+   }
+  },
+  "lz_method": {
+   "help": "Which samples define the terminal half-life.",
+   "info": "The automatic rule picks the set of last points with the best straight line on the log scale. Check the plot: if the points it chose are not part of the elimination phase, give a time window instead, ideally fixed in advance in the protocol.",
+   "choices": {
+    "best": "The last n ≥ 3 samples with the highest adjusted R².",
+    "window": "All samples above zero between the two times you enter."
+   }
+  },
+  "lz_from": {
+   "help": "First time of the terminal window; empty means from the start."
+  },
+  "lz_to": {
+   "help": "Last time of the terminal window; empty means to the end."
+  },
+  "lloq": {
+   "help": "Concentrations below this value are treated like BLQ.",
+   "info": "Use the lower limit of quantification of the assay, in the concentration unit of the table."
+  },
+  "blq": {
+   "help": "What to do with samples below the limit that come after the first measurable one.",
+   "info": "Before the first measurable sample such values always count as 0. Later ones are usually left out, so that they neither pull down the area nor bend the terminal slope.",
+   "choices": {
+    "exclude": "Ignore the sample; the trapezoid joins its neighbours.",
+    "zero": "Count it as concentration 0, which lowers AUC; use only if your protocol says so."
+   }
+  },
+  "conc_unit": {
+   "help": "Unit of the concentrations.",
+   "info": "Used to convert dose/AUC into a clearance in litres. Molar units also need the molecular weight.",
+   "choices": {
+    "ng/mL": "Nanograms per millilitre.",
+    "µg/mL": "Micrograms per millilitre.",
+    "mg/L": "Milligrams per litre (same as µg/mL).",
+    "µg/L": "Micrograms per litre (same as ng/mL).",
+    "pg/mL": "Picograms per millilitre.",
+    "nM": "Nanomolar; enter the molecular weight.",
+    "µM": "Micromolar; enter the molecular weight."
+   }
+  },
+  "dose_unit": {
+   "help": "Unit of the dose.",
+   "info": "With a per-kilogram dose, clearance and volume are also reported per kilogram.",
+   "choices": {
+    "mg": "Milligrams per subject.",
+    "µg": "Micrograms per subject.",
+    "ng": "Nanograms per subject.",
+    "g": "Grams per subject.",
+    "mg/kg": "Milligrams per kilogram of body weight.",
+    "µg/kg": "Micrograms per kilogram of body weight."
+   }
+  },
+  "time_unit": {
+   "help": "Unit of the sampling times.",
+   "info": "Only the labels of AUC, half-life and clearance change; no conversion is made.",
+   "choices": {
+    "h": "Hours.",
+    "min": "Minutes.",
+    "day": "Days."
+   }
+  },
+  "mol_weight": {
+   "help": "Molecular weight of the compound, used to turn molar concentrations into mass for clearance and volume."
+  }
+ }
+}

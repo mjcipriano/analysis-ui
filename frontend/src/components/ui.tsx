@@ -38,6 +38,7 @@ const paths: Record<string, ReactNode> = {
   edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.500 6.500l4 4" /></>,
   image: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.500" cy="10" r="1.500" /><path d="M21 16l-5-5-8 8" /></>,
   link: <><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500" /><path d="M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500" /></>,
+  grid: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8" cy="10" r="1.400" /><circle cx="12" cy="10" r="1.400" /><circle cx="16" cy="10" r="1.400" /><circle cx="8" cy="14.500" r="1.400" /><circle cx="12" cy="14.500" r="1.400" /><circle cx="16" cy="14.500" r="1.400" /></>,
   layers: <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></>,
 }
 

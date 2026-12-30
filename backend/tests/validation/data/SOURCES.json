@@ -7,6 +7,14 @@
    }
   ]
  },
+ "Bennett5.dat": {
+  "sources": [
+   {
+    "sha256": "e2be71fffe2a78821361ff3e71eef4549df7015911e3e8e893f3914829872ab4",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Bennett5.dat"
+   }
+  ]
+ },
  "BoxBOD.dat": {
   "sources": [
    {
@@ -15,11 +23,35 @@
    }
   ]
  },
+ "Chwirut1.dat": {
+  "sources": [
+   {
+    "sha256": "a934a583464358c8cb3f67d27a016c15ab90dadfbf5303079b33dd284134b55b",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Chwirut1.dat"
+   }
+  ]
+ },
+ "Chwirut2.dat": {
+  "sources": [
+   {
+    "sha256": "968142c6f5427d87b1fed1e1bfc8cfce1f7ae8c6b89d3fbfb4960d7ced3c1e11",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Chwirut2.dat"
+   }
+  ]
+ },
  "DanWood.dat": {
   "sources": [
    {
     "sha256": "e8d05d54bc3646796cf8d5291c5e39c826049df4771587263357d76c18c393c2",
     "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/DanWood.dat"
+   }
+  ]
+ },
+ "ENSO.dat": {
+  "sources": [
+   {
+    "sha256": "f27b059fb680f986a0eb44a54fa4705bff1bd2ba4b0214bb680c19e2d66f2972",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/ENSO.dat"
    }
   ]
  },
@@ -43,6 +75,70 @@
    }
   ]
  },
+ "Gauss1.dat": {
+  "sources": [
+   {
+    "sha256": "c7ce799e2a6667ae682152a816e7105645d0ae50acf968339862ace9dd51e8f2",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Gauss1.dat"
+   }
+  ]
+ },
+ "Gauss2.dat": {
+  "sources": [
+   {
+    "sha256": "77182830681f7b4ec1eab70e44e2e63b793022a779a40e495201ee3a4a63f618",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Gauss2.dat"
+   }
+  ]
+ },
+ "Gauss3.dat": {
+  "sources": [
+   {
+    "sha256": "14c252a4d796a582af55f3a4fa5f4be3b32cd02798073a526cc5ced565117a03",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Gauss3.dat"
+   }
+  ]
+ },
+ "Hahn1.dat": {
+  "sources": [
+   {
+    "sha256": "251ab6520101c6a14d50a3f3b9472b4ab9f720852efbd735c7a3aee12a9c65f5",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Hahn1.dat"
+   }
+  ]
+ },
+ "Kirby2.dat": {
+  "sources": [
+   {
+    "sha256": "64f9f1c525a76d0ca56de05bf8f053dcced5f91a6eeb156051dbcb5b9b81c374",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Kirby2.dat"
+   }
+  ]
+ },
+ "Lanczos1.dat": {
+  "sources": [
+   {
+    "sha256": "42a9c2d11fd7cbfd88f9d1e56e25fc9ec8fe89a684f452feee74c0f59ede0efc",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Lanczos1.dat"
+   }
+  ]
+ },
+ "Lanczos2.dat": {
+  "sources": [
+   {
+    "sha256": "4a3aaac05a11811d36c473bb505f8c9183b4060a3586a876813bedd81290116f",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Lanczos2.dat"
+   }
+  ]
+ },
+ "Lanczos3.dat": {
+  "sources": [
+   {
+    "sha256": "1a9fc8e9adefdd5222ce99d71e640605b4093778af3b31f0f186bd1036cece09",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Lanczos3.dat"
+   }
+  ]
+ },
  "Longley.json": {
   "sources": [
    {
@@ -52,6 +148,22 @@
    {
     "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
     "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "MGH09.dat": {
+  "sources": [
+   {
+    "sha256": "6913c6e6f158da10d70154b6288883e81bc17f69e6092ae87ad44977552d18bf",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/MGH09.dat"
+   }
+  ]
+ },
+ "MGH10.dat": {
+  "sources": [
+   {
+    "sha256": "f89e5ff39d3b77dcb8bd6df9c5f93ff9872350aadc902b68d718ee229c484fb4",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/MGH10.dat"
    }
   ]
  },
@@ -71,11 +183,35 @@
    }
   ]
  },
+ "Misra1b.dat": {
+  "sources": [
+   {
+    "sha256": "521c50ed2063858bfa577c1413fbc07644c8425c8cd2819da004efc3c7b5c705",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1b.dat"
+   }
+  ]
+ },
+ "Misra1c.dat": {
+  "sources": [
+   {
+    "sha256": "bf51450b3582c2bdc660fe4e7554db3210c8546b1b03429b092b6d57a5d48404",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1c.dat"
+   }
+  ]
+ },
  "Misra1d.dat": {
   "sources": [
    {
     "sha256": "55a26f4017fe7580cc59692527068d29c94f95f27ca1f4472916d3ac29b663f8",
     "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1d.dat"
+   }
+  ]
+ },
+ "Nelson.dat": {
+  "sources": [
+   {
+    "sha256": "fc368adf8ac8c17658d3be390c73382398a17fd97786bcb83dd979e3c5946514",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Nelson.dat"
    }
   ]
  },
@@ -124,6 +260,14 @@
    {
     "sha256": "5bcbb16649254975701acb2e07a5658a2248ce90cc22bc6f52e35e2a4cc0ee9e",
     "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Rat43.dat"
+   }
+  ]
+ },
+ "Roszman1.dat": {
+  "sources": [
+   {
+    "sha256": "b62c19e840e9686ed11732bd45398e07efc240cb542ac11f1b7b77368f5a89e0",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Roszman1.dat"
    }
   ]
  },
@@ -204,6 +348,14 @@
    {
     "sha256": "aa610b390c8d947ec258e32df0f43467fcb1820f47c5ce25a993ae1d9c715ae7",
     "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs09.dat"
+   }
+  ]
+ },
+ "Thurber.dat": {
+  "sources": [
+   {
+    "sha256": "b66224bd6ec25754af5ec16f00b25ce18ccc8c09b40ebe0acf8515d01abec0a4",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Thurber.dat"
    }
   ]
  },

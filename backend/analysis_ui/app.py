@@ -51,6 +51,8 @@ app.add_middleware(OriginGuard)                # added last = outermost
 if _export_router is not None:
     app.include_router(_export_router)
 app.include_router(_claude_router)             # "Connect to Claude"
+from .plate_api import router as _plate_router  # noqa: E402
+app.include_router(_plate_router)              # plate-reader import
 
 if os.environ.get("AUI_DESKTOP"):      # the desktop application (analysis_ui.desktop): open / save / single instance
     from .desktop_api import router as _desktop_router
