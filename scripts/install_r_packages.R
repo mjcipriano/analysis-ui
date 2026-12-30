@@ -16,10 +16,20 @@ if (file.access(.libPaths()[1], 2) != 0) {
   }
 }
 message("R library: ", .libPaths()[1])
+# Where the packages come from: CRAN, or the repository named in AUI_CRAN_REPO (a mirror, or Posit Public Package
+# Manager, which has ready-built packages for Linux as well: nothing has to be compiled).
+repo <- Sys.getenv("AUI_CRAN_REPO")
+if (!nzchar(repo)) repo <- "https://cloud.r-project.org"
+if (grepl("__linux__", repo, fixed = TRUE)) {
+  # Posit's server sends ready-built Linux packages only to an R that says which one it is
+  options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(),
+                                  paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))
+}
+message(R.version.string, " on ", R.version$platform, ", package type ", .Platform$pkgType, ", repository ", repo)
 missing <- setdiff(pkgs, rownames(installed.packages()))
 if (length(missing)) {
   message("Installing: ", paste(missing, collapse = ", "))
-  install.packages(missing, repos = "https://cloud.r-project.org")
+  install.packages(missing, repos = repo)
   failed <- setdiff(missing, rownames(installed.packages()))
   if (length(failed)) {
     message("Could not install: ", paste(failed, collapse = ", "))

@@ -47,6 +47,8 @@ RUN_LIMIT = 90          # an analysis or a graph
 COMPOSE_LIMIT = 60      # a figure ("Composing…")
 EXPORT_LIMIT = 90       # one exported file
 START_LIMIT = 240       # the first start of a frozen application
+ACTION_LIMIT = 30       # a click, a wait for something to appear
+PAGE_LIMIT = 30         # a call into the page that has no time limit of its own (evaluate: none at all)
 
 #: JavaScript: is a picture really there inside this element? A loaded image, or the drawing as page content
 #: (which may sit in a shadow root).
@@ -105,6 +107,90 @@ def kill_tree(proc: subprocess.Popen | None) -> None:
         proc.wait(timeout=15)
 
 
+# ================================================= nothing may wait for ever
+class Guard:
+    """Playwright waits for ever for a page that has stopped answering (``evaluate`` has no time limit at all).
+    Every call into the page runs under :meth:`limit`: past it the application is killed, which ends the call,
+    the step fails with what was waited for, and the run goes on with a fresh start of the application."""
+
+    def __init__(self, app):
+        self.app = app
+        self.hung = ""                 # set when something was cut off: the application must be started again
+
+    def cut_off(self, why: str) -> None:
+        self.hung = why
+        log(f"HANG: {why}")
+        for line in self.app.diagnose():
+            log(f"HANG:   {line}")
+        desktop_screenshot(self.app.out / "screenshots" / f"hang-{int(time.time())}.png")
+        self.app.kill()
+
+    @contextlib.contextmanager
+    def limit(self, seconds: float, what: str):
+        done = threading.Event()
+
+        def watch() -> None:
+            if done.wait(seconds):
+                return
+            self.cut_off(f"the window stopped answering: no answer to {what} within {seconds:.0f} s")
+            if not done.wait(20) and IS_WINDOWS:          # the web view's processes outlived the application
+                subprocess.run(["taskkill", "/T", "/F", "/IM", "msedgewebview2.exe"], capture_output=True)
+
+        threading.Thread(target=watch, daemon=True).start()
+        try:
+            yield
+        except BaseException as exc:
+            if self.hung:
+                raise AssertionError(f"{self.hung} ({type(exc).__name__})") from None
+            raise
+        finally:
+            done.set()
+
+
+class Bounded:
+    """A Playwright page, locator or keyboard whose calls cannot hang the test (see :class:`Guard`)."""
+
+    #: calls that have a time limit of their own in Playwright
+    TIMED = {"click", "fill", "wait_for", "wait_for_selector", "reload", "screenshot", "inner_text",
+             "get_attribute", "bounding_box", "goto"}
+
+    def __init__(self, target, guard: Guard, name: str):
+        self._target, self._guard, self._name = target, guard, name
+
+    def __getattr__(self, attr: str):
+        value = getattr(self._target, attr)
+        if attr in ("first", "last", "keyboard", "mouse"):
+            return Bounded(value, self._guard, f"{self._name}.{attr}")
+        if not callable(value) or attr in ("on", "remove_listener", "set_default_timeout"):
+            return value
+        if attr in ("locator", "nth"):                                   # nothing is sent to the page yet
+            return lambda *a, **k: Bounded(value(*a, **k), self._guard, f"{self._name}.{attr}({str(a[0])[:60]!r})")
+
+        def call(*args, **kwargs):
+            seconds = (kwargs.get("timeout") or ACTION_LIMIT * 1000) / 1000 + 10 if attr in self.TIMED else PAGE_LIMIT
+            what = f"{self._name}.{attr}({' '.join(str(args[0]).split())[:90] if args else ''})"
+            with self._guard.limit(seconds, what):
+                return value(*args, **kwargs)
+
+        return call
+
+    def wait_for_function(self, expression: str, *, arg=None, timeout: float = ACTION_LIMIT * 1000):
+        """A long wait in short pieces: between them the page must answer, so that a page that has stopped is
+        told apart from a slow one within half a minute."""
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        deadline = time.monotonic() + timeout / 1000
+        while True:
+            piece = max(0.5, min(10.0, deadline - time.monotonic()))
+            try:
+                with self._guard.limit(piece + 20, f"a wait for {' '.join(expression.split())[:90]}"):
+                    return self._target.wait_for_function(expression, arg=arg, timeout=piece * 1000, polling=100)
+            except PlaywrightTimeout:
+                with self._guard.limit(20, "a plain question to the page during a long wait"):
+                    self._target.evaluate("1")
+                if time.monotonic() >= deadline:
+                    raise
+
+
 # ====================================================================== report
 class Report:
     def __init__(self, out: Path):
@@ -156,6 +242,7 @@ class App:
         self.chrome: subprocess.Popen | None = None
         self.browser = None
         self.page = None
+        self.guard = Guard(self)
         self.url = ""
         self.port = None if self.mode == "window" else free_port()
         self.debug_port = free_port()             # the same for every start: the web view keeps its arguments
@@ -246,7 +333,8 @@ class App:
             need(self.proc.poll() is None, f"the application ended with code {self.proc.returncode}")
             need(time.monotonic() < deadline, f"cannot attach to the window at {endpoint}: {problem}\n{self.app_log()[-1500:]}")
             time.sleep(1)
-        self.page.set_default_timeout(60_000)
+        self.page = Bounded(self.page, self.guard, "page")
+        self.page.set_default_timeout(ACTION_LIMIT * 1000)
         self.page.on("console", lambda m: self.console.append(f"{m.type}: {m.text}"))
         self.page.on("pageerror", lambda e: self.page_errors.append(str(e)))
         # error toasts disappear after a few seconds: keep what they said
@@ -288,10 +376,50 @@ class App:
             time.sleep(3)                                   # the web view's own processes end after the application
         return f"ended {time.monotonic() - began:.1f} s after quit, code {self.proc.returncode}"
 
+    # ------------------------------------------------- is it still answering?
+    def answers(self, seconds: float) -> bool:
+        """Does the page answer within ``seconds``? (Nothing is killed when it does not.)"""
+        if self.page is None:
+            return False
+        try:
+            with self.guard.limit(seconds + 30, "a plain question to the page"):
+                self.page._target.wait_for_function("() => true", timeout=seconds * 1000, polling=100)
+            return True
+        except Exception:
+            return False
+
+    def window_thread_answers(self, seconds: float = 8) -> bool:
+        """Does the thread that owns the window still work? (Reading the zoom goes through it.)"""
+        try:
+            return http_json(f"{self.url}/api/desktop/zoom", {"action": "get"}, timeout=seconds).get("status") == "ok"
+        except (OSError, ValueError, urllib.error.URLError):
+            return False
+
+    def diagnose(self) -> list[str]:
+        """What can be told about the application from outside the page."""
+        out = []
+        if self.proc is not None:
+            out.append(f"application process: {'running' if self.proc.poll() is None else f'ended with code {self.proc.returncode}'}")
+        try:
+            http_json(f"{self.url}/api/desktop/ping", timeout=5)
+            out.append("server: answers")
+        except Exception as exc:
+            out.append(f"server: does not answer ({type(exc).__name__})")
+        if self.mode == "window":
+            out.append(f"thread of the window: {'answers' if self.window_thread_answers(5) else 'does not answer'}")
+            if IS_WINDOWS:
+                with contextlib.suppress(Exception):
+                    out.append(f"window: {WindowsInput(self.lock()['pid']).state()}")
+        return out
+
+    def kill(self) -> None:
+        kill_tree(self.proc)
+        kill_tree(self.chrome)
+
     def close_browser(self) -> None:
         if self.browser is not None:
-            if self.mode != "window":
-                with contextlib.suppress(Exception):
+            if self.mode != "window" and not self.guard.hung:
+                with contextlib.suppress(Exception), self.guard.limit(20, "closing the browser"):
                     self.browser.new_browser_cdp_session().send("Browser.close")
             with contextlib.suppress(Exception):
                 self.browser.close()
@@ -316,7 +444,8 @@ class WindowsInput:
     """Real keyboard and mouse input (SendInput), which goes through the web view's own handling of keys and the
     wheel — what the DevTools protocol bypasses."""
 
-    VK = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "0": 0x30, "plus": 0xBB, "minus": 0xBD, "f24": 0x87}
+    VK = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "esc": 0x1B, "f10": 0x79, "0": 0x30, "plus": 0xBB, "minus": 0xBD,
+          "f24": 0x87}
 
     def __init__(self, pid: int):
         import ctypes
@@ -380,21 +509,66 @@ class WindowsInput:
         item.u.mi = self.MOUSEINPUT(dx=0, dy=0, mouseData=delta & 0xFFFFFFFF, dwFlags=0x0800, time=0, dwExtraInfo=0)
         return item
 
-    def foreground(self) -> None:
-        self._send(self._key("alt"), self._key("alt", up=True))      # lets this process change the foreground window
-        self.user32.ShowWindow(self.hwnd, 9)
-        self.user32.SetForegroundWindow(self.hwnd)
-        time.sleep(0.5)
+    def activate(self) -> None:
+        """Bring the window to the front the way a person does, with a click on its title bar. No key is pressed:
+        a tap of Alt (the usual trick to be allowed to do this) is exactly what may stop the application."""
+        ctypes, wintypes, user32 = self.ctypes, self.wintypes, self.user32
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        flags = 0x0001 | 0x0002 | 0x4000                    # keep size and place; do not wait for the window
+        if user32.IsIconic(self.hwnd):
+            user32.ShowWindowAsync(self.hwnd, 9)
+        user32.SetWindowPos(self.hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, flags)          # above everything …
+        rect = wintypes.RECT()
+        user32.GetWindowRect(self.hwnd, ctypes.byref(rect))
+        client = wintypes.POINT(0, 0)
+        user32.ClientToScreen(self.hwnd, ctypes.byref(client))
+        self.click_screen((rect.left + rect.right) // 2, (rect.top + client.y) // 2)    # the title bar
+        user32.SetWindowPos(self.hwnd, ctypes.c_void_p(-2), 0, 0, 0, 0, flags)          # … and back to normal
+        time.sleep(0.7)                                     # so that the next click is not a double click
+        if user32.GetForegroundWindow() != self.hwnd:
+            # allowed to change the foreground window when this thread shares the input of the one in front
+            mine = ctypes.windll.kernel32.GetCurrentThreadId()
+            other = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+            user32.AttachThreadInput(mine, other, True)
+            try:
+                user32.SetForegroundWindow(self.hwnd)
+                user32.BringWindowToTop(self.hwnd)
+            finally:
+                user32.AttachThreadInput(mine, other, False)
+            time.sleep(0.5)
+        if user32.GetForegroundWindow() != self.hwnd:
+            log("the application's window could not be brought to the front")
+
+    def state(self) -> str:
+        """What Windows says about the window: is it in its menu, has its thread stopped taking messages?"""
+        ctypes, wintypes, user32 = self.ctypes, self.wintypes, self.user32
+
+        class GUITHREADINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hwndActive", wintypes.HWND),
+                        ("hwndFocus", wintypes.HWND), ("hwndCapture", wintypes.HWND), ("hwndMenuOwner", wintypes.HWND),
+                        ("hwndMoveSize", wintypes.HWND), ("hwndCaret", wintypes.HWND), ("rcCaret", wintypes.RECT)]
+
+        info = GUITHREADINFO()
+        info.cbSize = ctypes.sizeof(info)
+        thread = user32.GetWindowThreadProcessId(self.hwnd, None)
+        if not user32.GetGUIThreadInfo(thread, ctypes.byref(info)):
+            return "state unknown"
+        menu = "IN MENU MODE" if info.flags & (0x04 | 0x08 | 0x10) else "not in a menu"
+        stuck = "NOT RESPONDING" if user32.IsHungAppWindow(self.hwnd) else "responding"
+        return f"{menu}, {stuck} (flags {info.flags:#x})"
+
+    def click_screen(self, x: int, y: int) -> None:
+        self.user32.SetCursorPos(int(x), int(y))
+        for flag in (0x0002, 0x0004):                                 # left button down, up
+            item = self.INPUT(type=0)
+            item.u.mi = self.MOUSEINPUT(dx=0, dy=0, mouseData=0, dwFlags=flag, time=0, dwExtraInfo=0)
+            self._send(item)
 
     def click_css(self, x: float, y: float, dpr: float) -> None:
         """A real click at CSS pixel (x, y) of the page."""
         point = self.wintypes.POINT(0, 0)
         self.user32.ClientToScreen(self.hwnd, self.ctypes.byref(point))
-        self.user32.SetCursorPos(int(point.x + x * dpr), int(point.y + y * dpr))
-        for flag in (0x0002, 0x0004):                                 # left button down, up
-            item = self.INPUT(type=0)
-            item.u.mi = self.MOUSEINPUT(dx=0, dy=0, mouseData=0, dwFlags=flag, time=0, dwExtraInfo=0)
-            self._send(item)
+        self.click_screen(point.x + x * dpr, point.y + y * dpr)
 
     def chord(self, *names: str) -> None:
         for n in names:
@@ -434,7 +608,7 @@ class Suite:
         return self.app.page
 
     def scenario(self, name: str, fn) -> bool:
-        if self.args.only and not any(o in name for o in self.args.only.split(",")) and name != "start":
+        if self.args.only and not any(o in name for o in self.args.only.split(",")) and not name.startswith("start"):
             return True
         self.count += 1
         log(f"--- {name}")
@@ -458,7 +632,11 @@ class Suite:
             status, detail = "failed", f"{type(exc).__name__}: {str(exc)[:1500]}"
             log(traceback.format_exc())
         slug = f"{self.count:02d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}"
-        if self.app.page is not None:
+        if status == "failed" and self.app.page is not None and not self.app.guard.hung and not self.app.answers(15):
+            self.app.guard.cut_off("the window stopped answering during this step")
+        if self.app.guard.hung and self.app.guard.hung not in detail:
+            status, detail = "failed", f"{self.app.guard.hung}. {detail}"
+        if self.app.page is not None and not self.app.guard.hung:
             try:
                 self.app.page.screenshot(path=str(self.report.out / "screenshots" / f"{slug}.png"), timeout=20_000)
                 shot = f"screenshots/{slug}.png"
@@ -467,9 +645,82 @@ class Suite:
         if status == "failed":
             desktop_screenshot(self.report.out / "screenshots" / f"{slug}-screen.png")
             (self.report.out / f"{slug}-app.log").write_text(self.app.app_log()[-20000:], encoding="utf-8")
-            self._recover()
+            # artifacts may be out of reach of whoever reads this: the end of the app's log goes to the job log too
+            log(f"the last lines of the app's log:\n" + "\n".join(self.app.app_log().splitlines()[-40:]))
+            log(f"the last messages of the page's console: {self.app.console[-15:]}")
+            if not self.app.guard.hung:
+                self._recover()
         self.report.add(name, status, time.monotonic() - began, detail, shot)
         return status != "failed"
+
+    # ---------------------------------------------------- real keys and clicks
+    def _real_window(self) -> tuple["WindowsInput", tuple[float, float, float]]:
+        """The window in front with the focus in the page, and an empty spot of the page to click (CSS x, y, dpr)."""
+        keys = WindowsInput(self.app.lock()["pid"])
+        box = self.page.locator(".sidebar").bounding_box()
+        spot = (box["x"] + box["width"] / 2, box["y"] + box["height"] - 12, self.page.evaluate("devicePixelRatio"))
+        self.page.evaluate("""() => { window.__keys = []
+          if (window.__watching) return
+          window.__watching = true
+          window.addEventListener('keydown', (e) => window.__keys.push((e.ctrlKey ? 'Ctrl+' : '') + e.key), true) }""")
+        keys.activate()
+        need(self.app.answers(10), f"the page stopped answering when the window was brought to the front ({keys.state()})")
+        keys.click_css(*spot)                                          # empty space: gives the page the focus
+        return keys, spot
+
+    def _key_arrives(self, keys: "WindowsInput") -> bool:
+        self.page.evaluate("() => { window.__keys = [] }")
+        keys.chord("f24")
+        time.sleep(0.5)
+        return "F24" in self.page.evaluate("window.__keys")
+
+    def alt_key(self):
+        """Does a tap of Alt (or F10) stop the application? Windows then wants to open the window's menu, in a
+        loop of its own, and the web view may be waiting inside it."""
+        if not (IS_WINDOWS and self.app.mode == "window"):
+            raise Skip("needs the Windows window")
+        self.home()
+        keys, spot = self._real_window()
+        if not self._key_arrives(keys):
+            raise Warn("real keyboard input does not reach the window on this machine: tap Alt by hand")
+        guarded = "Alt and F10 do not open the window's menu" in self.app.app_log()
+        log(f"the Alt key: this build {'keeps' if guarded else 'does NOT keep'} the window's menu closed")
+        notes, frozen, eaten = [], [], []
+        for key in ("alt", "f10"):
+            name = key.capitalize()
+            keys.chord(key)                                            # a tap: down and up
+            time.sleep(1)
+            window = keys.state()
+            page = self.app.answers(8)
+            thread = self.app.window_thread_answers()
+            log(f"after a tap of {name}: window {window}; page {'answers' if page else 'DOES NOT ANSWER'}; "
+                f"thread of the window {'answers' if thread else 'DOES NOT ANSWER'}")
+            if page and self._key_arrives(keys):
+                notes.append(f"{name}: nothing happens, the next key arrives ({window})")
+                continue
+            # what helps? a click (what a person tries), then Esc, then the same key again
+            ended = ""
+            for label, act in (("a click in the page", lambda: keys.click_css(*spot)), ("Esc", lambda: keys.chord("esc")),
+                               (f"{name} again", lambda k=key: keys.chord(k))):
+                act()
+                time.sleep(1)
+                ok = self.app.answers(8) and self._key_arrives(keys)
+                log(f"  after {label}: {'the app works again' if ok else 'still not'}; window {keys.state()}")
+                if ok:
+                    ended = label
+                    break
+            how = f"ended by {ended}" if ended else "and nothing ended it"
+            if not page:
+                frozen.append(f"{name} FREEZES THE APP ({window}; {how})")
+            elif not ended:
+                frozen.append(f"{name}: the page answers but no key arrives any more ({window}; {how})")
+            else:
+                eaten.append(f"{name}: the page keeps answering, but the next key does not reach it ({window}; {how})")
+        summary = "; ".join(frozen + eaten + notes) + ("" if guarded else " [build without the menu-key guard]")
+        need(not frozen, summary)
+        if eaten:
+            raise Warn(summary)
+        return summary
 
     def _recover(self) -> None:
         """Close whatever dialog a failed step left open, so that the next one starts from the app."""
@@ -1005,17 +1256,10 @@ class Suite:
             raise Skip("needs the Windows window")
         self.home()
         self.zoom_level("reset")
-        keys = WindowsInput(self.app.lock()["pid"])
-        keys.foreground()
-        box = self.page.locator(".sidebar").bounding_box()
-        dpr = self.page.evaluate("devicePixelRatio")
-        self.page.evaluate("() => { window.__keys = []; window.addEventListener('keydown', (e) => window.__keys.push((e.ctrlKey ? 'Ctrl+' : '') + e.key), true) }")
-        keys.click_css(box["x"] + box["width"] / 2, box["y"] + box["height"] - 12, dpr)      # empty space: gives the focus
-        keys.chord("f24")
-        time.sleep(0.5)
-        if "F24" not in self.page.evaluate("window.__keys"):
+        keys, _spot = self._real_window()
+        if not self._key_arrives(keys):
             desktop_screenshot(self.report.out / "screenshots" / "no-real-input.png")
-            raise Warn("real keyboard input does not reach the window on this machine: check Ctrl+0 by hand")
+            raise Warn(f"real keyboard input does not reach the window on this machine: check Ctrl+0 by hand ({keys.state()})")
         notes = []
         keys.ctrl_wheel(3)
         time.sleep(1)
@@ -1107,16 +1351,20 @@ class Suite:
                 ("second start of the application", self.second_instance),
                 ("zoom controls", self.zoom_controls),
                 ("zoom with real mouse and keyboard", self.zoom_real_input),
+                ("the Alt key", self.alt_key),
                 ("quit and start again", self.restart),
                 ("logs", self.logs)):
-            if self.app.proc.poll() is not None:
-                self.report.add("application still running", "failed", 0, f"it ended with code {self.app.proc.returncode}")
+            if self.app.guard.hung or self.app.proc.poll() is not None:
+                if not self.app.guard.hung:
+                    self.report.add("application still running", "failed", 0, f"it ended with code {self.app.proc.returncode}")
                 with contextlib.suppress(Exception):
                     self.app.close_browser()
-                if not self.scenario("start", self.start):
+                self.app.kill()
+                self.app.guard.hung = ""
+                if not self.scenario("start again", self.start):
                     return
             self.scenario(name, step)
-        if self.app.proc.poll() is None:
+        if self.app.proc.poll() is None and not self.app.guard.hung:
             self.scenario("quit", self.app.quit)
 
 

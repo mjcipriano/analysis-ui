@@ -345,8 +345,22 @@ def test_debug_port_is_off_unless_asked_for():
         assert desktop.debug_port({"AUI_DEBUG_PORT": bad}) is None, bad
 
 
-def test_pinch_zoom_is_switched_off_once(monkeypatch):
-    """``configure_webview2`` against a stand-in for pywebview's WebView2 backend."""
+def test_alt_and_f10_alone_do_not_open_the_window_menu():
+    from types import SimpleNamespace as Key
+
+    def handled(value, control=False, shift=False):
+        event = Key(KeyValue=value, Control=control, Shift=shift, Handled=False)
+        desktop.keep_menu_closed(None, event)
+        return event.Handled
+
+    assert handled(0x12) and handled(0x79)                                  # Alt, F10
+    assert not handled(0x12, control=True)                                  # AltGr is Ctrl+Alt
+    assert not handled(0x12, shift=True) and not handled(0x79, shift=True)  # Shift+F10 is the context menu
+    assert not handled(0x73) and not handled(ord("A"))                      # Alt+F4, any other key
+
+
+def test_web_view_is_configured_once(monkeypatch):
+    """``configure_webview2`` against a stand-in for pywebview's WebView2 backend: no pinch zoom, no window menu."""
     import types
 
     calls = []
@@ -365,9 +379,15 @@ def test_pinch_zoom_is_switched_off_once(monkeypatch):
     desktop.configure_webview2()
     desktop.configure_webview2()                                            # a second call changes nothing
     settings = types.SimpleNamespace(IsPinchZoomEnabled=True)
-    sender = types.SimpleNamespace(CoreWebView2=types.SimpleNamespace(Settings=settings))
+    class Event(list):                                                      # a .NET event: "+=" subscribes
+        def __iadd__(self, handler):
+            self.append(handler)
+            return self
+
+    sender = types.SimpleNamespace(CoreWebView2=types.SimpleNamespace(Settings=settings), KeyDown=Event(), KeyUp=Event())
     EdgeChrome().on_webview_ready(sender, types.SimpleNamespace(IsSuccess=True))
     assert calls == ["pywebview"] and settings.IsPinchZoomEnabled is False
+    assert sender.KeyDown == [desktop.keep_menu_closed] and sender.KeyUp == [desktop.keep_menu_closed]
 
 
 # ------------------------------------------------------------- the smoke test

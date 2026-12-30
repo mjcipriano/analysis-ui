@@ -88,6 +88,8 @@ start `analysis-ui` in the folder.
   percentage with **−**, **+** and **Actual size**; the same entries are in the **File** menu. Pinch zoom (touch
   screen gestures) is switched off in the Windows window. When the app runs in a browser (Linux), use the
   browser's own zoom (the same keys).
+* **Alt and F10.** In the Windows window a tap of one of these does not open the window's system menu
+  (Alt+F4 and other combinations work as usual).
 
 ## Use it with your Claude account
 

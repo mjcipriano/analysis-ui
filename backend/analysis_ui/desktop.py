@@ -428,10 +428,24 @@ def debug_port(env: dict | None = None) -> int | None:
     return None
 
 
+#: Virtual key codes that open the window's menu in Windows when they are tapped on their own: Alt and F10.
+MENU_KEYS = (0x12, 0x79)
+
+
+def keep_menu_closed(sender, e) -> None:
+    """A key event of the web view (WinForms ``KeyDown`` / ``KeyUp``). A tap of Alt or F10 makes Windows enter the
+    window's menu, in a loop of its own that runs while the web view is waiting for the application, and the app
+    stops answering. The app has no such menu: the key is marked as dealt with. Combinations (Alt+F4, AltGr,
+    Shift+F10) are left alone."""
+    if e.KeyValue in MENU_KEYS and not e.Control and not e.Shift:
+        e.Handled = True
+
+
 def configure_webview2() -> None:
-    """Windows: settings of the web view that pywebview does not offer. Pinch zoom (touch screens, touchpads) is
-    switched off: unlike the ordinary zoom it cannot be undone by the app, so a stray gesture would leave the
-    interface magnified. The View controls (Ctrl+plus, Ctrl+minus, Ctrl+0) and Ctrl+wheel stay."""
+    """Windows: what pywebview does not offer. Pinch zoom (touch screens, touchpads) is switched off: unlike the
+    ordinary zoom it cannot be undone by the app, so a stray gesture would leave the interface magnified. The View
+    controls (Ctrl+plus, Ctrl+minus, Ctrl+0) and Ctrl+wheel stay. A tap of Alt or F10 no longer opens the
+    window's menu (:func:`keep_menu_closed`)."""
     try:
         from webview.platforms import edgechromium
     except Exception as exc:
@@ -449,6 +463,13 @@ def configure_webview2() -> None:
                 log.info("pinch zoom is off")
         except Exception as exc:              # an old WebView2 runtime without the setting
             log.warning("pinch zoom stays on: %s", exc)
+        try:
+            if args.IsSuccess:
+                sender.KeyDown += keep_menu_closed
+                sender.KeyUp += keep_menu_closed
+                log.info("Alt and F10 do not open the window's menu")
+        except Exception as exc:
+            log.warning("Alt and F10 still open the window's menu: %s", exc)
 
     on_webview_ready._aui_patched = True
     edgechromium.EdgeChrome.on_webview_ready = on_webview_ready
