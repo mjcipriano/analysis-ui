@@ -2,6 +2,9 @@
 
 ## 0.14.0
 
+**Fixed: the Windows app could freeze** when it was started a second time while
+already open.
+
 **Drug discovery**
 - Plates: read plate-reader exports (24 to 1536 wells), mark blanks, controls,
   standards, samples and dilution series on a plate map, check Z′ and CVs, and
@@ -20,6 +23,8 @@
   tight-binding (Morrison) models.
 
 ## 0.13.0
+
+_Not published on its own: its changes are part of 0.14.0._
 
 **Figures**
 - Microscopy and blot images: black and white levels with a histogram,
