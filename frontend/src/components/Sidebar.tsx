@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useStore, Item } from '../store'
 import type { Sheet } from '../types'
 import { openNewSchematic } from './NewSchematic'
+import { addPlate, deletePlate, patchPlate } from '../plates'
 import { Icon, Menu, MenuButton, MenuEntry, Spinner } from './ui'
 
 function Row({ active, picked, icon, label, sub, status, onClick, menu, onRename }: {
@@ -33,6 +34,7 @@ export function Sidebar({ onAnalyze, onGraph, onNewData }: { onAnalyze: (s: Shee
   const sheets = useStore((s) => s.sheets)
   const items = useStore((s) => s.items)
   const layouts = useStore((s) => s.layouts)
+  const plates = useStore((s) => s.plates)
   const selection = useStore((s) => s.selection)
   const multi = useStore((s) => s.multi)
   const { addLayout, patchLayout, deleteLayout, setMulti, deleteItems } = useStore.getState()
@@ -100,6 +102,15 @@ export function Sidebar({ onAnalyze, onGraph, onNewData }: { onAnalyze: (s: Shee
             ]} />
         ))}
         {!sheets.length && <div className="nav-empty">No data yet</div>}
+      </div>
+      <div className="nav-section">
+        <div className="nav-head"><span>Plates</span><button className="icon-btn small" title="Read a plate (plate-reader export)" onClick={() => { setMulti([]); addPlate() }}><Icon name="plus" size={14} /></button></div>
+        {plates.map((p) => (
+          <Row key={p.id} icon="grid" label={p.name} active={selection.kind === 'plate' && selection.id === p.id}
+            onClick={() => { setMulti([]); select({ kind: 'plate', id: p.id }) }} onRename={(v) => patchPlate(p.id, { name: v })}
+            menu={[{ label: 'Delete', icon: 'trash', danger: true, onClick: () => { if (confirm(`Delete “${p.name}”? Data tables made from it stay.`)) deletePlate(p.id) } }]} />
+        ))}
+        {!plates.length && <div className="nav-empty">Click + to import a plate read</div>}
       </div>
       <div className="nav-section">
         <div className="nav-head"><span>Results</span>

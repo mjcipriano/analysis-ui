@@ -45,6 +45,9 @@ library of 1535 original, recolourable SVG biology icons
   style each data set, add a second Y axis, hatch fills.
 * **Validated** — results are compared with certified and independent
   references ([report](docs/validation.md)).
+* **Drug discovery** — plate-reader import with a plate map and quality
+  checks, your own curve equations and global fitting, binding and inhibition
+  models, combination synergy, pharmacokinetics, spider and swimmer plots.
 * **Table types** — column, grouped, XY, contingency, survival, parts of a
   whole, multiple variables and nested tables, each wired to the analyses and
   graphs that suit it, with a short guide to choosing one. Several also accept

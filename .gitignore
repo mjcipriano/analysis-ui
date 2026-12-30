@@ -11,3 +11,6 @@ gallery_out/
 *.log
 /build/
 /artifacts/
+
+# R writes this when a plot is drawn with no device open
+Rplots.pdf

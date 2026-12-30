@@ -6,13 +6,13 @@ This report shows how far the numbers of this app can be trusted. Every analysis
 
 ## Result
 
-**Every comparison agrees within its tolerance.** 1,461 comparisons on 173 problems, covering 57 of the 58 analyses. Not validated: t-SNE / UMAP embedding.
+**Every comparison agrees within its tolerance.** 2,290 comparisons on 205 problems, covering 60 of the 61 analyses. Not validated: t-SNE / UMAP embedding.
 
 | Kind of evidence | Analyses | Problems | Comparisons | Failed |
 |---|---|---|---|---|
-| Certified (NIST) | 5 | 40 | 248 | 0 |
+| Certified (NIST) | 6 | 59 | 752 | 0 |
 | Published worked example | 2 | 2 | 55 | 0 |
-| Independent implementation | 57 | 131 | 1,158 | 0 |
+| Independent implementation | 60 | 144 | 1,483 | 0 |
 
 * **Certified**: the value certified by the US National Institute of Standards and Technology (Statistical Reference Datasets), computed by NIST in high precision.
 * **Published worked example**: a result printed in a publication, or shipped as the expected output with an independent statistics library.
@@ -114,6 +114,10 @@ These are choices of method, not faults; the comparisons above use the same defi
 * **Lilliefors** P values come from approximation formulas; implementations differ in the 2nd–3rd digit.
 * **Power** for proportions ignores rejections in the wrong direction (R's default).
 * **Logistic regression** intervals are profile-likelihood intervals; many programs print Wald intervals.
+* **ZIP synergy** fits the maximal effect of every curve; the published simplification fixes it at 100 % (an option of
+  the analysis). **Loewe** sets the term of a drug that cannot reach the combination's effect to zero.
+* **Non-compartmental PK**: terminal points are chosen by adjusted R² (a fit up to 0.0001 lower wins with more
+  points), and later below-limit samples are left out unless "count as 0" is chosen. Other programs may differ in both.
 
 ## Coverage by analysis
 
@@ -152,9 +156,10 @@ These are choices of method, not faults; the comparisons above use the same defi
 | Multiple linear regression | certified, independent | 9 | 79 | pass |
 | Logistic regression | independent | 2 | 19 | pass |
 | Poisson / negative-binomial regression (counts) | independent | 2 | 16 | pass |
-| Nonlinear regression (curve fit) | certified, independent | 24 | 191 | pass |
+| Nonlinear regression (curve fit) | certified, independent | 45 | 698 | pass |
 | Interpolate a standard curve | independent | 2 | 24 | pass |
 | Area under the curve | independent | 2 | 5 | pass |
+| Global curve fit (shared parameters) | certified, independent | 6 | 89 | pass |
 | Contingency table: chi-square & Fisher's exact | independent | 5 | 54 | pass |
 | Binomial & chi-square goodness of fit | independent | 1 | 5 | pass |
 | McNemar's test (paired proportions) | independent | 1 | 5 | pass |
@@ -172,6 +177,8 @@ These are choices of method, not faults; the comparisons above use the same defi
 | t-SNE / UMAP embedding | none | 0 | 0 | not validated |
 | Reliability analysis (Cronbach's alpha) | independent | 2 | 15 | pass |
 | Exploratory factor analysis | independent | 2 | 20 | pass |
+| Drug-combination synergy | independent | 2 | 53 | pass |
+| Pharmacokinetics (non-compartmental) | independent | 3 | 180 | pass |
 | Sample size & power: t tests | independent | 1 | 5 | pass |
 | Sample size & power: one-way ANOVA | independent | 1 | 3 | pass |
 | Sample size & power: two proportions | independent | 1 | 4 | pass |
@@ -211,9 +218,10 @@ Not checked against an outside reference anywhere in this report:
 | Deming regression | jackknife SE for unequal variance ratios |
 | Logistic regression | categorical predictors and interactions; Hosmer–Lemeshow test |
 | Poisson / negative-binomial regression (counts) | offsets and quasi-Poisson |
-| Nonlinear regression (curve fit) | 19 of NIST's 27 nonlinear problems use equations the app does not offer (it has no user-defined equations); weighting by 1/SD² and fitting replicate means; derived values (log EC50, half-life …) and their CIs; AICc weights; runs test; confidence bands drawn on the plot |
+| Nonlinear regression (curve fit) | weighting by 1/SD² and fitting replicate means; most derived values (log EC50, half-life …) and their CIs; AICc weights; runs test; confidence bands drawn on the plot; bounds on parameters; dissociation-only kinetics |
 | Interpolate a standard curve | standard curves other than the 4-parameter logistic |
 | Area under the curve | standard error and CI from replicates; peak detection; negative peaks |
+| Global curve fit (shared parameters) | 1/Y, 1/Y (observed) and 1/SD² weighting; interpolation; uncompetitive and non-competitive inhibition on their own; comparison with a second model; the replicates test |
 | Contingency table: chi-square & Fisher's exact | Monte Carlo estimate of Fisher's test for very large tables; likelihood ratios; mid-P interval |
 | Binomial & chi-square goodness of fit | one-tailed P values |
 | Cox proportional hazards regression | strata, interactions and the proportional-hazards test |
@@ -224,6 +232,8 @@ Not checked against an outside reference anywhere in this report:
 | t-SNE / UMAP embedding | not validated at all: a t-SNE or UMAP map is one of many equally valid pictures and has no reference value |
 | Reliability analysis (Cronbach's alpha) | McDonald's omega |
 | Exploratory factor analysis | parallel analysis, promax/oblimin rotations, KMO and Bartlett tests, minres |
+| Drug-combination synergy | the matrix layout, viability input, fitted single-agent effects for HSA and Bliss, separate matrices, constant-ratio combination index |
+| Pharmacokinetics (non-compartmental) | molar and per-kilogram units, the manual terminal window, the wide layout, naive pooled profiles |
 | Sample size & power: t tests | power curves |
 | Sample size & power: one-way ANOVA | power curves |
 | Sample size & power: two proportions | power curves |
@@ -1459,6 +1469,638 @@ The comparisons were run on the operating system listed below. Run the script on
 | Residual sum of squares | 5.4648946975e-05 | 5.46489469748e-05 | 11.5 | 8 digits | pass |
 | Residual standard deviation | 0.0013970497866 | 0.0013970497866 | 11.9 | 8 digits | pass |
 
+**StRD nonlinear regression: Chwirut1 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Chwirut1 (data/Chwirut1.dat).
+  NIST difficulty: lower.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.1902781837 | 0.190278183696 | 10.7 | 8 digits | pass |
+| SE of b1, start 1 | 0.021938557035 | 0.0219385570347 | 10.9 | 7 digits | pass |
+| b2, start 1 | 0.0061314004477 | 0.00613140044771 | 11.8 | 8 digits | pass |
+| SE of b2, start 1 | 0.00034500025051 | 0.000345000250505 | 10.9 | 7 digits | pass |
+| b3, start 1 | 0.010530908399 | 0.0105309083989 | 11.2 | 8 digits | pass |
+| SE of b3, start 1 | 0.00079281847748 | 0.000792818477479 | 11.8 | 7 digits | pass |
+| Residual sum of squares, start 1 | 2384.4771393 | 2384.47713931 | 11.4 | 8 digits | pass |
+| Residual standard deviation, start 1 | 3.361672132 | 3.36167213196 | 10.9 | 8 digits | pass |
+| b1, start 2 | 0.1902781837 | 0.190278183696 | 10.7 | 8 digits | pass |
+| SE of b1, start 2 | 0.021938557035 | 0.0219385570347 | 10.9 | 7 digits | pass |
+| b2, start 2 | 0.0061314004477 | 0.00613140044771 | 11.8 | 8 digits | pass |
+| SE of b2, start 2 | 0.00034500025051 | 0.000345000250505 | 10.9 | 7 digits | pass |
+| b3, start 2 | 0.010530908399 | 0.0105309083989 | 11.2 | 8 digits | pass |
+| SE of b3, start 2 | 0.00079281847748 | 0.000792818477479 | 11.8 | 7 digits | pass |
+| Residual sum of squares, start 2 | 2384.4771393 | 2384.47713931 | 11.4 | 8 digits | pass |
+| Residual standard deviation, start 2 | 3.361672132 | 3.36167213196 | 10.9 | 8 digits | pass |
+| Residual sum of squares, automatic start | 2384.4771393 | 2384.47713931 | 11.4 | 8 digits | pass |
+| Residual standard deviation, automatic start | 3.361672132 | 3.36167213196 | 10.9 | 8 digits | pass |
+
+**StRD nonlinear regression: Chwirut2 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Chwirut2 (data/Chwirut2.dat).
+  NIST difficulty: lower.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.16657666537 | 0.166576665368 | 10.9 | 8 digits | pass |
+| SE of b1, start 1 | 0.03830328681 | 0.0383032868103 | 11.1 | 7 digits | pass |
+| b2, start 1 | 0.0051653291286 | 0.00516532912857 | 11.3 | 8 digits | pass |
+| SE of b2, start 1 | 0.00066621605126 | 0.000666216051264 | 11.2 | 7 digits | pass |
+| b3, start 1 | 0.012150007096 | 0.0121500070958 | 10.9 | 8 digits | pass |
+| SE of b3, start 1 | 0.0015304234767 | 0.00153042347669 | 11.0 | 7 digits | pass |
+| Residual sum of squares, start 1 | 513.04802941 | 513.048029407 | 11.2 | 8 digits | pass |
+| Residual standard deviation, start 1 | 3.171713304 | 3.17171330396 | 10.9 | 8 digits | pass |
+| b1, start 2 | 0.16657666537 | 0.166576665368 | 10.9 | 8 digits | pass |
+| SE of b1, start 2 | 0.03830328681 | 0.0383032868103 | 11.1 | 7 digits | pass |
+| b2, start 2 | 0.0051653291286 | 0.00516532912857 | 11.3 | 8 digits | pass |
+| SE of b2, start 2 | 0.00066621605126 | 0.000666216051264 | 11.2 | 7 digits | pass |
+| b3, start 2 | 0.012150007096 | 0.0121500070958 | 10.9 | 8 digits | pass |
+| SE of b3, start 2 | 0.0015304234767 | 0.00153042347669 | 11.0 | 7 digits | pass |
+| Residual sum of squares, start 2 | 513.04802941 | 513.048029407 | 11.2 | 8 digits | pass |
+| Residual standard deviation, start 2 | 3.171713304 | 3.17171330396 | 10.9 | 8 digits | pass |
+| Residual sum of squares, automatic start | 513.04802941 | 513.048029407 | 11.2 | 8 digits | pass |
+| Residual standard deviation, automatic start | 3.171713304 | 3.17171330396 | 10.9 | 8 digits | pass |
+
+**StRD nonlinear regression: Lanczos1 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Lanczos1 (data/Lanczos1.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.095100000027 | 0.0951000000274 | 11.3 | 8 digits | pass |
+| SE of b1, start 1 | 5.3347304234e-11 | 5.33085551616e-11 | 3.1 | 2 digits | pass |
+| b2, start 1 | 1.0000000001 | 1.00000000013 | 10.6 | 8 digits | pass |
+| SE of b2, start 1 | 2.7473038179e-10 | 2.7453083005e-10 | 3.1 | 2 digits | pass |
+| b3, start 1 | 0.86070000013 | 0.860700000134 | 11.3 | 8 digits | pass |
+| SE of b3, start 1 | 1.3576062225e-10 | 1.35662011864e-10 | 3.1 | 2 digits | pass |
+| b4, start 1 | 3.0000000002 | 3.00000000023 | 10.9 | 8 digits | pass |
+| SE of b4, start 1 | 3.3308253069e-10 | 3.32840594582e-10 | 3.1 | 2 digits | pass |
+| b5, start 1 | 1.5575999998 | 1.55759999984 | 10.6 | 8 digits | pass |
+| SE of b5, start 1 | 1.8815731448e-10 | 1.880206455e-10 | 3.1 | 2 digits | pass |
+| b6, start 1 | 5.0000000001 | 5.00000000011 | 11.6 | 8 digits | pass |
+| SE of b6, start 1 | 1.1057500538e-10 | 1.10494688692e-10 | 3.1 | 2 digits | pass |
+| Residual sum of squares, start 1 | 1.4307867721e-25 | 1.42870900916e-25 | 2.8 | 2 digits | pass |
+| Residual standard deviation, start 1 | 8.9156129349e-14 | 8.90913703626e-14 | 3.1 | 2 digits | pass |
+| b1, start 2 | 0.095100000027 | 0.0951000000274 | 11.3 | 8 digits | pass |
+| SE of b1, start 2 | 5.3347304234e-11 | 5.33174777619e-11 | 3.3 | 2 digits | pass |
+| b2, start 2 | 1.0000000001 | 1.00000000013 | 10.6 | 8 digits | pass |
+| SE of b2, start 2 | 2.7473038179e-10 | 2.74576780064e-10 | 3.3 | 2 digits | pass |
+| b3, start 2 | 0.86070000013 | 0.860700000134 | 11.3 | 8 digits | pass |
+| SE of b3, start 2 | 1.3576062225e-10 | 1.35684718499e-10 | 3.3 | 2 digits | pass |
+| b4, start 2 | 3.0000000002 | 3.00000000023 | 10.9 | 8 digits | pass |
+| SE of b4, start 2 | 3.3308253069e-10 | 3.32896304282e-10 | 3.3 | 2 digits | pass |
+| b5, start 2 | 1.5575999998 | 1.55759999984 | 10.6 | 8 digits | pass |
+| SE of b5, start 2 | 1.8815731448e-10 | 1.88052115741e-10 | 3.3 | 2 digits | pass |
+| b6, start 2 | 5.0000000001 | 5.00000000011 | 11.6 | 8 digits | pass |
+| SE of b6, start 2 | 1.1057500538e-10 | 1.10513182909e-10 | 3.3 | 2 digits | pass |
+| Residual sum of squares, start 2 | 1.4307867721e-25 | 1.42918731386e-25 | 3.0 | 2 digits | pass |
+| Residual standard deviation, start 2 | 8.9156129349e-14 | 8.91062821659e-14 | 3.3 | 2 digits | pass |
+| Residual sum of squares, automatic start | 1.4307867721e-25 | 1.42812126397e-25 | 2.7 | 2 digits | pass |
+| Residual standard deviation, automatic start | 8.9156129349e-14 | 8.90730431839e-14 | 3.0 | 2 digits | pass |
+
+**StRD nonlinear regression: Lanczos2 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Lanczos2 (data/Lanczos2.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.096251029939 | 0.096251029939 | 12.3 | 8 digits | pass |
+| SE of b1, start 1 | 0.00066770575477 | 0.000667705754735 | 10.3 | 7 digits | pass |
+| b2, start 1 | 1.0057332849 | 1.00573328486 | 10.4 | 8 digits | pass |
+| SE of b2, start 1 | 0.0033989646176 | 0.00339896461745 | 10.4 | 7 digits | pass |
+| b3, start 1 | 0.86424689056 | 0.864246890555 | 11.3 | 8 digits | pass |
+| SE of b3, start 1 | 0.0017185846685 | 0.00171858466841 | 10.3 | 7 digits | pass |
+| b4, start 1 | 3.0078283915 | 3.00782839149 | 11.5 | 8 digits | pass |
+| SE of b4, start 1 | 0.0041707005856 | 0.00417070058543 | 10.4 | 7 digits | pass |
+| b5, start 1 | 1.5529016879 | 1.55290168787 | 10.7 | 8 digits | pass |
+| SE of b5, start 1 | 0.0023744381417 | 0.00237443814156 | 10.2 | 7 digits | pass |
+| b6, start 1 | 5.00287981 | 5.00287980998 | 11.5 | 8 digits | pass |
+| SE of b6, start 1 | 0.0013958787284 | 0.00139587872836 | 10.6 | 7 digits | pass |
+| Residual sum of squares, start 1 | 2.2299428125e-11 | 2.22994281229e-11 | 10.0 | 8 digits | pass |
+| Residual standard deviation, start 1 | 1.1130395851e-06 | 1.11303958507e-06 | 10.6 | 8 digits | pass |
+| b1, start 2 | 0.096251029939 | 0.0962510299389 | 12.0 | 8 digits | pass |
+| SE of b1, start 2 | 0.00066770575477 | 0.000667705754741 | 10.4 | 7 digits | pass |
+| b2, start 2 | 1.0057332849 | 1.00573328486 | 10.4 | 8 digits | pass |
+| SE of b2, start 2 | 0.0033989646176 | 0.00339896461748 | 10.4 | 7 digits | pass |
+| b3, start 2 | 0.86424689056 | 0.864246890555 | 11.2 | 8 digits | pass |
+| SE of b3, start 2 | 0.0017185846685 | 0.00171858466843 | 10.4 | 7 digits | pass |
+| b4, start 2 | 3.0078283915 | 3.00782839149 | 11.5 | 8 digits | pass |
+| SE of b4, start 2 | 0.0041707005856 | 0.00417070058547 | 10.5 | 7 digits | pass |
+| b5, start 2 | 1.5529016879 | 1.55290168787 | 10.7 | 8 digits | pass |
+| SE of b5, start 2 | 0.0023744381417 | 0.00237443814158 | 10.3 | 7 digits | pass |
+| b6, start 2 | 5.00287981 | 5.00287980998 | 11.5 | 8 digits | pass |
+| SE of b6, start 2 | 0.0013958787284 | 0.00139587872837 | 10.7 | 7 digits | pass |
+| Residual sum of squares, start 2 | 2.2299428125e-11 | 2.22994281233e-11 | 10.1 | 8 digits | pass |
+| Residual standard deviation, start 2 | 1.1130395851e-06 | 1.11303958508e-06 | 10.8 | 8 digits | pass |
+| Residual sum of squares, automatic start | 2.2299428125e-11 | 2.22994281229e-11 | 10.0 | 8 digits | pass |
+| Residual standard deviation, automatic start | 1.1130395851e-06 | 1.11303958507e-06 | 10.6 | 8 digits | pass |
+
+**StRD nonlinear regression: Lanczos3 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Lanczos3 (data/Lanczos3.dat).
+  NIST difficulty: lower.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.086816414977 | 0.0868164149772 | 11.6 | 8 digits | pass |
+| SE of b1, start 1 | 0.017197908859 | 0.0171979088591 | 11.2 | 7 digits | pass |
+| b2, start 1 | 0.95498101505 | 0.954981015046 | 11.4 | 8 digits | pass |
+| SE of b2, start 1 | 0.097041624475 | 0.0970416244748 | 11.8 | 7 digits | pass |
+| b3, start 1 | 0.84400777463 | 0.844007774625 | 11.2 | 8 digits | pass |
+| SE of b3, start 1 | 0.041488663282 | 0.0414886632821 | 11.5 | 7 digits | pass |
+| b4, start 1 | 2.9515951832 | 2.95159518319 | 11.5 | 8 digits | pass |
+| SE of b4, start 1 | 0.10766312506 | 0.10766312506 | 11.5 | 7 digits | pass |
+| b5, start 1 | 1.5825685901 | 1.58256859015 | 10.5 | 8 digits | pass |
+| SE of b5, start 1 | 0.058371576281 | 0.0583715762806 | 11.1 | 7 digits | pass |
+| b6, start 1 | 4.9863565084 | 4.9863565084 | 12.7 | 8 digits | pass |
+| SE of b6, start 1 | 0.034436403035 | 0.034436403035 | 13.5 | 7 digits | pass |
+| Residual sum of squares, start 1 | 1.6117193594e-08 | 1.61171935936e-08 | 10.6 | 8 digits | pass |
+| Residual standard deviation, start 1 | 2.9923229172e-05 | 2.99232291721e-05 | 11.4 | 8 digits | pass |
+| b1, start 2 | 0.086816414977 | 0.0868164149773 | 11.5 | 8 digits | pass |
+| SE of b1, start 2 | 0.017197908859 | 0.0171979088591 | 11.2 | 7 digits | pass |
+| b2, start 2 | 0.95498101505 | 0.954981015046 | 11.4 | 8 digits | pass |
+| SE of b2, start 2 | 0.097041624475 | 0.0970416244747 | 11.5 | 7 digits | pass |
+| b3, start 2 | 0.84400777463 | 0.844007774625 | 11.3 | 8 digits | pass |
+| SE of b3, start 2 | 0.041488663282 | 0.0414886632821 | 11.5 | 7 digits | pass |
+| b4, start 2 | 2.9515951832 | 2.95159518319 | 11.5 | 8 digits | pass |
+| SE of b4, start 2 | 0.10766312506 | 0.10766312506 | 11.6 | 7 digits | pass |
+| b5, start 2 | 1.5825685901 | 1.58256859015 | 10.5 | 8 digits | pass |
+| SE of b5, start 2 | 0.058371576281 | 0.0583715762806 | 11.1 | 7 digits | pass |
+| b6, start 2 | 4.9863565084 | 4.9863565084 | 12.8 | 8 digits | pass |
+| SE of b6, start 2 | 0.034436403035 | 0.034436403035 | 13.4 | 7 digits | pass |
+| Residual sum of squares, start 2 | 1.6117193594e-08 | 1.61171935935e-08 | 10.6 | 8 digits | pass |
+| Residual standard deviation, start 2 | 2.9923229172e-05 | 2.99232291721e-05 | 11.5 | 8 digits | pass |
+| Residual sum of squares, automatic start | 1.6117193594e-08 | 1.61171935936e-08 | 10.6 | 8 digits | pass |
+| Residual standard deviation, automatic start | 2.9923229172e-05 | 2.99232291721e-05 | 11.4 | 8 digits | pass |
+
+**StRD nonlinear regression: Gauss1 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Gauss1 (data/Gauss1.dat).
+  NIST difficulty: lower.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 98.778210871 | 98.778210871 | 12.4 | 8 digits | pass |
+| SE of b1, start 1 | 0.5752731273 | 0.575273127302 | 11.5 | 7 digits | pass |
+| b2, start 1 | 0.010497276517 | 0.0104972765172 | 10.8 | 8 digits | pass |
+| SE of b2, start 1 | 0.00011406289017 | 0.000114062890173 | 10.6 | 7 digits | pass |
+| b3, start 1 | 100.48990633 | 100.48990633 | 11.4 | 8 digits | pass |
+| SE of b3, start 1 | 0.58831775752 | 0.588317757522 | 11.6 | 7 digits | pass |
+| b4, start 1 | 67.481111276 | 67.4811112763 | 11.3 | 8 digits | pass |
+| SE of b4, start 1 | 0.10460593412 | 0.10460593412 | 11.4 | 7 digits | pass |
+| b5, start 1 | 23.12977336 | 23.1297733597 | 10.8 | 8 digits | pass |
+| SE of b5, start 1 | 0.17439951146 | 0.174399511462 | 10.9 | 7 digits | pass |
+| b6, start 1 | 71.994503004 | 71.9945030037 | 11.4 | 8 digits | pass |
+| SE of b6, start 1 | 0.62622793913 | 0.62622793913 | 12.5 | 7 digits | pass |
+| b7, start 1 | 178.99805021 | 178.998050207 | 10.8 | 8 digits | pass |
+| SE of b7, start 1 | 0.12436988217 | 0.12436988217 | 11.4 | 7 digits | pass |
+| b8, start 1 | 18.389389025 | 18.3893890255 | 10.6 | 8 digits | pass |
+| SE of b8, start 1 | 0.20134312832 | 0.201343128322 | 11.1 | 7 digits | pass |
+| Residual sum of squares, start 1 | 1315.8222432 | 1315.8222432 | 11.6 | 8 digits | pass |
+| Residual standard deviation, start 1 | 2.331798018 | 2.33179801799 | 11.4 | 8 digits | pass |
+| b1, start 2 | 98.778210871 | 98.778210871 | 12.4 | 8 digits | pass |
+| SE of b1, start 2 | 0.5752731273 | 0.575273127302 | 11.5 | 7 digits | pass |
+| b2, start 2 | 0.010497276517 | 0.0104972765172 | 10.8 | 8 digits | pass |
+| SE of b2, start 2 | 0.00011406289017 | 0.000114062890173 | 10.6 | 7 digits | pass |
+| b3, start 2 | 100.48990633 | 100.48990633 | 11.4 | 8 digits | pass |
+| SE of b3, start 2 | 0.58831775752 | 0.588317757522 | 11.6 | 7 digits | pass |
+| b4, start 2 | 67.481111276 | 67.4811112763 | 11.3 | 8 digits | pass |
+| SE of b4, start 2 | 0.10460593412 | 0.10460593412 | 11.4 | 7 digits | pass |
+| b5, start 2 | 23.12977336 | 23.1297733597 | 10.8 | 8 digits | pass |
+| SE of b5, start 2 | 0.17439951146 | 0.174399511462 | 10.9 | 7 digits | pass |
+| b6, start 2 | 71.994503004 | 71.9945030037 | 11.4 | 8 digits | pass |
+| SE of b6, start 2 | 0.62622793913 | 0.62622793913 | 12.5 | 7 digits | pass |
+| b7, start 2 | 178.99805021 | 178.998050207 | 10.8 | 8 digits | pass |
+| SE of b7, start 2 | 0.12436988217 | 0.12436988217 | 11.4 | 7 digits | pass |
+| b8, start 2 | 18.389389025 | 18.3893890255 | 10.6 | 8 digits | pass |
+| SE of b8, start 2 | 0.20134312832 | 0.201343128322 | 11.1 | 7 digits | pass |
+| Residual sum of squares, start 2 | 1315.8222432 | 1315.8222432 | 11.6 | 8 digits | pass |
+| Residual standard deviation, start 2 | 2.331798018 | 2.33179801799 | 11.4 | 8 digits | pass |
+| Residual sum of squares, automatic start | 1315.8222432 | 1315.8222432 | 11.6 | 8 digits | pass |
+| Residual standard deviation, automatic start | 2.331798018 | 2.33179801799 | 11.4 | 8 digits | pass |
+
+**StRD nonlinear regression: Gauss2 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Gauss2 (data/Gauss2.dat).
+  With automatic starting values the app does not find this solution; NIST's (typed as starting values) are needed.
+  NIST difficulty: lower.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 99.018328406 | 99.0183284059 | 12.1 | 8 digits | pass |
+| SE of b1, start 1 | 0.53748766879 | 0.537487668787 | 11.2 | 7 digits | pass |
+| b2, start 1 | 0.010994945399 | 0.0109949453986 | 10.5 | 8 digits | pass |
+| SE of b2, start 1 | 0.00013335306766 | 0.000133353067655 | 10.4 | 7 digits | pass |
+| b3, start 1 | 101.88022528 | 101.880225275 | 10.3 | 8 digits | pass |
+| SE of b3, start 1 | 0.59217315772 | 0.592173157724 | 11.2 | 7 digits | pass |
+| b4, start 1 | 107.03095519 | 107.030955186 | 10.4 | 8 digits | pass |
+| SE of b4, start 1 | 0.15006798316 | 0.150067983161 | 11.2 | 7 digits | pass |
+| b5, start 1 | 23.578584029 | 23.5785840286 | 10.7 | 8 digits | pass |
+| SE of b5, start 1 | 0.22695595067 | 0.226955950669 | 11.3 | 7 digits | pass |
+| b6, start 1 | 72.045589471 | 72.0455894707 | 11.3 | 8 digits | pass |
+| SE of b6, start 1 | 0.61721965884 | 0.617219658839 | 11.9 | 7 digits | pass |
+| b7, start 1 | 153.27010194 | 153.270101941 | 11.1 | 8 digits | pass |
+| SE of b7, start 1 | 0.19466674341 | 0.194666743407 | 10.9 | 7 digits | pass |
+| b8, start 1 | 19.525972636 | 19.5259726363 | 10.8 | 8 digits | pass |
+| SE of b8, start 1 | 0.26416549393 | 0.264165493931 | 11.4 | 7 digits | pass |
+| Residual sum of squares, start 1 | 1247.5282092 | 1247.52820923 | 10.6 | 8 digits | pass |
+| Residual standard deviation, start 1 | 2.2704790782 | 2.27047907825 | 10.7 | 8 digits | pass |
+| b1, start 2 | 99.018328406 | 99.0183284059 | 12.2 | 8 digits | pass |
+| SE of b1, start 2 | 0.53748766879 | 0.537487668787 | 11.3 | 7 digits | pass |
+| b2, start 2 | 0.010994945399 | 0.0109949453986 | 10.5 | 8 digits | pass |
+| SE of b2, start 2 | 0.00013335306766 | 0.000133353067655 | 10.4 | 7 digits | pass |
+| b3, start 2 | 101.88022528 | 101.880225275 | 10.3 | 8 digits | pass |
+| SE of b3, start 2 | 0.59217315772 | 0.592173157724 | 11.2 | 7 digits | pass |
+| b4, start 2 | 107.03095519 | 107.030955186 | 10.4 | 8 digits | pass |
+| SE of b4, start 2 | 0.15006798316 | 0.150067983161 | 11.1 | 7 digits | pass |
+| b5, start 2 | 23.578584029 | 23.5785840286 | 10.7 | 8 digits | pass |
+| SE of b5, start 2 | 0.22695595067 | 0.226955950669 | 11.4 | 7 digits | pass |
+| b6, start 2 | 72.045589471 | 72.0455894706 | 11.3 | 8 digits | pass |
+| SE of b6, start 2 | 0.61721965884 | 0.617219658839 | 11.9 | 7 digits | pass |
+| b7, start 2 | 153.27010194 | 153.270101941 | 11.1 | 8 digits | pass |
+| SE of b7, start 2 | 0.19466674341 | 0.194666743408 | 10.9 | 7 digits | pass |
+| b8, start 2 | 19.525972636 | 19.5259726363 | 10.8 | 8 digits | pass |
+| SE of b8, start 2 | 0.26416549393 | 0.264165493931 | 11.3 | 7 digits | pass |
+| Residual sum of squares, start 2 | 1247.5282092 | 1247.52820923 | 10.6 | 8 digits | pass |
+| Residual standard deviation, start 2 | 2.2704790782 | 2.27047907825 | 10.7 | 8 digits | pass |
+
+**StRD nonlinear regression: Gauss3 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Gauss3 (data/Gauss3.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 98.94036897 | 98.9403689699 | 11.9 | 8 digits | pass |
+| SE of b1, start 1 | 0.53005192833 | 0.530051928327 | 11.3 | 7 digits | pass |
+| b2, start 1 | 0.010945879335 | 0.0109458793349 | 11.0 | 8 digits | pass |
+| SE of b2, start 1 | 0.00012554058911 | 0.000125540589106 | 10.5 | 7 digits | pass |
+| b3, start 1 | 100.69553078 | 100.695530778 | 10.7 | 8 digits | pass |
+| SE of b3, start 1 | 0.81256587317 | 0.812565873174 | 11.3 | 7 digits | pass |
+| b4, start 1 | 111.63619459 | 111.636194587 | 10.6 | 8 digits | pass |
+| SE of b4, start 1 | 0.35317859757 | 0.35317859757 | 11.9 | 7 digits | pass |
+| b5, start 1 | 23.300500029 | 23.3005000292 | 11.2 | 8 digits | pass |
+| SE of b5, start 1 | 0.36584783023 | 0.365847830233 | 11.1 | 7 digits | pass |
+| b6, start 1 | 73.705031418 | 73.7050314176 | 11.3 | 8 digits | pass |
+| SE of b6, start 1 | 1.2091239082 | 1.20912390822 | 10.7 | 7 digits | pass |
+| b7, start 1 | 147.76164251 | 147.761642505 | 10.5 | 8 digits | pass |
+| SE of b7, start 1 | 0.40488183351 | 0.404881833506 | 11.0 | 7 digits | pass |
+| b8, start 1 | 19.66822123 | 19.6682212296 | 10.7 | 8 digits | pass |
+| SE of b8, start 1 | 0.37806634336 | 0.378066343358 | 11.2 | 7 digits | pass |
+| Residual sum of squares, start 1 | 1244.484636 | 1244.48463601 | 11.0 | 8 digits | pass |
+| Residual standard deviation, start 1 | 2.2677077625 | 2.26770776246 | 10.8 | 8 digits | pass |
+| b1, start 2 | 98.94036897 | 98.9403689699 | 11.9 | 8 digits | pass |
+| SE of b1, start 2 | 0.53005192833 | 0.530051928327 | 11.3 | 7 digits | pass |
+| b2, start 2 | 0.010945879335 | 0.0109458793349 | 11.0 | 8 digits | pass |
+| SE of b2, start 2 | 0.00012554058911 | 0.000125540589106 | 10.5 | 7 digits | pass |
+| b3, start 2 | 100.69553078 | 100.695530778 | 10.7 | 8 digits | pass |
+| SE of b3, start 2 | 0.81256587317 | 0.812565873173 | 11.4 | 7 digits | pass |
+| b4, start 2 | 111.63619459 | 111.636194587 | 10.6 | 8 digits | pass |
+| SE of b4, start 2 | 0.35317859757 | 0.35317859757 | 11.9 | 7 digits | pass |
+| b5, start 2 | 23.300500029 | 23.3005000292 | 11.1 | 8 digits | pass |
+| SE of b5, start 2 | 0.36584783023 | 0.365847830233 | 11.1 | 7 digits | pass |
+| b6, start 2 | 73.705031418 | 73.7050314176 | 11.3 | 8 digits | pass |
+| SE of b6, start 2 | 1.2091239082 | 1.20912390822 | 10.7 | 7 digits | pass |
+| b7, start 2 | 147.76164251 | 147.761642505 | 10.5 | 8 digits | pass |
+| SE of b7, start 2 | 0.40488183351 | 0.404881833506 | 11.0 | 7 digits | pass |
+| b8, start 2 | 19.66822123 | 19.6682212296 | 10.7 | 8 digits | pass |
+| SE of b8, start 2 | 0.37806634336 | 0.378066343358 | 11.2 | 7 digits | pass |
+| Residual sum of squares, start 2 | 1244.484636 | 1244.48463601 | 11.0 | 8 digits | pass |
+| Residual standard deviation, start 2 | 2.2677077625 | 2.26770776246 | 10.8 | 8 digits | pass |
+| Residual sum of squares, automatic start | 1244.484636 | 1244.48463601 | 11.0 | 8 digits | pass |
+| Residual standard deviation, automatic start | 2.2677077625 | 2.26770776246 | 10.8 | 8 digits | pass |
+
+**StRD nonlinear regression: Misra1b as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Misra1b (data/Misra1b.dat).
+  NIST difficulty: lower.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 337.99746163 | 337.997461634 | 10.9 | 8 digits | pass |
+| SE of b1, start 1 | 3.1643950207 | 3.16439502066 | 10.9 | 7 digits | pass |
+| b2, start 1 | 0.00039039091287 | 0.000390390912865 | 10.9 | 8 digits | pass |
+| SE of b2, start 1 | 4.2547321834e-06 | 4.25473218341e-06 | 11.8 | 7 digits | pass |
+| Residual sum of squares, start 1 | 0.075464681533 | 0.0754646815334 | 11.3 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.079301471998 | 0.0793014719984 | 11.3 | 8 digits | pass |
+| b1, start 2 | 337.99746163 | 337.997461634 | 11.0 | 8 digits | pass |
+| SE of b1, start 2 | 3.1643950207 | 3.16439502065 | 10.8 | 7 digits | pass |
+| b2, start 2 | 0.00039039091287 | 0.000390390912866 | 11.0 | 8 digits | pass |
+| SE of b2, start 2 | 4.2547321834e-06 | 4.25473218341e-06 | 11.8 | 7 digits | pass |
+| Residual sum of squares, start 2 | 0.075464681533 | 0.0754646815334 | 11.3 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.079301471998 | 0.0793014719984 | 11.3 | 8 digits | pass |
+| Residual sum of squares, automatic start | 0.075464681533 | 0.0754646815334 | 11.3 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.079301471998 | 0.0793014719984 | 11.3 | 8 digits | pass |
+
+**StRD nonlinear regression: Misra1c as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Misra1c (data/Misra1c.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 636.42725809 | 636.427258093 | 11.3 | 8 digits | pass |
+| SE of b1, start 1 | 4.6638326572 | 4.66383265724 | 11.1 | 7 digits | pass |
+| b2, start 1 | 0.00020813627256 | 0.000208136272563 | 10.8 | 8 digits | pass |
+| SE of b2, start 1 | 1.7728423155e-06 | 1.77284231554e-06 | 10.6 | 7 digits | pass |
+| Residual sum of squares, start 1 | 0.040966836971 | 0.0409668369707 | 11.1 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.058428615257 | 0.0584286152574 | 11.2 | 8 digits | pass |
+| b1, start 2 | 636.42725809 | 636.427258093 | 11.3 | 8 digits | pass |
+| SE of b1, start 2 | 4.6638326572 | 4.66383265724 | 11.1 | 7 digits | pass |
+| b2, start 2 | 0.00020813627256 | 0.000208136272563 | 10.8 | 8 digits | pass |
+| SE of b2, start 2 | 1.7728423155e-06 | 1.77284231554e-06 | 10.6 | 7 digits | pass |
+| Residual sum of squares, start 2 | 0.040966836971 | 0.0409668369707 | 11.1 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.058428615257 | 0.0584286152573 | 11.2 | 8 digits | pass |
+| Residual sum of squares, automatic start | 0.040966836971 | 0.0409668369707 | 11.1 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.058428615257 | 0.0584286152574 | 11.2 | 8 digits | pass |
+
+**StRD nonlinear regression: Kirby2 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Kirby2 (data/Kirby2.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 1.6745063063 | 1.67450630632 | 10.9 | 8 digits | pass |
+| SE of b1, start 1 | 0.087989634338 | 0.0879896343381 | 12.1 | 7 digits | pass |
+| b2, start 1 | -0.13927397867 | -0.139273978675 | 10.5 | 8 digits | pass |
+| SE of b2, start 1 | 0.0041182041386 | 0.00411820413861 | 11.6 | 7 digits | pass |
+| b3, start 1 | 0.0025961181191 | 0.00259611811909 | 11.6 | 8 digits | pass |
+| SE of b3, start 1 | 4.1856520458e-05 | 4.18565204581e-05 | 11.5 | 7 digits | pass |
+| b4, start 1 | -0.001724181187 | -0.00172418118698 | 11.0 | 8 digits | pass |
+| SE of b4, start 1 | 5.8931897355e-05 | 5.89318973555e-05 | 11.1 | 7 digits | pass |
+| b5, start 1 | 2.1664802578e-05 | 2.16648025777e-05 | 10.8 | 8 digits | pass |
+| SE of b5, start 1 | 2.0129761919e-07 | 2.01297619194e-07 | 10.7 | 7 digits | pass |
+| Residual sum of squares, start 1 | 3.9050739624 | 3.90507396239 | 11.6 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.16354535131 | 0.163545351307 | 10.8 | 8 digits | pass |
+| b1, start 2 | 1.6745063063 | 1.67450630632 | 10.9 | 8 digits | pass |
+| SE of b1, start 2 | 0.087989634338 | 0.0879896343381 | 12.0 | 7 digits | pass |
+| b2, start 2 | -0.13927397867 | -0.139273978675 | 10.5 | 8 digits | pass |
+| SE of b2, start 2 | 0.0041182041386 | 0.00411820413861 | 11.6 | 7 digits | pass |
+| b3, start 2 | 0.0025961181191 | 0.00259611811909 | 11.6 | 8 digits | pass |
+| SE of b3, start 2 | 4.1856520458e-05 | 4.18565204581e-05 | 11.5 | 7 digits | pass |
+| b4, start 2 | -0.001724181187 | -0.00172418118698 | 11.0 | 8 digits | pass |
+| SE of b4, start 2 | 5.8931897355e-05 | 5.89318973555e-05 | 11.1 | 7 digits | pass |
+| b5, start 2 | 2.1664802578e-05 | 2.16648025777e-05 | 10.8 | 8 digits | pass |
+| SE of b5, start 2 | 2.0129761919e-07 | 2.01297619194e-07 | 10.7 | 7 digits | pass |
+| Residual sum of squares, start 2 | 3.9050739624 | 3.90507396239 | 11.6 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.16354535131 | 0.163545351307 | 10.8 | 8 digits | pass |
+| Residual sum of squares, automatic start | 3.9050739624 | 3.90507396239 | 11.6 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.16354535131 | 0.163545351307 | 10.8 | 8 digits | pass |
+
+**StRD nonlinear regression: Hahn1 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Hahn1 (data/Hahn1.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 1.0776351733 | 1.07763517331 | 11.1 | 8 digits | pass |
+| SE of b1, start 1 | 0.17070154742 | 0.170701547421 | 11.1 | 7 digits | pass |
+| b2, start 1 | -0.12269296921 | -0.12269296921 | 11.8 | 8 digits | pass |
+| SE of b2, start 1 | 0.012000289189 | 0.0120002891894 | 10.5 | 7 digits | pass |
+| b3, start 1 | 0.004086375061 | 0.00408637506105 | 10.9 | 8 digits | pass |
+| SE of b3, start 1 | 0.00022508314937 | 0.000225083149367 | 10.9 | 7 digits | pass |
+| b4, start 1 | -1.4262662514e-06 | -1.42626625141e-06 | 11.3 | 8 digits | pass |
+| SE of b4, start 1 | 2.7578037666e-07 | 2.75780376662e-07 | 11.2 | 7 digits | pass |
+| b5, start 1 | -0.0057609940901 | -0.00576099409009 | 11.9 | 8 digits | pass |
+| SE of b5, start 1 | 0.00024712888219 | 0.00024712888219 | 12.2 | 7 digits | pass |
+| b6, start 1 | 0.00024053735503 | 0.000240537355032 | 11.1 | 8 digits | pass |
+| SE of b6, start 1 | 1.0449373768e-05 | 1.04493737677e-05 | 10.5 | 7 digits | pass |
+| b7, start 1 | -1.2314450199e-07 | -1.23144501992e-07 | 10.8 | 8 digits | pass |
+| SE of b7, start 1 | 1.3027335327e-08 | 1.30273353272e-08 | 10.8 | 7 digits | pass |
+| Residual sum of squares, start 1 | 1.5324382854 | 1.53243828536 | 10.6 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.081803852243 | 0.0818038522427 | 11.5 | 8 digits | pass |
+| b1, start 2 | 1.0776351733 | 1.07763517331 | 11.0 | 8 digits | pass |
+| SE of b1, start 2 | 0.17070154742 | 0.170701547421 | 11.1 | 7 digits | pass |
+| b2, start 2 | -0.12269296921 | -0.12269296921 | 11.7 | 8 digits | pass |
+| SE of b2, start 2 | 0.012000289189 | 0.0120002891894 | 10.5 | 7 digits | pass |
+| b3, start 2 | 0.004086375061 | 0.00408637506105 | 10.9 | 8 digits | pass |
+| SE of b3, start 2 | 0.00022508314937 | 0.000225083149367 | 10.9 | 7 digits | pass |
+| b4, start 2 | -1.4262662514e-06 | -1.42626625141e-06 | 11.2 | 8 digits | pass |
+| SE of b4, start 2 | 2.7578037666e-07 | 2.75780376662e-07 | 11.2 | 7 digits | pass |
+| b5, start 2 | -0.0057609940901 | -0.00576099409009 | 11.9 | 8 digits | pass |
+| SE of b5, start 2 | 0.00024712888219 | 0.00024712888219 | 12.3 | 7 digits | pass |
+| b6, start 2 | 0.00024053735503 | 0.000240537355032 | 11.1 | 8 digits | pass |
+| SE of b6, start 2 | 1.0449373768e-05 | 1.04493737677e-05 | 10.5 | 7 digits | pass |
+| b7, start 2 | -1.2314450199e-07 | -1.23144501992e-07 | 10.8 | 8 digits | pass |
+| SE of b7, start 2 | 1.3027335327e-08 | 1.30273353272e-08 | 10.8 | 7 digits | pass |
+| Residual sum of squares, start 2 | 1.5324382854 | 1.53243828536 | 10.6 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.081803852243 | 0.0818038522427 | 11.5 | 8 digits | pass |
+| Residual sum of squares, automatic start | 1.5324382854 | 1.53243828536 | 10.6 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.081803852243 | 0.0818038522427 | 11.5 | 8 digits | pass |
+
+**StRD nonlinear regression: Thurber as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Thurber (data/Thurber.dat).
+  NIST difficulty: higher.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 1288.13968 | 1288.13967995 | 10.4 | 8 digits | pass |
+| SE of b1, start 1 | 4.6647963344 | 4.66479633436 | 11.0 | 7 digits | pass |
+| b2, start 1 | 1491.0792535 | 1491.07925354 | 10.5 | 8 digits | pass |
+| SE of b2, start 1 | 39.571156086 | 39.5711560859 | 11.5 | 7 digits | pass |
+| b3, start 1 | 583.23836877 | 583.238368767 | 11.2 | 8 digits | pass |
+| SE of b3, start 1 | 28.698696102 | 28.6986961016 | 10.8 | 7 digits | pass |
+| b4, start 1 | 75.416644291 | 75.416644291 | 13.0 | 8 digits | pass |
+| SE of b4, start 1 | 5.567537027 | 5.56753702703 | 11.2 | 7 digits | pass |
+| b5, start 1 | 0.96629502864 | 0.966295028645 | 11.3 | 8 digits | pass |
+| SE of b5, start 1 | 0.031333340687 | 0.0313333406871 | 11.6 | 7 digits | pass |
+| b6, start 1 | 0.39797285797 | 0.397972857974 | 11.0 | 8 digits | pass |
+| SE of b6, start 1 | 0.014984928198 | 0.0149849281977 | 10.8 | 7 digits | pass |
+| b7, start 1 | 0.049727297349 | 0.0497272973488 | 11.4 | 8 digits | pass |
+| SE of b7, start 1 | 0.0065842344623 | 0.00658423446232 | 11.5 | 7 digits | pass |
+| Residual sum of squares, start 1 | 5642.7082397 | 5642.70823967 | 11.2 | 8 digits | pass |
+| Residual standard deviation, start 1 | 13.714600784 | 13.7146007837 | 10.6 | 8 digits | pass |
+| b1, start 2 | 1288.13968 | 1288.13967995 | 10.4 | 8 digits | pass |
+| SE of b1, start 2 | 4.6647963344 | 4.66479633436 | 11.0 | 7 digits | pass |
+| b2, start 2 | 1491.0792535 | 1491.07925354 | 10.5 | 8 digits | pass |
+| SE of b2, start 2 | 39.571156086 | 39.5711560859 | 11.6 | 7 digits | pass |
+| b3, start 2 | 583.23836877 | 583.238368767 | 11.2 | 8 digits | pass |
+| SE of b3, start 2 | 28.698696102 | 28.6986961016 | 10.9 | 7 digits | pass |
+| b4, start 2 | 75.416644291 | 75.416644291 | 12.8 | 8 digits | pass |
+| SE of b4, start 2 | 5.567537027 | 5.56753702703 | 11.2 | 7 digits | pass |
+| b5, start 2 | 0.96629502864 | 0.966295028645 | 11.3 | 8 digits | pass |
+| SE of b5, start 2 | 0.031333340687 | 0.0313333406871 | 11.5 | 7 digits | pass |
+| b6, start 2 | 0.39797285797 | 0.397972857974 | 11.0 | 8 digits | pass |
+| SE of b6, start 2 | 0.014984928198 | 0.0149849281977 | 10.8 | 7 digits | pass |
+| b7, start 2 | 0.049727297349 | 0.0497272973488 | 11.4 | 8 digits | pass |
+| SE of b7, start 2 | 0.0065842344623 | 0.00658423446233 | 11.4 | 7 digits | pass |
+| Residual sum of squares, start 2 | 5642.7082397 | 5642.70823967 | 11.2 | 8 digits | pass |
+| Residual standard deviation, start 2 | 13.714600784 | 13.7146007837 | 10.6 | 8 digits | pass |
+| Residual sum of squares, automatic start | 5642.7082397 | 5642.70823967 | 11.2 | 8 digits | pass |
+| Residual standard deviation, automatic start | 13.714600784 | 13.7146007837 | 10.6 | 8 digits | pass |
+
+**StRD nonlinear regression: Roszman1 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Roszman1 (data/Roszman1.dat).
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.20196866396 | 0.201968663961 | 11.3 | 8 digits | pass |
+| SE of b1, start 1 | 0.019172666023 | 0.0191726660229 | 11.1 | 7 digits | pass |
+| b2, start 1 | -6.1953516256e-06 | -6.19535162558e-06 | 11.4 | 8 digits | pass |
+| SE of b2, start 1 | 3.2058931691e-06 | 3.20589316913e-06 | 11.0 | 7 digits | pass |
+| b3, start 1 | 1204.4556708 | 1204.45567078 | 10.9 | 8 digits | pass |
+| SE of b3, start 1 | 74.050983057 | 74.050983057 | 12.5 | 7 digits | pass |
+| b4, start 1 | -181.34269537 | -181.342695369 | 11.3 | 8 digits | pass |
+| SE of b4, start 1 | 49.573513849 | 49.5735138494 | 11.1 | 7 digits | pass |
+| Residual sum of squares, start 1 | 0.00049484847331 | 0.00049484847331 | 12.2 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.004854298406 | 0.00485429840603 | 11.3 | 8 digits | pass |
+| b1, start 2 | 0.20196866396 | 0.201968663961 | 11.3 | 8 digits | pass |
+| SE of b1, start 2 | 0.019172666023 | 0.0191726660229 | 11.1 | 7 digits | pass |
+| b2, start 2 | -6.1953516256e-06 | -6.19535162558e-06 | 11.4 | 8 digits | pass |
+| SE of b2, start 2 | 3.2058931691e-06 | 3.20589316913e-06 | 11.0 | 7 digits | pass |
+| b3, start 2 | 1204.4556708 | 1204.45567078 | 10.9 | 8 digits | pass |
+| SE of b3, start 2 | 74.050983057 | 74.050983057 | 12.5 | 7 digits | pass |
+| b4, start 2 | -181.34269537 | -181.342695369 | 11.3 | 8 digits | pass |
+| SE of b4, start 2 | 49.573513849 | 49.5735138494 | 11.1 | 7 digits | pass |
+| Residual sum of squares, start 2 | 0.00049484847331 | 0.00049484847331 | 12.2 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.004854298406 | 0.00485429840603 | 11.3 | 8 digits | pass |
+| Residual sum of squares, automatic start | 0.00049484847331 | 0.00049484847331 | 12.2 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.004854298406 | 0.00485429840603 | 11.3 | 8 digits | pass |
+
+**StRD nonlinear regression: ENSO as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, ENSO (data/ENSO.dat).
+  With automatic starting values the app does not find this solution; NIST's (typed as starting values) are needed.
+  NIST difficulty: average.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 10.510749193 | 10.5107491928 | 10.7 | 8 digits | pass |
+| SE of b1, start 1 | 0.17488832467 | 0.174888324671 | 11.4 | 7 digits | pass |
+| b2, start 1 | 3.0762128085 | 3.07621280854 | 10.9 | 8 digits | pass |
+| SE of b2, start 1 | 0.24310052139 | 0.243100521391 | 11.5 | 7 digits | pass |
+| b3, start 1 | 0.53280138227 | 0.532801382266 | 11.1 | 8 digits | pass |
+| SE of b3, start 1 | 0.24354686618 | 0.243546866181 | 11.6 | 7 digits | pass |
+| b4, start 1 | 44.3110887 | 44.3110887002 | 11.3 | 8 digits | pass |
+| SE of b4, start 1 | 0.94408025976 | 0.944080259764 | 11.3 | 7 digits | pass |
+| b5, start 1 | -1.6231428586 | -1.62314285863 | 10.8 | 8 digits | pass |
+| SE of b5, start 1 | 0.28078369611 | 0.280783696106 | 10.8 | 7 digits | pass |
+| b6, start 1 | 0.52554493756 | 0.525544937558 | 11.5 | 8 digits | pass |
+| SE of b6, start 1 | 0.48073701119 | 0.480737011187 | 11.2 | 7 digits | pass |
+| b7, start 1 | 26.88761444 | 26.88761444 | 12.0 | 8 digits | pass |
+| SE of b7, start 1 | 0.4161293913 | 0.416129391295 | 10.9 | 7 digits | pass |
+| b8, start 1 | 0.21232288488 | 0.212322884882 | 11.1 | 8 digits | pass |
+| SE of b8, start 1 | 0.51460022911 | 0.514600229111 | 11.7 | 7 digits | pass |
+| b9, start 1 | 1.4966870418 | 1.49668704183 | 10.7 | 8 digits | pass |
+| SE of b9, start 1 | 0.25434468893 | 0.254344688932 | 11.1 | 7 digits | pass |
+| Residual sum of squares, start 1 | 788.53978668 | 788.539786683 | 11.4 | 8 digits | pass |
+| Residual standard deviation, start 1 | 2.2269642403 | 2.2269642403 | 12.0 | 8 digits | pass |
+| b1, start 2 | 10.510749193 | 10.5107491928 | 10.7 | 8 digits | pass |
+| SE of b1, start 2 | 0.17488832467 | 0.174888324671 | 11.4 | 7 digits | pass |
+| b2, start 2 | 3.0762128085 | 3.07621280854 | 10.9 | 8 digits | pass |
+| SE of b2, start 2 | 0.24310052139 | 0.243100521391 | 11.5 | 7 digits | pass |
+| b3, start 2 | 0.53280138227 | 0.532801382266 | 11.1 | 8 digits | pass |
+| SE of b3, start 2 | 0.24354686618 | 0.243546866181 | 11.6 | 7 digits | pass |
+| b4, start 2 | 44.3110887 | 44.3110887002 | 11.3 | 8 digits | pass |
+| SE of b4, start 2 | 0.94408025976 | 0.944080259764 | 11.3 | 7 digits | pass |
+| b5, start 2 | -1.6231428586 | -1.62314285863 | 10.8 | 8 digits | pass |
+| SE of b5, start 2 | 0.28078369611 | 0.280783696106 | 10.8 | 7 digits | pass |
+| b6, start 2 | 0.52554493756 | 0.525544937558 | 11.5 | 8 digits | pass |
+| SE of b6, start 2 | 0.48073701119 | 0.480737011187 | 11.2 | 7 digits | pass |
+| b7, start 2 | 26.88761444 | 26.88761444 | 12.0 | 8 digits | pass |
+| SE of b7, start 2 | 0.4161293913 | 0.416129391295 | 10.9 | 7 digits | pass |
+| b8, start 2 | 0.21232288488 | 0.212322884882 | 11.1 | 8 digits | pass |
+| SE of b8, start 2 | 0.51460022911 | 0.514600229111 | 11.7 | 7 digits | pass |
+| b9, start 2 | 1.4966870418 | 1.49668704183 | 10.7 | 8 digits | pass |
+| SE of b9, start 2 | 0.25434468893 | 0.254344688932 | 11.1 | 7 digits | pass |
+| Residual sum of squares, start 2 | 788.53978668 | 788.539786683 | 11.4 | 8 digits | pass |
+| Residual standard deviation, start 2 | 2.2269642403 | 2.2269642403 | 12.0 | 8 digits | pass |
+
+**StRD nonlinear regression: MGH09 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, MGH09 (data/MGH09.dat).
+  NIST difficulty: higher.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.19280693458 | 0.192806934579 | 11.3 | 8 digits | pass |
+| SE of b1, start 1 | 0.011435312227 | 0.0114353122266 | 10.4 | 7 digits | pass |
+| b2, start 1 | 0.19128232873 | 0.191282328734 | 10.6 | 8 digits | pass |
+| SE of b2, start 1 | 0.19633220911 | 0.19633220911 | 11.9 | 7 digits | pass |
+| b3, start 1 | 0.12305650693 | 0.123056506926 | 10.5 | 8 digits | pass |
+| SE of b3, start 1 | 0.080842031232 | 0.0808420312318 | 11.6 | 7 digits | pass |
+| b4, start 1 | 0.13606233068 | 0.136062330684 | 10.5 | 8 digits | pass |
+| SE of b4, start 1 | 0.090025542308 | 0.0900255423083 | 11.5 | 7 digits | pass |
+| Residual sum of squares, start 1 | 0.00030750560385 | 0.000307505603849 | 11.6 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.0066279236551 | 0.00662792365515 | 11.1 | 8 digits | pass |
+| b1, start 2 | 0.19280693458 | 0.192806934579 | 11.3 | 8 digits | pass |
+| SE of b1, start 2 | 0.011435312227 | 0.0114353122266 | 10.4 | 7 digits | pass |
+| b2, start 2 | 0.19128232873 | 0.191282328734 | 10.6 | 8 digits | pass |
+| SE of b2, start 2 | 0.19633220911 | 0.19633220911 | 11.9 | 7 digits | pass |
+| b3, start 2 | 0.12305650693 | 0.123056506926 | 10.5 | 8 digits | pass |
+| SE of b3, start 2 | 0.080842031232 | 0.0808420312318 | 11.6 | 7 digits | pass |
+| b4, start 2 | 0.13606233068 | 0.136062330684 | 10.5 | 8 digits | pass |
+| SE of b4, start 2 | 0.090025542308 | 0.0900255423083 | 11.5 | 7 digits | pass |
+| Residual sum of squares, start 2 | 0.00030750560385 | 0.000307505603849 | 11.6 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.0066279236551 | 0.00662792365515 | 11.1 | 8 digits | pass |
+| Residual sum of squares, automatic start | 0.00030750560385 | 0.000307505603849 | 11.6 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.0066279236551 | 0.00662792365515 | 11.1 | 8 digits | pass |
+
+**StRD nonlinear regression: MGH10 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, MGH10 (data/MGH10.dat).
+  NIST difficulty: higher.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 0.005609636471 | 0.00560963647103 | 11.3 | 8 digits | pass |
+| SE of b1, start 1 | 0.00015687892471 | 0.000156878924709 | 11.1 | 7 digits | pass |
+| b2, start 1 | 6181.3463463 | 6181.34634629 | 11.7 | 8 digits | pass |
+| SE of b2, start 1 | 23.309021107 | 23.3090211069 | 11.3 | 7 digits | pass |
+| b3, start 1 | 345.22363462 | 345.223634624 | 10.9 | 8 digits | pass |
+| SE of b3, start 1 | 0.78486103508 | 0.784861035076 | 11.3 | 7 digits | pass |
+| Residual sum of squares, start 1 | 87.945855171 | 87.9458551708 | 11.7 | 8 digits | pass |
+| Residual standard deviation, start 1 | 2.6009740065 | 2.60097400648 | 11.1 | 8 digits | pass |
+| b1, start 2 | 0.005609636471 | 0.00560963647103 | 11.3 | 8 digits | pass |
+| SE of b1, start 2 | 0.00015687892471 | 0.000156878924709 | 11.1 | 7 digits | pass |
+| b2, start 2 | 6181.3463463 | 6181.34634629 | 11.7 | 8 digits | pass |
+| SE of b2, start 2 | 23.309021107 | 23.3090211069 | 11.2 | 7 digits | pass |
+| b3, start 2 | 345.22363462 | 345.223634624 | 10.9 | 8 digits | pass |
+| SE of b3, start 2 | 0.78486103508 | 0.784861035076 | 11.3 | 7 digits | pass |
+| Residual sum of squares, start 2 | 87.945855171 | 87.9458551707 | 11.5 | 8 digits | pass |
+| Residual standard deviation, start 2 | 2.6009740065 | 2.60097400648 | 11.0 | 8 digits | pass |
+| Residual sum of squares, automatic start | 87.945855171 | 87.9458551707 | 11.4 | 8 digits | pass |
+| Residual standard deviation, automatic start | 2.6009740065 | 2.60097400647 | 11.0 | 8 digits | pass |
+
+**StRD nonlinear regression: Bennett5 as a typed equation** — certified (NIST). Reference: NIST Statistical Reference Datasets, Bennett5 (data/Bennett5.dat).
+  NIST difficulty: higher.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | -2523.5058043 | -2523.5058043 | 12.2 | 8 digits | pass |
+| SE of b1, start 1 | 297.15175411 | 297.151754109 | 11.7 | 7 digits | pass |
+| b2, start 1 | 46.736564644 | 46.7365646436 | 11.0 | 8 digits | pass |
+| SE of b2, start 1 | 1.2448871856 | 1.24488718555 | 10.4 | 7 digits | pass |
+| b3, start 1 | 0.93218483193 | 0.932184831933 | 11.5 | 8 digits | pass |
+| SE of b3, start 1 | 0.020272299378 | 0.0202722993783 | 10.9 | 7 digits | pass |
+| Residual sum of squares, start 1 | 0.00052404744073 | 0.000524047440726 | 11.2 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.0018629312528 | 0.00186293125276 | 10.6 | 8 digits | pass |
+| b1, start 2 | -2523.5058043 | -2523.5058043 | 12.0 | 8 digits | pass |
+| SE of b1, start 2 | 297.15175411 | 297.151754109 | 11.7 | 7 digits | pass |
+| b2, start 2 | 46.736564644 | 46.7365646436 | 11.0 | 8 digits | pass |
+| SE of b2, start 2 | 1.2448871856 | 1.24488718555 | 10.4 | 7 digits | pass |
+| b3, start 2 | 0.93218483193 | 0.932184831933 | 11.5 | 8 digits | pass |
+| SE of b3, start 2 | 0.020272299378 | 0.0202722993783 | 10.9 | 7 digits | pass |
+| Residual sum of squares, start 2 | 0.00052404744073 | 0.000524047440726 | 11.2 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.0018629312528 | 0.00186293125276 | 10.6 | 8 digits | pass |
+| Residual sum of squares, automatic start | 0.00052404744073 | 0.000524047440726 | 11.2 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.0018629312528 | 0.00186293125276 | 10.6 | 8 digits | pass |
+
+**Competitive binding and enzyme IC50: Ki by Cheng–Prusoff** — independent implementation. Reference: R nls, confint and anova; the Cheng–Prusoff relation applied to R's IC50.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| competitive_ki: Ki = IC50 / factor | 14.9558120994 | 14.9558120757 | 8.8 | 6 digits | pass |
+| competitive_ki: SE of Ki | 0.595863289582 | 0.595863278102 | 7.7 | 5 digits | pass |
+| competitive_ki: IC50 | 46.1137539733 | 46.1137539 | 8.8 | 6 digits | pass |
+| ki_enzyme: Ki = IC50 / factor | 12.5764783563 | 12.5764783364 | 8.8 | 6 digits | pass |
+| ki_enzyme: SE of Ki | 0.501066857148 | 0.501066847495 | 7.7 | 5 digits | pass |
+| ki_enzyme: IC50 | 46.1137539733 | 46.1137539 | 8.8 | 6 digits | pass |
+
+**Tight-binding inhibitor (Morrison equation)** — independent implementation. Reference: R nls, confint and anova.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| V0 | 100.290047894 | 100.290047877 | 9.8 | 6 digits | pass |
+| Ki | 0.378921027114 | 0.378921028139 | 8.6 | 6 digits | pass |
+| SE of Ki | 0.0248711907844 | 0.0248711923336 | 7.2 | 5 digits | pass |
+| Profile CI of Ki, lower | 0.32651972399 | 0.326519696721 | 7.1 | 3 digits | pass |
+| Profile CI of Ki, upper | 0.436682909064 | 0.436679331052 | 5.1 | 3 digits | pass |
+
+**Typed equations with abs, max and floor (where complex-step derivatives fail)** — independent implementation. Reference: R lm with the break point found by optimize; standard errors from the written-out derivatives.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| abs: a | 4.12766116262 | 4.1276611589 | 9.0 | 5 digits | pass |
+| abs: SE of a | 0.120266314264 | 0.120266314264 | 14.1 | 4 digits | pass |
+| abs: b | 1.78855512081 | 1.78855512215 | 9.1 | 5 digits | pass |
+| abs: SE of b | 0.0195834147542 | 0.0195834147542 | 14.6 | 4 digits | pass |
+| abs: c | 7.30592780246 | 7.30592780989 | 9.0 | 5 digits | pass |
+| abs: SE of c | 0.0397642852265 | 0.0397642851673 | 8.8 | 4 digits | pass |
+| max: a | 2.01918745951 | 2.01918746272 | 8.8 | 5 digits | pass |
+| max: SE of a | 0.0654003884052 | 0.0654003884052 | ≥15 | 4 digits | pass |
+| max: b | 0.676628707313 | 0.67662870865 | 8.7 | 5 digits | pass |
+| max: SE of b | 0.0174444113687 | 0.0174444113687 | 14.9 | 4 digits | pass |
+| max: c | 8.63961077379 | 8.63961079382 | 8.6 | 5 digits | pass |
+| max: SE of c | 0.198700101706 | 0.198700100921 | 8.4 | 4 digits | pass |
+| floor: a | 0.942697113798 | 0.942697113798 | 14.5 | 5 digits | pass |
+| floor: SE of a | 0.08858969627 | 0.08858969627 | ≥15 | 4 digits | pass |
+| floor: b | 2.49574649526 | 2.49574649526 | ≥15 | 5 digits | pass |
+| floor: SE of b | 0.0348459415733 | 0.0348459415733 | 14.6 | 4 digits | pass |
+
 **4-parameter logistic on ELISA data, with profile-likelihood intervals** — independent implementation. Reference: R nls and confint (profile likelihood); R data set DNase, run 1.
   R interpolates its profile with a spline, so about three digits is the agreement to expect for the profile limits.
 
@@ -1492,23 +2134,23 @@ The comparisons were run on the operating system listed below. Run the script on
 
 | Quantity | Reference | App | Digits | Required | Result |
 |---|---|---|---|---|---|
-| 1/y2_obs parameter (worst of 4) | 2.13880428986 | 2.13880429075 | 9.4 | 6 digits | pass |
-| 1/y2_obs SE (worst of 4) | 0.309613424141 | 0.309613424347 | 9.2 | 5 digits | pass |
-| 1/y2 parameter (worst of 4) | 2.08216871387 | 2.08216871386 | 11.1 | 6 digits | pass |
+| 1/y2_obs parameter (worst of 4) | 2.13880432864 | 2.13880429075 | 7.8 | 6 digits | pass |
+| 1/y2_obs SE (worst of 4) | 0.309613433857 | 0.309613424347 | 7.5 | 5 digits | pass |
+| 1/y2 parameter (worst of 4) | 2.08216874142 | 2.08216871386 | 7.9 | 6 digits | pass |
 
 **The same 4-parameter fit with concentrations in mol/L** — independent implementation. Reference: R nls on the same data in µmol/L; EC50 and its standard error must scale exactly.
 
 | Quantity | Reference | App | Digits | Required | Result |
 |---|---|---|---|---|---|
-| X mol/L (×1e-6): EC50 | 1.96996026148e-06 | 1.96996026159e-06 | 10.2 | 7 digits | pass |
-| X mol/L (×1e-6): SE of EC50 | 1.47589543522e-07 | 1.47589543567e-07 | 9.5 | 6 digits | pass |
-| X mol/L (×1e-6): Hill slope | 1.00200683472 | 1.00200683444 | 9.6 | 7 digits | pass |
-| X ×1e-12: EC50 | 1.96996026148e-12 | 1.96996026159e-12 | 10.2 | 7 digits | pass |
-| X ×1e-12: SE of EC50 | 1.47589543522e-13 | 1.47589543567e-13 | 9.5 | 6 digits | pass |
-| X ×1e-12: Hill slope | 1.00200683472 | 1.00200683444 | 9.6 | 7 digits | pass |
-| X ×1e6: EC50 | 1969960.26148 | 1969960.26159 | 10.2 | 7 digits | pass |
-| X ×1e6: SE of EC50 | 147589.543522 | 147589.543567 | 9.5 | 6 digits | pass |
-| X ×1e6: Hill slope | 1.00200683472 | 1.00200683444 | 9.6 | 7 digits | pass |
+| X mol/L (×1e-6): EC50 | 1.96996025984e-06 | 1.96996026159e-06 | 9.1 | 7 digits | pass |
+| X mol/L (×1e-6): SE of EC50 | 1.47589542874e-07 | 1.47589543567e-07 | 8.3 | 6 digits | pass |
+| X mol/L (×1e-6): Hill slope | 1.00200683876 | 1.00200683444 | 8.4 | 7 digits | pass |
+| X ×1e-12: EC50 | 1.96996025984e-12 | 1.96996026159e-12 | 9.1 | 7 digits | pass |
+| X ×1e-12: SE of EC50 | 1.47589542874e-13 | 1.47589543567e-13 | 8.3 | 6 digits | pass |
+| X ×1e-12: Hill slope | 1.00200683876 | 1.00200683444 | 8.4 | 7 digits | pass |
+| X ×1e6: EC50 | 1969960.25984 | 1969960.26159 | 9.1 | 7 digits | pass |
+| X ×1e6: SE of EC50 | 147589.542874 | 147589.543567 | 8.3 | 6 digits | pass |
+| X ×1e6: Hill slope | 1.00200683876 | 1.00200683444 | 8.4 | 7 digits | pass |
 
 **Built-in model “linear”** — independent implementation. Reference: R nls with analytic derivatives; a fixed synthetic data set.
 
@@ -1609,6 +2251,128 @@ The comparisons were run on the operating system listed below. Run the script on
 | Area (worst of 3) | 1.55375 | 1.55375 | ≥15 | 12 digits | pass |
 
 **Same data in another unit (×10⁻⁹ and ×10⁹):** pass. 2 unit-free statistics (P values, test statistics, ratios) compared to 4 significant digits.
+
+### Global curve fit (shared parameters)
+
+**StRD nonlinear regression: Nelson as a global fit** — certified (NIST). Reference: NIST Statistical Reference Datasets, Nelson (data/Nelson.dat).
+  The response is log(y) and the second predictor (temperature) is the known value of each of the four data sets; all parameters are shared.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| b1, start 1 | 2.5906836021 | 2.59068360214 | 10.9 | 8 digits | pass |
+| SE of b1, start 1 | 0.019149996413 | 0.0191499964125 | 10.6 | 7 digits | pass |
+| b2, start 1 | 5.6177717026e-09 | 5.61777170265e-09 | 11.1 | 8 digits | pass |
+| SE of b2, start 1 | 6.112409654e-09 | 6.11240965402e-09 | 11.5 | 7 digits | pass |
+| b3, start 1 | -0.057701013174 | -0.0577010131744 | 11.1 | 8 digits | pass |
+| SE of b3, start 1 | 0.0039572366543 | 0.00395723665434 | 11.0 | 7 digits | pass |
+| Residual sum of squares, start 1 | 3.7976833176 | 3.79768331765 | 10.9 | 8 digits | pass |
+| Residual standard deviation, start 1 | 0.1743028013 | 0.1743028013 | 11.7 | 8 digits | pass |
+| b1, start 2 | 2.5906836021 | 2.59068360214 | 10.9 | 8 digits | pass |
+| SE of b1, start 2 | 0.019149996413 | 0.0191499964125 | 10.6 | 7 digits | pass |
+| b2, start 2 | 5.6177717026e-09 | 5.61777170265e-09 | 11.1 | 8 digits | pass |
+| SE of b2, start 2 | 6.112409654e-09 | 6.11240965402e-09 | 11.6 | 7 digits | pass |
+| b3, start 2 | -0.057701013174 | -0.0577010131744 | 11.1 | 8 digits | pass |
+| SE of b3, start 2 | 0.0039572366543 | 0.00395723665434 | 11.0 | 7 digits | pass |
+| Residual sum of squares, start 2 | 3.7976833176 | 3.79768331765 | 10.9 | 8 digits | pass |
+| Residual standard deviation, start 2 | 0.1743028013 | 0.1743028013 | 11.7 | 8 digits | pass |
+| b1, automatic start | 2.5906836021 | 2.59068360214 | 10.9 | 8 digits | pass |
+| SE of b1, automatic start | 0.019149996413 | 0.0191499964125 | 10.6 | 7 digits | pass |
+| b2, automatic start | 5.6177717026e-09 | 5.61777170265e-09 | 11.1 | 8 digits | pass |
+| SE of b2, automatic start | 6.112409654e-09 | 6.11240965402e-09 | 11.5 | 7 digits | pass |
+| b3, automatic start | -0.057701013174 | -0.0577010131744 | 11.1 | 8 digits | pass |
+| SE of b3, automatic start | 0.0039572366543 | 0.00395723665434 | 11.0 | 7 digits | pass |
+| Residual sum of squares, automatic start | 3.7976833176 | 3.79768331765 | 10.9 | 8 digits | pass |
+| Residual standard deviation, automatic start | 0.1743028013 | 0.1743028013 | 11.7 | 8 digits | pass |
+
+**Global Michaelis–Menten fit with a shared Km, and the test of each parameter** — independent implementation. Reference: R nls, confint and anova; R data set Puromycin.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| Vmax [treated] | 208.63007059 | 208.630070508 | 9.4 | 6 digits | pass |
+| SE of Vmax [treated] | 5.80399282008 | 5.80399286985 | 8.1 | 5 digits | pass |
+| Vmax [untreated] | 166.604097005 | 166.604096921 | 9.3 | 6 digits | pass |
+| SE of Vmax [untreated] | 5.80742947193 | 5.80742958075 | 7.7 | 5 digits | pass |
+| Km | 0.0579718330544 | 0.0579718329187 | 8.6 | 6 digits | pass |
+| SE of Km | 0.00591017570596 | 0.00591017577358 | 7.9 | 5 digits | pass |
+| Residual sum of squares | 2240.89143864 | 2240.89143864 | ≥15 | 8 digits | pass |
+| Degrees of freedom | 20 | 20 | ≥15 | 15 digits | pass |
+| Profile CI lower, Vmax [treated] | 196.393794246 | 196.393325333 | 5.6 | 3 digits | pass |
+| Profile CI upper, Vmax [treated] | 221.508985323 | 221.508756505 | 6.0 | 3 digits | pass |
+| Profile CI lower, Vmax [untreated] | 154.616928698 | 154.61648643 | 5.5 | 3 digits | pass |
+| Profile CI upper, Vmax [untreated] | 179.251658852 | 179.251334905 | 5.7 | 3 digits | pass |
+| Profile CI lower, Km [All (shared)] | 0.0459908061704 | 0.0459883366101 | 4.3 | 3 digits | pass |
+| Profile CI upper, Km [All (shared)] | 0.07234273203 | 0.0723409896392 | 4.6 | 3 digits | pass |
+| Km differs? F | 1.71816887058 | 1.71816887058 | 14.0 | 6 digits | pass |
+| Km differs? P | 0.20555227241 | 0.20555227241 | 13.9 | 5 digits | pass |
+| Vmax differs? F | 44.943324372 | 44.943324372 | ≥15 | 6 digits | pass |
+| Vmax differs? P | 1.59394510005e-06 | 1.59394510005e-06 | 14.9 | 5 digits | pass |
+
+**Global association kinetics: kon, koff and Kd over four ligand concentrations** — independent implementation. Reference: R nls, confint and anova.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| kon | 0.012068298231 | 0.0120682982302 | 10.2 | 6 digits | pass |
+| SE of kon | 0.000150290890552 | 0.000150290891345 | 8.3 | 5 digits | pass |
+| koff | 0.0632093884729 | 0.0632093884717 | 10.7 | 6 digits | pass |
+| SE of koff | 0.00156831439043 | 0.00156831434819 | 7.6 | 5 digits | pass |
+| Bmax | 120.930378823 | 120.930378826 | 10.6 | 6 digits | pass |
+| SE of Bmax | 0.577563321871 | 0.577563319551 | 8.4 | 5 digits | pass |
+| Residual sum of squares | 63.0382534589 | 63.0382534589 | 14.8 | 8 digits | pass |
+| Kd = koff/kon | 5.23763891671 | 5.23763891694 | 10.4 | 6 digits | pass |
+| Kd CI lower (delta method on log Kd) | 5.02985872233 | 5.02985872757 | 9.0 | 4 digits | pass |
+| Dissociation half-life | 10.9658896772 | 10.9658896775 | 10.7 | 6 digits | pass |
+
+**Association then dissociation, two concentrations fitted together** — independent implementation. Reference: R nls, confint and anova.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| kon | 0.00985293709974 | 0.00985293711109 | 8.9 | 6 digits | pass |
+| SE of kon | 0.00023555409962 | 0.000235554089665 | 7.4 | 5 digits | pass |
+| koff | 0.0808633810228 | 0.0808633810399 | 9.7 | 6 digits | pass |
+| SE of koff | 0.00103513554938 | 0.00103513553243 | 7.8 | 5 digits | pass |
+| Bmax | 91.0442060688 | 91.0442060321 | 9.4 | 6 digits | pass |
+| SE of Bmax | 1.18140759948 | 1.18140755981 | 7.5 | 5 digits | pass |
+
+**Enzyme inhibition: competitive and mixed, four inhibitor concentrations** — independent implementation. Reference: R nls, confint and anova; AICc differences from the residual sums of squares.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| Vmax | 150.225464397 | 150.225464307 | 9.2 | 5 digits | pass |
+| SE of Vmax | 1.29504097215 | 1.29504095284 | 7.8 | 4 digits | pass |
+| Km | 11.9470103234 | 11.9470102979 | 8.7 | 5 digits | pass |
+| SE of Km | 0.345122313035 | 0.345122312123 | 8.6 | 4 digits | pass |
+| Ki | 3.57508408737 | 3.57508407187 | 8.4 | 5 digits | pass |
+| SE of Ki | 0.197137522693 | 0.197137523968 | 8.2 | 4 digits | pass |
+| Alpha | 5.9834938026 | 5.98349386618 | 8.0 | 5 digits | pass |
+| SE of Alpha | 0.698198223572 | 0.698198221593 | 8.5 | 4 digits | pass |
+| SS, competitive model | 960.010090502 | 960.010090502 | ≥15 | 7 digits | pass |
+| AICc competitive − mixed | 96.5156553863 | 96.5156553863 | 15.0 | 5 digits | pass |
+| Competitive Vmax | 141.623690369 | 141.623690297 | 9.3 | 5 digits | pass |
+| Competitive SE of Vmax | 2.48338956255 | 2.48338954104 | 8.1 | 4 digits | pass |
+| Competitive Km | 9.88577902893 | 9.88577901651 | 8.9 | 5 digits | pass |
+| Competitive SE of Km | 0.639953383067 | 0.63995338334 | 9.4 | 4 digits | pass |
+| Competitive Ki | 1.98902806643 | 1.98902806916 | 8.9 | 5 digits | pass |
+| Competitive SE of Ki | 0.148620648837 | 0.148620651007 | 7.8 | 4 digits | pass |
+
+**Parallel dose–response curves weighted by 1/Y²: shared plateaus, F test of the EC50s** — independent implementation. Reference: R nls, confint and anova.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| Bottom | 6.02034657358 | 6.02034657344 | 10.6 | 5 digits | pass |
+| SE of Bottom | 0.182992874909 | 0.182992877746 | 7.8 | 4 digits | pass |
+| Top | 94.766053105 | 94.7660530812 | 9.6 | 5 digits | pass |
+| SE of Top | 2.01404206019 | 2.01404207943 | 8.0 | 4 digits | pass |
+| EC50 [A] | 1.38655820434 | 1.38655820259 | 8.9 | 5 digits | pass |
+| SE of EC50 [A] | 0.0954129891611 | 0.0954129892347 | 9.1 | 4 digits | pass |
+| EC50 [B] | 7.10623233486 | 7.10623233332 | 9.7 | 5 digits | pass |
+| SE of EC50 [B] | 0.533098602089 | 0.533098609302 | 7.9 | 4 digits | pass |
+| HillSlope [A] | 1.21567397626 | 1.21567397672 | 9.4 | 5 digits | pass |
+| SE of HillSlope [A] | 0.0504686563955 | 0.0504686562903 | 8.7 | 4 digits | pass |
+| HillSlope [B] | 1.09946835554 | 1.09946835576 | 9.7 | 5 digits | pass |
+| SE of HillSlope [B] | 0.0457384893756 | 0.0457384894425 | 8.8 | 4 digits | pass |
+| Weighted sum of squares | 0.071467457134 | 0.071467457134 | ≥15 | 7 digits | pass |
+| EC50 differs? F | 393.458596027 | 393.458596027 | ≥15 | 5 digits | pass |
+| EC50 differs? P | 3.18309308155e-17 | 3.18309308155e-17 | ≥15 | 4 digits | pass |
 
 ### Contingency table: chi-square & Fisher's exact
 
@@ -1957,8 +2721,8 @@ The comparisons were run on the operating system listed below. Run the script on
 
 | Quantity | Reference | App | Digits | Required | Result |
 |---|---|---|---|---|---|
-| Total within-cluster sum of squares | 56.4031734583 | 56.4031734583 | ≥15 | 10 digits | pass |
-| Between-cluster sum of squares | 139.596826542 | 139.596826542 | 15.0 | 10 digits | pass |
+| Total within-cluster sum of squares | 56.4031734583 | 56.4031734569 | 10.6 | 10 digits | pass |
+| Between-cluster sum of squares | 139.596826542 | 139.59682654 | 10.8 | 10 digits | pass |
 | Cluster size (sorted) (worst of 4) | 8 | 8 | ≥15 | 15 digits | pass |
 
 **Same data in another unit (×10⁻⁹ and ×10⁹):** pass. 56 unit-free statistics (P values, test statistics, ratios) compared to 4 significant digits.
@@ -2011,6 +2775,104 @@ The comparisons were run on the operating system listed below. Run the script on
 | Loading vocab, factor 2 | 0.224822136874 | 0.224822136874 | differs by 3e-15 | ±0.002 | pass |
 
 **Same data in another unit (×10⁻⁹ and ×10⁹):** pass. 14 unit-free statistics (P values, test statistics, ratios) compared to 4 significant digits.
+
+### Drug-combination synergy
+
+**Synergy scores and combination index of a 6 × 6 matrix in triplicate** — independent implementation. Reference: the model definitions written out in R (curves fitted with minpack.lm, Loewe solved with uniroot, median-effect lines with lm).
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| HSA score | 11.548 | 11.548 | ≥15 | 9 digits | pass |
+| HSA SEM | 0.56997309878 | 0.56997309878 | 14.8 | 9 digits | pass |
+| HSA 95% CI low | 9.09560369065 | 9.09560369065 | ≥15 | 9 digits | pass |
+| Bliss score | 4.88904133333 | 4.88904133333 | ≥15 | 9 digits | pass |
+| Bliss SEM | 0.748497051638 | 0.748497051638 | ≥15 | 9 digits | pass |
+| Bliss 95% CI low | 1.66851845089 | 1.66851845089 | 14.6 | 9 digits | pass |
+| Loewe score | 8.16705499304 | 8.16705499397 | 9.9 | 4 digits | pass |
+| Loewe SEM | 0.56542382528 | 0.565423822962 | 8.4 | 3 digits | pass |
+| Loewe 95% CI low | 5.73423262773 | 5.73423263864 | 8.7 | 3 digits | pass |
+| ZIP score | 5.13824470457 | 5.13824468691 | 8.5 | 4 digits | pass |
+| ZIP SEM | 0.783800862131 | 0.783800857868 | 8.3 | 3 digits | pass |
+| ZIP 95% CI low | 1.76582178554 | 1.76582178622 | 9.4 | 3 digits | pass |
+| single-drug EC50 | 0.116947619101 | 0.116947619167 | 9.2 | 4 digits | pass |
+| single-drug Hill slope | 1.44932270967 | 1.44932271077 | 9.1 | 4 digits | pass |
+| single-drug maximum | 89.9298648179 | 89.9298648208 | 10.5 | 4 digits | pass |
+| single-drug EC50 | 1.4089177444 | 1.40891774374 | 9.3 | 4 digits | pass |
+| single-drug Hill slope | 1.24711334359 | 1.24711334334 | 9.7 | 4 digits | pass |
+| single-drug maximum | 78.9091339526 | 78.9091339549 | 10.5 | 4 digits | pass |
+| median-effect dose | 0.16451262808 | 0.16451262808 | 14.7 | 9 digits | pass |
+| median-effect slope | 1.11268344752 | 1.11268344752 | 14.6 | 9 digits | pass |
+| median-effect r | 0.991024734565 | 0.991024734565 | ≥15 | 9 digits | pass |
+| median-effect dose | 2.81261266042 | 2.81261266042 | ≥15 | 9 digits | pass |
+| median-effect slope | 0.955972020976 | 0.955972020976 | ≥15 | 9 digits | pass |
+| median-effect r | 0.993354999158 | 0.993354999158 | ≥15 | 9 digits | pass |
+| combination index (worst of 25) | 1.07965259605 | 1.07965259605 | 14.6 | 9 digits | pass |
+| ZIP score, curves reaching 100 % | 4.15370516538 | 4.15370515974 | 8.9 | 4 digits | pass |
+
+**A combination built to be exactly Bliss independent** — independent implementation. Reference: closed form: effects generated as E_A + E_B − E_A·E_B have no excess over Bliss.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| Bliss score | 0 | 0 | differs by 0 | ±1e-09 | pass |
+| EC50 of the first drug | 0.5 | 0.5 | ≥15 | 6 digits | pass |
+| maximum of the second drug | 90 | 90 | ≥15 | 6 digits | pass |
+
+### Pharmacokinetics (non-compartmental)
+
+**Oral profiles of eight subjects with below-limit samples** — independent implementation. Reference: the non-compartmental definitions written out in R (areas of the exponential segments by numerical integration, terminal slopes with lm).
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| cmax, linear up / log down (worst of 8) | 1218.1 | 1218.1 | ≥15 | 12 digits | pass |
+| tmax, linear up / log down (worst of 8) | 1 | 1 | ≥15 | 12 digits | pass |
+| auc_last, linear up / log down (worst of 8) | 13669.6485602 | 13669.6485602 | 14.5 | 9 digits | pass |
+| auc_inf, linear up / log down (worst of 8) | 11255.9457489 | 11255.9457489 | 14.5 | 9 digits | pass |
+| half_life, linear up / log down (worst of 8) | 5.38770612822 | 5.38770612822 | 14.6 | 9 digits | pass |
+| adj_r2, linear up / log down (worst of 8) | 0.999356323947 | 0.999356323947 | ≥15 | 8 digits | pass |
+| lz_n, linear up / log down (worst of 8) | 3 | 3 | ≥15 | 12 digits | pass |
+| mrt, linear up / log down (worst of 8) | 10.2306100158 | 10.2306100158 | 14.6 | 9 digits | pass |
+| cl, linear up / log down (worst of 8) | 10.4947097965 | 10.4947097965 | 14.5 | 9 digits | pass |
+| vz, linear up / log down (worst of 8) | 53.1235145147 | 53.1235145147 | 14.6 | 9 digits | pass |
+| geometric mean of Cmax, Tablet | 1281.37422678 | 1281.37422678 | 14.4 | 9 digits | pass |
+| geometric CV of Cmax, Tablet | 11.8796972987 | 11.8796972987 | ≥15 | 8 digits | pass |
+| geometric mean of AUC 0–∞, Tablet | 11134.925291 | 11134.925291 | 14.7 | 9 digits | pass |
+| geometric CV of AUC 0–∞, Tablet | 18.1736672599 | 18.1736672599 | 14.7 | 8 digits | pass |
+| geometric mean of Cmax, Capsule | 1341.56879537 | 1341.56879537 | ≥15 | 9 digits | pass |
+| geometric CV of Cmax, Capsule | 13.9012284153 | 13.9012284153 | ≥15 | 8 digits | pass |
+| geometric mean of AUC 0–∞, Capsule | 12679.165725 | 12679.165725 | 14.5 | 9 digits | pass |
+| geometric CV of AUC 0–∞, Capsule | 11.8464925097 | 11.8464925097 | ≥15 | 8 digits | pass |
+| cmax, linear trapezoids (worst of 8) | 1218.1 | 1218.1 | ≥15 | 12 digits | pass |
+| tmax, linear trapezoids (worst of 8) | 1 | 1 | ≥15 | 12 digits | pass |
+| auc_last, linear trapezoids (worst of 8) | 10188.125 | 10188.125 | ≥15 | 9 digits | pass |
+| auc_inf, linear trapezoids (worst of 8) | 15250.3224659 | 15250.3224659 | 14.5 | 9 digits | pass |
+| half_life, linear trapezoids (worst of 8) | 5.38770612822 | 5.38770612822 | 14.6 | 9 digits | pass |
+| adj_r2, linear trapezoids (worst of 8) | 0.999356323947 | 0.999356323947 | ≥15 | 8 digits | pass |
+| lz_n, linear trapezoids (worst of 8) | 3 | 3 | ≥15 | 12 digits | pass |
+| mrt, linear trapezoids (worst of 8) | 6.84383899022 | 6.84383899022 | ≥15 | 9 digits | pass |
+| cl, linear trapezoids (worst of 8) | 9.55135704768 | 9.55135704768 | ≥15 | 9 digits | pass |
+| vz, linear trapezoids (worst of 8) | 44.9310563202 | 44.9310563202 | 14.7 | 9 digits | pass |
+
+**An intravenous bolus that follows one exponential exactly** — independent implementation. Reference: closed form of the one-compartment model: AUC = C0/k, MRT = 1/k, CL = dose/AUC, V = CL/k.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| C0 | 100 | 100 | ≥15 | 10 digits | pass |
+| AUC 0–∞ | 333.333333333 | 333.333333333 | ≥15 | 10 digits | pass |
+| half-life | 2.31049060187 | 2.31049060187 | ≥15 | 10 digits | pass |
+| MRT | 3.33333333333 | 3.33333333333 | ≥15 | 10 digits | pass |
+| clearance (L/h) | 0.03 | 0.03 | ≥15 | 10 digits | pass |
+| volume of distribution (L) | 0.1 | 0.1 | ≥15 | 10 digits | pass |
+| steady-state volume (L) | 0.1 | 0.1 | ≥15 | 10 digits | pass |
+
+**A constant-rate infusion** — independent implementation. Reference: closed form of the one-compartment model with a finely sampled profile: AUC = dose/CL, MRT = 1/k.
+
+| Quantity | Reference | App | Digits | Required | Result |
+|---|---|---|---|---|---|
+| AUC 0–∞ | 20 | 19.9999918027 | 6.4 | 5 digits | pass |
+| half-life | 2.77258872224 | 2.77258872224 | ≥15 | 8 digits | pass |
+| MRT | 4 | 4.00000495238 | 5.9 | 4 digits | pass |
+| clearance (L/h) | 5 | 5.00000204932 | 6.4 | 5 digits | pass |
+| volume of distribution (L) | 20 | 20.0000081973 | 6.4 | 5 digits | pass |
 
 ### Sample size & power: t tests
 
@@ -2070,20 +2932,38 @@ The NIST files are copied unchanged; values taken from public test suites are ex
 | File in `backend/tests/validation/data/` | Source | SHA-256 (start) |
 |---|---|---|
 | AtmWtAg.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/AtmWtAg.dat | 41d7748bb1f8 |
+| Bennett5.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Bennett5.dat | e2be71fffe2a |
 | BoxBOD.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/BoxBOD.dat | 406992ecdd17 |
+| Chwirut1.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Chwirut1.dat | a934a5834643 |
+| Chwirut2.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Chwirut2.dat | 968142c6f542 |
 | DanWood.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/DanWood.dat | e8d05d54bc36 |
+| ENSO.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/ENSO.dat | f27b059fb680 |
 | Eckerle4.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Eckerle4.dat | b91c6505f0f0 |
 | Filip.json | https://raw.githubusercontent.com/ampl/gsl/master/multifit/test_filip.c<br>https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java | f6a55469412c<br>d4292c50cfae |
+| Gauss1.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Gauss1.dat | c7ce799e2a66 |
+| Gauss2.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Gauss2.dat | 77182830681f |
+| Gauss3.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Gauss3.dat | 14c252a4d796 |
+| Hahn1.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Hahn1.dat | 251ab6520101 |
+| Kirby2.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Kirby2.dat | 64f9f1c525a7 |
+| Lanczos1.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Lanczos1.dat | 42a9c2d11fd7 |
+| Lanczos2.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Lanczos2.dat | 4a3aaac05a11 |
+| Lanczos3.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Lanczos3.dat | 1a9fc8e9adef |
 | Longley.json | https://raw.githubusercontent.com/ampl/gsl/master/multifit/test_longley.c<br>https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java | ce1a827fc4a8<br>d4292c50cfae |
+| MGH09.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/MGH09.dat | 6913c6e6f158 |
+| MGH10.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/MGH10.dat | f89e5ff39d3b |
 | MGH17.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/MGH17.dat | 8f8c6156dce6 |
 | Misra1a.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1a.dat | 45c8da1de19d |
+| Misra1b.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1b.dat | 521c50ed2063 |
+| Misra1c.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1c.dat | bf51450b3582 |
 | Misra1d.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1d.dat | 55a26f4017fe |
+| Nelson.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Nelson.dat | fc368adf8ac8 |
 | NoInt1.json | https://raw.githubusercontent.com/JuliaStats/GLM.jl/master/test/runtests.jl | 420f233c3533 |
 | NoInt2.json | https://raw.githubusercontent.com/JuliaStats/GLM.jl/master/test/runtests.jl | 420f233c3533 |
 | Norris.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_linregress/Norris.dat | cc3fd14d1c5f |
 | Pontius.json | https://raw.githubusercontent.com/ampl/gsl/master/multifit/test_pontius.c | de0d160bda6b |
 | Rat42.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Rat42.dat | a06bacb71139 |
 | Rat43.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Rat43.dat | 5bcbb1664925 |
+| Roszman1.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Roszman1.dat | b62c19e840e9 |
 | SiRstv.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SiRstv.dat | c7dc09da0d6a |
 | SmLs01.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs01.dat | 29d9c979d46d |
 | SmLs02.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs02.dat | 9c23f2c51935 |
@@ -2094,6 +2974,7 @@ The NIST files are copied unchanged; values taken from public test suites are ex
 | SmLs07.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs07.dat | 42d492d7577e |
 | SmLs08.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs08.dat | aabc5043423a |
 | SmLs09.dat | https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs09.dat | aa610b390c8d |
+| Thurber.dat | https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Thurber.dat | b66224bd6ec2 |
 | Wampler1.json | https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java | d4292c50cfae |
 | Wampler2.json | https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java | d4292c50cfae |
 | Wampler3.json | https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java | d4292c50cfae |

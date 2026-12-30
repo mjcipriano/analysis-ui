@@ -405,7 +405,8 @@ EXPECTED_TOOLS = {
     "load_sample", "update_table", "delete_table", "add_analysis", "add_graph", "set_options", "get_item",
     "delete_item", "exclude_values", "graph_from_analysis", "create_schematic", "search_icons", "get_figure",
     "add_figure_elements", "update_figure_elements", "set_image_display", "apply_style", "save_style", "create_layout", "update_layout", "select", "get_graph_image",
-    "get_layout_image", "export_graph", "export_layout", "run_analysis_on_data", "render_graph_from_data"}
+    "get_layout_image", "export_graph", "export_layout", "run_analysis_on_data", "render_graph_from_data",
+    "read_plate", "analyze_plate"}
 
 
 def test_end_to_end_over_stdio(browser):
@@ -458,3 +459,22 @@ def test_table_kind_is_reported():
     assert m._kind_text({"name": "general"}) == ""
     state = m._render_state({"tables": [{"name": "G", "id": "s1", "rows": 2, "columns": [], **table}]})
     assert "grouped table" in state
+
+
+# ------------------------------------------------------------------ plate reader
+def test_analyze_plate_and_create_tables(browser):
+    browser.answers["create_table"] = {"id": "t9", "name": "Dose–response – Read 1"}
+    text = "\t1\t2\t3\t4\nA\t0.05\t1.05\t0.55\t0.10\nB\t0.05\t1.07\t0.57\t0.12\n"
+    assert "24-well plate, 1 read" in m.read_plate(text=text)       # the smallest plate that holds 2 × 4
+    layout = {"format": 96, "regions": [
+        {"wells": "A1:B1", "role": "blank"}, {"wells": "A2:B2", "role": "negative"},
+        {"wells": "A4:B4", "role": "positive"},
+        {"wells": "A3:B3", "role": "sample", "name": "X", "conc": 1, "unit": "µM"}]}
+    out = m.analyze_plate(layout, text=text, normalise="percent_effect", create=["dose_response", "standard_curve"])
+    assert "Z′" in out and "Created table" in out and "No standard_curve table" in out
+    args = browser.last("create_table")
+    assert args["kind"] == "xy" and [c.get("role") for c in args["columns"]] == ["x", "y", "y"]
+    # effect of the sample: 100 × (mean negative − sample) / (mean negative − mean positive)
+    want = [100 * (1.01 - v) / (1.01 - 0.06) for v in (0.50, 0.52)]
+    assert [c["values"][0] for c in args["columns"][1:]] == pytest.approx(want)
+    assert "Unknown table" in m.analyze_plate(layout, text=text, create=["nope"])

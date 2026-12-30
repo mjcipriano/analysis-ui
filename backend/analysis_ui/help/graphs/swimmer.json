@@ -1,0 +1,58 @@
+{
+ "summary": "One horizontal bar per subject for time on study, with symbols for events such as response, progression or adverse events.",
+ "when": [
+  "To show the duration of treatment and response of every patient in an early-phase study.",
+  "To show the timing of events within each subject.",
+  "When the cohort is small enough to show everyone."
+ ],
+ "data": "One row per subject (several rows make several bar segments): the subject's name, the time the bar ends, optionally its start and a group, one column per kind of event holding the time it happened (empty if it did not), and a yes/no column for subjects still on study.",
+ "tips": [
+  "Sort by duration so the pattern is visible.",
+  "Use few kinds of marker, each distinct in shape as well as colour.",
+  "State the unit of time and the date of the data cut-off."
+ ],
+ "avoid": [
+  "With hundreds of subjects the bars become unreadable; summarise with a Kaplan–Meier curve instead.",
+  "Durations of ongoing subjects are not final: do not average them."
+ ],
+ "options": {
+  "subject": {
+   "help": "Name or number of each subject."
+  },
+  "end": {
+   "help": "Where the bar ends: time on treatment or on study."
+  },
+  "start": {
+   "help": "Where the bar starts; 0 when empty."
+  },
+  "group": {
+   "help": "Colours the bars, for instance by dose cohort."
+  },
+  "events": {
+   "help": "Each chosen column is one kind of event; a cell holds the time of that event."
+  },
+  "ongoing": {
+   "help": "A column with yes (or true, 1, ongoing) for subjects still on study; their bar gets an arrow."
+  },
+  "sort": {
+   "help": "Order of the bars.",
+   "choices": {
+    "duration": "Longest bar at the top.",
+    "group": "Subjects of one group together.",
+    "data": "The order of the table."
+   }
+  },
+  "bar_width": {
+   "help": "Thickness of each bar within its row."
+  },
+  "fill_alpha": {
+   "help": "Opacity of the bar fill."
+  },
+  "point_size": {
+   "help": "Diameter of the event symbols."
+  },
+  "ongoing_label": {
+   "help": "Text of the arrow in the legend."
+  }
+ }
+}

@@ -425,3 +425,36 @@ def test_smoke_test_fails_when_something_expected_is_missing(monkeypatch):
     args = desktop.parse_args(["--smoke-test", "--expect-r"])
     assert desktop.run_smoke_test(args) == 1
     assert checks[0]["expect_r"] is True and checks[0]["expect_umap"] is False
+
+
+def test_windows_brings_the_window_forward_on_its_own_thread(monkeypatch):
+    """Setting TopMost from a server thread deadlocked the app: everything goes through BeginInvoke."""
+    import sys
+    import types
+
+    class Form:
+        WindowState, queued, touched = "Minimized", [], []
+
+        def BeginInvoke(self, fn):
+            self.queued.append(fn)
+
+        def Show(self):
+            self.touched.append("show")
+
+        def Activate(self):
+            self.touched.append("activate")
+
+    system = types.ModuleType("System")
+    system.Object = object
+    system.Func = type("Func", (), {"__class_getitem__": classmethod(lambda cls, t: lambda fn: fn)})
+    forms = types.ModuleType("System.Windows.Forms")
+    forms.FormWindowState = types.SimpleNamespace(Minimized="Minimized", Normal="Normal")
+    for name, module in (("System", system), ("System.Windows", types.ModuleType("System.Windows")),
+                         ("System.Windows.Forms", forms)):
+        monkeypatch.setitem(sys.modules, name, module)
+    form = Form()
+    desktop.window_activate(types.SimpleNamespace(native=form), "win32")()
+    assert not form.touched and len(form.queued) == 1          # nothing happens on the calling thread
+    form.queued[0]()
+    assert form.touched == ["show", "activate"] and form.WindowState == "Normal"
+

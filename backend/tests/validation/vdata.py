@@ -60,12 +60,14 @@ def nist_nonlinear(name: str) -> dict:
     a, b = _data_range(lines)
     rows = [[float(t) for t in l.split()] for l in lines[a - 1:b] if l.strip()]
     text = "\n".join(lines)
-    cert = {}
+    cert, starts = {}, ({}, {})
     for line in lines:
-        m = re.match(r"\s*(b\d)\s*=\s*\S+\s+\S+\s+(\S+)\s+(\S+)", line)
+        m = re.match(r"\s*(b\d)\s*=\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", line)
         if m:
-            cert[m.group(1)] = (float(m.group(2)), float(m.group(3)))
-    return {"y": [r[0] for r in rows], "x": [r[1] for r in rows], "certified": cert,
+            cert[m.group(1)] = (float(m.group(4)), float(m.group(5)))
+            starts[0][m.group(1)], starts[1][m.group(1)] = float(m.group(2)), float(m.group(3))
+    return {"y": [r[0] for r in rows], "x": [r[1] for r in rows], "certified": cert, "starts": starts,
+            "x2": [r[2] for r in rows if len(r) > 2],     # Nelson has a second predictor
             "rss": float(re.search(r"Residual Sum of Squares:\s*(\S+)", text).group(1)),
             "resid_sd": float(re.search(r"Residual Standard Deviation:\s*(\S+)", text).group(1)),
             "difficulty": re.search(r"(Lower|Average|Higher) Level of Difficulty", text).group(1)}

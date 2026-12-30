@@ -1,6 +1,30 @@
 # Changelog
 
+## 0.14.0
+
+**Fixed: the Windows app could freeze** when it was started a second time while
+already open.
+
+**Drug discovery**
+- Plates: read plate-reader exports (24 to 1536 wells), mark blanks, controls,
+  standards, samples and dilution series on a plate map, check Z′ and CVs, and
+  make dose–response or standard-curve tables in one click. Layouts can be
+  reused.
+- Drug combinations: HSA, Bliss, Loewe and ZIP synergy and the Chou–Talalay
+  combination index, with synergy heat map and surface.
+- Pharmacokinetics (non-compartmental, single dose).
+- Spider and swimmer plots.
+
+**Curve fitting**
+- Type your own equation.
+- Fit several data sets together, sharing chosen parameters, and test whether a
+  parameter differs between them.
+- Binding kinetics, competitive binding (Ki), enzyme inhibition and
+  tight-binding (Morrison) models.
+
 ## 0.13.0
+
+_Not published on its own: its changes are part of 0.14.0._
 
 **Figures**
 - Microscopy and blot images: black and white levels with a histogram,

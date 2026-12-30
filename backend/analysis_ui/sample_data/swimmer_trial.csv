@@ -1,0 +1,19 @@
+Subject,Cohort,Weeks on treatment,Response start,Progression,Adverse event,Ongoing
+P01,100 mg,14,11,14,12,no
+P02,200 mg,49,13,,,yes
+P03,300 mg,25,6,,,no
+P04,100 mg,18,5,18,,no
+P05,200 mg,19,5,,,no
+P06,300 mg,50,6,50,39,no
+P07,100 mg,19,,19,,no
+P08,200 mg,15,,15,,no
+P09,300 mg,45,,,40,no
+P10,100 mg,26,6,26,,no
+P11,200 mg,23,6,23,,no
+P12,300 mg,40,12,40,12,no
+P13,100 mg,23,,23,,no
+P14,200 mg,21,12,21,6,no
+P15,300 mg,54,,54,,no
+P16,100 mg,9,,9,,no
+P17,200 mg,61,,,7,yes
+P18,300 mg,27,12,27,22,no

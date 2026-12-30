@@ -211,6 +211,8 @@ Without the console script, use the interpreter directly:
 |---|---|
 | `run_analysis_on_data(analysis, columns, options?)` | Run an analysis on data passed in the call; results as text. |
 | `render_graph_from_data(graph_type, columns, options?, engine="matplotlib", dpi=110)` | Draw a graph from data passed in the call; returns a PNG image. |
+| `read_plate(path="", text="")` | What a plate-reader export contains: format, reads, value ranges. |
+| `analyze_plate(layout, path or text, blank, normalise, …, create?)` | Blank subtraction, normalisation, replicate statistics and Z′ for a plate layout; optionally creates dose-response, standard-curve, summary, well or plate-shaped tables. |
 
 Failures come back as plain sentences rather than protocol errors: "Analysis UI
 is not running … call start_app", "No Analysis UI window is open … open

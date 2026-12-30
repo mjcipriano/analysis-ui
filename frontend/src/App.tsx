@@ -9,6 +9,8 @@ import { CommandPalette } from './components/CommandPalette'
 import { ExportAll } from './components/ExportAll'
 import { ZoomControl, zoomMenuEntries } from './components/ZoomControl'
 import { NewSchematicHost } from './components/NewSchematic'
+import { PlateView } from './components/PlateView'
+import { addPlate } from './plates'
 import { MethodsDialog } from './components/Methods'
 import { GraphView } from './components/GraphView'
 import { HelpCenter } from './components/Help'
@@ -35,6 +37,7 @@ export default function App() {
   const sheets = useStore((s) => s.sheets)
   const items = useStore((s) => s.items)
   const layouts = useStore((s) => s.layouts)
+  const plates = useStore((s) => s.plates)
   const name = useStore((s) => s.name)
   const dark = useStore((s) => s.dark)
   const toasts = useStore((s) => s.toasts)
@@ -77,7 +80,7 @@ export default function App() {
     }
     const onPaste = (e: ClipboardEvent) => {
       const st = useStore.getState()
-      if (typing(e.target) || st.selection.kind === 'sheet' || document.querySelector('.modal-backdrop')) return
+      if (typing(e.target) || st.selection.kind === 'sheet' || st.selection.kind === 'plate' || document.querySelector('.modal-backdrop')) return
       const text = e.clipboardData?.getData('text/plain') ?? ''
       if (text.trim().split(/\r?\n/).length < 2 && !text.includes('\t')) return
       e.preventDefault()
@@ -108,7 +111,8 @@ export default function App() {
   const item = selection.kind === 'analysis' || selection.kind === 'graph' ? items.find((i) => i.id === selection.id) : undefined
   const layout = selection.kind === 'layout' ? layouts.find((l) => l.id === selection.id) : undefined
   const board = selection.kind === 'board'
-  const showWelcome = selection.kind === 'welcome' || (!sheet && !item && !layout && !board)
+  const plate = selection.kind === 'plate' ? plates.find((p) => p.id === selection.id) : undefined
+  const showWelcome = selection.kind === 'welcome' || (!sheet && !item && !layout && !board && !plate)
   const mac = /Mac/i.test(navigator.platform)
 
   return (
@@ -137,9 +141,9 @@ export default function App() {
         <div className="topbar-actions">
           {agentBusy && <span className="agent-pill" title="An AI agent is operating the app"><span className="pulse" /> AI working</span>}
           <MenuButton className="btn ghost" items={[
-            { label: 'New project', icon: 'plus', onClick: () => { if (!sheets.length || confirm('Start a new project? Unsaved work in the current project will be lost.')) newProject() } },
+            { label: 'New project', icon: 'plus', onClick: () => { if ((!sheets.length && !plates.length) || confirm('Start a new project? Unsaved work in the current project will be lost.')) newProject() } },
             { label: 'Open project or data file…', icon: 'folder', onClick: () => file.current?.click() },
-            { label: 'Save project', icon: 'save', onClick: saveProject, disabled: !sheets.length, hint: '.aui.json' },
+            { label: 'Save project', icon: 'save', onClick: saveProject, disabled: !sheets.length && !plates.length, hint: '.aui.json' },
             { label: 'Export everything…', icon: 'download', onClick: () => setExportAll(true), disabled: !sheets.length && !layouts.length, hint: 'zip' },
             { label: 'Methods paragraph…', icon: 'results', onClick: () => setMethods(true), disabled: !items.length && !layouts.some((l) => notesSpec(l)), hint: 'draft' },
             { divider: true },
@@ -168,6 +172,7 @@ export default function App() {
           {!showWelcome && item?.kind === 'graph' && <GraphView key={item.id} item={item} />}
           {!showWelcome && layout && <LayoutView key={layout.id} layout={layout} />}
           {!showWelcome && board && <Board />}
+          {!showWelcome && plate && <PlateView key={plate.id} plate={plate} />}
         </main>
         <Assistant />
       </div>
@@ -176,6 +181,7 @@ export default function App() {
         { label: 'Which table do I need?', icon: 'wand', onClick: () => setUi({ newTable: { tab: 'guide' } }) },
         { label: 'Import file…', icon: 'upload', onClick: () => file.current?.click() },
         { label: 'Paste data…', icon: 'paste', onClick: () => setPaste(true) },
+        { label: 'Read a plate…', icon: 'grid', hint: '96 / 384 wells', onClick: () => { addPlate() } },
         { label: 'Example data…', icon: 'sparkle', onClick: () => select({ kind: 'welcome' }) },
       ]} />}
       {analyzeFor && <AnalysisPicker sheet={analyzeFor.sheet} only={analyzeFor.only} onClose={() => setAnalyzeFor(null)} />}

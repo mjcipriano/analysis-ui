@@ -5,6 +5,7 @@ import { uid } from './format'
 import type { Engine, SeriesStyle } from './types'
 import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, IconDef, LayoutItem, Selection, Sheet, TableKind, StyleSet, WireColumn, WireSheet } from './types'
 import { setDesktop } from './desktop'
+import type { PlateDoc, SavedPlateLayout } from './plates'
 import { createSheet, dataSets, isSetBased, isValueColumn, nameColumns, nextSetName, structureSheet, valueColumn, analysisView, isSummary, type NewTable } from './tables'
 import { addDataSet, pasteIntoTable } from './tableOps'
 import { autofillFor, defOf, refill, syncItems } from './wiring'
@@ -26,6 +27,8 @@ interface Project {
   sheets: Sheet[]
   items: Item[]
   layouts?: LayoutItem[]
+  /** plate reader pages: the reads and how the wells are marked */
+  plates?: PlateDoc[]
   styles?: StyleSet[]
   defaultStyle?: string | null
   /** "My icons": drawings imported from SVG files (cleaned by the server) and kept in the project */
@@ -34,6 +37,9 @@ interface Project {
 
 interface State extends Project {
   layouts: LayoutItem[]
+  plates: PlateDoc[]
+  /** saved plate layouts, shared by all projects in this browser */
+  plateLayouts: SavedPlateLayout[]
   /** user-defined style sets (built-in ones come from the catalog) */
   styles: StyleSet[]
   /** style applied to every new graph */
@@ -236,6 +242,8 @@ export const useStore = create<State>((set, get) => ({
   sheets: [],
   items: [],
   layouts: [],
+  plates: [],
+  plateLayouts: [],
   styles: [],
   defaultStyle: null,
   multi: [],
@@ -276,17 +284,18 @@ export const useStore = create<State>((set, get) => ({
   icons: [],
   addIcon: (icon) => set((s) => ({ icons: [...s.icons.filter((i) => i.id !== icon.id), icon] })),
   removeIcon: (id) => set((s) => ({ icons: s.icons.filter((i) => i.id !== id) })),
-  newProject: () => set({ icons: [], projectId: uid('p'), name: 'Untitled project', sheets: [], items: [], layouts: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
+  newProject: () => set({ icons: [], projectId: uid('p'), name: 'Untitled project', sheets: [], items: [], layouts: [], plates: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
   loadProject: (p) => set({
     projectId: (p as any).projectId || uid('p'),
     name: p.name || 'Untitled project',
     sheets: p.sheets ?? [],
     items: (p.items ?? []).map((it) => ({ ...it, status: it.status === 'running' ? 'idle' : it.status })),
     layouts: (p.layouts ?? []).map((l) => ({ ...l, status: l.status === 'running' ? 'idle' : l.status })),
+    plates: Array.isArray(p.plates) ? p.plates : [],
     styles: [...get().styles.filter((x) => !(p.styles ?? []).some((y) => y.id === x.id)), ...(p.styles ?? [])],
     icons: (Array.isArray(p.icons) ? p.icons : []).filter(isStoredIcon),
     defaultStyle: p.defaultStyle ?? null, multi: [],
-    selection: p.sheets?.length ? { kind: 'sheet', id: p.sheets[0].id } : { kind: 'welcome' },
+    selection: p.sheets?.length ? { kind: 'sheet', id: p.sheets[0].id } : p.plates?.length ? { kind: 'plate', id: p.plates[0].id } : { kind: 'welcome' },
     past: [], future: [],
   }),
 
@@ -872,7 +881,7 @@ export function projectSnapshot(includeOutputs = true): Project & { format: stri
   return {
     format: 'analysis-ui-project', version: 1, projectId: s.projectId, name: s.name, sheets: s.sheets,
     layouts: s.layouts.map((l) => (includeOutputs ? l : { ...l, svg: undefined, ranKey: undefined, status: 'idle' as const })),
-    styles: s.styles, defaultStyle: s.defaultStyle, icons: s.icons,
+    plates: s.plates, styles: s.styles, defaultStyle: s.defaultStyle, icons: s.icons,
     items: includeOutputs ? s.items : s.items.map((it) => {
       const { ...rest } = it as any
       delete rest.results; delete rest.svg; delete rest.figure; delete rest.meta; delete rest.ranKey
@@ -884,13 +893,15 @@ export function projectSnapshot(includeOutputs = true): Project & { format: stri
 export async function restoreSession() {
   try {
     const saved = await idbGet<any>('session')
-    if (saved?.sheets?.length || saved?.layouts?.length) {       // a figure of images alone is a project too
+    if (saved?.sheets?.length || saved?.layouts?.length || saved?.plates?.length) {       // a figure of images alone is a project too
       useStore.getState().loadProject(saved)
       if (saved.selection) useStore.setState({ selection: saved.selection })
     }
     // the style library is shared by all projects in this browser
     const lib = await idbGet<StyleSet[]>('styles')
     if (lib?.length) useStore.setState((st) => ({ styles: [...lib.filter((x) => !st.styles.some((y) => y.id === x.id)), ...st.styles] }))
+    const plateLayouts = await idbGet<SavedPlateLayout[]>('plateLayouts')
+    if (plateLayouts?.length) useStore.setState({ plateLayouts })
     const prefs = await idbGet<any>('prefs')
     if (prefs) useStore.setState({ dark: !!prefs.dark, defaultEngine: prefs.defaultEngine ?? 'matplotlib' })
     else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) useStore.setState({ dark: true })
@@ -901,7 +912,8 @@ export async function restoreSession() {
       idbSet('prefs', { dark: s.dark, defaultEngine: s.defaultEngine }).catch(() => {})
     }
     if (s.styles !== prev.styles) idbSet('styles', s.styles).catch(() => {})
-    if (s.sheets === prev.sheets && s.items === prev.items && s.layouts === prev.layouts && s.name === prev.name && s.selection === prev.selection && s.styles === prev.styles && s.defaultStyle === prev.defaultStyle && s.icons === prev.icons) return
+    if (s.plateLayouts !== prev.plateLayouts) idbSet('plateLayouts', s.plateLayouts).catch(() => {})
+    if (s.sheets === prev.sheets && s.items === prev.items && s.layouts === prev.layouts && s.plates === prev.plates && s.name === prev.name && s.selection === prev.selection && s.styles === prev.styles && s.defaultStyle === prev.defaultStyle && s.icons === prev.icons) return
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
       idbSet('session', { ...projectSnapshot(true), selection: useStore.getState().selection }).catch(() => {})

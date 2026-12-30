@@ -33,11 +33,15 @@ ANOVA = ["SiRstv", "SmLs01", "SmLs02", "SmLs03", "AtmWtAg", "SmLs04", "SmLs05", 
          "SmLs07", "SmLs08", "SmLs09"]
 # The NIST nonlinear problems whose model is one of the app's built-in models.
 NONLINEAR = ["Misra1a", "BoxBOD", "DanWood", "Misra1d", "Eckerle4", "Rat42", "Rat43", "MGH17"]
+# The other NIST nonlinear problems: their equations are typed into the app as user-defined equations.
+NONLINEAR_TYPED = ["Chwirut1", "Chwirut2", "Lanczos1", "Lanczos2", "Lanczos3", "Gauss1", "Gauss2", "Gauss3",
+                   "Misra1b", "Misra1c", "Kirby2", "Hahn1", "Nelson", "Roszman1", "ENSO", "MGH09", "Thurber",
+                   "MGH10", "Bennett5"]
 
 # file in data/ -> where it was copied from
 COPIES = {**{f"{n}.dat": f"{_SCIPY}/nist_anova/{n}.dat" for n in ANOVA},
           "Norris.dat": f"{_SCIPY}/nist_linregress/Norris.dat",
-          **{f"{n}.dat": f"{_LMFIT}/{n}.dat" for n in NONLINEAR}}
+          **{f"{n}.dat": f"{_LMFIT}/{n}.dat" for n in NONLINEAR + NONLINEAR_TYPED}}
 
 
 def fetch(url: str) -> bytes:

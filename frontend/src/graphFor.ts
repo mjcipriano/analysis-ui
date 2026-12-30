@@ -16,6 +16,23 @@ const summaryXY = (a: AnalysisItem, sheet: Sheet, extra: Record<string, any>) =>
   return { layout: 'summary', x: a.options.x, group: 'Series', mean: 'Mean', error_col: err, error_type: err.toLowerCase(), n: view.columns.some((c) => c.name === 'N') ? 'N' : undefined, ...extra }
 }
 
+/** XY-graph options that draw the same curve as a curve-fit analysis (same model, equation and settings). */
+function curveOf(o: Record<string, any>) {
+  const model = String(o.model ?? '4pl')
+  const own = model === 'custom'
+  const same: Record<string, any> = own || o.start || o.bounds
+    ? { fit_equation: own ? o.equation : undefined, fit_constraints: o.constraints, fit_start: o.start, fit_bounds: o.bounds, fit_weighting: o.weighting === 'none' ? undefined : o.weighting }
+    : {}
+  return { fit: model, ...Object.fromEntries(Object.entries(same).filter(([, v]) => v)), ...(model.match(/^(4pl|3pl|5pl|competitive_ki|ki_enzyme)$/) ? { x_scale: 'log10' } : {}) }
+}
+
+/** The curves of a global fit: the same model, sharing and known values. */
+function globalCurveOf(o: Record<string, any>) {
+  const shared = o.sharing === 'choose' ? o.shared : o.sharing ?? 'auto'
+  const extra = { fit_shared: shared, fit_constraints: o.constraints, fit_values: o.values, fit_weighting: o.weighting === 'none' ? undefined : o.weighting }
+  return { ...curveOf(o), fit_global: true, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) }
+}
+
 /** Significance-bracket settings that reproduce an analysis's follow-up comparisons on a graph. */
 function comparisons(o: Record<string, any>, test: string) {
   if (o.compare === 'none') return {}
@@ -42,7 +59,8 @@ export function graphForAnalysis(a: AnalysisItem, sheet?: Sheet): Suggestion | n
   }
   if (sheet?.kind === 'xy' && isSummary(sheet)) {
     if (a.analysisId === 'linear_regression') return { type: 'xy_regression', options: summaryXY(a, sheet, { fit: 'linear' }), why: 'means with error bars and the fitted line' }
-    if (a.analysisId === 'nonlinear_regression') return { type: 'xy', options: summaryXY(a, sheet, { fit: o.model ?? '4pl', ...(String(o.model ?? '4pl').match(/^(4pl|3pl|5pl)$/) ? { x_scale: 'log10' } : {}) }), why: 'means with error bars and the same fitted model' }
+    if (a.analysisId === 'nonlinear_regression') return { type: 'xy', options: summaryXY(a, sheet, curveOf(o)), why: 'means with error bars and the same fitted model' }
+    if (a.analysisId === 'global_curve_fit') return { type: 'xy', options: summaryXY(a, sheet, globalCurveOf(o)), why: 'means with error bars and the globally fitted curves' }
     if (a.analysisId === 'auc') return { type: 'xy_line', options: summaryXY(a, sheet, {}), why: 'the curves whose area was measured' }
   }
   switch (a.analysisId) {
@@ -90,7 +108,9 @@ export function graphForAnalysis(a: AnalysisItem, sheet?: Sheet): Suggestion | n
     case 'linear_regression': case 'deming':
       return { type: 'xy_regression', options: { ...xy(o), fit: 'linear' }, why: 'scatter with the fitted line' }
     case 'nonlinear_regression': case 'interpolate_standard_curve':
-      return { type: 'xy', options: { ...xy(o), fit: o.model ?? '4pl', ...(String(o.model ?? '4pl').match(/^(4pl|3pl|5pl)$/) ? { x_scale: 'log10' } : {}) }, why: 'points with the same fitted model' }
+      return { type: 'xy', options: { ...xy(o), ...curveOf(o) }, why: 'points with the same fitted model' }
+    case 'global_curve_fit':
+      return { type: 'xy', options: { ...xy(o), ...globalCurveOf(o) }, why: 'points with the globally fitted curves' }
     case 'auc':
       return { type: 'xy_line', options: xy(o), why: 'the curves whose area was measured' }
     case 'correlation': {

@@ -201,6 +201,7 @@ export type Selection =
   | { kind: 'analysis'; id: string }
   | { kind: 'graph'; id: string }
   | { kind: 'layout'; id: string }
+  | { kind: 'plate'; id: string }
   | { kind: 'board' }
 
 export interface WireColumn { name: string; type: ColType; values: Cell[]; levels?: string[]; /** [row, original value] of values left out of the statistics */ excluded?: [number, number][] }

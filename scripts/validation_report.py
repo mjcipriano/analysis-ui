@@ -30,6 +30,9 @@ KIND = {"certified": "Certified (NIST)", "published": "Published worked example"
 # What no case checks, per analysis. Everything listed here rests on the app's
 # own unit tests only, not on an outside reference.
 NOT_CHECKED = {
+    "drug_synergy": "the matrix layout, viability input, fitted single-agent effects for HSA and Bliss, separate "
+                    "matrices, constant-ratio combination index",
+    "pk_nca": "molar and per-kilogram units, the manual terminal window, the wide layout, naive pooled profiles",
     "descriptives": "median-CI and summary-table (mean/SD/N) input beyond the unit check",
     "normality": "lognormality tests (same code on log values); Lilliefors P is approximate by nature",
     "outliers": "ROUT: no independent implementation was available (only that it does not depend on the unit)",
@@ -40,10 +43,11 @@ NOT_CHECKED = {
     "correlation": "correlation matrices; approximate CIs of Spearman and Kendall coefficients",
     "linear_regression": "runs test; Fieller CI of the X intercept",
     "deming": "jackknife SE for unequal variance ratios",
-    "nonlinear_regression": "19 of NIST's 27 nonlinear problems use equations the app does not offer (it has no "
-                            "user-defined equations); weighting by 1/SD² and fitting replicate means; derived values "
-                            "(log EC50, half-life …) and their CIs; AICc weights; runs test; confidence bands drawn "
-                            "on the plot",
+    "nonlinear_regression": "weighting by 1/SD² and fitting replicate means; most derived values (log EC50, "
+                            "half-life …) and their CIs; AICc weights; runs test; confidence bands drawn on the plot; "
+                            "bounds on parameters; dissociation-only kinetics",
+    "global_curve_fit": "1/Y, 1/Y (observed) and 1/SD² weighting; interpolation; uncompetitive and non-competitive "
+                        "inhibition on their own; comparison with a second model; the replicates test",
     "interpolate_standard_curve": "standard curves other than the 4-parameter logistic",
     "auc": "standard error and CI from replicates; peak detection; negative peaks",
     "multiple_ttests": "Mann–Whitney option",
@@ -153,6 +157,10 @@ These are choices of method, not faults; the comparisons above use the same defi
 * **Lilliefors** P values come from approximation formulas; implementations differ in the 2nd–3rd digit.
 * **Power** for proportions ignores rejections in the wrong direction (R's default).
 * **Logistic regression** intervals are profile-likelihood intervals; many programs print Wald intervals.
+* **ZIP synergy** fits the maximal effect of every curve; the published simplification fixes it at 100 % (an option of
+  the analysis). **Loewe** sets the term of a drug that cannot reach the combination's effect to zero.
+* **Non-compartmental PK**: terminal points are chosen by adjusted R² (a fit up to 0.0001 lower wins with more
+  points), and later below-limit samples are left out unless "count as 0" is chosen. Other programs may differ in both.
 """
 
 

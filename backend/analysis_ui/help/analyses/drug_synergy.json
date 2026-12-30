@@ -1,0 +1,120 @@
+{
+ "summary": "Scores how much a two-drug dose matrix differs from what the two drugs would do without interacting, under HSA, Bliss, Loewe and ZIP, and gives the combination index.",
+ "when": [
+  "You tested a matrix of two drugs, with each drug alone at every dose and untreated wells, and ask whether the combination does more than expected.",
+  "You screen several drug pairs or cell lines and want comparable scores per matrix.",
+  "You need to report where in the dose range an interaction appears, not only one number."
+ ],
+ "data": "Percent inhibition (or viability) for every combination of the doses of drug A and drug B, including dose 0 of each. Either one row per well or the matrix itself. A replicate column is optional and recommended.",
+ "assumptions": [
+  {
+   "text": "Responses are normalized: untreated wells are near 0 % inhibition and full effect near 100 %.",
+   "check": "Look at the response heat map: the corner without drug should be close to 0."
+  },
+  {
+   "text": "Each drug alone shows a rising dose–response relationship (needed for Loewe, ZIP and the combination index).",
+   "check": "Look at the table of single-drug curves and their R²; a flat or falling curve makes these scores meaningless."
+  },
+  {
+   "text": "Plate position and dispensing order do not imitate an interaction.",
+   "check": "Repeat the matrix, ideally with a different layout, and compare the replicate scores."
+  },
+  {
+   "text": "For the combination index the two drugs are treated as mutually exclusive and follow the median-effect equation.",
+   "check": "The correlation r of each median-effect line should be at least about 0.95."
+  }
+ ],
+ "alternatives": [
+  {
+   "analysis": "nonlinear_regression",
+   "when": "You tested one drug at a time, or one fixed-ratio mixture, and only need the IC50 of each curve."
+  },
+  {
+   "analysis": "anova_factorial",
+   "when": "You have only one dose of each drug (2 × 2 design) and want a test of the interaction on a chosen scale."
+  }
+ ],
+ "interpret": [
+  "The excess is in percentage points of inhibition: +12 means 12 points more inhibition than that model expects.",
+  "The score is the mean excess over all wells containing both drugs. A large local excess can hide in a small mean, so read the heat map as well.",
+  "The models answer different questions. HSA asks whether the pair beats the better drug; Bliss whether effects are more than independent probabilities; Loewe whether it beats the same drug added to itself; ZIP whether one drug shifted the other's potency or efficacy.",
+  "With replicates, an interval that includes 0 means the data do not establish an interaction.",
+  "A combination index below 1 means less total dose is needed for that effect than additivity predicts; it says nothing about how large the effect is."
+ ],
+ "report": "State the model, the dose matrix, the number of independent replicates, how responses were normalized, the mean excess with its interval, and show the matrix of excess values.",
+ "pitfalls": [
+  "Calling a combination synergistic because it kills more than either drug alone: that is HSA, the weakest criterion.",
+  "Picking the model after seeing which one gives the largest score. Choose the model beforehand or report all of them.",
+  "Scoring a matrix whose doses are all inactive or all saturating: nothing can be learned there.",
+  "Reading synergy in cells as synergy in patients: it depends on exposure, schedule and toxicity too."
+ ],
+ "details": "HSA expects max(E_A, E_B). Bliss expects E_A + E_B − E_A·E_B/100. Loewe expects the effect y with a/D_A(y) + b/D_B(y) = 1, where D(y) is the dose of one drug alone giving y, read from a log-logistic curve with no effect at dose 0; a drug that cannot reach y contributes 0 to the sum. ZIP expects y_A + y_B − y_A·y_B from the fitted single-drug curves and compares it with the combination read from curves fitted along every row and column, whose baseline is the effect of the fixed drug (averaged over both directions). The combination index is a/Dx(A) + b/Dx(B) with Dx = Dm·(fa/(1−fa))^(1/m) from the median-effect line of each drug. With replicates each matrix is analysed separately; scores are averaged and the 95 % interval is mean ± t × SEM.",
+ "references": [
+  "Bliss CI. The toxicity of poisons applied jointly. Annals of Applied Biology 1939;26:585–615.",
+  "Loewe S. The problem of synergism and antagonism of combined drugs. Arzneimittelforschung 1953;3:285–290.",
+  "Chou TC, Talalay P. Quantitative analysis of dose–effect relationships. Advances in Enzyme Regulation 1984;22:27–55.",
+  "Yadav B, Wennerberg K, Aittokallio T, Tang J. Searching for drug synergy in complex dose–response landscapes using an interaction potency model. Computational and Structural Biotechnology Journal 2015;13:504–513.",
+  "Greco WR, Bravo G, Parsons JC. The search for synergy: a critical review from a response surface perspective. Pharmacological Reviews 1995;47:331–385."
+ ],
+ "sample": "synergy_matrix",
+ "options": {
+  "layout": {
+   "help": "How the dose matrix is laid out in the table.",
+   "info": "A dose-combination (checkerboard) experiment tests every dose of drug A with every dose of drug B, including each drug alone and neither. Enter it either as a list with one row per well, or as the matrix itself with one row per dose of A and one column per dose of B.",
+   "choices": {
+    "long": "Three columns: the dose of A, the dose of B and the response of that well. Repeat rows for replicate wells.",
+    "matrix": "The first column holds the dose of A; every other column is headed by a dose of B (0, 0.1, 1 …) and holds the responses. Repeat a dose of A on several rows for replicates."
+   }
+  },
+  "dose_a": {
+   "help": "The column with the dose of the first drug. Use 0 where that drug is absent."
+  },
+  "dose_b": {
+   "help": "The column with the dose of the second drug. Use 0 where that drug is absent."
+  },
+  "response": {
+   "help": "The measured effect of each well, as a percentage already normalized to untreated and full-effect controls."
+  },
+  "row_dose": {
+   "help": "The column that holds the dose of drug A for each row of the matrix, including 0."
+  },
+  "columns": {
+   "help": "The response columns of the matrix. The dose of drug B is read from each column header, including the column for dose 0."
+  },
+  "response_type": {
+   "help": "Whether higher numbers mean more effect (inhibition) or more surviving cells (viability).",
+   "info": "All models here are computed on percent inhibition. Viability is converted as 100 − viability. Normalize to your controls first: untreated wells should read about 0 % inhibition (100 % viability). Values far outside 0–100 usually mean the normalization or this setting is wrong.",
+   "choices": {
+    "inhibition": "0 means no effect and 100 complete effect.",
+    "viability": "100 means like untreated and 0 complete effect."
+   }
+  },
+  "replicate": {
+   "help": "Column naming the replicate matrix (1, 2, 3 or plate name). Each replicate is scored on its own, which gives an interval for the synergy score.",
+   "info": "Use it when the whole matrix was repeated. Each replicate should cover the same dose combinations. Without it, repeated wells are averaged and no uncertainty can be stated for the score."
+  },
+  "block": {
+   "help": "Analyse several matrices in one table: one drug pair or cell line per value of this column."
+  },
+  "single_agent": {
+   "help": "What HSA and Bliss take as the effect of each drug alone.",
+   "info": "The observed means keep the models free of any curve assumption but carry the noise of the single-drug wells into every expected value. Fitted curves smooth that noise, at the price of assuming a log-logistic shape.",
+   "choices": {
+    "observed": "The mean measured effect of each drug alone at that dose.",
+    "fitted": "The value of the curve fitted to each drug alone."
+   }
+  },
+  "zip_efficacy": {
+   "help": "The upper end of the curves that the ZIP model fits.",
+   "info": "The ZIP paper derives the model assuming both drugs can reach complete inhibition (maximum 100 %). Many compounds do not; fitting the maximum avoids forcing a curve through 100 % that the data never approach. Report which you used.",
+   "choices": {
+    "fitted": "The maximum effect of every curve is estimated from its data (four-parameter form with no effect at dose 0).",
+    "full": "Every curve is assumed to reach 100 % inhibition."
+   }
+  },
+  "combination_index": {
+   "help": "Also compute the Chou–Talalay combination index and dose-reduction index for every combination well.",
+   "info": "The index is computed from the mean matrix. It needs each drug alone to have at least two doses with an effect strictly between 0 and 100 % that increases with dose. In a matrix, wells on a diagonal share one dose ratio; for ratios with three or more wells the index is also given at 50, 75 and 90 % effect."
+  }
+ }
+}

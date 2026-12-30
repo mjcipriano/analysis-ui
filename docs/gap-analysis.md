@@ -1,6 +1,6 @@
 # Gap analysis: what biology papers need vs. what Analysis UI does
 
-*Written for release 0.5.0; updated for 0.6.0 and 0.12.0.*
+*Written for release 0.5.0; updated up to 0.14.0.*
 
 ## How this was done
 
@@ -90,15 +90,21 @@ Evidence used (retrieved from PubMed):
 | Species names and units in labels | Italic, superscript and subscript; minor ticks |
 | Evidence that the numbers are right | [Validation report](validation.md) |
 
-## Planned next
+## Gaps closed in 0.13.0
 
-- **Figure finishing** — image brightness, contrast, channel colour and merge;
-  connectors that stay attached; freehand shapes; schematic templates; own and
-  imported icons.
-- **More icons.**
-- **Drug discovery** — plate-reader import, own curve equations and global
-  fitting, drug-combination synergy, spider and swimmer plots; later binding
-  kinetics and pharmacokinetics.
+| Gap | Added |
+|---|---|
+| Image processing for figures | Levels, gamma, pseudo-colour and channel merging, with a note of what was applied |
+| Schematics | Attached connectors, freehand shapes, templates, imported icons, 1535 built-in icons |
+
+## Gaps closed in 0.14.0
+
+| Gap | Added |
+|---|---|
+| Plate-reader data | Import, plate map, quality checks, tables for curve fitting |
+| Models not in the list | Own equations, global fitting, binding and inhibition models |
+| Drug combinations and exposure | Synergy models, non-compartmental pharmacokinetics |
+| Trial and animal-study plots | Spider and swimmer plots |
 
 ## Gaps that remain
 

@@ -1,0 +1,37 @@
+{
+ "summary": "Read a plate-reader export, say what is in each well, check the assay, and send the numbers to a dose–response fit or a standard curve.",
+ "sections": [
+  {
+   "title": "1. Bring in the readings",
+   "text": "Upload the file the instrument software saved (CSV, TSV, text or Excel), or copy the block of numbers and paste it. Two shapes are recognised: a grid laid out like the plate (row letters down the side, column numbers across the top), and a list with a Well column (A1, A2 …) and one or more value columns. Title lines above the data are skipped. A file with several blocks or several value columns gives several reads; pick the one to analyse, and optionally a second one to subtract or divide by (for example a 620 nm reference for a 450 nm absorbance). Over-range entries such as OVRFLW are left empty and listed."
+  },
+  {
+   "title": "2. Mark the plate",
+   "text": "Drag across wells to select them (click a row letter or column number for a whole line; hold Ctrl or Shift to add to the selection), then give them a role. Blank: everything but the signal-producing part, measuring background. Negative control: full signal, no effect (usually vehicle only) — the 0 % reference. Positive control: full effect (for example a reference inhibitor or no enzyme) — the 100 % reference. Standard: a known concentration for a calibration curve. Sample: what you are testing. Exclude: a well to ignore, for a stated reason such as a bubble or a pipetting error — decide this before looking at whether it helps your result. Wells with the same role, name and concentration are replicates."
+  },
+  {
+   "title": "Dilution series",
+   "text": "Select the block that holds one compound (replicate rows × concentration columns, for instance), enter its name, the highest concentration and the dilution factor, and choose the direction in which the concentration falls. A 3-fold series starting at 30 µM gives 30, 10, 3.33, 1.11 … Ten points at 3-fold span more than four orders of magnitude, which is usually enough to see both plateaus of a dose–response curve."
+  },
+  {
+   "title": "Blank subtraction and normalisation",
+   "text": "The mean (or median) of the blank wells is subtracted from every well first. Percent effect then rescales each well between the two controls: 100 × (mean of negative − well) / (mean of negative − mean of positive), so vehicle is 0 % and the positive control 100 %. It reads as percent inhibition when the signal falls with effect and as percent activation when it rises. Percent of negative control is 100 × well / mean of negative; fold is well / mean of negative. Normalise per plate, never across plates with different control wells."
+  },
+  {
+   "title": "Is the assay good enough? Z′ and the signal window",
+   "text": "Z′ = 1 − 3 × (SD positive + SD negative) / |mean positive − mean negative|. It asks whether the two control distributions, each spread out by three standard deviations, stay apart. 0.5 or more is considered excellent for screening; between 0 and 0.5 is marginal; below 0 the bands overlap and single wells cannot be classified. The signal window is (difference of the means − 3 × both SDs) divided by the SD of the higher control; values of about 2 or more are usually wanted. Both need several wells of each control spread over the plate. The robust Z′ uses medians and median absolute deviations and is not thrown off by one bad control well — if it differs a lot from Z′, look at the control wells on the heat map."
+  },
+  {
+   "title": "Replicate CV and the heat map",
+   "text": "The coefficient of variation (SD / mean) of each replicate group is listed, and groups above 20 % are flagged. Colour the plate by the raw or normalised signal and look for patterns that have nothing to do with your samples: a ring of high or low wells at the edge (evaporation), a gradient across the plate (dispensing order or temperature) or a single row or column that stands out (a blocked tip)."
+  },
+  {
+   "title": "Send it on",
+   "text": "Dose–response table: one data set per compound with its replicates, ready for a four-parameter logistic fit (IC50/EC50). Standard-curve table: standards with their concentrations, then each unknown with an empty concentration so the standard-curve analysis interpolates it — remember to multiply by any dilution you made. Replicate summary and per-well tables keep everything traceable, and the grid table can be drawn as a heat map graph. The analysis uses the values as they are when you press the button; change the layout and press it again to make new tables."
+  },
+  {
+   "title": "Reusing a layout",
+   "text": "Save a layout once you have marked a plate and apply it to the next plate of the same design: the roles, names and concentrations are stored, not the readings. Layouts can also be downloaded as a file to share with colleagues, and every plate you keep in the project carries its own copy."
+  }
+ ]
+}

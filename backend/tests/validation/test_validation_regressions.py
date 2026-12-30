@@ -65,6 +65,10 @@ def test_complex_step_derivatives_match_finite_differences(model):
     x = np.array([0.2, 0.5, 1.0, 2.0, 4.0, 8.0])
     y = np.array([3.0, 7.0, 15.0, 30.0, 52.0, 70.0])
     p = np.array(m.guess(x, y), float)
+    # constants (concentrations, a start time) are typed in by the user: the starting values made up for them
+    # here differ between machines and can make the finite differences below too rough to compare with
+    for name in getattr(m, "constants", ()) or ():
+        p[list(m.params).index(name)] = 3.0 if name == "T0" else 1.0
     exact = curvefit.jacobian(m.func, x, p)
     assert exact is not None
     for i in range(len(p)):

@@ -1,0 +1,95 @@
+{
+ "summary": "One line per subject showing change from baseline over time, with response and progression thresholds.",
+ "when": [
+  "To show how every tumour or biomarker developed over the course of a study.",
+  "To see how quickly responses appear and how long they last.",
+  "To compare the individual trajectories of two arms."
+ ],
+ "data": "Either one row per measurement (subject, time, value, optionally group and status) or one time column with one column per subject. Values can be percent change already, or raw measurements that are converted from each subject's first value.",
+ "tips": [
+  "Include the baseline point (0 %) so every line starts from the same place.",
+  "Thresholds of −30 % and +20 % follow the RECIST limits for tumour diameter; they are only meaningful for that measurement, and a response also depends on new lesions and confirmation.",
+  "Colour by arm or dose; colour by best change only as a description, not as an outcome assessment.",
+  "With more than about 40 subjects, split into panels or use a waterfall plot."
+ ],
+ "avoid": [
+  "Lines that stop early hide why the subject left: mark who is still on study."
+ ],
+ "options": {
+  "layout": {
+   "help": "How the measurements are arranged.",
+   "choices": {
+    "long": "One row per measurement.",
+    "wide": "One row per time point, one column per subject."
+   }
+  },
+  "time": {
+   "help": "Time of each measurement since the start of treatment."
+  },
+  "subject": {
+   "help": "Who each measurement belongs to."
+  },
+  "value": {
+   "help": "The measurement or its percent change."
+  },
+  "group": {
+   "help": "Treatment arm, dose level or other group used to colour the lines."
+  },
+  "status": {
+   "help": "A text per subject; lines of subjects with the word entered below get an arrow."
+  },
+  "columns": {
+   "help": "One column of values for every subject."
+  },
+  "values": {
+   "help": "Whether the values are already changes, or raw measurements to convert.",
+   "choices": {
+    "as_is": "Plotted as entered.",
+    "percent": "100 × (value − first value) / first value.",
+    "change": "value − first value."
+   }
+  },
+  "start_at_zero": {
+   "help": "Adds the point (time 0, 0) when a subject's first entry is later."
+  },
+  "color_by": {
+   "help": "What the line colour means.",
+   "choices": {
+    "auto": "Group if given, otherwise best change.",
+    "group": "The group column.",
+    "best": "Whether the lowest later value crossed a threshold.",
+    "subject": "A colour per subject."
+   }
+  },
+  "line_width": {
+   "help": "Thickness of the lines."
+  },
+  "line_alpha": {
+   "help": "Lower values make overlapping lines easier to follow."
+  },
+  "show_points": {
+   "help": "Mark every measurement."
+  },
+  "point_size": {
+   "help": "Diameter of the measurement points."
+  },
+  "label_subjects": {
+   "help": "Write the subject's name at the end of its line."
+  },
+  "ongoing_value": {
+   "help": "The status text that marks a subject as still on study."
+  },
+  "show_thresholds": {
+   "help": "Draw horizontal dashed lines at the two thresholds."
+  },
+  "lower_threshold": {
+   "help": "Value of the lower line, used also for colouring by best change."
+  },
+  "upper_threshold": {
+   "help": "Value of the upper line."
+  },
+  "threshold_labels": {
+   "help": "Write each threshold's value beside its line."
+  }
+ }
+}

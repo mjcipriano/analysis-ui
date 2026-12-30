@@ -748,6 +748,10 @@
       "short": "One of several narrow columns under the same group name, holding replicate values, subgroups, or a mean, its error and N.",
       "long": "In grouped and XY tables the subcolumns of a data set hold replicates measured under the same conditions. In nested tables each subcolumn is one subgroup, such as one animal. In a table of means the subcolumns are Mean, SD or SEM, and N.",
       "see": ["Replicate (technical and biological)", "Data table type"]
-    }
+    },
+    {"term": "Global fit", "aliases": ["Global fitting", "Global curve fit", "Shared parameter"], "short": "One fit of several data sets at once, in which some parameters have a single value for all of them.", "long": "A global fit uses all data sets together to estimate the parameters they share, such as the rate constants of one compound measured at several concentrations. Some quantities can only be determined this way. It is only as good as the assumption that the shared values really are the same."},
+    {"term": "kon and koff", "aliases": ["kon", "koff", "Association rate constant", "Dissociation rate constant"], "short": "How fast a ligand binds (kon, per concentration per time) and how fast the complex falls apart (koff, per time).", "long": "At equilibrium Kd = koff / kon. The half-life of the complex is ln 2 / koff and its residence time 1 / koff. In an association experiment the observed rate is kon × [ligand] + koff, so several concentrations are needed to separate the two."},
+    {"term": "Ki", "aliases": ["Inhibition constant", "Ki value"], "short": "The dissociation constant of an inhibitor: the concentration that would occupy half the target in the absence of substrate or ligand.", "long": "Unlike IC50, Ki does not depend on how much substrate or labelled ligand the assay used. For a competitive inhibitor the two are related by the Cheng–Prusoff equation, Ki = IC50 / (1 + S/Km)."},
+    {"term": "Cheng–Prusoff equation", "aliases": ["Cheng-Prusoff", "Cheng–Prusoff"], "short": "Converts an IC50 into Ki for a competitive inhibitor: Ki = IC50 / (1 + [S]/Km), or (1 + [L]/Kd) in binding assays.", "long": "It assumes competitive, reversible binding at one site, a Hill slope of 1 and free concentrations equal to those added. It fails for tight-binding inhibitors, whose IC50 depends on the enzyme concentration."}
   ]
 }

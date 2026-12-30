@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from ..core import curvefit, globalfit
 from ..core.curvefit import MODELS, fit_model
 from ..core.errors import AnalysisError
 from ..core.results import stars
@@ -262,16 +263,99 @@ def pairwise_brackets(groups: dict[str, np.ndarray], test: str, comparisons: str
 
 # -------------------------------------------------------------------- fits
 FIT_CHOICES = [("none", "None")] + [(m.id, m.name) for m in MODELS.values()] + [
+    ("custom", "Your own equation (type it below)"),
     ("loess", "LOWESS smoother"), ("spline", "Smoothing spline"), ("connect_means", "Point-to-point through means")]
+CURVE_MODEL_IDS = [*MODELS, "custom"]     # the choices of FIT_CHOICES that are fitted models
+NEEDS_VALUES = [m.id for m in MODELS.values() if m.constants]
+
+
+def keeps_zero_x(model_id: str) -> bool:
+    """Models whose points at X ≤ 0 are used for the fit even when a log axis cannot show them."""
+    return model_id == "custom" or (model_id in MODELS and MODELS[model_id].nonneg_x)
+
+
+def curve_model(model_id: str, settings: dict) -> tuple["curvefit.Model", dict]:
+    """``(model, fixed values)`` from a graph's curve-fit options."""
+    if model_id == "custom":
+        model = curvefit.custom_model(settings.get("equation", ""))
+    elif model_id in MODELS:
+        model = MODELS[model_id]
+    else:
+        raise AnalysisError(f"Unknown model: {model_id}")
+    model = curvefit.with_settings(model, curvefit.parse_bounds(settings.get("bounds", ""), model),
+                                   curvefit.parse_constraints(settings.get("start", ""), model, "starting value"))
+    return model, curvefit.parse_constraints(settings.get("constraints", ""), model)
+
+
+def _curve_label(fit, model_id: str) -> str:
+    p = fit.params
+    if model_id == "linear":
+        return f"Y = {p['Slope']:.4g}·X {'+' if p['Intercept'] >= 0 else '−'} {abs(p['Intercept']):.4g}"
+    if "EC50" in p:
+        return f"EC50 = {p['EC50']:.4g}"
+    if "LogEC50" in p:
+        return f"LogEC50 = {p['LogEC50']:.4g}"
+    if "Km" in p and "Vmax" in p and len(p) == 2:
+        return f"Vmax = {p['Vmax']:.4g}, Km = {p['Km']:.4g}"
+    if "K" in p and model_id.startswith("exp"):
+        return f"K = {p['K']:.4g}"
+    if model_id == "custom" or (model_id in MODELS and MODELS[model_id].auto):
+        first = [k for k in ("kon", "koff", "Ki") if k in p] or list(p)[:3]
+        return ", ".join(f"{k} = {p[k]:.4g}" for k in first)
+    return fit.model.name.split(":")[0]
+
+
+def _curve(fit, grid, band: bool, label: str) -> dict:
+    with np.errstate(all="ignore"):
+        yg = fit.predict(grid)
+        lo, hi = fit.band(grid) if band else (None, None)
+    if fit.r2 == fit.r2:
+        label += f" (R² = {fit.r2:.3f})"
+    return {"x": grid, "y": yg, "lo": lo, "hi": hi, "label": label, "r2": fit.r2, "params": fit.params}
+
+
+def _curve_grid(x: np.ndarray, log_x: bool, n: int) -> np.ndarray:
+    lo, hi = float(np.min(x)), float(np.max(x))
+    if log_x and lo <= 0 and np.any(x > 0):
+        lo = float(np.min(x[x > 0]))
+    return np.geomspace(lo, hi, n) if (log_x and lo > 0) else np.linspace(lo, hi, n)
+
+
+def fit_global_series(data: dict, model_id: str, settings: dict, log_x: bool = False, n_grid: int = 200,
+                      band: bool = True) -> dict:
+    """:func:`fit_series` for all series at once (a global fit): ``data[name] = (x, y)``."""
+    model, fixed = curve_model(model_id, settings)
+    names = list(data)
+    values, _ = globalfit.resolve_constants(model, settings.get("values", ""), names, fixed)
+    sets = [globalfit.DataSet(n, data[n][0], data[n][1], v) for n, v in zip(names, values)]
+    free = [p for p in model.params if p not in fixed and not any(p in v for v in values)]
+    shared = globalfit.sharing(model, settings.get("sharing", "choose"), settings.get("shared", ""), free,
+                               any(values))
+    g = globalfit.fit_global(model, sets, shared, fixed, weighting=settings.get("weighting", "none"), maxfev=2000)
+    out = {}
+    for d, per_set in zip(g.sets, values):
+        view = g.views[d.name]
+        own = [p for p in g.free if p not in g.shared]
+        if own:
+            label = ", ".join(f"{p} = {view.params[p]:.4g}" for p in own[:2])
+        elif per_set:
+            label = ", ".join(f"{k} = {v:g}" for k, v in per_set.items())
+        else:
+            label = _curve_label(view, model_id)
+        x = d.x[d.x > 0] if log_x and not keeps_zero_x(model_id) else d.x
+        if not len(x) or np.ptp(x) == 0:
+            continue
+        out[d.name] = _curve(view, _curve_grid(x, log_x, n_grid), band, label)
+    return out
 
 
 def fit_series(x, y, model: str, log_x: bool = False, span: float = 0.75,
-               n_grid: int = 200, band: bool = True) -> dict | None:
+               n_grid: int = 200, band: bool = True, settings: dict | None = None) -> dict | None:
     """Fitted curve for one series: ``{"x", "y", "lo", "hi", "label", "r2", "params"}``."""
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     ok = np.isfinite(x) & np.isfinite(y)
-    if log_x:
+    if log_x and not keeps_zero_x(model):
         ok &= x > 0
     x, y = x[ok], y[ok]
     if model in (None, "", "none") or len(x) < 2:
@@ -301,26 +385,13 @@ def fit_series(x, y, model: str, log_x: bool = False, span: float = 0.75,
         d = pd.DataFrame({"x": x, "y": y}).groupby("x", as_index=False).mean().sort_values("x")
         return {"x": d["x"].to_numpy(), "y": d["y"].to_numpy(), "lo": None, "hi": None,
                 "label": "Means", "r2": None, "params": {}}
-    fit = fit_model(model, x, y, maxfev=600)   # a curve on a graph: give up quickly on data that have no such curve
-    with np.errstate(all="ignore"):
-        yg = fit.predict(grid)
-        lo, hi = fit.band(grid) if band else (None, None)
-    if model == "linear":
-        label = f"Y = {fit.params['Slope']:.4g}·X {'+' if fit.params['Intercept'] >= 0 else '−'} {abs(fit.params['Intercept']):.4g}"
-    elif "EC50" in fit.params:
-        label = f"EC50 = {fit.params['EC50']:.4g}"
-    elif "LogEC50" in fit.params:
-        label = f"LogEC50 = {fit.params['LogEC50']:.4g}"
-    elif "Km" in fit.params:
-        label = f"Vmax = {fit.params['Vmax']:.4g}, Km = {fit.params['Km']:.4g}"
-    elif "K" in fit.params and model.startswith("exp"):
-        label = f"K = {fit.params['K']:.4g}"
-    else:
-        label = fit.model.name.split(":")[0]
-    if fit.r2 == fit.r2:
-        label += f" (R² = {fit.r2:.3f})"
-    return {"x": grid, "y": yg, "lo": lo, "hi": hi, "label": label, "r2": fit.r2,
-            "params": fit.params}
+    settings = settings or {}
+    chosen, fixed = curve_model(model, settings)
+    # a curve on a graph: give up quickly on data that have no such curve
+    fit = fit_model(chosen, x, y, maxfev=600, fixed=fixed, weighting=settings.get("weighting", "none"))
+    if keeps_zero_x(model):
+        grid = _curve_grid(x, log_x, n_grid)
+    return _curve(fit, grid, band, _curve_label(fit, model))
 
 
 # ---------------------------------------------------------------- survival

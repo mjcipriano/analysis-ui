@@ -219,6 +219,7 @@
          "results": [{"analysis": "linear_regression", "why": "Gives slope, intercept and their confidence intervals, tests whether the slope differs from zero and can compare the lines of several groups."}]},
         {"label": "Summarize each curve as one number", "hint": "Glucose tolerance test; drug exposure over time",
          "results": [{"analysis": "auc", "why": "Computes the area under each curve by the trapezoid rule, relative to a baseline you choose; computed per subject, the areas can then be compared between groups with a t test or ANOVA."}]},
+        {"label": "Fit several data sets together (kinetics, inhibition constants, shared parameters)", "results": [{"analysis": "global_curve_fit", "why": "Shares kon, koff, Ki or curve plateaus between data sets and tests whether a parameter differs between them."}]},
         {"label": "Test whether two fitted curves differ", "hint": "Does the drug shift the EC50?",
          "results": [{"analysis": "nonlinear_regression", "why": "Fits each data set and can compare models or data sets (extra sum-of-squares F test or AICc) to ask whether one curve fits all or the parameters differ."}]}
       ]

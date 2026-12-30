@@ -1,0 +1,267 @@
+{
+  "summary": "Fits several data sets at once with some parameters shared between them: kon and koff from kinetics at several concentrations, Ki and mechanism from inhibition data, or parallel dose–response curves.",
+  "when": [
+    "You measured the same process at several concentrations of a ligand, inhibitor or activator and want one set of constants that explains all of it.",
+    "A parameter can only be determined from the data sets together, such as kon and koff from association curves, or Ki from velocity curves.",
+    "You want curves to share parameters (common Bottom and Top, a common Hill slope) and test whether another parameter differs between them.",
+    "Your own equation has to be fitted to several data sets with some parameters in common."
+  ],
+  "data": "One numeric X column (time, concentration, substrate) and one Y column per data set, or one Y column with a grouping column. Replicates are several rows with the same X. Known values such as the ligand or inhibitor concentration of each data set are typed under “Known values for each data set”, or read from column names that are concentrations. Subtract baselines and blanks first for the binding-kinetics models. Example tables to try: “Dose–response (two compounds)” with the 4-parameter logistic; “Binding kinetics” with “Association kinetics”; “Enzyme inhibition” with an inhibition model; “Competition binding” with “Competitive binding” and known values L = 2; KdL = 1.5.",
+  "assumptions": [
+    {
+      "text": "The model describes every data set, and shared parameters really are the same in all of them.",
+      "check": "Look at each curve against its points: a global fit that is wrong usually misses one data set systematically. The runs test is reported per data set, and the test for differences tells you whether forcing one value costs too much."
+    },
+    {
+      "text": "The scatter around the curves is random and of similar size in all data sets.",
+      "check": "In the residual plot all colors should scatter equally around zero. If the scatter grows with the signal, use 1/Y² weighting."
+    },
+    {
+      "text": "The known values (concentrations, times) are accurate.",
+      "check": "An error in a concentration goes directly into kon, Kd or Ki. For binding models the free concentration should be close to the total added; if the binding partner depletes it, use the tight-binding model."
+    },
+    {
+      "text": "Each point is an independent observation.",
+      "check": "Replicate wells of one experiment describe that experiment only. Repeat the experiment to learn how reproducible a constant is."
+    }
+  ],
+  "alternatives": [
+    {
+      "analysis": "nonlinear_regression",
+      "when": "each data set can be fitted on its own, or you only want to know whether two curves differ at all"
+    },
+    {
+      "analysis": "interpolate_standard_curve",
+      "when": "the goal is to read unknown samples off a calibration curve"
+    },
+    {
+      "analysis": "auc",
+      "when": "you want a model-free summary of each curve"
+    }
+  ],
+  "interpret": [
+    "Look at the plot first. Every curve should run through its own points; if one does not, the sharing or the model is wrong, however small the standard errors look.",
+    "Shared parameters appear once, as “All (shared)”; the others once per data set. Their confidence intervals come from the joint fit, so they account for the correlation between parameters.",
+    "For kinetics, Kd = koff / kon. A Kd that disagrees with the one from equilibrium binding suggests the simple one-step model is incomplete or a concentration is wrong.",
+    "In the test for differences, a small P value means the data sets need different values of that parameter. In the model comparison, AICc differences below about 2 do not discriminate between the models."
+  ],
+  "report": "Association curves at four ligand concentrations were fitted globally to a one-site model with shared kon, koff and Bmax (Analysis UI). kon was 1.2 × 10⁷ M⁻¹ min⁻¹ (95% profile-likelihood CI 1.1 to 1.3 × 10⁷), koff 0.060 min⁻¹ (0.055 to 0.066), giving Kd = 5.0 nM.",
+  "pitfalls": [
+    "Fitting kinetics at a single concentration: kon and koff cannot be separated. Use at least three concentrations spanning about tenfold around Kd.",
+    "Sharing a parameter that differs between data sets, for example Vmax across enzyme preparations of different activity.",
+    "Using inhibitor concentrations that are all far below or far above Ki: the mechanism and Ki are then poorly defined.",
+    "Choosing the inhibition mechanism from AICc when the fits differ by less than a couple of units.",
+    "Mixing units: give L, I, E, S and Km in the same concentration unit, and read kon per that unit."
+  ],
+  "details": "All data sets are stacked and fitted by one least-squares problem (trust-region or Levenberg–Marquardt with exact derivatives, followed by Gauss–Newton refinement); each parameter is scaled by its effect, so values such as kon = 1e7 and koff = 0.01 can be fitted together. Starting values come from fitting each data set on its own and from a search over the joint parameters. Standard errors are from s²(JᵀWJ)⁻¹ of the joint fit with N − P degrees of freedom; asymmetric intervals are profile likelihood. Weights for 1/Y, 1/Y² and 1/SD² are worked out within each data set. The test for a parameter is F = ((SS_shared − SS_separate)/(df_shared − df_separate)) / (SS_separate/df_separate), with the other parameters shared as chosen and the same weights in both fits. Equations: association Y = Bmax·kon·L/(kon·L + koff)·(1 − exp(−(kon·L + koff)t)); competitive binding IC50 = Ki(1 + L/KdL); inhibition v = Vmax·S/(Km(1 + I/Ki) + S(1 + I/(αKi))), with the simpler mechanisms as its special cases; tight binding by the Morrison quadratic with Ki,app = Ki(1 + S/Km).",
+  "references": [
+    "Motulsky HJ, Christopoulos A (2004). Fitting Models to Biological Data Using Linear and Nonlinear Regression. Oxford University Press.",
+    "Cheng Y, Prusoff WH (1973). Relationship between the inhibition constant (KI) and the concentration of inhibitor which causes 50 per cent inhibition (I50) of an enzymatic reaction. Biochemical Pharmacology 22:3099–3108.",
+    "Morrison JF (1969). Kinetics of the reversible inhibition of enzyme-catalysed reactions by tight-binding inhibitors. Biochimica et Biophysica Acta 185:269–286.",
+    "Hulme EC, Trevethick MA (2010). Ligand binding assays at equilibrium: validation and interpretation. British Journal of Pharmacology 161:1219–1237."
+  ],
+  "sample": "dose_response",
+  "options": {
+    "model": {
+      "help": "The equation to fit. Choose it from what you know about the biology or chemistry, not by trial.",
+      "info": "A model is a mathematical description of the process that generated the data; its parameters are the quantities you want (EC50, Km, half-life). Prefer the simplest model that is scientifically sensible and that your data can support: every extra parameter needs data in the part of the curve that defines it. Polynomials describe a shape without explaining it and should not be used when a mechanistic model exists.",
+      "choices": {
+        "linear": "A straight line. Intercept is Y when X is 0; Slope is how much Y changes for each one-unit increase in X.",
+        "quadratic": "A smooth curve with one bend (a parabola). B0 is Y at X = 0; B1 and B2 set the tilt and the curvature. The parameters have no biological meaning: use it to describe a gently curved trend, not a mechanism.",
+        "cubic": "A smooth curve with up to two bends. B0 is Y at X = 0; B1–B3 shape the curve and have no biological meaning. Flexible, but it can swing wildly between and beyond the data points.",
+        "4pl": "S-shaped dose–response curve; X must be the concentration itself (not its logarithm). Bottom and Top are the two plateaus, EC50 (or IC50) is the concentration that gives a response half-way between them, and HillSlope is the steepness (negative when the response falls as the dose rises).",
+        "3pl": "The same S-shaped curve with the Hill slope fixed at 1, the steepness expected when one molecule binds one site. Bottom is the response at zero dose, Top the response at saturating dose (so for an inhibition curve Bottom is the larger number), and EC50 is the half-way concentration. Use it when you have too few points to estimate the steepness.",
+        "5pl": "An S-shaped curve whose two bends need not be mirror images. Bottom, Top and HillSlope are as in the 4-parameter curve and S is the asymmetry factor (S = 1 gives the 4-parameter curve). When S differs from 1 the EC50 parameter is no longer the concentration giving the half-way response. Needs many points on both plateaus.",
+        "4pl_log": "The 4-parameter S-shaped curve for data where X is already log10 of the concentration (for example −9 for 1 nM). Bottom and Top are the plateaus, LogEC50 is the log10 concentration giving the half-way response (EC50 is reported as a derived value), and HillSlope is the steepness.",
+        "michaelis_menten": "Enzyme velocity that rises with substrate concentration and levels off. Vmax is the maximal velocity at saturating substrate; Km is the substrate concentration that gives half of Vmax.",
+        "hill": "Saturable binding or response that may be steeper or shallower than simple one-site binding. Bmax is the maximal binding, Kd the concentration giving half-maximal binding, and h the Hill coefficient (1 = simple binding, above 1 = positive cooperativity).",
+        "one_site_total": "Total radioligand binding: saturable binding to one site plus nonspecific binding that keeps rising in a straight line. Bmax is the maximal specific binding, Kd the concentration that occupies half the sites, NS the slope of nonspecific binding, and Background the signal with no ligand.",
+        "exp_decay": "A quantity that falls by a constant fraction per unit time and levels off. Y0 is the value at X = 0, Plateau the value it settles at, and K the rate constant (half-life = ln 2 / K).",
+        "exp_decay2": "The sum of a fast and a slow exponential decay, for example distribution and elimination of a drug. Plateau is the final value, SpanFast and SpanSlow are the amounts that decay in each phase, and KFast and KSlow are the two rate constants.",
+        "exp_assoc": "A quantity that rises quickly at first and then levels off, for example binding over time. Y0 is the starting value, Plateau the value approached, and K the rate constant (time to get half-way = ln 2 / K).",
+        "exp_growth": "Unlimited growth by a constant fraction per unit time, such as cells in log phase. Y0 is the value at X = 0 and k the growth rate constant (doubling time = ln 2 / k).",
+        "logistic_growth": "Growth that starts exponentially and then slows to a ceiling, giving a symmetric S shape. YM is the maximal population, Y0 the starting population, and k the initial growth rate constant.",
+        "gompertz": "S-shaped growth to a ceiling in which the slowing-down phase is longer than the take-off phase; often used for tumor volume. YM is the maximal size, Y0 the starting size, and K sets how fast growth slows.",
+        "gaussian": "A symmetric bell-shaped peak. Amplitude is the height of the peak, Mean is the X value at its center, and SD is its width (about 68% of the area lies within Mean ± SD).",
+        "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase.",
+        "assoc_kinetics": "Binding over time after adding a ligand at concentration L. kon is the association rate constant, koff the dissociation rate constant, Bmax the binding at full occupancy; Kd = koff / kon. Needs L, and several concentrations (global fit) to tell kon from koff.",
+        "dissoc_kinetics": "Binding that decays once rebinding is prevented (dilution or excess unlabelled ligand). X is the time since dissociation started; koff is the dissociation rate constant and ln 2 / koff the half-life of the complex. NS is what remains at long times.",
+        "assoc_dissoc": "A single trace that records association up to time T0 and dissociation afterwards. Needs the ligand concentration L and T0. Gives kon, koff and Kd from both phases together.",
+        "competitive_ki": "A labelled ligand displaced by increasing concentrations of an unlabelled compound (X, zero allowed). Gives the compound's Ki directly (Cheng–Prusoff). Needs the labelled ligand's concentration L and its Kd (KdL).",
+        "ki_enzyme": "An IC50 curve of a competitive enzyme inhibitor, reported as Ki. Needs the substrate concentration S and its Km: Ki = IC50 / (1 + S/Km).",
+        "inhib_competitive": "Velocity against substrate at several inhibitor concentrations I; the inhibitor competes with the substrate, so it raises the apparent Km and leaves Vmax unchanged.",
+        "inhib_uncompetitive": "The inhibitor binds only the enzyme–substrate complex: apparent Vmax and Km fall together.",
+        "inhib_noncompetitive": "The inhibitor binds enzyme and enzyme–substrate complex equally well: Vmax falls, Km is unchanged.",
+        "inhib_mixed": "The general case. Ki is the constant for the free enzyme and Alpha·Ki for the enzyme–substrate complex; Alpha near 1 is non-competitive, large Alpha competitive, small Alpha uncompetitive.",
+        "morrison": "A very potent (tight-binding) inhibitor, where binding to the enzyme noticeably lowers the free inhibitor concentration, so IC50 depends on enzyme concentration. Needs the active enzyme concentration E, substrate S and Km.",
+        "custom": "Type any equation of x and your own parameter names, for example Y = a*exp(-k*x) + c. Use it when no built-in model describes your system."
+      }
+    },
+    "model2": {
+      "help": "The competing model for the AICc comparison.",
+      "info": "A typical use is a simpler against a more complex version of the same idea: 3- versus 4-parameter dose–response (is the slope really different from 1?), or one- versus two-phase decay. Both models are fitted to exactly the same points.",
+      "choices": {
+        "linear": "A straight line. Intercept is Y when X is 0; Slope is how much Y changes for each one-unit increase in X.",
+        "quadratic": "A smooth curve with one bend (a parabola). B0 is Y at X = 0; B1 and B2 set the tilt and the curvature. The parameters have no biological meaning: use it to describe a gently curved trend, not a mechanism.",
+        "cubic": "A smooth curve with up to two bends. B0 is Y at X = 0; B1–B3 shape the curve and have no biological meaning. Flexible, but it can swing wildly between and beyond the data points.",
+        "4pl": "S-shaped dose–response curve; X must be the concentration itself (not its logarithm). Bottom and Top are the two plateaus, EC50 (or IC50) is the concentration that gives a response half-way between them, and HillSlope is the steepness (negative when the response falls as the dose rises).",
+        "3pl": "The same S-shaped curve with the Hill slope fixed at 1, the steepness expected when one molecule binds one site. Bottom is the response at zero dose, Top the response at saturating dose (so for an inhibition curve Bottom is the larger number), and EC50 is the half-way concentration. Use it when you have too few points to estimate the steepness.",
+        "5pl": "An S-shaped curve whose two bends need not be mirror images. Bottom, Top and HillSlope are as in the 4-parameter curve and S is the asymmetry factor (S = 1 gives the 4-parameter curve). When S differs from 1 the EC50 parameter is no longer the concentration giving the half-way response. Needs many points on both plateaus.",
+        "4pl_log": "The 4-parameter S-shaped curve for data where X is already log10 of the concentration (for example −9 for 1 nM). Bottom and Top are the plateaus, LogEC50 is the log10 concentration giving the half-way response (EC50 is reported as a derived value), and HillSlope is the steepness.",
+        "michaelis_menten": "Enzyme velocity that rises with substrate concentration and levels off. Vmax is the maximal velocity at saturating substrate; Km is the substrate concentration that gives half of Vmax.",
+        "hill": "Saturable binding or response that may be steeper or shallower than simple one-site binding. Bmax is the maximal binding, Kd the concentration giving half-maximal binding, and h the Hill coefficient (1 = simple binding, above 1 = positive cooperativity).",
+        "one_site_total": "Total radioligand binding: saturable binding to one site plus nonspecific binding that keeps rising in a straight line. Bmax is the maximal specific binding, Kd the concentration that occupies half the sites, NS the slope of nonspecific binding, and Background the signal with no ligand.",
+        "exp_decay": "A quantity that falls by a constant fraction per unit time and levels off. Y0 is the value at X = 0, Plateau the value it settles at, and K the rate constant (half-life = ln 2 / K).",
+        "exp_decay2": "The sum of a fast and a slow exponential decay, for example distribution and elimination of a drug. Plateau is the final value, SpanFast and SpanSlow are the amounts that decay in each phase, and KFast and KSlow are the two rate constants.",
+        "exp_assoc": "A quantity that rises quickly at first and then levels off, for example binding over time. Y0 is the starting value, Plateau the value approached, and K the rate constant (time to get half-way = ln 2 / K).",
+        "exp_growth": "Unlimited growth by a constant fraction per unit time, such as cells in log phase. Y0 is the value at X = 0 and k the growth rate constant (doubling time = ln 2 / k).",
+        "logistic_growth": "Growth that starts exponentially and then slows to a ceiling, giving a symmetric S shape. YM is the maximal population, Y0 the starting population, and k the initial growth rate constant.",
+        "gompertz": "S-shaped growth to a ceiling in which the slowing-down phase is longer than the take-off phase; often used for tumor volume. YM is the maximal size, Y0 the starting size, and K sets how fast growth slows.",
+        "gaussian": "A symmetric bell-shaped peak. Amplitude is the height of the peak, Mean is the X value at its center, and SD is its width (about 68% of the area lies within Mean ± SD).",
+        "power": "A power law, which is a straight line when both axes are logarithmic (for example allometric scaling). A is the value of Y when X = 1 and B is the exponent.",
+        "log_line": "A straight line when X is plotted on a logarithmic axis. A is the value of Y when X = 1 and B is the change in Y for each e-fold (about 2.7-fold) increase in X; multiply B by 2.303 for the change per 10-fold increase.",
+        "assoc_kinetics": "Binding over time after adding a ligand at concentration L. kon is the association rate constant, koff the dissociation rate constant, Bmax the binding at full occupancy; Kd = koff / kon. Needs L, and several concentrations (global fit) to tell kon from koff.",
+        "dissoc_kinetics": "Binding that decays once rebinding is prevented (dilution or excess unlabelled ligand). X is the time since dissociation started; koff is the dissociation rate constant and ln 2 / koff the half-life of the complex. NS is what remains at long times.",
+        "assoc_dissoc": "A single trace that records association up to time T0 and dissociation afterwards. Needs the ligand concentration L and T0. Gives kon, koff and Kd from both phases together.",
+        "competitive_ki": "A labelled ligand displaced by increasing concentrations of an unlabelled compound (X, zero allowed). Gives the compound's Ki directly (Cheng–Prusoff). Needs the labelled ligand's concentration L and its Kd (KdL).",
+        "ki_enzyme": "An IC50 curve of a competitive enzyme inhibitor, reported as Ki. Needs the substrate concentration S and its Km: Ki = IC50 / (1 + S/Km).",
+        "inhib_competitive": "Velocity against substrate at several inhibitor concentrations I; the inhibitor competes with the substrate, so it raises the apparent Km and leaves Vmax unchanged.",
+        "inhib_uncompetitive": "The inhibitor binds only the enzyme–substrate complex: apparent Vmax and Km fall together.",
+        "inhib_noncompetitive": "The inhibitor binds enzyme and enzyme–substrate complex equally well: Vmax falls, Km is unchanged.",
+        "inhib_mixed": "The general case. Ki is the constant for the free enzyme and Alpha·Ki for the enzyme–substrate complex; Alpha near 1 is non-competitive, large Alpha competitive, small Alpha uncompetitive.",
+        "morrison": "A very potent (tight-binding) inhibitor, where binding to the enzyme noticeably lowers the free inhibitor concentration, so IC50 depends on enzyme concentration. Needs the active enzyme concentration E, substrate S and Km.",
+        "custom": "Type any equation of x and your own parameter names, for example Y = a*exp(-k*x) + c. Use it when no built-in model describes your system."
+      }
+    },
+    "equation": {
+      "help": "Your model, written with x for the X value and a name for each parameter.",
+      "info": "Example: Y = Bottom + (Top - Bottom) / (1 + (x / IC50)^Hill). Every name other than x, pi and e is a parameter. Operators + - * / ^ and brackets; write * for every multiplication. Functions: exp, ln or log (both natural), log10, log2, sqrt, abs, sin, cos, tan, atan, erf, min, max, floor, ceil, round and where(condition, value if true, value if false), e.g. where(x < 10, a, a*exp(-k*(x - 10))). Intermediate quantities can go on earlier lines: kobs = kon*L + koff. To hold a name constant, list it under “Fix parameters”. Derivatives are computed exactly, also for abs, min, max and where. A parameter that only changes the curve in steps (inside floor or a condition) cannot be estimated and has to be fixed."
+    },
+    "equation2": {
+      "help": "The equation of the second model, written like the first.",
+      "info": "Example: Y = Bottom + (Top - Bottom) / (1 + (x / IC50)^Hill). Every name other than x, pi and e is a parameter. Operators + - * / ^ and brackets; write * for every multiplication. Functions: exp, ln or log (both natural), log10, log2, sqrt, abs, sin, cos, tan, atan, erf, min, max, floor, ceil, round and where(condition, value if true, value if false), e.g. where(x < 10, a, a*exp(-k*(x - 10))). Intermediate quantities can go on earlier lines: kobs = kon*L + koff. To hold a name constant, list it under “Fix parameters”. Derivatives are computed exactly, also for abs, min, max and where. A parameter that only changes the curve in steps (inside floor or a condition) cannot be estimated and has to be fixed."
+    },
+    "start": {
+      "help": "Optional first guesses, as Name=value pairs. Leave empty to let the app choose.",
+      "info": "Built-in models and typed equations find their own starting values. Give your own when the curve on the graph misses the points, which can happen for equations with many parameters or several peaks or phases: for example k=0.1, A=50. You do not need to give all of them."
+    },
+    "bounds": {
+      "help": "Limits a parameter must stay within, e.g. k > 0 or 0 < Fraction < 1.",
+      "info": "Use limits you can justify physically (a rate constant cannot be negative). If a parameter ends at a limit, the app warns you: its standard error and interval then mean little. To hold a value exactly, fix it instead."
+    },
+    "constraints": {
+      "help": "Parameters to hold constant in every data set, e.g. Bottom=0.",
+      "info": "Name=value pairs separated by commas. Fix a value only when you know it from somewhere else, such as a control. Known values that differ between data sets go under “Known values for each data set”."
+    },
+    "ci_method": {
+      "help": "How the 95% confidence intervals of the parameters are computed.",
+      "info": "A confidence interval shows how precisely the data pin down a parameter. In nonlinear models the uncertainty is often lopsided — an EC50 might plausibly be twice as large but not half as large — and the profile-likelihood method captures this. The symmetric method is a quicker approximation that can be badly wrong (even giving a negative lower limit for an EC50) when data are sparse.",
+      "choices": {
+        "profile": "Finds each limit by asking how far the parameter can move before the fit becomes significantly worse. More accurate, may be lopsided, and a limit can be empty when the data do not constrain it. Recommended.",
+        "asymptotic": "Best-fit value ± t × standard error. Fast and what most older software reports, but assumes the uncertainty is symmetric, which is often untrue for small or incomplete data sets."
+      }
+    },
+    "weighting": {
+      "help": "Whether points with large Y values are allowed to count for more than points with small Y.",
+      "info": "Ordinary least squares treats every point as equally reliable, which is right when the scatter is about the same size all along the curve. If the scatter grows with Y (common for counts, ELISA signals and anything that spans several orders of magnitude), the large values dominate the fit and the low end of the curve is fitted badly; weighting corrects this. Decide from the residual plot (a funnel shape means weighting is needed) or from what you know about the assay, not from which choice gives the answer you prefer.",
+      "choices": {
+        "none": "Every point counts equally. Correct when the scatter (in Y units) is similar at low and high Y. The default.",
+        "1/y": "For data where the variance is proportional to Y, such as radioactive or cell counts (Poisson scatter). Weights use the fitted curve and are recomputed until stable.",
+        "1/y2": "For data where the scatter is a constant percentage of Y (constant coefficient of variation); minimizes relative distances. The usual choice for immunoassay standard curves and data spanning orders of magnitude. Weights use the fitted curve.",
+        "1/y_obs": "Poisson weighting with weights computed once from the measured Y values. Matches nls(weights = 1/y) in R; slightly less stable than using the fitted Y because noisy low values get too much weight.",
+        "1/y2_obs": "Relative weighting with weights computed once from the measured Y values. Matches nls(weights = 1/y^2) in R; an unusually low reading receives a very large weight.",
+        "1/sd2": "Weights each point by the scatter actually observed among the replicates at its X. Needs at least two replicates at every X, and is only trustworthy with many replicates (about 6 or more) because an SD from two or three values is itself very uncertain."
+      }
+    },
+    "interp_y": {
+      "help": "Y values for which to find X on the fitted curve, e.g. 50, 90 (comma separated).",
+      "info": "The result is the X at which the curve reaches each Y — for example the concentration giving a response of 90. Values are searched within and a little beyond the range of the data and flagged when extrapolated or when the curve never reaches that Y. No confidence interval is given; for calibration work use “Interpolate a standard curve”."
+    },
+    "interp_x": {
+      "help": "X values at which to read Y off the fitted curve, with a 95% confidence interval.",
+      "info": "The interval describes the uncertainty of the curve at that X (where the true average response lies), not the range in which a single new measurement would fall, which is wider."
+    },
+    "show_derived": {
+      "help": "Adds quantities calculated from the parameters, such as LogEC50, half-life or span.",
+      "info": "These are the same fit expressed in more familiar terms: a rate constant K as a half-life (ln 2 / K), EC50 as its logarithm, the two plateaus as their difference. Their confidence intervals are derived from those of the parameters."
+    },
+    "runs_test": {
+      "help": "Tests whether points fall above and below the curve in random order.",
+      "info": "A “run” is a series of consecutive points on the same side of the curve. If the model is right, points should switch sides often. Too few runs (small P value) means the curve systematically deviates from the data and another model should be considered. With few points the test has little power, so a large P value is not proof of a good model."
+    },
+    "replicates_test": {
+      "help": "Tests whether the curve misses the data by more than the replicates scatter.",
+      "info": "Replicates at the same X show how much pure experimental scatter there is. If the means stray from the curve by clearly more than that (small P value), the model is inadequate. Shown only when there are replicate Y values and every point is fitted individually."
+    },
+    "show_plot": {
+      "help": "Draws the data points with the fitted curve."
+    },
+    "show_band": {
+      "help": "Shades the 95% confidence band: the region likely to contain the true curve.",
+      "info": "The band shows the uncertainty of the curve itself. It is not a prediction band, so do not expect 95% of the data points to fall inside it."
+    },
+    "show_residuals": {
+      "help": "Plots the distance of every point from the curve against X.",
+      "info": "The most informative diagnostic. Points should scatter evenly around zero. A wave or U shape means the wrong model; a funnel means the scatter changes with Y and weighting is needed; a lone distant point is a possible outlier."
+    },
+    "x_axis": {
+      "help": "Scale of the X axis in the plots. It does not change the fit.",
+      "choices": {
+        "auto": "Logarithmic for concentration-based dose–response models and for positive X values spanning more than 100-fold; linear otherwise.",
+        "linear": "Evenly spaced X axis. Best when X is time, or already a logarithm.",
+        "log": "Logarithmic X axis, so 0.1, 1 and 10 are equally spaced. Points with X ≤ 0 cannot be drawn."
+      }
+    },
+    "values": {
+      "help": "Concentrations or other known numbers that are not fitted, one per data set.",
+      "info": "Write Name=value, value, … in the order of your Y columns, for example L = 1, 3, 10, 30 (ligand concentration) or I = 0, 1, 3, 10 (inhibitor). One value applies to all data sets: T0 = 20. Separate several names with semicolons. If the column names are the concentrations (“0 µM”, “10 nM”), you can leave this empty; the results say what was read. Units are yours: kon comes out per that concentration unit and per time unit of X."
+    },
+    "sharing": {
+      "help": "Which parameters have one value for all data sets.",
+      "info": "Sharing is what makes a global fit: a shared parameter is estimated from all data sets together. Share what must be the same by the nature of the experiment (rate constants of one compound at several concentrations; Vmax and Km of one enzyme preparation), and keep separate what may differ.",
+      "choices": {
+        "auto": "The usual choice: all rate and binding constants for kinetics and enzyme inhibition; Bottom and Top for dose–response and competition curves; nothing for most other models; for your own equation, everything when it uses known values and nothing otherwise.",
+        "choose": "You list the shared parameters; all others are fitted separately for each data set.",
+        "all": "One curve shape for all data sets (they may still differ through their known values, such as concentration).",
+        "none": "Every data set gets its own parameters: the same as separate fits, with one pooled estimate of the scatter."
+      }
+    },
+    "shared": {
+      "help": "Names of the shared parameters, separated by commas.",
+      "info": "Use the parameter names shown in the model equation, for example Bottom, Top, HillSlope."
+    },
+    "test": {
+      "help": "Asks whether a parameter really differs between the data sets.",
+      "info": "For each parameter two global fits are compared, one with a single value and one with a value per data set, by the extra sum-of-squares F test and AICc. A small P value means the data are not compatible with one value. A large P value is not proof that the values are equal.",
+      "choices": {
+        "separate": "Tests each parameter that is fitted separately, for example whether two compounds differ in EC50.",
+        "chosen": "Tests the parameters you list, including shared ones (does it hurt to force one value?).",
+        "none": "No test; faster for large data."
+      }
+    },
+    "test_params": {
+      "help": "Names of the parameters to test, separated by commas.",
+      "info": "For example HillSlope, to ask whether the curves are equally steep."
+    },
+    "compare": {
+      "help": "Which equation describes all the data sets better?",
+      "info": "Models are fitted to the same points and ranked by AICc, which penalizes extra parameters.",
+      "choices": {
+        "none": "Only the chosen model is fitted.",
+        "inhibition": "Fits competitive, uncompetitive, non-competitive and mixed inhibition and ranks them: the usual way to find an inhibitor's mechanism.",
+        "model": "Compares the chosen model with one other model, built-in or typed."
+      }
+    },
+    "x": {
+      "help": "The controlled quantity: time for kinetics, substrate or compound concentration for inhibition and dose–response data."
+    },
+    "y": {
+      "help": "One column per data set, for example one per ligand or inhibitor concentration."
+    },
+    "group": {
+      "help": "Long format only: the column that names the data set of each row.",
+      "info": "Leave empty when every data set has its own Y column."
+    }
+  }
+}
