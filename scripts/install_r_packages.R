@@ -4,7 +4,7 @@ pkgs <- c("jsonlite", "ggplot2", "svglite", "ragg", "systemfonts", "scales", "pa
           "gridExtra", "ggbeeswarm", "ggsignif", "ggrepel", "ggridges", "ggforce", "ggpubr", "survminer",
           "viridis", "emmeans", "lme4", "lmerTest", "car", "afex", "multcomp", "rstatix", "effectsize",
           "broom", "survival", "nlme", "MASS", "minpack.lm", "nortest", "pROC", "psych", "pwr", "coin",
-          "epitools", "dplyr", "tidyr", "mvtnorm", "GPArotation", "beeswarm", "gtable", "rlang")
+          "dplyr", "tidyr", "mvtnorm", "GPArotation", "beeswarm", "gtable", "rlang")
 # Without write access to R's own library (the usual case on Windows and macOS) use the personal library,
 # creating it if needed: a non-interactive R would otherwise stop with "lib is not writable".
 if (file.access(.libPaths()[1], 2) != 0) {
