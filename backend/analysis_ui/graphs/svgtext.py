@@ -28,11 +28,6 @@ XLINK = "http://www.w3.org/1999/xlink"
 ET.register_namespace("", SVG)
 ET.register_namespace("xlink", XLINK)
 
-_SHAPES = {f"{{{SVG}}}{n}" for n in ("line", "polyline", "polygon", "path", "rect", "circle")}
-# the rules of svglite's style sheet, written onto the shapes so that the sheet can go (it would also restyle
-# other drawings on the same page)
-_SHEET = {"fill": "none", "stroke": "#000000", "stroke-linecap": "round", "stroke-linejoin": "round",
-          "stroke-miterlimit": "10.00"}
 _GENERIC = {"": "Liberation Sans", "sans": "Liberation Sans", "sans-serif": "Liberation Sans",
             "serif": "Liberation Serif", "mono": "Liberation Mono", "monospace": "Liberation Mono"}
 
@@ -66,7 +61,8 @@ def _with_wide_fonts(parts: list[tuple[str, str]], bold: bool, italic: bool) -> 
 
 
 def is_svglite(svg: str) -> bool:
-    return "class='svglite'" in svg[:600] or 'class="svglite"' in svg[:600]
+    head = svg[:2000]                      # on the <svg> or, in newer svglite, on a group just inside it
+    return "class='svglite'" in head or 'class="svglite"' in head
 
 
 def can_convert_to_pdf() -> bool:
@@ -87,25 +83,40 @@ def _cairosvg():
                             "graph to matplotlib.") from None
 
 
-def _style(el) -> dict[str, str]:
+def _declarations(text: str) -> dict[str, str]:
     out = {}
-    for part in (el.get("style") or "").split(";"):
+    for part in text.split(";"):
         key, sep, value = part.partition(":")
         if sep:
             out[key.strip()] = value.strip()
     return out
 
 
+def _style(el) -> dict[str, str]:
+    return _declarations(el.get("style") or "")
+
+
 def _inline_sheet(root) -> None:
+    """Write the rules of svglite's style sheet onto the shapes and remove the sheet: it would also restyle other
+    drawings on the same page."""
+    rules: dict[str, dict[str, str]] = {}
+    for sheet in root.iter(f"{{{SVG}}}style"):
+        css = re.sub(r"/\*.*?\*/", "", "".join(sheet.itertext()), flags=re.S)
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            for selector in selectors.split(","):
+                words = selector.split()
+                if len(words) == 2 and words[0] == ".svglite":
+                    rules.setdefault(f"{{{SVG}}}{words[1]}", {}).update(_declarations(body))
     for el in root.iter():
-        if el.tag in _SHAPES:
-            st = {**_SHEET, **_style(el)}
+        if el.tag in rules and el.tag != f"{{{SVG}}}text":
+            st = {**rules[el.tag], **_style(el)}                  # the element's own style comes first
             el.set("style", " ".join(f"{k}: {v};" for k, v in st.items()))
+        if el.get("class") == "svglite":
+            del el.attrib["class"]
     for parent in list(root.iter()):
         for child in list(parent):
             if child.tag == f"{{{SVG}}}style":
                 parent.remove(child)
-    root.attrib.pop("class", None)
 
 
 @dataclass

@@ -59,3 +59,17 @@ def test_plots_of_an_r_analysis(no_cairo):
     assert out["status"] == "ok", out.get("message")
     plots = [e for e in out["results"]["elements"] if e["type"] == "plot"]
     assert plots and all("<path" in p["svg"] and "<text" not in p["svg"] for p in plots)
+
+
+@pytest.mark.parametrize("root, group", [(" class='svglite'", ""), ("", " class='svglite'")])   # older, newer svglite
+def test_the_style_sheet_goes_onto_the_shapes(root, group):
+    drawn = (f"<svg xmlns='http://www.w3.org/2000/svg'{root} width='100.00pt' height='40.00pt' viewBox='0 0 100 40'>"
+             f"<g{group}><defs><style type='text/css'><![CDATA[\n .svglite line, .svglite circle {{ fill: none; stroke: #000000; }}\n"
+             " .svglite text { white-space: pre; }\n]]></style></defs>"
+             "<circle cx='5' cy='5' r='2' style='fill: #FF0000;' />"
+             "<text x='10' y='20' style='font-size: 8.00px; font-family: \"Arial\";'>abc 中</text></g></svg>")
+    assert svgtext.is_svglite(drawn)
+    out = svgtext.outline(drawn.encode("utf-8")).decode("utf-8")
+    assert not svgtext.is_svglite(out) and "<style" not in out and "<text" not in out and "<path" in out
+    circle = re.search(r"<circle[^>]*>", out).group(0)
+    assert "fill: #FF0000" in circle and "stroke: #000000" in circle
