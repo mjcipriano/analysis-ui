@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+**Fixed: faults on particular systems**, found by running the tests on
+Windows, macOS and Linux.
+- Mac without XQuartz (most Macs): the ggplot2 engine drew nothing, and
+  analyses that use R and show a plot stopped with "cannot open the
+  connection" or "invalid font type".
+- Windows, ggplot2 engine: Inter, IBM Plex, Montserrat, DejaVu and the
+  Liberation fonts were silently replaced by Arial (SVG, PDF, EPS). On Linux
+  the same happened to fonts that are not installed system-wide.
+- Windows and most Macs: text in figure layouts was measured without kerning,
+  so super- and subscripts stood apart and wrapped lines could break
+  differently in the picture than in the PDF.
+- K-means could give slightly different clusters for the same data in another
+  unit.
+
 ## 0.12.0
 
 **Fixed: results that could be wrong — please re-run affected analyses**

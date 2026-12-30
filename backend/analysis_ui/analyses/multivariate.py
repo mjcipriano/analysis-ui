@@ -357,6 +357,11 @@ def kmeans(ctx: Context) -> Results:
     d, names, dropped, rows = _matrix(ctx, min_vars=2, min_rows=3)
     standardize = bool(ctx.opt("standardize", True))
     x = _scale(d, standardize, need_variation=False)
+    if standardize:
+        # The same measurements typed in another unit standardize to values that differ in the 15th digit, and
+        # where several clusterings are almost equally good (many clusters for the data) that is enough to end in
+        # a different one. Nine decimals are far finer than any measurement and remove the difference.
+        x = np.round(x, 9)
     n, p = x.shape
     n_distinct = len(np.unique(x, axis=0))
     if n_distinct < 2:

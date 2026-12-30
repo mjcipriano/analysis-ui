@@ -220,7 +220,7 @@ out$irls <- unname(coef(f))""", x=_DOSE, y=_RESPONSE)
 def molar(c):
     ref = R(_LOGISTIC + """x <- inp$x; y <- inp$y
 f <- nls(y ~ fpl(B, T, E, H, x), start = list(B = 5, T = 100, E = 2, H = 1.2),
-         control = nls.control(tol = 1e-9, maxiter = 500))
+         control = nls.control(tol = 1e-7, maxiter = 500))      # 1e-9 is below rounding noise on some machines
 s <- summary(f)$coefficients; out$coef <- unname(s[, 1]); out$se <- unname(s[, 2])""", x=_DOSE, y=_RESPONSE)
     for unit, factor in (("mol/L (×1e-6)", 1e-6), ("×1e-12", 1e-12), ("×1e6", 1e6)):
         rows = app("nonlinear_regression", {"dose": [v * factor for v in _DOSE], "response": _RESPONSE}, x="dose",

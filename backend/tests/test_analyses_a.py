@@ -1373,7 +1373,8 @@ def test_results_contain_no_nan_and_are_json_serialisable():
         res = run_ok(aid, d, o)
         text = json.dumps(res, allow_nan=False)
         # embedded pictures are left out of the search: their base64 is random letters that can spell "NaN"
-        assert "NaN" not in re.sub(r"base64,[A-Za-z0-9+/=]+", "base64,", text)
+        # (in the JSON text a line break inside the SVG, and so inside the base64, is the two characters \n)
+        assert "NaN" not in re.sub(r"base64,(?:[A-Za-z0-9+/=]|\\n)+", "base64,", text)
         for el in res["elements"]:
             if el["type"] == "plot":
                 assert el["svg"].lstrip().startswith("<?xml") or "<svg" in el["svg"][:300]
