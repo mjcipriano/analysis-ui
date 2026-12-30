@@ -95,7 +95,8 @@ def test_jsonable_handles_numpy_and_nan():
 
 def test_every_registered_schema_is_well_formed():
     registry.discover()
-    kinds = {"variable", "variables", "choice", "bool", "number", "integer", "text", "level", "color", "group_colors", "annotations"}
+    kinds = {"variable", "variables", "choice", "bool", "number", "integer", "text", "level", "color", "group_colors", "series_styles",
+             "annotations"}
     for d in list(registry.ANALYSES.values()) + list(GRAPHS.values()):
         names = {o["name"] for o in d.options}
         for o in d.options:

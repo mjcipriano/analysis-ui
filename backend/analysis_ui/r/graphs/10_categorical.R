@@ -110,7 +110,13 @@ cat_point_layer <- function(ctx, S, ax, M, spec, layout, half, df = S$main, show
 }
 
 # geom with the outline either mapped to the group ("match") or constant
-outlined_geom <- function(.geom, .mapping, .data, .outline, .width_pt, .ink, ...) {
+outlined_geom <- function(.geom, .mapping, .data, .outline, .width_pt, .ink, ..., .ctx = NULL) {
+  if (!is.null(.ctx$series)) {
+    dots <- list(...)
+    alpha <- dots$alpha %||% 1
+    dots$alpha <- NULL
+    return(do.call(styled_geom, c(list(.geom, .mapping, .data, .ctx, .outline, .width_pt, alpha), dots)))
+  }
   args <- list(data = .data, ...)
   if (.width_pt <= 0) .outline <- "none"
   if (.outline == "match") .mapping$colour <- quote(.data$key)
@@ -154,6 +160,26 @@ cell_density <- function(S, v, adjust, trim) {
   list(t = d$x, d = d$y, n = length(tv))
 }
 
+# the legend key of a series with its styles (see series_legend)
+body_glyph <- function(ctx, outline, width_pt, alpha) {
+  function(key) {
+    b <- body_constants(ctx, key, outline, width_pt, ctx$ink, alpha)
+    s <- sty(ctx, key)
+    list(rect = list(fill = b$fill, alpha = b$alpha, colour = b$colour, width = b$width, dash = b$dash,
+                     pattern = s$pattern, hatch = s$hatch))
+  }
+}
+point_glyph <- function(ctx, spec, line_pt = NULL) {
+  function(key) {
+    g <- list()
+    if (!is.null(line_pt)) g$line <- list(colour = unname(group_cols(ctx, key)),
+                                          width = as.numeric(sty(ctx, key)$line_width %||% line_pt),
+                                          dash = sty_dash(ctx, key))
+    if (!is.null(spec)) g$point <- series_marker(ctx, spec$key(key), spec$args)
+    g
+  }
+}
+
 # ============================================================== kinds
 # Each kind returns list(range, tops (named by cell, data units), zero, flush,
 # layers = function(ax, M) -> list of layers, legend_keys = TRUE/FALSE).
@@ -169,6 +195,9 @@ kind_scatter <- function(ctx, S) {
     tops <- tapply(c(tops, st), c(names(tops), names(st)), max, na.rm = TRUE)
   }
   list(range = finite_range(S$main$value, if (show_summary) c(s$lo, s$hi, s$center)), tops = tops,
+       glyph = if (!is.null(ctx$series)) {
+         if (only) point_glyph(ctx, NULL, opt_num(o, "error_width", 1) * 1.5) else point_glyph(ctx, marker_spec(ctx))
+       },
        layers = function(ax, M) {
          spec <- marker_spec(ctx)
          layout <- opt_chr(o, "point_layout", "swarm")
@@ -179,7 +208,18 @@ kind_scatter <- function(ctx, S) {
            sf <- summary_frame(S, ax)
            ew <- opt_num(o, "error_width", 1)
            sw <- opt_num(o, "summary_width", 0.5) * S$slot
-           if (only) {
+           if (!is.null(ctx$series) && nrow(sf)) {
+             # thickness and dashes per series
+             own <- vapply(sf$key, function(k) !is.null(sty(ctx, k)$line_width), logical(1))
+             mean_w <- ifelse(own, pmax(sty_each(ctx, sf$key, "line_width", ew) * 1.5, 1.2), ew * 1.5)
+             out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * S$slot, ew,
+                                           colour = if (only) NULL else ctx$ink, series = ctx))
+             args <- list(mapping = aes(x = .data$x - sw / 2, xend = .data$x + sw / 2, y = .data$center,
+                                        yend = .data$center), data = sf, linewidth = lw(mean_w), lineend = "butt",
+                          linetype = sty_dash(ctx, sf$key), show.legend = FALSE,
+                          colour = if (only) unname(group_cols(ctx, sf$key)) else ctx$ink)
+             out <- c(out, list(do.call(geom_segment, args)))
+           } else if (only) {
              out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * S$slot, ew))
              if (nrow(sf)) out <- c(out, list(geom_segment(
                aes(x = .data$x - sw / 2, xend = .data$x + sw / 2, y = .data$center, yend = .data$center,
@@ -217,14 +257,16 @@ kind_bar <- function(ctx, S) {
     width <- min(max(opt_num(o, "bar_width", 0.9), 0.02), 1) * min(max(opt_num(o, "dodge", 0.8), 0.2), 1)
     tops <- tapply(s$y1, as.integer(s$x), max)
     return(list(range = finite_range(s$y0, s$y1, 0), tops = NULL, zone_tops = tops, zero = TRUE, flush = TRUE,
+                glyph = if (!is.null(ctx$series)) body_glyph(ctx, outline, ow, alpha),
                 layers = function(ax, M) {
                   d <- data.frame(xmin = as.integer(s$x) - width / 2, xmax = as.integer(s$x) + width / 2,
                                   ymin = s$y0, ymax = s$y1, key = s$key)
                   if (S$is_log) { d$ymin <- pmax(d$ymin, ax$lim[1]); d <- d[d$ymax > d$ymin, , drop = FALSE] }
-                  list(outlined_geom(geom_rect, aes(xmin = .data$xmin, xmax = .data$xmax, ymin = .data$ymin,
-                                                    ymax = .data$ymax, fill = .data$key),
-                                     d, outline, ow, ctx$ink, alpha = alpha,
-                                     show.legend = TRUE, linejoin = "mitre"))
+                  c(list(outlined_geom(geom_rect, aes(xmin = .data$xmin, xmax = .data$xmax, ymin = .data$ymin,
+                                                      ymax = .data$ymax, fill = .data$key),
+                                       d, outline, ow, ctx$ink, .ctx = ctx, alpha = alpha,
+                                       show.legend = TRUE, linejoin = "mitre")),
+                    if (!is.null(ctx$series)) hatch_layers(ctx, rect_polygons(d$xmin, d$xmax, d$ymin, d$ymax, d$key)))
                 }))
   }
   vals <- c(s$center, s$lo, s$hi, if (show_points) S$main$value)
@@ -235,13 +277,18 @@ kind_bar <- function(ctx, S) {
   }
   tops[!is.finite(tops) | tops < 0] <- 0
   list(range = finite_range(vals, 0), tops = tops, zero = TRUE, flush = TRUE,
+       glyph = if (!is.null(ctx$series)) body_glyph(ctx, outline, ow, alpha),
        layers = function(ax, M) {
          sf <- summary_frame(S, ax)
          base <- if (S$is_log) ax$lim[1] else 0
+         bases <- o[["_y2"]]$bars                  # bars of right-hand series start at their own axis' zero
+         if (!is.null(bases)) base <- vapply(sf$key, function(k) as.numeric(bases[[k]] %||% base), numeric(1))
          d <- data.frame(xmin = sf$x - bw / 2, xmax = sf$x + bw / 2, ymin = base, ymax = sf$center, key = sf$key)
          out <- list(outlined_geom(geom_rect, aes(xmin = .data$xmin, xmax = .data$xmax, ymin = .data$ymin,
                                                   ymax = .data$ymax, fill = .data$key),
-                                   d, outline, ow, ctx$ink, alpha = alpha, show.legend = TRUE, linejoin = "mitre"))
+                                   d, outline, ow, ctx$ink, .ctx = ctx, alpha = alpha, show.legend = TRUE,
+                                   linejoin = "mitre"))
+         if (!is.null(ctx$series)) out <- c(out, hatch_layers(ctx, rect_polygons(d$xmin, d$xmax, d$ymin, d$ymax, d$key)))
          err <- errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * S$slot, opt_num(o, "error_width", 1),
                                 colour = ctx$ink, direction = opt_chr(o, "error_direction", "both"))
          pts <- list()
@@ -268,6 +315,7 @@ kind_box <- function(ctx, S) {
   outline <- opt_chr(o, "outline", "match"); ow <- opt_num(o, "outline_width", 1)
   if (ow <= 0) outline <- "none"
   list(range = finite_range(tops, bots), tops = tops,
+       glyph = if (!is.null(ctx$series)) body_glyph(ctx, outline, ow, opt_num(o, "fill_alpha", 0.6)),
        layers = function(ax, M) {
          num <- function(k) vapply(st, function(b) as.numeric(b[[k]]), numeric(1))
          d <- data.frame(x = num("cx"), cell = names(st), key = vapply(st, function(b) b$key, ""),
@@ -283,7 +331,11 @@ kind_box <- function(ctx, S) {
                        data.frame(x = d$x - cap / 2, xend = d$x + cap / 2, y = d$hi, yend = d$hi, key = d$key),
                        data.frame(x = d$x - cap / 2, xend = d$x + cap / 2, y = d$lo, yend = d$lo, key = d$key))
          wm <- aes(x = .data$x, xend = .data$xend, y = .data$y, yend = .data$yend)
-         whisk <- if (is.null(wcol)) {
+         whisk <- if (!is.null(ctx$series)) {          # outline colour and width per series
+           b <- body_constants(ctx, wseg$key, outline, ow, ctx$ink, 1)
+           geom_segment(wm, data = wseg, linewidth = lw(ifelse(b$width > 0, b$width, 1)),
+                        colour = ifelse(is.na(b$colour), b$fill, b$colour), show.legend = FALSE)
+         } else if (is.null(wcol)) {
            wm$colour <- quote(.data$key)
            geom_segment(wm, data = wseg, linewidth = lw(line_pt), show.legend = FALSE)
          } else geom_segment(wm, data = wseg, linewidth = lw(line_pt), colour = wcol, show.legend = FALSE)
@@ -298,7 +350,8 @@ kind_box <- function(ctx, S) {
          alpha <- opt_num(o, "fill_alpha", 0.6)
          if (notch) {
            out <- list(whisk, outlined_geom(geom_boxplot, m, d, outline, ow, ctx$ink, stat = "identity", width = bw,
-                                            alpha = alpha, notch = TRUE, fatten = 1.8, show.legend = TRUE, key_glyph = "rect"))
+                                            .ctx = ctx, alpha = alpha, notch = TRUE, fatten = 1.8, show.legend = TRUE,
+                                            key_glyph = "rect"))
            if (outline == "none") {
              out <- c(out, list(geom_segment(aes(x = .data$x - bw / 4, xend = .data$x + bw / 4, y = .data$med, yend = .data$med),
                                              data = d, colour = ctx$ink, linewidth = lw(1.5), show.legend = FALSE)))
@@ -307,14 +360,29 @@ kind_box <- function(ctx, S) {
            # plain boxes as one rectangle layer + one median layer (much faster than a boxplot grob per box)
            box <- outlined_geom(geom_rect, aes(xmin = .data$x - bw / 2, xmax = .data$x + bw / 2, ymin = .data$q1,
                                                ymax = .data$q3, fill = .data$key), d, outline, ow, ctx$ink,
-                                alpha = alpha, linejoin = "mitre", show.legend = TRUE)
+                                .ctx = ctx, alpha = alpha, linejoin = "mitre", show.legend = TRUE)
            mm <- aes(x = .data$x - bw / 2, xend = .data$x + bw / 2, y = .data$med, yend = .data$med)
            med_pt <- if (outline == "none") 1.5 else ow * 1.8
-           med <- if (outline == "match") {
+           med <- if (!is.null(ctx$series)) {
+             b <- body_constants(ctx, d$key, outline, ow, ctx$ink, 1)
+             col <- if (outline == "match") unname(group_cols(ctx, d$key)) else ctx$ink
+             geom_segment(mm, data = d, lineend = "butt", show.legend = FALSE, colour = col,
+                          linewidth = lw(ifelse(b$width > 0, b$width * 1.8, 1.5)))
+           } else if (outline == "match") {
              mm$colour <- quote(.data$key)
              geom_segment(mm, data = d, linewidth = lw(med_pt), lineend = "butt", show.legend = FALSE)
            } else geom_segment(mm, data = d, linewidth = lw(med_pt), lineend = "butt", colour = ctx$ink, show.legend = FALSE)
            out <- list(whisk, box, med)
+         }
+         if (!is.null(ctx$series)) {                  # hatching over the boxes (with their notches)
+           hd <- do.call(rbind, lapply(seq_len(nrow(d)), function(i) {
+             l <- d$x[i] - bw / 2; r <- d$x[i] + bw / 2
+             if (notch) data.frame(x = c(l, r, r, d$x[i] + bw / 4, r, r, l, l, d$x[i] - bw / 4, l),
+                                   y = c(d$q1[i], d$q1[i], d$nlo[i], d$med[i], d$nhi[i], d$q3[i], d$q3[i], d$nhi[i],
+                                         d$med[i], d$nlo[i]), id = i, key = d$key[i])
+             else data.frame(x = c(l, r, r, l), y = c(d$q1[i], d$q1[i], d$q3[i], d$q3[i]), id = i, key = d$key[i])
+           }))
+           out <- append(out, hatch_layers(ctx, hd), after = 2)      # under the median line
          }
          if (show_out) {
            od <- do.call(rbind, lapply(st, function(b) if (length(b$out)) data.frame(x = b$cx, y = b$out, key = b$key)))
@@ -386,13 +454,16 @@ kind_violin <- function(ctx, S) {
   show_points <- opt_flag(o, "show_points", FALSE)
   centres <- lapply(cells, function(cl) cl$cx); keys <- lapply(cells, function(cl) cl$key)
   list(range = finite_range(unlist(ext)), tops = tops,
+       glyph = if (!is.null(ctx$series)) body_glyph(ctx, outline, ow, opt_num(o, "fill_alpha", 0.6)),
        layers = function(ax, M) {
          out <- list()
          poly <- violin_polys(S, dens, centres, bw / 2, keys)
          if (has_rows(poly)) {
            out <- c(out, list(outlined_geom(geom_polygon, aes(x = .data$x, y = .data$y, group = .data$cell, fill = .data$key),
-                                            poly, outline, ow, ctx$ink, alpha = opt_num(o, "fill_alpha", 0.6),
+                                            poly, outline, ow, ctx$ink, .ctx = ctx, alpha = opt_num(o, "fill_alpha", 0.6),
                                             show.legend = TRUE, key_glyph = "rect")))
+           if (!is.null(ctx$series)) out <- c(out, hatch_layers(ctx, data.frame(x = poly$x, y = poly$y, id = poly$cell,
+                                                                                key = poly$key)))
          }
          # cells without a density (n < 2 or constant): a short line at the value
          flat <- names(dens)[vapply(dens, is.null, logical(1))]
@@ -471,10 +542,15 @@ kind_raincloud <- function(ctx, S) {
   shift <- -side * 0.1                            # centre the cloud + rain around the tick
   centres <- lapply(cells, function(cl) cl$cx + shift); keys <- lapply(cells, function(cl) cl$key)
   list(range = finite_range(unlist(ext)), tops = tops, excluded_offset = shift - side * 0.19,
+       glyph = if (!is.null(ctx$series)) body_glyph(ctx, "match", 0.9, opt_num(o, "fill_alpha", 0.6)),
        layers = function(ax, M) {
          out <- list()
          poly <- violin_polys(S, dens, centres, 0.42, keys, side = side, offset = 0.07)
-         if (has_rows(poly)) {
+         if (has_rows(poly) && !is.null(ctx$series)) {
+           out <- c(out, list(styled_geom(geom_polygon, aes(x = .data$x, y = .data$y, group = .data$cell), poly, ctx,
+                                          "match", 0.9, opt_num(o, "fill_alpha", 0.6))),
+                    hatch_layers(ctx, data.frame(x = poly$x, y = poly$y, id = poly$cell, key = poly$key)))
+         } else if (has_rows(poly)) {
            out <- c(out, list(geom_polygon(aes(x = .data$x, y = .data$y, group = .data$cell, fill = .data$key,
                                                colour = .data$key), data = poly, alpha = opt_num(o, "fill_alpha", 0.6),
                                            linewidth = lw(0.9), show.legend = TRUE, key_glyph = "rect")))
@@ -511,6 +587,7 @@ kind_before_after <- function(ctx, S) {
   s <- S$summ
   tops <- tapply(S$main$value, S$main$cell, max)
   list(range = finite_range(S$main$value, if (show_summary) c(s$lo, s$hi)), tops = tops,
+       glyph = if (!is.null(ctx$series)) point_glyph(ctx, marker_spec(ctx)),
        layers = function(ax, M) {
          df <- S$main[on_scale(ax, S$main$value), , drop = FALSE]
          out <- list()
@@ -555,6 +632,7 @@ kind_interaction <- function(ctx, S) {
   show_points <- opt_flag(o, "show_points", FALSE)
   vals <- c(s$center, s$lo, s$hi, if (show_points) S$main$value)
   list(range = finite_range(vals), tops = NULL, key_w = 2.2,
+       glyph = if (!is.null(ctx$series)) point_glyph(ctx, marker_spec(ctx), opt_num(o, "line_width", 1.5)),
        layers = function(ax, M) {
          sf <- summary_frame(S, ax)
          out <- list()
@@ -565,9 +643,17 @@ kind_interaction <- function(ctx, S) {
          }
          if (nrow(sf)) {
            sf <- sf[order(sf$group, sf$x), , drop = FALSE]
-           out <- c(out, list(geom_line(aes(x = .data$x, y = .data$center, group = .data$key, colour = .data$key),
-                                        data = sf, linewidth = lw(opt_num(o, "line_width", 1.5)), show.legend = TRUE)))
-           out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * 0.3, opt_num(o, "error_width", 1)))
+           if (is.null(ctx$series)) {
+             out <- c(out, list(geom_line(aes(x = .data$x, y = .data$center, group = .data$key, colour = .data$key),
+                                          data = sf, linewidth = lw(opt_num(o, "line_width", 1.5)), show.legend = TRUE)))
+           } else {
+             for (k in unique(sf$key)) out <- c(out, list(geom_line(
+               aes(x = .data$x, y = .data$center, group = .data$key, colour = .data$key), data = sf[sf$key == k, , drop = FALSE],
+               linewidth = lw(sty(ctx, k)$line_width %||% opt_num(o, "line_width", 1.5)), linetype = sty_dash(ctx, k),
+               show.legend = FALSE)))
+           }
+           out <- c(out, errorbar_layers(sf, opt_num(o, "error_cap", 0.25) * 0.3, opt_num(o, "error_width", 1),
+                                         series = if (!is.null(ctx$series)) ctx))
            out <- c(out, list(marker_layer(spec, data.frame(x = sf$x, y = sf$center, key = spec$key(sf$group)),
                                            show.legend = TRUE)))
          }
@@ -642,16 +728,16 @@ render_categorical <- function(ctx, kind_fn, grouped) {
   }
   cat_assemble(ctx, S, ax, M, c(split_break_layers(K$layers(ax, M), NULL, ax), el, break_layers(ctx, ax), bl$layers),
                legend, keys, key_w,
-               theme_extra = K$extra)
+               theme_extra = K$extra, glyph = K$glyph)
 }
 
 # Put a categorical-axis graph together: reference lines, the layers, both
 # position scales, colours, coordinate system (flipped or not), labels, theme.
 cat_assemble <- function(ctx, S, ax, M, layers, legend, keys, key_w = 1, extra_cols = NULL, key_labels = NULL,
-                         show_cat_labels = TRUE, theme_extra = NULL) {
+                         show_cat_labels = TRUE, theme_extra = NULL, glyph = NULL) {
   parts <- list(S = S, ax = ax, M = M, layers = layers, legend = legend, keys = keys, key_w = key_w,
                 extra_cols = extra_cols, key_labels = key_labels, show_cat_labels = show_cat_labels,
-                theme_extra = theme_extra)
+                theme_extra = theme_extra, glyph = glyph)
   if (isTRUE(ctx$collect)) parts else cat_finish(ctx, parts)
 }
 
@@ -679,7 +765,9 @@ cat_finish <- function(ctx, parts) {
   } else {
     if (free_value) coord_cartesian(xlim = xlim, expand = FALSE) else coord_cartesian(xlim = xlim, ylim = ax$lim, expand = FALSE)
   }
-  plot <- ggplot() + ref_lines(ctx, NULL, ax) + parts$layers +
+  layers <- parts$layers
+  if (!is.null(ctx$series) && !is.null(parts$glyph)) layers <- series_legend(layers, parts$keys, parts$glyph)
+  plot <- ggplot() + ref_lines(ctx, NULL, ax) + layers +
     scale_x_continuous(breaks = if (show) seq_len(S$n) else NULL, labels = if (show) S$xl else NULL,
                        expand = c(0, 0), trans = if (ctx$flip) "reverse" else "identity") +
     value_scale +

@@ -3,12 +3,27 @@ from __future__ import annotations
 
 import numpy as np
 from matplotlib.collections import LineCollection
+from matplotlib.patches import Rectangle
 
-from .base import Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, darken, luminance, point_style, rgba
+from .base import (HATCHES, LINE_STYLES, Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, darken, luminance, point_style,
+                   rgba)
 
 
 def _groups(p: Plot, frame, col: str = "group") -> list[str]:
     return [str(g) for g in (p.computed.get("groups") or frame[col].astype(str).unique())]
+
+
+def _style_bins(p: Plot, ax, patches, s: dict, color: str, edge_lw: float, zorder: float):
+    """Unfilled and hatched histogram bars."""
+    for patch in patches:
+        if s.get("open"):
+            patch.set_facecolor(rgba(color, 0.0))
+            patch.set_edgecolor(s["edge"])
+            patch.set_linewidth(max(edge_lw, 0.9))
+        if s.get("pattern"):
+            ax.add_patch(Rectangle(patch.get_xy(), patch.get_width(), patch.get_height(), facecolor="none",
+                                   edgecolor=s["hatch"], hatch=HATCHES[s["pattern"]], linewidth=0,
+                                   zorder=zorder + 0.005))
 
 
 def _rug(p: Plot, ax, values, color, height: float = 0.03):
@@ -62,15 +77,18 @@ def histogram(p: Plot):
         kw = dict(color=rgba(col, alpha), edgecolor=edge(col) if edge_lw else "none", linewidth=edge_lw,
                   zorder=Z_FILL + j * 0.01, align="edge")
         if style == "stack" and len(h) == nb:
-            ax.bar(l, h, width=w, bottom=stack_base, **kw)
+            drawn = ax.bar(l, h, width=w, bottom=stack_base, **kw)
             stack_base = stack_base + h
             y_top = max(y_top, float(stack_base.max(initial=0)))
         elif style == "dodge":
-            ax.bar(l + w * j / len(groups), h, width=w / len(groups), **kw)
+            drawn = ax.bar(l + w * j / len(groups), h, width=w / len(groups), **kw)
             y_top = max(y_top, float(h.max(initial=0)))
         else:
-            ax.bar(l, h, width=w, **kw)
+            drawn = ax.bar(l, h, width=w, **kw)
             y_top = max(y_top, float(h.max(initial=0)))
+        s = p.sty(g)
+        if s:
+            _style_bins(p, ax, drawn.patches, s, col, edge_lw, kw["zorder"])
         if curve is not None and len(curve):
             cv = curve[curve["group"].astype(str) == g]
             kinds = list(dict.fromkeys(cv["kind"].astype(str)))
@@ -86,8 +104,11 @@ def histogram(p: Plot):
         if style == "facet":
             ax.text(0.985, 0.93, g, transform=ax.transAxes, ha="right", va="top", fontsize=p.fonts["tick"],
                     fontweight="bold", color=darken(col, 0.25) if luminance(p.panel) > 0.5 else col, zorder=Z_LINE + 2)
-        p.lg_patch(g, col, alpha, ec=edge(col) if outline in ("match", "black") else "none",
-                   lw=0.8 if outline in ("match", "black") else 0.0)
+        ec, lw_edge = (edge(col), 0.8) if outline in ("match", "black") else ("none", 0.0)
+        if s.get("open"):
+            ec, lw_edge = s["edge"], 1.0
+        p.lg_patch(g, col, 0.0 if s.get("open") else alpha, ec=ec, lw=lw_edge,
+                   hatch=HATCHES.get(s.get("pattern")), hatch_color=s.get("hatch"))
 
     lo_x, hi_x = float(np.nanmin(left)), float(np.nanmax(right))
     p.num_axis("x", "x", data=(lo_x, hi_x), pad=0.03)
@@ -136,12 +157,14 @@ def density(p: Plot):
     if not ridge:
         for j, g in enumerate(groups):
             m, col = dgrp == g, p.color(g)
+            s = p.sty(g)
+            glw, ls = s.get("line_width", lw), LINE_STYLES[s.get("line_style", "solid")]
             if alpha > 0:
                 ax.fill_between(X[m], 0, Y[m], color=col, alpha=alpha, linewidth=0, zorder=Z_BAND + j * 0.01)
-            ax.plot(X[m], Y[m], color=col, linewidth=lw, zorder=Z_LINE, solid_joinstyle="round")
+            ax.plot(X[m], Y[m], color=col, linewidth=glw, linestyle=ls, zorder=Z_LINE, solid_joinstyle="round")
             if o.get("show_rug") and main is not None:
                 _rug(p, ax, main.loc[main["group"].astype(str) == g, "value"], col)
-            p.lg_patch(g, col, max(alpha, 0.25), ec=col, lw=min(lw, 1.5))
+            p.lg_patch(g, col, max(alpha, 0.25), ec=col, lw=min(glw, 1.5 if not s else 2.0), ls=ls)
         p.num_axis("x", "x", data=(float(X.min()), float(X.max())), pad=0.0)
         p.num_axis("y", "y", data=(0.0, float(Y.max()) or 1.0), zero=True, pad=0.05)
         p.axis_titles()
@@ -157,7 +180,9 @@ def density(p: Plot):
         z = Z_FILL + j * 0.1                         # lower rows in front of the rows above
         ax.fill_between(x, base, y, color=p.panel, linewidth=0, zorder=z)
         ax.fill_between(x, base, y, color=col, alpha=alpha, linewidth=0, zorder=z + 0.01)
-        ax.plot(x, y, color=darken(col, 0.15), linewidth=lw, zorder=z + 0.02, solid_joinstyle="round")
+        s = p.sty(g)
+        ax.plot(x, y, color=darken(col, 0.15), linewidth=s.get("line_width", lw),
+                linestyle=LINE_STYLES[s.get("line_style", "solid")], zorder=z + 0.02, solid_joinstyle="round")
         ax.plot([x.min(), x.max()], [base, base], color=darken(col, 0.15), linewidth=max(lw * 0.5, 0.6), zorder=z + 0.02)
         if o.get("show_rug") and main is not None:
             v = main.loc[main["group"].astype(str) == g, "value"].to_numpy(dtype=float)
@@ -219,8 +244,11 @@ def ecdf(p: Plot):
     top = 100.0 if p.computed.get("percent") else 1.0
     for g in groups:
         m, col = g_col == g, p.color(g)
-        ax.plot(X[m], Y[m], drawstyle="steps-post", color=col, linewidth=lw, zorder=Z_LINE, solid_joinstyle="miter")
-        p.lg_line(g, col, lw)
+        s = p.sty(g)
+        glw, ls = s.get("line_width", lw), LINE_STYLES[s.get("line_style", "solid")]
+        ax.plot(X[m], Y[m], drawstyle="steps-post", color=col, linewidth=glw, linestyle=ls, zorder=Z_LINE,
+                solid_joinstyle="miter")
+        p.lg_line(g, col, glw, ls)
     p.num_axis("x", "x", data=(float(np.nanmin(X)), float(np.nanmax(X))), pad=0.04)
     p.num_axis("y", "y", data=(0.0, top), lo=0.0, hi=top, pad_hi=0.03)
     p.axis_titles()

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, darken, esc, fmt, luminance, point_style
+from .. import markup
+from .base import (LINE_STYLES, Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, darken, esc, fmt, hatch, luminance,
+                   point_style)
 
 
 def _groups(p: Plot, frame, col: str = "group") -> list[str]:
@@ -30,7 +32,7 @@ def histogram(p: Plot):
     if style == "dodge":
         edge_lw = min(edge_lw, float(np.clip(p.W * 72 / nb / len(groups) / 6, 0.15, 0.8)))
     stat = {"count": "Count", "percent": "Percent", "density": "Density"}.get(p.computed.get("stat"), "Count")
-    xlab = esc(p.labels.get("x") or "Value")
+    xlab = markup.html(p.labels.get("x") or "Value")
 
     def edge(col):
         return {"white": p.panel_bg, "match": col, "black": p.ink}.get(outline, "none")
@@ -56,6 +58,12 @@ def histogram(p: Plot):
         texts = [f"<b>{esc(g)}</b><br>{xlab}: {fmt(a)} – {fmt(b)}<br>{stat}: {fmt(v)}" for a, b, v in zip(l, r, h)]
         kw = dict(colors=[col] * len(h), alpha=alpha, edge=[edge(col)] * len(h), lw=edge_lw, z=Z_FILL + j * 0.01,
                   keys=[g] * len(h), hovertext=texts)
+        s = p.sty(g)
+        if s:
+            kw["styles"] = [{"alpha": 0.0 if s.get("open") else alpha, "dash": None,
+                             "ec": s["edge"] if s.get("open") else edge(col),
+                             "lw": max(edge_lw, 0.9) if s.get("open") else edge_lw,
+                             "hatch": s.get("pattern"), "hatch_color": s.get("hatch")}] * len(h)
         flip, p.flip = p.flip, False
         if style == "stack" and len(h) == nb:
             p.bars(l + w / 2, stack_base + h, w, base=stack_base, **kw)
@@ -85,8 +93,11 @@ def histogram(p: Plot):
         if style == "facet":
             p.text(0.985, 0.93, g, bold=True, xref="domain", yref="domain", xanchor="right", yanchor="top",
                    color=darken(col, 0.25) if luminance(p.panel_bg) > 0.5 else col)
-        p.lg_patch(g, col, alpha, ec=edge(col) if outline in ("match", "black") else "none",
-                   lw=0.8 if outline in ("match", "black") else 0.0)
+        ec, lw_edge = (edge(col), 0.8) if outline in ("match", "black") else ("none", 0.0)
+        if s.get("open"):
+            ec, lw_edge = s["edge"], 1.0
+        p.lg_patch(g, col, 0.0 if s.get("open") else alpha, ec=ec, lw=lw_edge,
+                   fill_pattern=hatch(s["pattern"], s["hatch"]) if s.get("pattern") else None)
 
     lo_x, hi_x = float(np.nanmin(left)), float(np.nanmax(right))
     plist = list(dict.fromkeys(panels.values()))
@@ -115,14 +126,16 @@ def density(p: Plot):
     dgrp = dens["group"].astype(str).to_numpy()
     X, Y = dens["x"].to_numpy(dtype=float), np.nan_to_num(dens["y"].to_numpy(dtype=float))
     ridge = (p.computed.get("style") or o.get("density_style")) == "ridgeline"
-    xlab = esc(p.labels.get("x") or "Value")
+    xlab = markup.html(p.labels.get("x") or "Value")
     p.ref_lines()
     if not ridge:
         for j, g in enumerate(groups):
             m, col = dgrp == g, p.color(g)
+            s = p.sty(g)
+            glw, pat = s.get("line_width", lw), LINE_STYLES[s.get("line_style", "solid")]
             if alpha > 0:
                 p.band(X[m], np.zeros(int(m.sum())), Y[m], col, alpha, z=Z_BAND + j * 0.01, key=g)
-            p.line(X[m], Y[m], col, lw, z=Z_LINE, key=g, note=False,
+            p.line(X[m], Y[m], col, glw, z=Z_LINE, key=g, note=False, pattern=pat,
                    hover=f"<b>{esc(g)}</b><br>{xlab}: %{{x:.4~g}}<br>Density: %{{y:.4~g}}<extra></extra>")
             if o.get("show_rug") and main is not None:
                 p.rug(main.loc[main["group"].astype(str) == g, "value"], col, "x", 0.03, key=g)
@@ -144,7 +157,9 @@ def density(p: Plot):
         p.band(x, b, y, p.panel_bg, 1.0, z=z, key=g)
         p.band(x, b, y, col, alpha, z=z + 0.01, key=g)
         edge = darken(col, 0.15)
-        p.line(x, y, edge, lw, z=z + 0.02, key=g, note=False, customdata=Y[m].tolist(),
+        s = p.sty(g)
+        p.line(x, y, edge, s.get("line_width", lw), z=z + 0.02, key=g, note=False, customdata=Y[m].tolist(),
+               pattern=LINE_STYLES[s.get("line_style", "solid")],
                hover=f"<b>{esc(g)}</b><br>{xlab}: %{{x:.4~g}}<br>Density: %{{customdata:.4~g}}<extra></extra>")
         p.line([x.min(), x.max()], [base, base], edge, max(lw * 0.5, 0.6), z=z + 0.02, key=g, note=False)
         if o.get("show_rug") and main is not None:
@@ -198,13 +213,15 @@ def ecdf(p: Plot):
     lw = p.num("line_width", 1.6)
     pct = bool(p.computed.get("percent"))
     top = 100.0 if pct else 1.0
-    xlab = esc(p.labels.get("x") or "Value")
+    xlab = markup.html(p.labels.get("x") or "Value")
     for g in groups:
         m, col = g_col == g, p.color(g)
-        p.line(X[m], Y[m], col, lw, z=Z_LINE, key=g, shape="hv", note=False,
+        s = p.sty(g)
+        glw, pat = s.get("line_width", lw), LINE_STYLES[s.get("line_style", "solid")]
+        p.line(X[m], Y[m], col, glw, z=Z_LINE, key=g, shape="hv", note=False, pattern=pat,
                hover=f"<b>{esc(g)}</b><br>{xlab} ≤ %{{x:.4~g}}<br>"
                      + ("%{y:.1f}% of values" if pct else "Fraction of values: %{y:.3f}") + "<extra></extra>")
-        p.lg_line(g, col, lw)
+        p.lg_line(g, col, glw, pat)
     p.num_axis("x", "x", data=(float(np.nanmin(X)), float(np.nanmax(X))), pad=0.04)
     p.num_axis("y", "y", data=(0.0, top), lo=0.0, hi=top, pad_hi=0.03)
     p.axis_titles()

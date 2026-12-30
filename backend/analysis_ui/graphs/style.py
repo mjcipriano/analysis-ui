@@ -70,6 +70,7 @@ def style_options(features: set[str]) -> list[dict]:
     ``palette``            discrete colours per group
     ``colormap``           continuous colour scale
     ``x_break`` / ``y_break``  the numeric axis can be broken (see ``graphs/axes.py``)
+    ``y2``                 series can be put on a right-hand Y axis (see ``graphs/series.py``)
     ``inset``              a zoomed inset can be added (XY graphs)
     """
     o: list[dict] = []
@@ -94,7 +95,9 @@ def style_options(features: set[str]) -> list[dict]:
               opt.boolean("palette_reverse", "Reverse palette", False, section=s),
               {"type": "group_colors", "name": "group_colors", "label": "Individual colors",
                "default": {}, "section": s,
-               "help": "Click a swatch to give one group its own color."}]
+               "help": "Click a swatch to give one group its own color."},
+              {"type": "series_styles", "name": "series_styles", "label": "Series styles", "default": {},
+               "section": s}]
     if "colormap" in features:
         o += [opt.choice("colormap", "Color scale",
                          [(c["id"], c["label"]) for c in palettes()["colormaps"]],
@@ -121,6 +124,13 @@ def style_options(features: set[str]) -> list[dict]:
                   opt.number("y_tick_step", "Y tick interval", None, min=0, section=s, placeholder="auto")]
             if "y_break" in features:
                 o += _break_options("y", s)
+        if "y2" in features:
+            o += [opt.text("y2_label", "Right Y axis title", section=s, placeholder="automatic"),
+                  opt.number("y2_min", "Right Y minimum", None, section=s, placeholder="auto"),
+                  opt.number("y2_max", "Right Y maximum", None, section=s, placeholder="auto"),
+                  opt.choice("y2_scale", "Right Y scale", scales, default="linear", section=s)]
+        if "x_num" in features or "y_num" in features:
+            o += [opt.boolean("minor_ticks", "Minor tick marks", False, section=s)]
         o += [opt.choice("x_tick_angle", "X tick label angle",
                          [("auto", "Automatic"), ("0", "Horizontal"), ("30", "30°"), ("45", "45°"),
                           ("60", "60°"), ("90", "Vertical")], default="auto", section=s),
@@ -330,6 +340,7 @@ def resolve(o: dict, color_keys: list[str], single: bool = False,
         values = [values[0]] * len(values)
     custom = dict(default_colors or {})
     custom.update({k: v for k, v in (o.get("group_colors") or {}).items() if v})
+    custom.update({k: v["color"] for k, v in (o.get("series_styles") or {}).items() if v.get("color")})
     values = [custom.get(k) or v for k, v in zip(color_keys, values)]
     o["_color_names"] = list(color_keys)
     o["_color_values"] = values

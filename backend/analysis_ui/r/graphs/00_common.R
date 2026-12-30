@@ -109,6 +109,8 @@ make_ctx <- function(req) {
        computed = req$computed %||% list(), cols = cols,
        W = opt_num(o, "width", 5), H = opt_num(o, "height", 4),
        flip = opt_flag(o, "flip"), dark = dark,
+       series = if (length(o[["_series"]])) o[["_series"]],    # per-series styles (95_series.R)
+       rich = o[["_rich"]],                              # labels with markup
        ink = th$text,                                  # "black" that also works on dark themes
        muted = mix_col(th$text, th$panel_bg, 0.45),    # gray for secondary marks
        hlines = num_vec(o[["_hlines"]]), vlines = num_vec(o[["_vlines"]]))
@@ -184,13 +186,13 @@ break_trans <- function(b) {
   ta <- as.numeric(b$share) * (1 - gap); tb <- ta + gap
   tr <- function(x) {
     x <- as.numeric(x)
-    ifelse(x <= a, (x - lo) / (a - lo) * ta,
-           ifelse(x >= bb, tb + (x - bb) / (hi - bb) * (1 - tb), ta + (x - a) / (bb - a) * gap))
+    as.numeric(ifelse(x <= a, (x - lo) / (a - lo) * ta,                  # (ifelse() of only NA is logical)
+                      ifelse(x >= bb, tb + (x - bb) / (hi - bb) * (1 - tb), ta + (x - a) / (bb - a) * gap)))
   }
   inv <- function(t) {
     t <- as.numeric(t)
-    ifelse(t <= ta, lo + t / ta * (a - lo),
-           ifelse(t >= tb, bb + (t - tb) / (1 - tb) * (hi - bb), a + (t - ta) / gap * (bb - a)))
+    as.numeric(ifelse(t <= ta, lo + t / ta * (a - lo),
+                      ifelse(t >= tb, bb + (t - tb) / (1 - tb) * (hi - bb), a + (t - ta) / gap * (bb - a))))
   }
   list(name = scales::trans_new("aui_break", tr, inv), tr = tr, inv = inv,
        brk = list(a = a, b = bb, ticks = num_vec(b$ticks), style = opt_chr(b, "style", "slashes")))
@@ -381,6 +383,9 @@ axis_spec <- function(ctx, which, rng, zero = FALSE, flush = FALSE, mult = c(0.0
     if (is.finite(tl[1])) lo <- tl[1]
     if (is.finite(tl[2])) hi <- tl[2]
   }
+  both <- num_vec(o[["_y_range"]])                   # a right-hand axis: both ranges are fixed by graphs/series.py
+  # (it widens this engine's own range: R's densities reach further than the others')
+  if (which == "y" && length(both) == 2) { lo <- min(lo, tf$tr(both[1])); hi <- max(hi, tf$tr(both[2])) }
   umin <- opt_num(o, paste0(which, "_min")); umax <- opt_num(o, paste0(which, "_max"))
   if (is_log) { if (!is.na(umin) && umin <= 0) umin <- NA; if (!is.na(umax) && umax <= 0) umax <- NA }
   if (scale == "sqrt") { if (!is.na(umin) && umin < 0) umin <- 0; if (!is.na(umax) && umax <= 0) umax <- NA }
@@ -501,7 +506,23 @@ axis_scale <- function(ctx, ax, breaks = NULL, labels = NULL, minor_ok = TRUE, .
     if (!length(breaks)) return(fn(trans = ax$trans, breaks = NULL, expand = c(0, 0), ...))
     labels <- fmt_num(breaks)
   }
+  if (ax$which == "y" && !is.null(ctx$o[["_y2"]])) {      # (some graphs pass a second axis of their own in ...)
+    return(fn(trans = ax$trans, breaks = breaks, labels = labels, expand = c(0, 0), ..., sec.axis = right_axis(ctx, ax)))
+  }
   fn(trans = ax$trans, breaks = breaks, labels = labels, expand = c(0, 0), ...)
+}
+
+# the right-hand Y axis (options$`_y2`): the data are already in left-axis
+# coordinates, so it only repeats the scale with its own breaks and labels
+right_axis <- function(ctx, ax) {
+  y2 <- ctx$o[["_y2"]]
+  if (is.null(y2) || !is.null(ctx$facet)) return(ggplot2::waiver())
+  at <- num_vec(y2$at); labels <- chr_vec(y2$labels)
+  eps <- diff(ax$tlim) * 1e-6
+  t <- suppressWarnings(ax$tr(at))
+  keep <- is.finite(t) & t >= ax$tlim[1] - eps & t <= ax$tlim[2] + eps
+  title <- opt_chr(y2, "title", "")
+  dup_axis(breaks = at[keep], labels = rich_ticks(ctx, labels[keep]), name = if (nzchar(title)) title else NULL)
 }
 
 # keep only values that can be drawn on the axis' scale
@@ -577,6 +598,7 @@ gg_theme <- function(ctx, legend = "none", x_angle = NULL, key_w = 1, void = FAL
                               face = if (th$axis_title_bold) "bold" else "plain"),
     axis.title.x = element_text(margin = margin(t = f$axis_title * 0.5)),
     axis.title.y = element_text(margin = margin(r = f$axis_title * 0.5), angle = 90),
+    axis.title.y.right = element_text(margin = margin(l = f$axis_title * 0.5), angle = 90),
     plot.title = element_text(colour = th$text, size = f$title, hjust = title_h,
                               face = if (th$title_bold) "bold" else "plain",
                               margin = margin(b = f$title * 0.5)),
@@ -662,7 +684,8 @@ colour_scales <- function(ctx, keys = names(ctx$cols), labels = NULL, extra = NU
   vals <- c(group_cols(ctx, keys), extra)
   lab <- if (is.null(labels)) keys else { l <- labels[keys]; l[is.na(l)] <- keys[is.na(l)]; unname(l) }
   title <- if (nzchar(ctx$labels$legend)) ctx$labels$legend else NULL
-  guide <- legend_guide(ctx, legend, lab, key_w)
+  guide <- if (is.null(ctx$series)) legend_guide(ctx, legend, lab, key_w)
+           else legend_guide(ctx, legend, lab, key_w, override.aes = list(shape = seq_along(keys), alpha = 1))
   lapply(aesthetics, function(a) {
     scale_discrete_manual(aesthetics = a, values = vals, breaks = keys, labels = lab, name = title,
                           drop = FALSE, na.value = ctx$muted, guide = guide)
@@ -705,6 +728,9 @@ panel_size <- function(ctx, left_w = NULL, bottom_h = NULL, right = 0, top = 0, 
   topm <- pad + top + (if (nzchar(L$title)) f$title * 1.6 else 0) + (if (nzchar(L$subtitle)) f$subtitle * 1.7 else 0)
   if (nzchar(L$caption)) bottom <- bottom + f$caption * 1.9
   rightm <- pad + 3 + right
+  y2 <- ctx$o[["_y2"]]
+  if (!is.null(y2)) rightm <- rightm + max_text_w(ctx, chr_vec(y2$labels), f$tick) + gap + tick_len +
+    (if (nzchar(opt_chr(y2, "title", ""))) f$axis_title * 1.65 else 0)
   if (legend %in% c("right", "left", "top", "bottom")) {
     labs <- legend_labels %||% names(ctx$cols)
     key <- f$legend * 1.25
@@ -758,6 +784,7 @@ pt_size <- function(d, shape = 16, stroke = 0) {
 # where key(group) gives the colour-scale key for each point.
 marker_spec <- function(ctx, size = NULL, shape = NULL, alpha = NULL, mode = NULL, outlined = FALSE) {
   o <- ctx$o
+  force(size)
   d <- size %||% opt_num(o, "point_size", 5)
   sh <- shape %||% opt_chr(o, "point_shape", "circle")
   if (sh == "auto") sh <- "circle"
@@ -785,6 +812,10 @@ marker_spec <- function(ctx, size = NULL, shape = NULL, alpha = NULL, mode = NUL
   if (!is.null(const)) {
     if (spec$fill_group) { spec$fill_group <- FALSE; spec$fill_const <- const } else spec$colour_const <- const
   }
+  if (!is.null(ctx$series)) {                           # series styles: marker_layer() draws per series
+    spec$ctx <- ctx
+    spec$args <- list(size = size, shape = sh, alpha = alpha, mode = mode, outlined = outlined)
+  }
   spec$key <- function(group) {
     g <- as.character(group)
     if (mode == "dark") paste0(g, DARK_SUFFIX) else g
@@ -798,6 +829,7 @@ dark_extra <- function(ctx, keys = names(ctx$cols)) {
 
 # geom_point for a marker spec. `df` needs columns x, y and `key` (colour key).
 marker_layer <- function(spec, df, mapping = aes(x = .data$x, y = .data$y), show.legend = FALSE, ...) {
+  if (!is.null(spec$ctx)) return(styled_marker_layer(spec, df, mapping, ...))
   args <- list(data = df, shape = spec$shape, size = spec$size, stroke = spec$stroke, alpha = spec$alpha,
                show.legend = show.legend, ...)
   m <- mapping
@@ -860,7 +892,7 @@ spread_points <- function(v, cell, layout, half, dx, dy) {
 # ---- error bars on a linear position axis --------------------------------------
 # df: x, lo, hi, center [, key]. Drawn as segments so that one-sided bars and
 # missing ends work. `cap` is the full cap width in x units.
-errorbar_layers <- function(df, cap, width_pt, colour = NULL, direction = "both") {
+errorbar_layers <- function(df, cap, width_pt, colour = NULL, direction = "both", series = NULL) {
   if (!has_rows(df)) return(list())
   df <- df[is.finite(df$x) & (is.finite(df$lo) | is.finite(df$hi)), , drop = FALSE]
   if (!nrow(df)) return(list())
@@ -880,6 +912,7 @@ errorbar_layers <- function(df, cap, width_pt, colour = NULL, direction = "both"
   }
   seg <- rbind(stem[is.finite(stem$y) & is.finite(stem$yend), , drop = FALSE], caps)
   if (!has_rows(seg)) return(list())
+  if (!is.null(series)) width_pt <- sty_each(series, seg$key, "line_width", width_pt)
   m <- aes(x = .data$x, xend = .data$xend, y = .data$y, yend = .data$yend)
   if (is.null(colour)) {
     m$colour <- quote(.data$key)
@@ -1002,7 +1035,10 @@ render <- function(req) {
   dev <- open_device(req, ctx)
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev), add = TRUE)
   plot <- fn(ctx)
-  if (!is.null(attr(plot, "aui_breaks"))) plot <- break_marks(ctx, plot)
+  plot <- richify(ctx, plot)
+  marked <- if (!is.null(attr(plot, "aui_breaks"))) break_marks(ctx, plot) else plot
+  if (length(ctx$o[["_minor"]])) marked <- minor_ticks(ctx, plot, if (!inherits(marked, "ggplot")) marked)
+  plot <- marked
   if (inherits(plot, "grob")) grid::grid.draw(plot) else print(plot)
   draw_annotations(ctx)
   grDevices::dev.off(dev)

@@ -48,6 +48,7 @@ def xy(p: Plot):
     has_size = bool(p.computed.get("has_size")) and "size" in main.columns
     has_label = bool(p.computed.get("has_label")) and "label" in main.columns
     size, alpha, lw = p.num("point_size", 6), p.num("point_alpha", 0.9), p.num("line_width", 1.5)
+    base_size, base_lw = size, lw
     shape_opt, ls_opt, connect = o.get("point_shape") or "circle", o.get("line_style") or "solid", o.get("connect") or "none"
     log_x, log_y = (o.get("x_scale") in ("log10", "log2")), (o.get("y_scale") in ("log10", "log2"))
 
@@ -62,10 +63,16 @@ def xy(p: Plot):
     fgrp = fit["group"].astype(str).to_numpy() if fit is not None and len(fit) else None
     xs_all, ys_all, fit_entries = [], [], []
 
+    index = p.computed.get("series_index") or {}                 # keeps "auto" shapes when a series is hidden
     for i, s in enumerate(series):
         col = p.color(s)
-        shape = SHAPE_CYCLE[i % len(SHAPE_CYCLE)] if shape_opt == "auto" else shape_opt
+        i = index.get(s, i)
+        sty = p.sty(s)
+        shape = sty.get("shape") or (SHAPE_CYCLE[i % len(SHAPE_CYCLE)] if shape_opt == "auto" else shape_opt)
         ls = LINE_CYCLE[i % len(LINE_CYCLE)] if ls_opt == "auto" else LINE_STYLES.get(ls_opt, "-")
+        ls = LINE_STYLES.get(sty.get("line_style"), ls)
+        own_ls = "line_style" in sty
+        size, lw = sty.get("size", base_size), sty.get("line_width", base_lw)
         st = point_style(shape, col, size, alpha, ink=p.ink)
         m = grp == s
         x, y = X[m], Y[m]
@@ -136,10 +143,11 @@ def xy(p: Plot):
                 band = np.isfinite(flo) & np.isfinite(fhi)
                 if o.get("fit_band", True) and band.sum() > 1:
                     ax.fill_between(fx[band], flo[band], fhi[band], color=col, alpha=0.16, linewidth=0, zorder=Z_BAND)
-                ax.plot(fx, fy, color=col, linewidth=lw, linestyle=ls if connect == "none" else "-",
+                fit_ls = ls if connect == "none" or own_ls else "-"
+                ax.plot(fx, fy, color=col, linewidth=lw, linestyle=fit_ls,
                         zorder=Z_LINE + 0.2, solid_capstyle="round")
                 xs_all.append(fx)
-                fit_entries.append((s, col, ls if connect == "none" else "-"))
+                fit_entries.append((s, col, fit_ls, lw))
                 ys_all.append(("fit", fy))
         # --- legend entry for the series
         with_line = connect != "none" or (has_fit and not show_points)
@@ -162,7 +170,7 @@ def xy(p: Plot):
     if fit_entries and o.get("fit_legend", True) and p.faceted:
         # fit results differ between panels: write them inside each panel instead of the legend
         lines = [(str(fit_labels[s_]).replace(" (R²", ", R²").rstrip(")") if " (R²" in str(fit_labels[s_])
-                  else str(fit_labels[s_]), col) for s_, col, _ in fit_entries if s_ in fit_labels]
+                  else str(fit_labels[s_]), col) for s_, col, _, _ in fit_entries if s_ in fit_labels]
         fs = p.fonts["tick"] * 0.85
         notes = []
         for txt, col in lines:
@@ -182,9 +190,9 @@ def xy(p: Plot):
     elif fit_entries and o.get("fit_legend", True):
         if len(series) == 1:
             p.legend_items = []
-        for s, col, ls in fit_entries:
+        for s, col, fit_ls, fit_lw in fit_entries:
             if s in fit_labels:
-                p.lg_line(wrap_fit_label(fit_labels[s]), col, lw, ls)
+                p.lg_line(wrap_fit_label(fit_labels[s]), col, fit_lw, fit_ls)
                 extra = True
     if has_size and smax and show_points and raw:
         smin = float(np.nanmin(np.where(S_all > 0, S_all, np.nan)))
@@ -209,7 +217,7 @@ def xy(p: Plot):
 
     # ---- labels
     if has_label and raw:
-        r = (d_max * 0.35) if has_size else size / 2
+        r = (d_max * 0.35) if has_size else base_size / 2
         p.label_points(X, Y, main["label"].to_numpy(dtype=object), p.fonts["tick"] * 0.85, radius_pt=r,
                        color=p.ink, avoid=np.column_stack([X, Y]))
 

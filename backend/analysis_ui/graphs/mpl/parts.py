@@ -8,7 +8,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.patches import Wedge
 
 from .base import Plot, Z_FILL, Z_TEXT, contrast_text, mix, rgba
-from .categorical import edge_color
+from .categorical import Cell, _legend, edge_color, styled_bars
 
 
 # ===================================================================== pie
@@ -147,9 +147,13 @@ def count_bar(p: Plot):
             pos[k], width[k] = i, bw
     colors = [p.color(g) for g in G]
     lw = olw if outline != "none" else 0.0
-    p.bars(pos, base + V, width, base=base, color=[rgba(c, alpha) for c in colors],
-           edgecolor=[edge_color(outline, c, p.ink) for c in colors] if lw > 0 else "none",
-           linewidth=lw, zorder=Z_FILL)
+    cells = [Cell(float(pos[k]), 1.0, str(G[k]), colors[k], np.array([])) for k in range(len(df))]
+    if p.series:
+        styled_bars(p, cells, (pos, base + V, width), base, alpha, outline, olw)
+    else:
+        p.bars(pos, base + V, width, base=base, color=[rgba(c, alpha) for c in colors],
+               edgecolor=[edge_color(outline, c, p.ink) for c in colors] if lw > 0 else "none",
+               linewidth=lw, zorder=Z_FILL)
     has_text = any(T)
     if has_text:
         fs = p.fonts["tick"] * 0.9
@@ -166,9 +170,7 @@ def count_bar(p: Plot):
                 p.ax.annotate(T[k], p.xy(pos[k], V[k]), xytext=(3, 0) if p.flip else (0, 2),
                               textcoords="offset points", ha="left" if p.flip else "center",
                               va="center" if p.flip else "bottom", fontsize=fs, color=p.ink, zorder=Z_TEXT)
-    for g in gs:
-        col = p.color(g)
-        p.lg_patch(g, col, alpha, ec=edge_color(outline, col, p.ink) if lw > 0 else "none", lw=min(lw, 1.5))
+    _legend(p, gs, "patch", alpha=alpha, outline=outline, outline_width=olw)
     if not has_group:
         p.legend_auto = "none"
     p.cat_axis(xs)

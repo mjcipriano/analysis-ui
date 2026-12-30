@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import Plot, Z_BAND, Z_LINE, Z_POINT, Z_TEXT, darken, luminance, mix
+from .base import LINE_STYLES, Plot, Z_BAND, Z_LINE, Z_POINT, Z_TEXT, darken, luminance, mix
 
 
 def survival(p: Plot):
@@ -12,12 +12,14 @@ def survival(p: Plot):
     groups = [str(g) for g in (p.computed.get("groups") or curve["group"].astype(str).unique())]
     top = 100.0 if p.computed.get("percent") else 1.0
     cumulative = bool(p.computed.get("cumulative"))
-    lw = p.num("line_width", 1.8)
+    base_lw = p.num("line_width", 1.8)
     p.ref_lines()
     cg = curve["group"].astype(str).to_numpy()
     t_max = 0.0
     for g in groups:
         m, col = cg == g, p.color(g)
+        lw = p.sty(g).get("line_width", base_lw)
+        ls = LINE_STYLES[p.sty(g).get("line_style", "solid")]
         t, s = curve["time"].to_numpy(dtype=float)[m], curve["surv"].to_numpy(dtype=float)[m]
         if not len(t):
             continue
@@ -27,14 +29,16 @@ def survival(p: Plot):
             ok = np.isfinite(lo) & np.isfinite(hi)
             if ok.sum() > 1:
                 ax.fill_between(t[ok], lo[ok], hi[ok], step="post", color=col, alpha=0.16, linewidth=0, zorder=Z_BAND)
-        ax.plot(t, s, drawstyle="steps-post", color=col, linewidth=lw, zorder=Z_LINE, solid_joinstyle="miter")
+        ax.plot(t, s, drawstyle="steps-post", color=col, linewidth=lw, linestyle=ls, zorder=Z_LINE,
+                solid_joinstyle="miter")
         if o.get("show_censors", True) and censor is not None and len(censor):
             c = censor[censor["group"].astype(str) == g]
             if len(c):
                 t_max = max(t_max, float(c["time"].max()))
                 ax.scatter(c["time"].to_numpy(dtype=float), c["surv"].to_numpy(dtype=float), marker="|",
                            s=(max(lw * 3.6, 6.0)) ** 2, color=col, linewidths=max(lw * 0.6, 0.8), zorder=Z_POINT)
-        p.lg_line(g, col, lw)
+        p.lg_line(g, col, lw, ls)
+    lw = base_lw
     if o.get("median_line"):
         half = top / 2
         meds = [(str(d["group"]), d.get("median")) for d in (p.computed.get("medians") or [])]

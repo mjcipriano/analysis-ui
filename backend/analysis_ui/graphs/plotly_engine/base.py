@@ -42,7 +42,9 @@ from ..mpl.base import (FALLBACK_COLOR, SHAPE_CYCLE, beeswarm, contrast_text, da
                         lighten, luminance, mix, point_style as _mpl_point_style, rgb, scale_fwd, scale_inv,
                         tidy_labels)
 
+from .. import markup
 from ..axes import BreakScale, break_scale, split_polyline
+from ..series import Secondary
 
 PT = 96.0 / 72.0                                     # pixels per typographic point
 Z_REF, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_SUMMARY, Z_TEXT = 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0
@@ -165,6 +167,13 @@ _MARKERS = {"circle": ("circle", 1.0), "square": ("square", 0.88), "triangle": (
             "diamond": ("diamond", 0.83)}
 LINE_CYCLE = [None, (5, 2), (1, 1.6), (5, 2, 1, 2), (8, 2, 2, 2)]
 LINE_STYLES = {"solid": None, "dashed": (5, 2), "dotted": (1, 1.6)}
+HATCHES = {"diagonal": "/", "back_diagonal": "\\", "cross": "x", "horizontal": "-", "vertical": "|", "dots": "."}
+
+
+def hatch(shape: str, color: str) -> dict:
+    """A Plotly fill pattern drawn over the fill colour."""
+    return {"shape": HATCHES[shape], "fgcolor": color, "size": 7, "solidity": 0.22 if shape == "dots" else 0.18,
+            "fillmode": "overlay", "fgopacity": 1.0}
 
 
 def point_style(shape: str, color, size: float, alpha: float = 1.0, point_color: str = "group",
@@ -213,6 +222,12 @@ def nice_step(span: float, max_ticks: int) -> float:
     return float(10 ** (e + 1))
 
 
+def _five(step: float) -> bool:
+    """Does a major step divide into 5 minor ones (1, 2.5, 5 × 10ⁿ) rather than 4?"""
+    m = 10 ** (math.log10(step) % 1)
+    return any(abs(m - k) < 1e-6 for k in (1, 2.5, 5, 10))
+
+
 def ticks_between(lo: float, hi: float, step: float) -> list[float]:
     k0, k1 = math.ceil(lo / step - 1e-9), math.floor(hi / step + 1e-9)
     if k1 - k0 > 200:
@@ -249,6 +264,7 @@ class Axis:
         self.show_line = True
         self.grid_ok = True                           # False: never draw grid lines for this axis
         self.user_angle = True                        # honour x_tick_angle
+        self.minor = False                            # minor tick marks (linear and square-root scales)
         self.visible = True
         self.label_pad = 0.0                          # extra px between tick marks and labels
         self.reserve = 0.0                            # minimum room (px) beside the axis, e.g. for hand-made labels
@@ -374,6 +390,9 @@ class Plot:
         self._owner = None
         self.inset: Panel | None = None               # zoomed inset inside the first panel
         self._in_inset = False                        # True while the inset copy of a graph is drawn
+        self.series: dict = o.get("_series") or {}    # per-series styles (graphs/series.py)
+        self.y2 = o.get("_y2")
+        self.secondary = Secondary(self.y2) if self.y2 else None
 
     # ------------------------------------------------------------ small helpers
     @property
@@ -393,6 +412,25 @@ class Plot:
 
     def accent(self, color, amount: float = 0.45) -> str:
         return lighten(color, amount) if luminance(self.panel_bg) < 0.4 else darken(color, amount)
+
+    def sty(self, key) -> dict:
+        """The style of one series beyond its colour ({} = the graph's options)."""
+        return self.series.get(str(key)) or {}
+
+    def on_right(self, key) -> bool:
+        return self.y2 is not None and str(key) in self.y2["names"]
+
+    def real(self, key, v):
+        """A plotted position -> the series' own value (they differ on the right-hand axis)."""
+        return float(self.secondary.to_right(v)) if self.on_right(key) else v
+
+    def bar_bases(self, keys, default: float):
+        """Where the bars of these series start: ``default``, or one value per bar
+        when some series are read on the right-hand axis."""
+        bases = (self.y2 or {}).get("bars")
+        if not bases:
+            return default
+        return [bases.get(str(k), default) for k in keys]
 
     def opt(self, name, default=None):
         v = self.o.get(name)
@@ -423,13 +461,16 @@ class Plot:
         return "%{" + self.vname + ":.4~g}"
 
     def value_label(self, default: str = "Value") -> str:
-        return esc(self.labels.get("y") or default)
+        return markup.html(self.labels.get("y") or default)
 
     def measure(self, text: str, size_px: float, bold: bool = False) -> tuple[float, float]:
         return text_size(text, size_px, self.family, bold)
 
     def wrap(self, text: str, size_px: float, max_px: float, bold: bool = False) -> str:
         """Greedy word wrap (returns Plotly text with <br>)."""
+        if markup.has_markup(text):
+            lines = markup.wrap(text, lambda s: self.measure(markup.html(s), size_px, bold)[0] > max_px)
+            return "<br>".join(markup.html(line) for line in lines)
         out = []
         for para in str(text).split("\n"):
             line = ""
@@ -495,7 +536,7 @@ class Plot:
         tr.update(kw)
         return self.add(tr, z, key)
 
-    def excluded_marks(self, c, v, note: bool = True):
+    def excluded_marks(self, c, v, note: bool = True, real=None):
         """Values excluded in the data table (``frames["excluded"]``): grey "×"
         on top of everything else, with a thin halo so they stay visible on
         bars. Hover says "Excluded: <value>"; never in the legend."""
@@ -503,6 +544,7 @@ class Plot:
         ok = np.isfinite(c) & np.isfinite(v)
         if not ok.any():
             return
+        real = v[ok] if real is None else np.atleast_1d(np.asarray(real, dtype=float))[ok]
         c, v = c[ok], v[ok]
         if note:
             self.note(c, v)
@@ -514,7 +556,7 @@ class Plot:
                   "marker": {"symbol": "x-thin", "size": d, "color": col,
                              "line": {"color": col, "width": round(lw * PT, 2)}}}
             if hover:
-                tr.update(customdata=lst(v), hovertemplate="Excluded: %{customdata:.4~g}<extra></extra>")
+                tr.update(customdata=lst(real), hovertemplate="Excluded: %{customdata:.4~g}<extra></extra>")
             else:
                 tr["hoverinfo"] = "skip"
             self.add(tr, Z_SUMMARY + 0.6)
@@ -557,6 +599,7 @@ class Plot:
         n = len(c0)
         cols = list(color) if isinstance(color, (list, tuple, np.ndarray)) else [color] * n
         ks = list(keys) if keys is not None else [key] * n
+        lws = list(lw) if isinstance(lw, (list, tuple, np.ndarray)) else [lw] * n
         pats = pattern if isinstance(pattern, list) and len(pattern) == n and n and \
             (pattern[0] is None or isinstance(pattern[0], (tuple, str))) and not isinstance(pattern, tuple) \
             else [pattern] * n
@@ -564,8 +607,8 @@ class Plot:
             self.note(np.concatenate([c0[ok], c1[ok]]), np.concatenate([v0[ok], v1[ok]]))
         groups: dict = {}
         for i in np.nonzero(ok)[0]:
-            groups.setdefault((cols[i], ks[i], pats[i]), []).append(i)
-        for (col, k, pat), idx in groups.items():
+            groups.setdefault((cols[i], ks[i], pats[i], lws[i]), []).append(i)
+        for (col, k, pat, lw), idx in groups.items():
             xs, ys = [], []
             for i in idx:
                 a, b = self.xy(float(c0[i]), float(v0[i])), self.xy(float(c1[i]), float(v1[i]))
@@ -578,7 +621,7 @@ class Plot:
             self.add(tr, z, k)
 
     def poly(self, c, v, fill, *, line_color=None, lw: float = 0.0, z: float = Z_FILL, key=None,
-             hover_text: str | None = None, join: str = "linear") -> dict:
+             hover_text: str | None = None, join: str = "linear", pattern=None, fill_pattern: dict | None = None) -> dict:
         """A filled polygon given as (category array, value array). Hovering
         anywhere inside shows ``hover_text``."""
         c, v = np.asarray(c, dtype=float), np.asarray(v, dtype=float)
@@ -591,6 +634,10 @@ class Plot:
         tr = {"type": "scatter", "mode": "lines", "x": x, "y": y, "fill": "toself", "fillcolor": fill,
               "line": {"color": line_color if has_line else "rgba(0,0,0,0)", "width": round(lw * PT, 2) if has_line else 0,
                        "shape": join}}
+        if has_line and pattern:
+            tr["line"]["dash"] = dash(pattern, lw)
+        if fill_pattern:
+            tr["fillpattern"] = fill_pattern
         if hover_text:
             tr.update(hoveron="fills", hoverinfo="text", text=hover_text)
         else:
@@ -617,7 +664,7 @@ class Plot:
         return self.add(tr, z, key)
 
     def bars(self, c, v, width, base=0.0, *, colors, alpha: float = 1.0, edge=None, lw: float = 0.0,
-             z: float = Z_FILL, keys=None, hovertext=None, texts=None):
+             z: float = Z_FILL, keys=None, hovertext=None, texts=None, styles: list | None = None):
         """Bars along the value axis from ``base`` to ``v``; one trace per legend key."""
         c, v = np.atleast_1d(np.asarray(c, dtype=float)), np.atleast_1d(np.asarray(v, dtype=float))
         n = len(c)
@@ -635,6 +682,16 @@ class Plot:
                   "line": {"width": round(lw * PT, 2) if lw > 0 and edge else 0}}
             if lw > 0 and edge:
                 mk["line"]["color"] = [edge[i] for i in idx]
+            if styles:
+                st = styles[idx[0]]                  # one style per legend key
+                mk["color"] = [rgba(colors[i], styles[i]["alpha"]) for i in idx]
+                solid = st["lw"] > 0 and not st["dash"]
+                mk["line"] = {"width": round(st["lw"] * PT, 2) if solid else 0}
+                if solid:
+                    mk["line"]["color"] = [styles[i]["ec"] for i in idx]
+                if st["hatch"]:                      # plotly.js drops the pattern colour when the fill is a list
+                    mk["color"] = mk["color"][0]
+                    mk["pattern"] = hatch(st["hatch"], st["hatch_color"])
             tr = {"type": "bar", "orientation": "h" if self.flip else "v", "base": b,
                   "width": [float(width[i]) for i in idx], "marker": mk}
             tr["x"], tr["y"] = (length, pos) if self.flip else (pos, length)
@@ -644,6 +701,12 @@ class Plot:
             else:
                 tr["hoverinfo"] = "skip"
             self.add(tr, z, k)
+        for i in range(n):                           # Plotly bars have no dashed outline: draw it as segments
+            st = styles[i] if styles else None
+            if st and st["lw"] > 0 and st["dash"] and np.isfinite(v[i]) and np.isfinite(c[i]):
+                l, r = c[i] - width[i] / 2, c[i] + width[i] / 2
+                self.segments([l, l, r], [base[i], v[i], v[i]], [l, r, r], [v[i], v[i], base[i]], st["ec"], st["lw"],
+                              z=z + 0.05, key=keys[i], pattern=st["dash"], note=False)
 
     def errorbars(self, c, center, lo, hi, cap, lw: float, color, direction: str = "both", *, z: float = Z_SUMMARY,
                   keys=None):
@@ -835,6 +898,8 @@ class Plot:
         if scale == "sqrt":
             a = max(a, 0.0)
         v0, v1 = float(inv(a)), float(inv(b))
+        if prefix == "y" and o.get("_y_range"):      # a right-hand axis: both ranges are fixed by graphs/series.py
+            v0, v1 = (float(v) for v in o["_y_range"])
         if umin is not None and not (is_log and umin <= 0) and not (scale == "sqrt" and umin < 0):
             v0 = float(umin)
         if umax is not None and not (is_log and umax <= 0):
@@ -851,6 +916,7 @@ class Plot:
         except (TypeError, ValueError):
             ax.step = None
         ax.user_angle = prefix is not None
+        ax.minor = bool(o.get("minor_ticks")) and prefix is not None and not is_log and not isinstance(scale, BreakScale)
         return v0, v1
 
     def value_axis(self, **kw):
@@ -884,12 +950,15 @@ class Plot:
                      hoverinfo="skip")
         self.legend_items.append(trace)
 
-    def lg_patch(self, label, color, alpha: float = 1.0, ec="none", lw: float = 0.0, key=None):
+    def lg_patch(self, label, color, alpha: float = 1.0, ec="none", lw: float = 0.0, key=None,
+                 fill_pattern: dict | None = None):
         has = lw > 0 and ec not in (None, "none")
-        self._lg(label, {"type": "bar", "x": [None], "y": [None],
-                         "marker": {"color": rgba(color, alpha),
-                                    "line": {"color": ec if has else "rgba(0,0,0,0)", "width": round(lw * PT, 2) if has else 0}}},
-                 key)
+        trace = {"type": "bar", "x": [None], "y": [None],
+                 "marker": {"color": rgba(color, alpha),
+                            "line": {"color": ec if has else "rgba(0,0,0,0)", "width": round(lw * PT, 2) if has else 0}}}
+        if fill_pattern:
+            trace["marker"]["pattern"] = fill_pattern
+        self._lg(label, trace, key)
 
     def lg_point(self, label, st: dict, key=None):
         self._lg(label, {"type": "scatter", "mode": "markers", "x": [None], "y": [None], "marker": marker(st)}, key)
@@ -926,7 +995,7 @@ class Plot:
         widths = [sym + w + 3 for w, _ in rows]
         heights = [max(h * 1.08, 19.0) for _, h in rows]
         title = self.labels.get("legend") or ""
-        tw, th = self.measure(esc(title), fs) if title else (0.0, 0.0)
+        tw, th = self.measure(markup.html(title), fs) if title else (0.0, 0.0)
         self._legend_max = None
         if pos in ("right", "left") and sum(heights) + th > self.fh * 0.86 and len(rows) > 2:
             # Plotly has no multi-column vertical legend: a long one moves below the graph if it fits there
@@ -962,6 +1031,7 @@ class Plot:
         props: dict = {}
         tick_dir = self.theme.get("tick_dir", "out")
         tl = 0.0 if (tick_dir != "out" or not ax.show_ticks) else 4.0 * self.k * PT
+        minor_len = 0.0 if (tick_dir == "none" or not ax.show_ticks) else round(4.0 * self.k * PT * 0.55, 1)
         labels: list[str] = []
         angle = 0.0
         size = fs
@@ -1036,6 +1106,10 @@ class Plot:
                     vals = [v for v in ticks_between(lo, hi, st_) if v >= 0]
                     labels = [_plain(v) for v in vals]
                     props.update(tickmode="array", tickvals=[math.sqrt(v) for v in vals], ticktext=labels)
+                    if ax.minor and minor_len:
+                        small = st_ / (5 if _five(st_) else 4)
+                        props["minor"] = {"tickmode": "array", "ticklen": minor_len, "showgrid": False,
+                                          "tickvals": [math.sqrt(v) for v in ticks_between(lo, hi, small) if v >= 0]}
                 else:
                     auto = nice_step(hi - lo, target)
                     vals = ticks_between(lo, hi, step or auto)
@@ -1049,6 +1123,10 @@ class Plot:
                         props.update(tickmode="auto", nticks=int(math.ceil((hi - lo) / (0.8 * auto))) + 1)
                     props.update(exponentformat="none" if plain else "power", showexponent="all",
                                  separatethousands=False)
+                    if ax.minor and minor_len:
+                        parts = 5 if _five(step or auto) else 4
+                        props["minor"] = dict({"dtick": step / parts, "tick0": 0} if step else {"nticks": parts},
+                                              ticklen=minor_len, showgrid=False)
             if horizontal and ax.user_angle:
                 opt = str(self.o.get("x_tick_angle") or "auto")
                 if opt not in ("auto", "0"):
@@ -1078,7 +1156,7 @@ class Plot:
         ax._angle = angle
         title_room = 0.0
         if ax.title:
-            tw, th = self.measure(esc(ax.title), self.fpx["axis_title"], bool(self.theme.get("axis_title_bold")))
+            tw, th = self.measure(markup.html(ax.title), self.fpx["axis_title"], bool(self.theme.get("axis_title_bold")))
             title_room = 4.0 * self.k * PT + th * 1.02
         ax.extent = (across + title_room, along)
 
@@ -1097,9 +1175,63 @@ class Plot:
         if pn.x._angle != 0 and pn.x.kind == "cat":  # rotated labels stick out to the left of the first slot
             first = pn.w * abs(0 - pn.x.lo) / max(abs(pn.x.hi - pn.x.lo), 1e-9)
             left = max(left, pn.x._along + 0.3 * base - first)
+        if self.y2 and self.grid is None and pn is self.panels[0]:
+            right = max(right, self._right_room(pn))
         if pn.title:
             top = max(top, self.measure(pn.title, self.fpx["tick"] * 1.05, True)[1] + 0.35 * base)
         return left, bottom, right, top
+
+    def _right_room(self, pn: Panel) -> float:
+        """Width of the right-hand axis: ticks, labels and title."""
+        fs = self.fpx["tick"]
+        tl = 4.0 * self.k * PT if self.theme.get("tick_dir", "out") == "out" else 0.0
+        width = max((self.measure(markup.html(t), fs)[0] for t in self.y2["labels"]), default=0.0)
+        room = tl + 3.0 * self.k * PT + 2 + width
+        if self.y2.get("title"):
+            room += 4.0 * self.k * PT + self.fpx["axis_title"] * 1.3
+        return room
+
+    def _right_axis(self, pn: Panel, layout: dict, traces: list) -> None:
+        """A second Y axis over the first one. The data are already in left-axis
+        coordinates; this axis only shows its own tick labels and title."""
+        ref = f"y{len(self.panels) + 1}"
+        d = dict(self._axis_layout(pn, pn.y, False))
+        for k in ("minor", "dtick", "tick0", "nticks", "exponentformat", "showexponent", "separatethousands",
+                  "title", "domain"):
+            d.pop(k, None)
+        at = [(self._conv(pn, "y", v), t) for v, t in zip(self.y2["at"], self.y2["labels"])]
+        lo, hi = sorted((pn.y.lo, pn.y.hi))
+        eps = (hi - lo) * 1e-9
+        inside = [a for a, v in zip(at, self.y2["at"]) if lo - eps <= v <= hi + eps]
+        d.update(overlaying=pn.yid, matches=pn.yid, side="right", anchor=pn.xid, showgrid=False, mirror=False,
+                 tickmode="array", tickvals=[a for a, _ in inside], ticktext=[markup.html(t) for _, t in inside])
+        if self.y2.get("title"):
+            t_ = markup.html(self.y2["title"])
+            d["title"] = {"text": f"<b>{t_}</b>" if self.theme.get("axis_title_bold") else t_,
+                          "standoff": round(4.0 * self.k * PT, 1),
+                          "font": {"size": round(self.fpx["axis_title"], 2), "color": self.ink}}
+        layout["yaxis" + ref[1:]] = d
+        traces.append({"type": "scatter", "x": [None], "y": [None], "xaxis": pn.xid, "yaxis": ref,
+                       "showlegend": False, "hoverinfo": "skip"})
+
+    def _right_hover(self, traces: list) -> None:
+        """Hover texts of right-hand series read their own values, not the
+        positions on the left axis."""
+        for tr in traces:
+            tpl = tr.get("hovertemplate")
+            if not tpl or "%{y" not in tpl or not self.on_right(tr.get("legendgroup")):
+                continue
+            values = [None if v is None else float(self.secondary.to_right(v)) for v in tr["y"]]
+            cd = tr.get("customdata")
+            if cd is None:
+                cd, col = [[v] for v in values], 0
+            else:
+                cd = [list(row) if isinstance(row, (list, tuple)) else [row] for row in cd]
+                col = len(cd[0]) if cd else 0
+                for row, v in zip(cd, values):
+                    row.append(v)
+            tr["customdata"] = cd
+            tr["hovertemplate"] = tpl.replace("%{y", "%{customdata[" + str(col) + "]")
 
     def _layout(self):
         base = self.fpx["base"]
@@ -1650,7 +1782,7 @@ class Plot:
                               tickwidth=round((lw if lw > 0 else 0.6) * PT * 0.75, 2))
         if ax.title:
             bold = bool(th.get("axis_title_bold"))
-            t_ = esc(ax.title)
+            t_ = markup.html(ax.title)
             d["title"] = {"text": f"<b>{t_}</b>" if bold else t_, "standoff": round(4.0 * k * PT, 1),
                           "font": {"size": round(self.fpx["axis_title"], 2), "color": self.ink}}
         if ax.matches:
@@ -1826,12 +1958,12 @@ class Plot:
         bold = bool(th.get("axis_title_bold"))
         sup_font = {"size": round(self.fpx["axis_title"], 2), "color": self.ink}
         if self._sup.get("x"):
-            t_ = esc(self._sup["x"])
+            t_ = markup.html(self._sup["x"])
             ann.append({"xref": "paper", "yref": "paper", "x": (box[0] + box[2]) / 2 / fw, "y": Bg / fh,
                         "text": f"<b>{t_}</b>" if bold else t_, "showarrow": False, "xanchor": "center",
                         "yanchor": "bottom", "font": sup_font, "borderpad": 0})
         if self._sup.get("y"):
-            t_ = esc(self._sup["y"])
+            t_ = markup.html(self._sup["y"])
             ann.append({"xref": "paper", "yref": "paper", "x": Lg / fw, "y": (box[1] + box[3]) / 2 / fh,
                         "text": f"<b>{t_}</b>" if bold else t_, "showarrow": False, "xanchor": "left",
                         "yanchor": "middle", "textangle": -90, "font": sup_font, "borderpad": 0})
@@ -1861,7 +1993,7 @@ class Plot:
                 lg["maxheight"] = round(self._legend_max)
             title = self.labels.get("legend") or ""
             if title:
-                lg["title"] = {"text": esc(title), "font": {"size": round(fs, 2), "color": self.ink},
+                lg["title"] = {"text": markup.html(title), "font": {"size": round(fs, 2), "color": self.ink},
                                "side": "top"}
             if pos == "right":
                 up = (self._key_box[1] + gap) / 2 if self._key_box[1] else 0.0
@@ -1934,7 +2066,11 @@ class Plot:
                                 "axref": "pixel", "ayref": "pixel", "ax": round((x - x2) * fw, 2),
                                 "ay": round((y2 - y) * fh, 2), "arrowhead": 2, "arrowsize": 1.0,
                                 "arrowwidth": round(lw, 2), "arrowcolor": color, "standoff": 0, "startstandoff": 0})
+        if self.y2:
+            self._right_hover(traces)
         self._apply_sqrt(traces)
+        if self.y2 and self.grid is None:
+            self._right_axis(panels[0], layout, traces)
         if ann:
             layout["annotations"] = ann
         if shapes:

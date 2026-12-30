@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import PT, Plot, Z_LINE, Z_POINT, darken, esc, fmt, luminance, mix
+from .. import markup
+from .base import LINE_STYLES, PT, Plot, Z_LINE, Z_POINT, darken, esc, fmt, luminance, mix
 
 
 def _risk_lookup(risk, g: str):
@@ -25,8 +26,8 @@ def survival(p: Plot):
     pct = bool(p.computed.get("percent"))
     top = 100.0 if pct else 1.0
     cumulative = bool(p.computed.get("cumulative"))
-    lw = p.num("line_width", 1.8)
-    xlab = esc(p.labels.get("x") or "Time")
+    base_lw = p.num("line_width", 1.8)
+    xlab = markup.html(p.labels.get("x") or "Time")
     what = "Cumulative incidence" if cumulative else "Survival"
     unit = "%" if pct else ""
     p.ref_lines()
@@ -35,6 +36,8 @@ def survival(p: Plot):
     t_max = 0.0
     for g in groups:
         m, col = cg == g, p.color(g)
+        lw = p.sty(g).get("line_width", base_lw)
+        pat = LINE_STYLES[p.sty(g).get("line_style", "solid")]
         t, s = curve["time"].to_numpy(dtype=float)[m], curve["surv"].to_numpy(dtype=float)[m]
         if not len(t):
             continue
@@ -59,7 +62,7 @@ def survival(p: Plot):
             if sm:
                 txt += f"<br>{sm.get('events')} events / {sm.get('n')} subjects"
             texts.append(txt)
-        p.line(t, s, col, lw, z=Z_LINE, key=g, shape="hv", note=False, hovertext=texts,
+        p.line(t, s, col, lw, z=Z_LINE, key=g, shape="hv", note=False, hovertext=texts, pattern=pat,
                hover="%{hovertext}<extra></extra>")
         if o.get("show_censors", True) and censor is not None and len(censor):
             c = censor[censor["group"].astype(str) == g]
@@ -69,7 +72,8 @@ def survival(p: Plot):
                       "lw": max(lw * 0.6, 0.8), "alpha": 1.0}
                 p.scatter(c["time"].to_numpy(dtype=float), c["surv"].to_numpy(dtype=float), st, z=Z_POINT, key=g,
                           note=False, hover=f"<b>{esc(g)}</b><br>Censored at {xlab}: %{{x:.4~g}}<extra></extra>")
-        p.lg_line(g, col, lw)
+        p.lg_line(g, col, lw, pat)
+    lw = base_lw
     if o.get("median_line"):
         half = top / 2
         meds = [(str(d["group"]), d.get("median")) for d in (p.computed.get("medians") or [])]

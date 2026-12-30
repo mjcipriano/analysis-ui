@@ -172,8 +172,9 @@ render_count_bar <- function(ctx) {
   alpha <- opt_num(o, "fill_alpha", 1)
   outline <- opt_chr(o, "outline", "match"); ow <- opt_num(o, "outline_width", 1)
   layers <- list(outlined_geom(geom_rect, aes(xmin = .data$xmin, xmax = .data$xmax, ymin = .data$ymin, ymax = .data$ymax,
-                                              fill = .data$key), d, outline, ow, ctx$ink, alpha = alpha,
+                                              fill = .data$key), d, outline, ow, ctx$ink, .ctx = ctx, alpha = alpha,
                                show.legend = TRUE, linejoin = "mitre"))
+  if (!is.null(ctx$series)) layers <- c(layers, hatch_layers(ctx, rect_polygons(d$xmin, d$xmax, d$ymin, d$ymax, d$key)))
   lab <- d[nzchar(d$text), , drop = FALSE]
   if (nrow(lab)) {
     size_pt <- f$tick * 0.92
@@ -199,7 +200,8 @@ render_count_bar <- function(ctx) {
       }
     }
   }
-  cat_assemble(ctx, S, ax, M, layers, legend, keys)
+  cat_assemble(ctx, S, ax, M, layers, legend, keys,
+               glyph = if (!is.null(ctx$series)) body_glyph(ctx, outline, ow, alpha))
 }
 register("count_bar", render_count_bar)
 

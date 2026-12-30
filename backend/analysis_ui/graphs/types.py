@@ -33,7 +33,7 @@ from ..core import options as opt
 from ..core.context import Context
 from ..core.errors import AnalysisError
 from ..core.results import stars
-from . import compute
+from . import compute, series as series_
 from .registry import Prepared, graph, variant
 
 def _label_text(v):
@@ -88,6 +88,15 @@ def _on_log(ctx: Context, axis: str, values) -> np.ndarray:
     """Which values can be shown on the (possibly logarithmic) axis."""
     v = np.asarray(values, dtype=float)
     return (v > 0) if ctx.opt(f"{axis}_scale", "linear") in ("log10", "log2") else np.ones(len(v), dtype=bool)
+
+
+def _log_y(ctx: Context, groups, render_type: str = "xy") -> np.ndarray:
+    """Which rows of these series are read on a logarithmic Y axis: the
+    right-hand series on ``y2_scale``, the others on ``y_scale``."""
+    log = ("log10", "log2")
+    right = series_.requested_right(ctx.options, render_type)
+    on_right = pd.Series(groups).astype(str).isin(right).to_numpy()
+    return np.where(on_right, ctx.opt("y2_scale", "linear") in log, ctx.opt("y_scale", "linear") in log)
 
 
 def _summary_opts(center="mean", error="sd", section="Summary & error bars"):
@@ -165,7 +174,8 @@ COLOR_BY = opt.choice("color_by", "Color", [("group", "Each group its own color"
                                             ("single", "One color for all groups")],
                       default="group", section="Colors & theme")
 
-COLUMN_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break"}
+PAIRED_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break"}   # lines join the groups
+COLUMN_FEATURES = PAIRED_FEATURES | {"y2"}
 
 
 # ================================================================== FACETS
@@ -335,7 +345,8 @@ def _prep_column(ctx: Context, paired: bool = False) -> Prepared:
             parts = [pd.DataFrame({"value": ctx.excluded_values(ctx.var("dep")),
                                    "group": ctx.factor(ctx.var("group")).astype(object).to_numpy()})]
         ex = pd.concat(parts, ignore_index=True)
-        ex = ex[ex["group"].isin(order) & _on_log(ctx, "y", ex["value"])].copy()
+        visible = ~(_log_y(ctx, ex["group"], "before_after" if paired else "box") & ~(ex["value"] > 0).to_numpy())
+        ex = ex[ex["group"].isin(order) & visible].copy()
         ex["group"] = pd.Categorical(ex["group"].astype(str), categories=order)
         _add_excluded(p, ex)
     return p
@@ -509,7 +520,7 @@ graph(id="raincloud", name="Raincloud plot", category="Column",
 
 graph(id="before_after", name="Before–after (paired)", category="Column",
       description="Paired values joined by a line for each subject.",
-      features=COLUMN_FEATURES, prepare=faceted(lambda ctx: _prep_column(ctx, paired=True)),
+      features=PAIRED_FEATURES, prepare=faceted(lambda ctx: _prep_column(ctx, paired=True)),
       options=[*_column_data(paired=True),
                opt.number("line_width", "Line thickness (pt)", 1.0, min=0.1, max=6, step=0.1, section="Lines"),
                opt.number("line_alpha", "Line opacity", 0.6, min=0.05, max=1, step=0.05, section="Lines"),
@@ -607,7 +618,8 @@ def _prep_grouped(ctx: Context) -> Prepared:
         ex = _grouped_frame(ctx, ctx.excluded_values)[0]
         cells = set(zip(df["x"].astype(str), df["group"].astype(str)))
         keep = [(x, g) in cells for x, g in zip(ex["x"].astype(str), ex["group"].astype(str))]
-        ex = ex[np.array(keep, dtype=bool) & _on_log(ctx, "y", ex["value"])]
+        keep = np.array(keep, dtype=bool) & ~(_log_y(ctx, ex["group"], "grouped_box") & ~(ex["value"] > 0).to_numpy())
+        ex = ex[keep]
         ex = ex.assign(x=pd.Categorical(ex["x"].astype(str), categories=xs),
                        group=pd.Categorical(ex["group"].astype(str), categories=gs))
         _add_excluded(p, ex)
@@ -686,7 +698,7 @@ def _grouped_data(summary=False):
             *copy.deepcopy(FACET_OPTS)]
 
 
-GROUPED_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break"}
+GROUPED_FEATURES = {"axes", "y_num", "x_cat", "palette", "flip", "legend", "y_break", "y2"}
 _dodge = opt.number("dodge", "Spacing between subgroups", 0.8, min=0.2, max=1, step=0.05, section="Layout",
                     help="Total width used by the subgroups of one category.")
 
@@ -784,13 +796,13 @@ def _prep_xy(ctx: Context) -> Prepared:
     df = df[df["x"].notna() & df["y"].notna() & df["group"].notna()].reset_index(drop=True)
     warnings = []
     log_x = ctx.opt("x_scale", "linear") in ("log10", "log2")
-    log_y = ctx.opt("y_scale", "linear") in ("log10", "log2")
     if log_x and (df["x"] <= 0).any():
         warnings.append(f"{int((df['x'] <= 0).sum())} point(s) with X ≤ 0 cannot be shown on a log axis.")
         df = df[df["x"] > 0]
-    if log_y and (df["y"] <= 0).any():
-        warnings.append(f"{int((df['y'] <= 0).sum())} point(s) with Y ≤ 0 cannot be shown on a log axis.")
-        df = df[df["y"] > 0]
+    lost = _log_y(ctx, df["group"]) & (df["y"] <= 0).to_numpy()
+    if lost.any():
+        warnings.append(f"{int(lost.sum())} point(s) with Y ≤ 0 cannot be shown on a log axis.")
+        df = df[~lost]
     if df.empty:
         raise AnalysisError("There are no complete X–Y pairs to plot yet.")
     series = list(ctx.factor(gv).cat.categories) if gv else list(ys)
@@ -825,7 +837,8 @@ def _prep_xy(ctx: Context) -> Prepared:
         ex = pd.concat([pd.DataFrame({"x": x, "y": ctx.excluded_values(yname),
                                       "group": ctx.factor(gv).astype(object).to_numpy() if gv else yname})
                         for yname in ys], ignore_index=True)
-        ex = ex[ex["x"].notna() & ex["group"].isin(series) & _on_log(ctx, "x", ex["x"]) & _on_log(ctx, "y", ex["y"])].copy()
+        visible = ~(_log_y(ctx, ex["group"]) & ~(ex["y"] > 0).to_numpy())
+        ex = ex[ex["x"].notna() & ex["group"].isin(series) & _on_log(ctx, "x", ex["x"]) & visible].copy()
         ex["group"] = pd.Categorical(ex["group"].astype(str), categories=series)
         _add_excluded(p, ex, value="y")
     return p
@@ -876,13 +889,13 @@ def _prep_xy_summary(ctx: Context) -> Prepared:
     data = data.drop_duplicates(["group", "x"])
     error, warnings = _summary_error(ctx, table)
     log_x = ctx.opt("x_scale", "linear") in ("log10", "log2")
-    log_y = ctx.opt("y_scale", "linear") in ("log10", "log2")
     if log_x and (data["x"] <= 0).any():
         warnings.append(f"{int((data['x'] <= 0).sum())} point(s) with X ≤ 0 cannot be shown on a log axis.")
         data = data[data["x"] > 0]
-    if log_y and (data["mean"] <= 0).any():
-        warnings.append(f"{int((data['mean'] <= 0).sum())} point(s) with Y ≤ 0 cannot be shown on a log axis.")
-        data = data[data["mean"] > 0]
+    lost = _log_y(ctx, data["group"]) & (data["mean"] <= 0).to_numpy()
+    if lost.any():
+        warnings.append(f"{int(lost.sum())} point(s) with Y ≤ 0 cannot be shown on a log axis.")
+        data = data[~lost]
     if data.empty:
         raise AnalysisError("There are no complete X–Y pairs to plot yet.")
     series = table.levels(0) if gv else [table.mean_name]
@@ -920,7 +933,7 @@ def _prep_xy_summary(ctx: Context) -> Prepared:
                     warnings=warnings)
 
 
-XY_FEATURES = {"axes", "x_num", "y_num", "palette", "legend", "x_break", "y_break", "inset"}
+XY_FEATURES = {"axes", "x_num", "y_num", "palette", "legend", "x_break", "y_break", "inset", "y2"}
 _xy_options = [
     opt.choice("layout", "Data layout", [("long", "Raw values (one row per value)"), sd_.SUMMARY_CHOICE],
                default="long", section="Data"),
