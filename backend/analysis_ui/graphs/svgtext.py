@@ -37,6 +37,34 @@ _GENERIC = {"": "Liberation Sans", "sans": "Liberation Sans", "sans-serif": "Lib
             "serif": "Liberation Serif", "mono": "Liberation Mono", "monospace": "Liberation Mono"}
 
 
+# fonts of Windows, macOS and Linux with large character sets, for what the chosen and the shipped fonts lack
+# (Chinese, Japanese, Korean, symbols): an outline needs a font that has the letter
+_WIDE = ("Microsoft YaHei", "Yu Gothic", "MS Gothic", "Malgun Gothic", "Segoe UI Symbol", "PingFang SC",
+         "Hiragino Sans", "Apple SD Gothic Neo", "Arial Unicode MS", "Noto Sans CJK SC", "Noto Sans CJK JP",
+         "WenQuanYi Zen Hei", "Droid Sans Fallback")
+
+
+def _with_wide_fonts(parts: list[tuple[str, str]], bold: bool, italic: bool) -> list[tuple[str, str]]:
+    """``parts`` (text, font file) with the characters their font has no glyph for moved to one that does."""
+    from .. import elements
+    out: list[tuple[str, str]] = []
+    for text, path in parts:
+        have = elements._coverage(path)
+        if not have or all(ch.isspace() or ord(ch) in have for ch in text):
+            out.append((text, path))
+            continue
+        for i, ch in enumerate(text):
+            use = path
+            if not ch.isspace() and ord(ch) not in have:
+                spare = (elements.font_file(name, bold, italic) for name in _WIDE)
+                use = next((p for p in spare if ord(ch) in elements._coverage(p)), path)
+            if i and out[-1][1] == use:
+                out[-1] = (out[-1][0] + ch, use)
+            else:
+                out.append((ch, use))
+    return out
+
+
 def is_svglite(svg: str) -> bool:
     return "class='svglite'" in svg[:600] or 'class="svglite"' in svg[:600]
 
@@ -102,7 +130,8 @@ def _runs(el) -> tuple[list[_Run], dict]:
     family = _GENERIC.get(family.lower(), family)
     bold = st.get("font-weight") in ("bold", "700")
     italic = st.get("font-style") == "italic"
-    parts = [(t, p) for t, _family, p in elements.split_by_font(text, family, bold, italic)]
+    parts = _with_wide_fonts([(t, p) for t, _family, p in elements.split_by_font(text, family, bold, italic)],
+                             bold, italic)
     widths = [text_width(p, t, size) for t, p in parts]
     total = sum(widths)
     # svglite says how wide R measured the string; the outlines take exactly that room, so the layout holds
