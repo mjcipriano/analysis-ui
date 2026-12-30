@@ -55,6 +55,25 @@ if (.aui_gg$ready) {
 }
 try(.aui_register_fonts(Sys.getenv("AUI_FONT_DIR", unset = "")), silent = TRUE)
 
+# DejaVu (a font the graph options offer) comes with matplotlib; Windows and macOS do not have it installed.
+.aui_register_dejavu <- function(dir) {
+  if (!nzchar(dir) || !dir.exists(dir) || !requireNamespace("systemfonts", quietly = TRUE)) return(invisible(NULL))
+  fams <- list("DejaVu Sans" = c("DejaVuSans", "Oblique"), "DejaVu Serif" = c("DejaVuSerif", "Italic"),
+               "DejaVu Sans Mono" = c("DejaVuSansMono", "Oblique"))
+  for (fam in names(fams)) {
+    try({
+      stem <- fams[[fam]][1]; slant <- fams[[fam]][2]
+      f <- function(style) file.path(dir, paste0(stem, style, ".ttf"))
+      if (!identical(systemfonts::font_info(fam)$family[1], fam) && file.exists(f(""))) {
+        systemfonts::register_font(fam, plain = f(""), bold = f("-Bold"), italic = f(paste0("-", slant)),
+                                   bolditalic = f(paste0("-Bold", slant)))
+      }
+    }, silent = TRUE)
+  }
+  invisible(NULL)
+}
+try(.aui_register_dejavu(Sys.getenv("AUI_DEJAVU_DIR", unset = "")), silent = TRUE)
+
 aui_gg_env <- function() {
   dir <- file.path(AUI_R_DIR, "graphs")
   files <- sort(list.files(dir, pattern = "\\.R$", full.names = TRUE))

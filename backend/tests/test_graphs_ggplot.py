@@ -240,11 +240,13 @@ def test_marker_diameter_is_in_points():
     data, options = BASE["column_scatter"]
     svg = render("column_scatter", data, {**options, "point_size": 12, "show_summary": False, "stat_test": "none",
                                           "point_layout": "aligned", "point_alpha": 1}).decode()
-    body = svg[svg.index("</defs>"):]
+    body = svg[svg.index("</defs>") if "</defs>" in svg else 0:]
     widths = []
     for d in re.findall(r'<path [^>]*fill-rule="nonzero"[^>]* d="(M [^"]*C [^"]*)"', body):
         nums = [float(x) for x in re.findall(r"-?\d+\.?\d*", d)]
         widths.append(max(nums[0::2]) - min(nums[0::2]))
+    # without cairo (a Mac without XQuartz) the drawing comes from svglite, which writes circles as circles
+    widths += [2 * float(r) for r in re.findall(r'<(?:\w+:)?circle [^>]*?\br="([0-9.]+)"', body)]
     assert widths and all(abs(w - 12) < 0.15 for w in widths)
 
 

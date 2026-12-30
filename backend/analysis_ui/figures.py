@@ -66,6 +66,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from .core.errors import AnalysisError
+from .fonts import text_width as font_width
 
 KINDS = ("graph", "image", "text", "blank")
 MAX_IMAGE_BYTES = 64 * 1024 * 1024       # one image file / data URL
@@ -568,22 +569,15 @@ def font_path(bold: bool) -> str | None:
         return None
 
 
-@lru_cache(maxsize=8)
-def _measure_font(bold: bool):
-    from PIL import ImageFont
-    path = font_path(bold)
-    try:
-        return ImageFont.truetype(path, 200) if path else None
-    except Exception:       # pragma: no cover
-        return None
-
-
 def text_width(text: str, size: float, bold: bool = False) -> float:
     """Width of one line in points."""
-    f = _measure_font(bold)
-    if f is None:       # pragma: no cover
-        return len(text) * size * 0.55
-    return f.getlength(text) * size / 200.0
+    path = font_path(bold)
+    if path:
+        try:
+            return font_width(path, text, size)
+        except Exception:       # pragma: no cover
+            pass
+    return len(text) * size * 0.55
 
 
 def wrap(text: str, size: float, width: float, bold: bool = False) -> list[str]:

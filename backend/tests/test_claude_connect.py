@@ -460,7 +460,8 @@ def test_disconnect_used_by_the_uninstaller(claude_home, capsys):
 
 
 def test_smoke_check_rejects_noise_on_stdout():
-    noisy = [sys.executable, "-c", "print('hello'); import sys; sys.stdin.read()"]
+    # flush: Python holds print() back on a pipe unless PYTHONUNBUFFERED is set, and this child then waits for input
+    noisy = [sys.executable, "-c", "print('hello', flush=True); import sys; sys.stdin.read()"]
     with pytest.raises(AssertionError, match="not the protocol"):
         desktop.check_mcp_stdio(noisy, BASE, {"a"}, timeout=20)
     with pytest.raises(AssertionError, match="exited with code 3"):

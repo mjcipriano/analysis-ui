@@ -3,6 +3,8 @@ look the same on every machine. A family that is installed on the system is left
 from __future__ import annotations
 
 import threading
+import warnings
+from functools import lru_cache
 from pathlib import Path
 
 FONT_DIR = Path(__file__).resolve().parent
@@ -45,3 +47,31 @@ def register() -> list[str]:
                     continue
             added.append(family)
     return added
+
+
+_measure_lock = threading.Lock()
+
+
+@lru_cache(maxsize=64)
+def _ft_font(path: str):
+    from matplotlib.ft2font import FT2Font
+    return FT2Font(path)
+
+
+@lru_cache(maxsize=50000)
+def _advance200(path: str, text: str) -> float:
+    from matplotlib.ft2font import LoadFlags
+    with _measure_lock, warnings.catch_warnings():
+        warnings.simplefilter("ignore")                  # a missing glyph is measured as its placeholder
+        font = _ft_font(path)
+        font.set_size(200, 72)
+        font.set_text(text, 0.0, flags=LoadFlags.NO_HINTING)
+        return font.get_width_height()[0] / 64.0
+
+
+def text_width(path: str, text: str, size: float) -> float:
+    """Width of one line set in the font file ``path``, in the unit of ``size``, with kerning.
+
+    Measured with the FreeType layout that ships inside matplotlib, so it is the same on every system. (Pillow
+    only kerns where the separate fribidi library is installed, which Windows and most Macs do not have.)"""
+    return _advance200(path, text) * size / 200.0 if text else 0.0

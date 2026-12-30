@@ -58,6 +58,7 @@ from functools import lru_cache
 
 from . import figures, icons
 from .core.errors import AnalysisError
+from .fonts import text_width as font_width
 
 MAX_ELEMENTS = 400
 MAX_TEXT = 4000
@@ -96,20 +97,13 @@ def font_file(family: str, bold: bool = False, italic: bool = False) -> str | No
         return None
 
 
-@lru_cache(maxsize=256)
-def _measure_font(path: str | None):
-    from PIL import ImageFont
-    try:
-        return ImageFont.truetype(path, 200) if path else None
-    except Exception:       # pragma: no cover
-        return None
-
-
 def _width(text: str, size: float, path: str | None) -> float:
-    f = _measure_font(path)
-    if f is None:           # pragma: no cover
-        return len(text) * size * 0.55
-    return f.getlength(text) * size / 200.0
+    try:
+        if path:
+            return font_width(path, text, size)
+    except Exception:       # pragma: no cover  (an unreadable font file)
+        pass
+    return len(text) * size * 0.55
 
 
 @lru_cache(maxsize=128)
@@ -638,8 +632,17 @@ def _composite(page, tile, x0: int, y0: int) -> None:
         page.paste(tile.convert("RGB"), (l, t), tile.getchannel("A"))
 
 
+def _kerned_pieces(run: dict, kerns: bool) -> list[tuple[float, str]]:
+    """What Pillow has to draw for a run: ``(offset in points, text)``. Where it cannot kern by itself (no fribidi
+    library), the letters are placed one by one at the kerned positions, so that they take the measured width."""
+    text, path, size = run["text"], run["path"], run["size"]
+    if kerns or not path:
+        return [(0.0, text)]
+    return [(_width(text[:i + 1], size, path) - _width(ch, size, path), ch) for i, ch in enumerate(text)]
+
+
 def _draw_text(page, e: dict, dpi: float) -> None:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, features
     k = dpi / 72.0
     px, py = e["pivot"]
     x, y, w, h = e["box"]
@@ -656,7 +659,7 @@ def _draw_text(page, e: dict, dpi: float) -> None:
         (x0, y0), (x1, y1) = at(x, y), at(x + w, y + h)
         d.rectangle([x0, y0, x1, y1], fill=e["background"],
                     outline=e["border"], width=max(1, round(e["border_width"] * k)) if e["border"] else 0)
-    fonts = {}
+    fonts, kerns = {}, features.check("raqm")
     for ln in e["lines"]:
         for r in ln["runs"]:
             f = fonts.get((r["path"], r["size"]))
@@ -666,7 +669,8 @@ def _draw_text(page, e: dict, dpi: float) -> None:
                 except Exception:       # pragma: no cover
                     f = ImageFont.load_default()
                 fonts[(r["path"], r["size"])] = f
-            d.text(at(ln["x"] + r["dx"], ln["baseline"] + r["dy"]), r["text"], font=f, fill=e["color"], anchor="ls")
+            for off, piece in _kerned_pieces(r, kerns):
+                d.text(at(ln["x"] + r["dx"] + off, ln["baseline"] + r["dy"]), piece, font=f, fill=e["color"], anchor="ls")
         if e["underline"] and ln["w"] > 0:
             uy = ln["baseline"] + e["size"] * 0.12
             d.line([at(ln["x"], uy), at(ln["x"] + ln["w"], uy)], fill=e["color"], width=max(1, round(e["size"] * 0.06 * k)))

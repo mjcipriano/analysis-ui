@@ -207,15 +207,41 @@ def test_data_rds(tmp_path):
     r = post("data", {"tables": [{"name": "T", "columns": MIXED["columns"]}], "format": "rds"})
     p = tmp_path / "t.rds"
     p.write_bytes(r.content)
-    code = ('d <- readRDS(commandArgs(TRUE)[1]); cat(paste(names(d), collapse="|"), "\\n"); '
-            'cat(class(d$Sex), levels(d$Sex), as.character(d$Sex), "\\n"); cat(d[[2]], class(d[[2]]), nrow(d), "\\n"); '
-            'cat(class(d[[1]]), "\\n")')
-    env = None if os.name == "nt" else {"LC_ALL": "C.UTF-8", "PATH": "/usr/bin:/bin:/usr/local/bin"}
-    out = subprocess.run([rscript_path(), "--vanilla", "-e", code, str(p)], capture_output=True, text=True,
-                         encoding="utf-8", timeout=120, env=env).stdout.splitlines()
+    # A script file (on Windows "Rscript -e" hands the code to cmd.exe, which reads | as a pipe), and text printed
+    # as UTF-8 whatever the locale R runs in.
+    script = tmp_path / "read.R"
+    script.write_text(
+        'd <- readRDS(commandArgs(TRUE)[1])\n'
+        'say <- function(...) writeLines(enc2utf8(paste(...)), useBytes = TRUE)\n'
+        'say(paste(names(d), collapse="|")); say(class(d$Sex), paste(levels(d$Sex), collapse=" "), '
+        'paste(as.character(d$Sex), collapse=" "))\n'
+        'say(paste(d[[2]], collapse=" "), class(d[[2]]), nrow(d)); say(class(d[[1]]))\n', encoding="utf-8")
+    proc = subprocess.run([rscript_path(), "--vanilla", str(script), str(p)], capture_output=True, text=True,
+                          encoding="utf-8", timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout.splitlines()
     assert out[0].strip() == "Subject ID|Dose (mg)|Sex|Größe µ"
     assert out[1].split() == ["factor", "M", "F", "F", "M", "NA", "F"]           # level order kept: M before F
     assert out[2].split() == ["1", "2.5", "NA", "1e-06", "numeric", "4"] and out[3].strip() == "factor"
+
+
+@pytest.mark.skipif(not rscript_path(), reason="R is not installed")
+def test_data_rds_keeps_characters_outside_the_computers_own_encoding(tmp_path):
+    """Greek and Chinese names and values arrive unchanged (on Windows, R's own encoding may be cp1252)."""
+    name = "Größe ρ ≥ 中"
+    table = {"name": "T", "columns": [{"name": name, "type": "continuous", "values": [1, 2]},
+                                      {"name": "g", "type": "nominal", "values": ["β cells", "µ"]}]}
+    r = post("data", {"tables": [table], "format": "rds"})
+    p = tmp_path / "t.rds"
+    p.write_bytes(r.content)
+    script = tmp_path / "read.R"
+    script.write_text('d <- readRDS(commandArgs(TRUE)[1])\n'
+                      'for (x in c(names(d), as.character(d$g))) cat(utf8ToInt(enc2utf8(x)), "\\n")\n', encoding="utf-8")
+    proc = subprocess.run([rscript_path(), "--vanilla", str(script), str(p)], capture_output=True, text=True,
+                          encoding="utf-8", timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    got = ["".join(chr(int(n)) for n in line.split()) for line in proc.stdout.splitlines()]
+    assert got == [name, "g", "β cells", "µ"]
 
 
 def test_data_rds_without_r(monkeypatch):

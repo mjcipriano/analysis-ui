@@ -1013,8 +1013,7 @@ def test_deming_orthogonal_equals_first_principal_axis():
     assert summary(res)
 
 
-def test_deming_ratio_limits_and_odr():
-    from scipy import odr
+def test_deming_ratio_limits_and_orthogonal():
     x, y = MC["Assay A"].to_numpy(), MC["Assay B"].to_numpy()
     ols_yx = stats.linregress(x, y).slope
     ols_xy = 1 / stats.linregress(y, x).slope
@@ -1022,13 +1021,15 @@ def test_deming_ratio_limits_and_odr():
     close(row(res, "Deming regression", param="Slope")["est"], ols_yx, rel=1e-4)
     res = run_ok("deming", wire(MC), {"x": "Assay A", "y": "Assay B", "ratio": 1e-6})
     close(row(res, "Deming regression", param="Slope")["est"], ols_xy, rel=1e-4)
-    # general ratio against scipy's orthogonal distance regression with weights
+    # general ratio: the line is the first principal component of the points with Y divided by sqrt(ratio).
+    # (Not scipy.odr: ODRPACK stops iterating short of 1e-5 relative here, at a different place on each platform.)
     delta = 4.0
     res = run_ok("deming", wire(MC), {"x": "Assay A", "y": "Assay B", "ratio": delta})
-    fit = odr.ODR(odr.RealData(x, y, sx=np.full(len(x), 1.0), sy=np.full(len(x), math.sqrt(delta))),
-                  odr.Model(lambda b, xx: b[0] * xx + b[1]), beta0=[1.0, 0.0]).run()
-    close(row(res, "Deming regression", param="Slope")["est"], fit.beta[0], rel=1e-6)
-    close(row(res, "Deming regression", param="Y-intercept")["est"], fit.beta[1], rel=1e-5)
+    pts = np.column_stack([x, y / math.sqrt(delta)])
+    direction = np.linalg.svd(pts - pts.mean(axis=0), full_matrices=False)[2][0]
+    slope = math.sqrt(delta) * direction[1] / direction[0]
+    close(row(res, "Deming regression", param="Slope")["est"], slope, rel=1e-9)
+    close(row(res, "Deming regression", param="Y-intercept")["est"], y.mean() - slope * x.mean(), rel=1e-8)
 
 
 def test_deming_errors():
@@ -1371,7 +1372,8 @@ def test_results_contain_no_nan_and_are_json_serialisable():
     for aid, d, o in runs:
         res = run_ok(aid, d, o)
         text = json.dumps(res, allow_nan=False)
-        assert "NaN" not in text
+        # embedded pictures are left out of the search: their base64 is random letters that can spell "NaN"
+        assert "NaN" not in re.sub(r"base64,[A-Za-z0-9+/=]+", "base64,", text)
         for el in res["elements"]:
             if el["type"] == "plot":
                 assert el["svg"].lstrip().startswith("<?xml") or "<svg" in el["svg"][:300]
