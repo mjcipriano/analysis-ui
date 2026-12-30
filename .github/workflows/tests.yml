@@ -1,0 +1,160 @@
+# The backend test suite on Windows, macOS and Linux, with R, cairo and a Chrome-family browser, as a user's
+# computer has them. Not in UTF-8 mode on purpose: Windows' own encoding (cp1252) is where reading or writing a
+# file without naming one goes wrong.
+#
+# Left out, and why (pytest -rs lists every skip with its reason at the end of the log):
+#   * Windows: the test of a symbolic link as Claude's configuration (creating links needs special rights there).
+#   * Windows: POSIX file permissions (0600/0640) are not asserted; the rest of those tests runs.
+# The desktop window itself is not tested here: see windows-test.yml.
+name: Backend tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: 'JSON list of runners, e.g. ["windows-latest"]'
+        type: string
+        default: '["windows-latest", "macos-latest", "ubuntu-latest"]'
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        default: '["windows-latest", "macos-latest", "ubuntu-latest"]'
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: pytest ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      # ------------------------------------------------ native libraries (cairo, and what R packages link to)
+      - name: Linux – system libraries
+        if: runner.os == 'Linux'
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libcairo2 libfontconfig1-dev libfreetype6-dev libharfbuzz-dev \
+            libfribidi-dev libpng-dev libtiff-dev libjpeg-dev libwebp-dev libcurl4-openssl-dev libssl-dev libxml2-dev \
+            libuv1-dev libnlopt-dev cmake pkg-config
+      - name: macOS – system libraries
+        if: runner.os == 'macOS'
+        run: |
+          set -euxo pipefail
+          for f in cairo pkg-config freetype harfbuzz fribidi libtiff jpeg-turbo libpng webp fontconfig; do
+            brew list "$f" >/dev/null 2>&1 || brew install "$f"
+          done
+          echo "AUI_TEST_LIBS=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+      - name: Windows – cairo from MSYS2
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false
+          update: false
+          install: mingw-w64-ucrt-x86_64-cairo
+
+      # ---------------------------------------------------------------------- R
+      - name: R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: R – where the packages come from and go
+        run: |
+          set -euxo pipefail
+          lib="$(Rscript -e 'cat(normalizePath(Sys.getenv("R_LIBS_USER"), winslash = "/", mustWork = FALSE))')"
+          mkdir -p "$lib"
+          echo "R_LIBS_USER=$lib" >> "$GITHUB_ENV"
+          echo "R_VERSION_FULL=$(Rscript -e 'cat(as.character(getRversion()))')" >> "$GITHUB_ENV"
+          # ready-built packages: nothing to compile (Windows: CRAN's own are fine, the script's default)
+          case "$RUNNER_OS" in
+            Linux) . /etc/os-release
+                   echo "AUI_CRAN_REPO=https://packagemanager.posit.co/cran/__linux__/$VERSION_CODENAME/latest" >> "$GITHUB_ENV" ;;
+            macOS) echo "AUI_CRAN_REPO=https://packagemanager.posit.co/cran/latest" >> "$GITHUB_ENV"
+                   echo "R_COMPILE_AND_INSTALL_PACKAGES=never" >> "$GITHUB_ENV" ;;
+          esac
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.R_LIBS_USER }}
+          key: r-tests-${{ matrix.os }}-${{ env.R_VERSION_FULL }}-${{ hashFiles('scripts/install_r_packages.R') }}
+      - name: R – packages
+        run: Rscript scripts/install_r_packages.R
+
+      # ----------------------------------------------------------------- Python
+      - name: Python packages
+        run: |
+          set -euxo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -e "./backend[dev,mcp,office,export,desktop,embed]"
+          python -m pip list
+      - name: Windows – collect the cairo DLLs (as the desktop build does)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install pefile
+          $bin = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "ucrt64\bin"
+          Get-ChildItem $bin -Filter "libcairo*"
+          python packaging/windows/collect_cairo.py $bin build\cairo
+          if ($LASTEXITCODE -ne 0) { throw "cairo could not be collected" }
+          "AUI_TEST_LIBS=$((Resolve-Path build\cairo).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Where Python finds cairo
+        run: |
+          set -euo pipefail
+          # set inside the script: macOS drops DYLD_ variables when it starts bash, and Git Bash puts its own
+          # DLLs in front of the PATH on Windows
+          {
+            echo 'case "$RUNNER_OS" in'
+            echo '  Windows) export PATH="$(cygpath -u "$AUI_TEST_LIBS"):$PATH" ;;'
+            echo '  macOS)   export DYLD_FALLBACK_LIBRARY_PATH="$AUI_TEST_LIBS" ;;'
+            echo 'esac'
+          } > "$RUNNER_TEMP/native-libs.sh"
+          . "$RUNNER_TEMP/native-libs.sh"
+          python -c "import cairocffi; print('cairo', cairocffi.cairo_version_string())"
+          python -c "import locale, sys; print(sys.platform, locale.getpreferredencoding(False), 'utf8 mode', sys.flags.utf8_mode)"
+          Rscript --version
+
+      - name: Tests
+        working-directory: backend
+        run: |
+          set -uo pipefail
+          . "$RUNNER_TEMP/native-libs.sh"
+          python -m pytest -v -rs --durations=25 -o faulthandler_timeout=900 --junitxml=../junit-${{ matrix.os }}.xml 2>&1 | tee ../pytest-${{ matrix.os }}.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "### Backend tests on ${{ matrix.os }}"
+            echo '```'
+            grep -E "^(FAILED|ERROR|SKIPPED)|=+ .*(passed|failed).* =+" ../pytest-${{ matrix.os }}.log | cut -c1-300 | tail -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-${{ matrix.os }}
+          path: |
+            junit-${{ matrix.os }}.xml
+            pytest-${{ matrix.os }}.log
+          retention-days: 14

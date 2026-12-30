@@ -72,11 +72,14 @@ render_roc <- function(ctx) {
     layers <- c(layers, list(annotate("segment", x = 0, y = 0, xend = top, yend = top, colour = ctx$muted,
                                       linewidth = lw(0.9), linetype = "42")))
   }
-  layers <- c(layers, list(geom_path(aes(x = .data$fpr, y = .data$tpr, colour = .data$key, group = .data$key), data = d,
-                                     linewidth = lw(line_pt), lineend = "round", linejoin = "round", show.legend = TRUE)))
+  path_m <- aes(x = .data$fpr, y = .data$tpr, colour = .data$key, group = .data$key)
+  layers <- c(layers, if (is.null(ctx$series)) {
+    list(geom_path(path_m, data = d, linewidth = lw(line_pt), lineend = "round", linejoin = "round", show.legend = TRUE))
+  } else series_lines(ctx, geom_path, path_m, d, line_pt, lineend = "round", linejoin = "round"))
   br <- seq(0, top, length.out = 6)
   xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, key_labels = labels, key_w = 2, x_breaks = br, y_breaks = br,
-              coord = coord_fixed(xlim = ax_x$lim, ylim = ax_y$lim, expand = FALSE, clip = "off"))
+              coord = coord_fixed(xlim = ax_x$lim, ylim = ax_y$lim, expand = FALSE, clip = "off"),
+              glyph = if (!is.null(ctx$series)) line_glyph(ctx, line_pt))
 }
 register("roc", render_roc)
 

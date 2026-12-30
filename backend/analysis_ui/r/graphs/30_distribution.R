@@ -49,7 +49,34 @@ render_histogram <- function(ctx) {
   if (outline == "match") m$colour <- quote(.data$key)
   else args$colour <- switch(outline, white = ctx$th$panel_bg, black = ctx$ink, NA)
   args$mapping <- m
-  layers <- list(do.call(geom_rect, args))
+  glyph <- NULL
+  if (is.null(ctx$series)) {
+    layers <- list(do.call(geom_rect, args))
+  } else {                                                  # unfilled / hatched bins per series
+    fill_alpha <- opt_num(o, "fill_alpha", 0.6)
+    edge_pt <- if (line_pt == 0) 0 else line_pt
+    open <- vapply(as.character(bins$key), function(k) isTRUE(sty(ctx, k)$open), logical(1))
+    edge_col <- if (outline == "match") unname(group_cols(ctx, bins$key))
+                else rep(switch(outline, white = ctx$th$panel_bg, black = ctx$ink, NA_character_), nrow(bins))
+    edge_w <- rep(edge_pt, nrow(bins))
+    if (any(open)) {
+      edge_col[open] <- vapply(as.character(bins$key[open]), function(k) sty(ctx, k)$edge, "")
+      edge_w[open] <- pmax(edge_w[open], 0.9)
+    }
+    layers <- c(list(geom_rect(aes(xmin = .data$xmin, xmax = .data$xmax, ymin = .data$ymin, ymax = .data$ymax),
+                               data = bins, fill = unname(group_cols(ctx, bins$key)),
+                               alpha = ifelse(open, 0, fill_alpha), colour = edge_col, linewidth = lw(pmax(edge_w, 0.01)),
+                               linejoin = "mitre", show.legend = FALSE)),
+                hatch_layers(ctx, rect_polygons(bins$xmin, bins$xmax, bins$ymin, bins$ymax, bins$key)))
+    glyph <- function(k) {
+      s <- sty(ctx, k)
+      edged <- outline %in% c("match", "black")
+      list(rect = list(fill = unname(group_cols(ctx, k)), alpha = if (isTRUE(s$open)) 0 else fill_alpha,
+                       colour = if (isTRUE(s$open)) s$edge else if (outline == "black") ctx$ink else unname(group_cols(ctx, k)),
+                       width = if (isTRUE(s$open)) 1 else if (edged) 0.8 else 0, dash = "solid",
+                       pattern = s$pattern, hatch = s$hatch))
+    }
+  }
   scales <- list()
   if (has_curve) {
     curve <- curve[on_scale(ax_x, curve$x) & on_scale(ax_y, curve$y), , drop = FALSE]
@@ -84,8 +111,8 @@ render_histogram <- function(ctx) {
     }
     theme_extra <- theme(panel.spacing.y = grid::unit(ctx$f$tick * 0.6, "pt"))
   }
-  p <- xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, scales = scales, theme_extra = theme_extra)
-  if (legend != "none") p <- p + guides(fill = legend_guide(ctx, legend, keys, order = 1), colour = "none")
+  p <- xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, scales = scales, theme_extra = theme_extra, glyph = glyph)
+  if (legend != "none" && is.null(ctx$series)) p <- p + guides(fill = legend_guide(ctx, legend, keys, order = 1), colour = "none")
   p
 }
 register("histogram", render_histogram)
@@ -118,13 +145,19 @@ render_density <- function(ctx) {
     dens$base <- rep(base, nrow(dens))
     layers <- list(
       geom_ribbon(aes(x = .data$x, ymin = .data$base, ymax = .data$y, fill = .data$key, group = .data$key), data = dens,
-                  alpha = alpha, colour = NA, show.legend = TRUE),
-      geom_line(aes(x = .data$x, y = .data$y, colour = .data$key, group = .data$key), data = dens,
-                linewidth = lw(line_pt), show.legend = FALSE))
+                  alpha = alpha, colour = NA, show.legend = TRUE))
+    if (is.null(ctx$series)) {
+      layers <- c(layers, list(geom_line(aes(x = .data$x, y = .data$y, colour = .data$key, group = .data$key),
+                                         data = dens, linewidth = lw(line_pt), show.legend = FALSE)))
+    } else layers <- c(layers, series_lines(ctx, geom_line, aes(x = .data$x, y = .data$y, colour = .data$key,
+                                                               group = .data$key), dens, line_pt))
     if (has_rows(rug)) layers <- c(layers, list(geom_rug(
       aes(x = .data$value, colour = .data$key), data = rug, sides = "b", alpha = 0.6, linewidth = lw(0.6),
       length = grid::unit(min(0.035, 7 / P$h), "npc"), show.legend = FALSE)))
-    return(xy_assemble(ctx, ax_x, ax_y, layers, legend, keys))
+    glyph <- if (!is.null(ctx$series)) function(k) list(rect = list(
+      fill = unname(group_cols(ctx, k)), alpha = max(alpha, 0.25), colour = unname(group_cols(ctx, k)),
+      width = min(sty(ctx, k)$line_width %||% line_pt, 2), dash = sty_dash(ctx, k)))
+    return(xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, glyph = glyph))
   }
 
   # ---- ridgeline: one row per group, first group at the top
@@ -150,6 +183,12 @@ render_density <- function(ctx) {
     geom_ribbon(aes(x = .data$x, ymin = .data$base, ymax = .data$top, fill = .data$key, colour = .data$key,
                     group = .data$gi), data = dens, alpha = alpha, linewidth = lw(line_pt), outline.type = "upper",
                 show.legend = legend != "none"))
+  if (!is.null(ctx$series)) {                          # each row with its own outline
+    layers <- c(layers[1], lapply(keys, function(k) geom_ribbon(
+      aes(x = .data$x, ymin = .data$base, ymax = .data$top, fill = .data$key, colour = .data$key, group = .data$gi),
+      data = dens[as.character(dens$key) == k, , drop = FALSE], alpha = alpha, outline.type = "upper",
+      linewidth = lw(sty(ctx, k)$line_width %||% line_pt), linetype = sty_dash(ctx, k), show.legend = legend != "none")))
+  }
   if (has_rows(rug)) {
     rug$base <- k - as.integer(rug$group)
     tick <- 5 / P$h * diff(ylim)
@@ -214,8 +253,12 @@ render_ecdf <- function(ctx) {
   }))
   d <- rbind(d, ends)
   d <- d[order(d$group, d$x, d$y), , drop = FALSE]
-  layers <- list(geom_step(aes(x = .data$x, y = .data$y, colour = .data$key, group = .data$key), data = d,
-                           direction = "hv", linewidth = lw(opt_num(o, "line_width", 1.6)), show.legend = TRUE))
-  xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, key_w = 2)
+  line_pt <- opt_num(o, "line_width", 1.6)
+  m <- aes(x = .data$x, y = .data$y, colour = .data$key, group = .data$key)
+  layers <- if (is.null(ctx$series)) {
+    list(geom_step(m, data = d, direction = "hv", linewidth = lw(line_pt), show.legend = TRUE))
+  } else series_lines(ctx, geom_step, m, d, line_pt, direction = "hv")
+  xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, key_w = 2,
+              glyph = if (!is.null(ctx$series)) line_glyph(ctx, line_pt))
 }
 register("ecdf", function(ctx) with_facets(ctx, render_ecdf, xy_finish))

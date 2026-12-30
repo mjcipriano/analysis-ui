@@ -50,7 +50,7 @@ run <- function(data, options) {
                  if (!is.null(slope)) "The random slope may be too much for these data (it needs several observations per level of the grouping variable); try removing it."
                  else "Check that each grouping variable has several observations per level.")
   q <- st_quiet(st_try(st_with_sum_contrasts(lmerTest::lmer(form, data = data, REML = reml)), fail))
-  fit <- q$value
+  fit <- st_lmer_units(q$value)
   .lmm_warnings(q$warnings)
   n_coef_full <- ncol(stats::model.matrix(stats::as.formula(paste("~", rhs)), data))
   if (length(lme4::fixef(fit)) < n_coef_full) {
@@ -62,7 +62,7 @@ run <- function(data, options) {
     aui_warn(paste0("The grouping variable ", paste(vapply(few, function(g) st_name(names, g), ""), collapse = ", "),
                     " has fewer than five levels, so its variance is estimated very imprecisely. With so few levels it is usually better treated as a fixed factor."))
   }
-  fit_t <- if (length(factors)) st_quiet(st_with_treatment_contrasts(lmerTest::lmer(form, data = data, REML = reml)))$value else fit
+  fit_t <- if (length(factors)) st_lmer_units(st_quiet(st_with_treatment_contrasts(lmerTest::lmer(form, data = data, REML = reml)))$value) else fit
 
   # ---- model fit
   r2 <- .lmm_r2(fit)

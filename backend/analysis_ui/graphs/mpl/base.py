@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 import warnings
 
 import matplotlib
@@ -35,6 +36,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.transforms import Bbox
 
+from .. import markup
 from ..axes import BreakScale, break_scale, connectors, split_polyline
 
 FALLBACK_COLOR = "#3B6FE0"
@@ -88,6 +90,9 @@ _MARKERS = {"circle": ("o", 1.0), "square": ("s", 0.88), "triangle": ("^", 1.08)
 SHAPE_CYCLE = ["circle", "square", "triangle", "diamond", "circle_open", "square_open", "triangle_open"]
 LINE_CYCLE = ["-", (0, (5, 2)), (0, (1, 1.6)), (0, (5, 2, 1, 2)), (0, (8, 2, 2, 2))]
 LINE_STYLES = {"solid": "-", "dashed": (0, (5, 2)), "dotted": (0, (1, 1.6))}
+HATCHES = {"diagonal": "////", "back_diagonal": "\\\\\\\\", "cross": "xxxx", "horizontal": "----",
+           "vertical": "||||", "dots": "...."}
+_OUR_MATH = re.compile(r"\\math(rm|it|bf|bfit)\{")         # strings built by markup.mathtext
 
 
 def point_style(shape: str, color, size: float, alpha: float = 1.0, point_color: str = "group",
@@ -248,6 +253,8 @@ def build_rc(fonts: dict, theme: dict, editable: bool) -> dict:
         "legend.frameon": False, "lines.solid_capstyle": "butt", "lines.dash_capstyle": "butt",
         "patch.linewidth": 0.0, "hatch.linewidth": 0.6, "path.simplify": True,
     })
+    if "mathtext.bfit" in matplotlib.rcParams:
+        rc["mathtext.bfit"] = f"{family}:italic:bold"
     return rc
 
 
@@ -282,7 +289,12 @@ class Plot:
         self.o = o = payload["options"]
         self.frames = payload.get("frames") or {}
         self.computed = payload.get("computed") or {}
-        self.theme, self.fonts, self.labels = o["_theme"], o["_fonts"], o["_labels"]
+        self.theme, self.fonts, self.raw_labels = o["_theme"], o["_fonts"], o["_labels"]
+        bold = {"title": bool(self.theme.get("title_bold")), "x": bool(self.theme.get("axis_title_bold")),
+                "y": bool(self.theme.get("axis_title_bold"))}
+        self.labels = {k: markup.mathtext(v, bold.get(k, False)) for k, v in self.raw_labels.items()}
+        self.series: dict = o.get("_series") or {}   # per-series styles (graphs/series.py)
+        self._right = None                           # (axes, spec) of the right-hand Y axis
         self.colors = dict(zip([str(n) for n in o.get("_color_names", [])], o.get("_color_values", [])))
         self.ink, self.axis_color = self.theme["text"], self.theme["axis"]
         self.bg, self.panel = self.theme["bg"], self.theme["panel_bg"]
@@ -341,6 +353,18 @@ class Plot:
         darker on light themes, lighter on dark ones."""
         return lighten(color, amount) if luminance(self.panel) < 0.4 else darken(color, amount)
 
+    def sty(self, key) -> dict:
+        """The style of one series beyond its colour ({} = the graph's options)."""
+        return self.series.get(str(key)) or {}
+
+    def bar_bases(self, keys, default: float):
+        """Where the bars of these series start: ``default``, or one value per bar
+        when some series are read on the right-hand axis."""
+        bases = (self.o.get("_y2") or {}).get("bars")
+        if not bases:
+            return default
+        return [bases.get(str(k), default) for k in keys]
+
     def opt(self, name, default=None):
         v = self.o.get(name)
         return default if v is None else v
@@ -371,7 +395,7 @@ class Plot:
         fp = FontProperties(size=size, weight="bold" if bold else "normal")
         w = h = 0.0
         for line in str(text).split("\n"):
-            lw, lh, _ = self.renderer.get_text_width_height_descent(line or " ", fp, False)
+            lw, lh, _ = self.renderer.get_text_width_height_descent(line or " ", fp, bool(_OUR_MATH.search(line)))
             w, h = max(w, lw), h + max(lh, size * self.px * 1.0) * 1.15
         return w, h
 
@@ -390,6 +414,14 @@ class Plot:
             out.append(line)
         return "\n".join(out)
 
+    def wrap_label(self, key: str, size: float, max_px: float, bold: bool = False) -> str:
+        """:meth:`wrap` of a title / caption, which may carry markup."""
+        raw = self.raw_labels[key]
+        if not markup.has_markup(raw):
+            return self.wrap(self.labels[key], size, max_px, bold)
+        lines = markup.wrap(raw, lambda s: self.text_size(markup.mathtext(s, bold), size, bold)[0] > max_px)
+        return "\n".join(markup.mathtext(line, bold) for line in lines)
+
     # ---------------------------------------------------------------- begin
     def begin(self):
         f, th = self.fonts, self.theme
@@ -398,15 +430,15 @@ class Plot:
         room = self.fig.bbox.width - 1.5 * f["base"] * self.px
         if self.labels.get("title"):
             bold = bool(th.get("title_bold"))
-            self._texts["title"] = fig.text(0.5, 1, self.wrap(self.labels["title"], f["title"], room, bold), ha=ha,
+            self._texts["title"] = fig.text(0.5, 1, self.wrap_label("title", f["title"], room, bold), ha=ha,
                                             va="top", fontsize=f["title"], color=self.ink, linespacing=1.15,
                                             fontweight="bold" if bold else "normal")
         if self.labels.get("subtitle"):
-            self._texts["subtitle"] = fig.text(0.5, 1, self.wrap(self.labels["subtitle"], f["subtitle"], room),
+            self._texts["subtitle"] = fig.text(0.5, 1, self.wrap_label("subtitle", f["subtitle"], room),
                                                ha=ha, va="top", fontsize=f["subtitle"], linespacing=1.15,
                                                color=mix(self.ink, self.bg, 0.25))
         if self.labels.get("caption"):
-            self._texts["caption"] = fig.text(0, 0, self.wrap(self.labels["caption"], f["caption"], room),
+            self._texts["caption"] = fig.text(0, 0, self.wrap_label("caption", f["caption"], room),
                                               ha="left", va="bottom", fontsize=f["caption"], linespacing=1.15,
                                               color=mix(self.ink, self.bg, 0.3))
         self.ax = self.new_axes()
@@ -601,6 +633,8 @@ class Plot:
         if scale == "sqrt":
             a = max(a, 0.0)
         v0, v1 = float(inv(a)), float(inv(b))
+        if prefix == "y" and o.get("_y_range"):      # a right-hand axis: both ranges are fixed by graphs/series.py
+            v0, v1 = (float(v) for v in o["_y_range"])
         if umin is not None and not (is_log and umin <= 0) and not (scale == "sqrt" and umin < 0):
             v0 = float(umin)
         if umax is not None and not (is_log and umax <= 0):
@@ -675,7 +709,8 @@ class Plot:
         fmt = mticker.ScalarFormatter(useOffset=False, useMathText=True)
         fmt.set_powerlimits((-4, 6))
         axis.set_major_formatter(fmt)
-        axis.set_minor_locator(mticker.NullLocator())
+        axis.set_minor_locator(mticker.AutoMinorLocator() if self.o.get("minor_ticks") and not self._in_inset
+                               else mticker.NullLocator())
 
     def value_axis(self, **kw):
         """The numeric axis of a categorical graph (options are always ``y_*``)."""
@@ -914,8 +949,13 @@ class Plot:
                       ax=ax, colors=color, linewidths=lw, zorder=zorder)
 
     # --------------------------------------------------------------- legend
-    def lg_patch(self, label, color, alpha: float = 1.0, ec="none", lw: float = 0.0):
-        self.legend_items.append((Patch(facecolor=rgba(color, alpha), edgecolor=ec, linewidth=lw), str(label)))
+    def lg_patch(self, label, color, alpha: float = 1.0, ec="none", lw: float = 0.0, ls="-",
+                 hatch: str | None = None, hatch_color=None):
+        handle = Patch(facecolor=rgba(color, alpha), edgecolor=ec, linewidth=lw, linestyle=ls)
+        if hatch:                                    # the hatching is a second patch on top (its own colour)
+            handle = (handle, Patch(facecolor="none", edgecolor=hatch_color, hatch=hatch, linewidth=0))
+            self.legend_kw.update(handlelength=1.8, handleheight=1.4)
+        self.legend_items.append((handle, str(label)))
 
     def lg_point(self, label, st: dict):
         self.legend_items.append((Line2D([], [], linestyle="none", alpha=st["alpha"], **line_marker_kw(st)),
@@ -988,6 +1028,46 @@ class Plot:
     def set_pos(self, ax, l, b, r, t):
         fw, fh = self.fig.bbox.width, self.fig.bbox.height
         ax.set_position([l / fw, b / fh, max(r - l, 4) / fw, max(t - b, 4) / fh])
+        if self._right is not None and ax is self.ax:
+            self._right[0].set_position([l / fw, b / fh, max(r - l, 4) / fw, max(t - b, 4) / fh])
+
+    def _right_axis(self):
+        """The right-hand Y axis (``options["_y2"]``). The data are already in
+        left-axis coordinates, so this only writes tick labels: an empty axes
+        over the main one, with a 0-1 scale, ticks placed by :meth:`_sync_right`."""
+        y2 = self.o.get("_y2")
+        if not y2 or self.faceted:
+            return
+        sec = self.fig.add_axes(self.ax.get_position().bounds, label="right")
+        self.style_axes(sec)
+        sec.patch.set_visible(False)
+        sec.grid(False)
+        sec.xaxis.set_visible(False)
+        sec.yaxis.tick_right()
+        sec.yaxis.set_label_position("right")
+        lw = float(self.theme.get("axis_width") or 0)
+        for side, sp in sec.spines.items():
+            sp.set_visible(side == "right" and self.theme.get("frame", "L") in ("L", "box") and lw > 0)
+        sec.yaxis.set_minor_locator(mticker.NullLocator())
+        bold = bool(self.theme.get("axis_title_bold"))
+        sec.set_ylabel(markup.mathtext(y2.get("title") or "", bold))
+        sec.set_ylim(0.0, 1.0)
+        self._right = (sec, y2)
+        self.axes.append(sec)
+        self._sync_right()
+
+    def _sync_right(self):
+        """Place the right-hand ticks for the present limits of the left axis."""
+        if self._right is None:
+            return
+        sec, y2 = self._right
+        fwd = scale_fwd(self.scales["y"])
+        lo, hi = (float(fwd(v)) for v in self.ax.get_ylim())
+        with np.errstate(all="ignore"):
+            f = (np.asarray(fwd(np.asarray(y2["at"], dtype=float)), dtype=float) - lo) / (hi - lo)
+        keep = [(float(v), markup.mathtext(t)) for v, t in zip(f, y2["labels"]) if -1e-6 <= v <= 1 + 1e-6]
+        sec.yaxis.set_major_locator(mticker.FixedLocator([v for v, _ in keep]))
+        sec.yaxis.set_major_formatter(mticker.FixedFormatter([t for _, t in keep]))
 
     def place_square(self, ax, l, b, r, t, aspect: float = 1.0):
         """Largest box with height/width = ``aspect`` centred in the rectangle."""
@@ -1096,6 +1176,7 @@ class Plot:
             leg.set_bbox_to_anchor((anchor[0] / fw, anchor[1] / fh), transform=self.fig.transFigure)
 
     def finish(self):
+        self._right_axis()
         self._build_legend()
         self._layout()
         for phase in (0, 1):
@@ -1109,6 +1190,7 @@ class Plot:
                     for fn in self.hooks[phase]:
                         fn()
                     self._share_axes()               # the second run can still nudge a limit by a hair
+                self._sync_right()
                 self._layout()
         for fn in self.hooks[2]:
             fn()

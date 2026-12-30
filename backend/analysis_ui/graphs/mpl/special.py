@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_REF, mix, point_style, rgba, tidy_labels
+from .base import LINE_STYLES, Plot, Z_BAND, Z_FILL, Z_LINE, Z_POINT, Z_REF, mix, point_style, rgba, tidy_labels
 from .categorical import edge_color
 
 
@@ -69,8 +69,10 @@ def roc(p: Plot):
         f, t = df["fpr"].to_numpy(dtype=float)[m], df["tpr"].to_numpy(dtype=float)[m]
         if o.get("fill_area"):
             ax.fill_between(f, 0, t, color=col, alpha=0.12, linewidth=0, zorder=Z_BAND)
-        ax.plot(f, t, color=col, linewidth=lw, zorder=Z_LINE, solid_joinstyle="round", clip_on=False)
-        p.lg_line(cv.get("label") or name if o.get("show_auc", True) else name, col, lw)
+        s = p.sty(name)
+        glw, ls = s.get("line_width", lw), LINE_STYLES[s.get("line_style", "solid")]
+        ax.plot(f, t, color=col, linewidth=glw, linestyle=ls, zorder=Z_LINE, solid_joinstyle="round", clip_on=False)
+        p.lg_line(cv.get("label") or name if o.get("show_auc", True) else name, col, glw, ls)
     p.num_axis("x", None, lo=0.0, hi=top, pad_lo=0.015, pad_hi=0.015)
     p.num_axis("y", None, lo=0.0, hi=top, pad_lo=0.015, pad_hi=0.015)
     angle = str(o.get("x_tick_angle") or "auto")

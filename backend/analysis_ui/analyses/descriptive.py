@@ -101,8 +101,10 @@ def box_stats(x: np.ndarray, whis: float = 1.5) -> dict:
 
 
 def is_constant(x: np.ndarray) -> bool:
+    """All values equal up to rounding. Relative to their size only: values such
+    as 1e-13 mol/L that differ from each other are not constant."""
     x = np.asarray(x, dtype=float)
-    return len(x) == 0 or float(np.ptp(x)) <= 1e-12 * max(1.0, float(np.max(np.abs(x))))
+    return len(x) == 0 or float(np.ptp(x)) <= 1e-12 * float(np.max(np.abs(x)))
 
 
 def parse_numbers(text: str, what: str = "values") -> list[float]:

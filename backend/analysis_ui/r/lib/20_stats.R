@@ -80,6 +80,48 @@ st_with_treatment_contrasts <- function(expr) {
   force(expr)
 }
 
+# ---- very small and very large values ----------------------------------------
+
+# Some routines compare with a fixed number (car::Anova: "the residual sum of
+# squares is 0"; lmerTest: a finite-difference step of 1e-4 for any value below
+# 2e-5), which goes wrong for data such as concentrations in mol/L. The factor
+# (a power of ten) that brings such a response to a size near 1; 1 otherwise.
+st_scale_factor <- function(y) {
+  s <- suppressWarnings(stats::sd(as.numeric(y)))
+  if (!is.finite(s) || s == 0 || (s > 1e-2 && s < 1e7)) 1 else 10^-floor(log10(s))
+}
+
+# car::Anova for an lm, unaffected by the units of the response.
+st_car_anova <- function(fit, ...) {
+  k <- st_scale_factor(stats::model.response(stats::model.frame(fit)))
+  if (k != 1) {
+    for (part in c("coefficients", "residuals", "fitted.values", "effects")) fit[[part]] <- fit[[part]] * k
+    fit$model[[1L]] <- fit$model[[1L]] * k
+  }
+  a <- as.data.frame(car::Anova(fit, ...))
+  if (k != 1) a$`Sum Sq` <- a$`Sum Sq` / k^2
+  a
+}
+
+# Satterthwaite degrees of freedom of an lmerTest fit, unaffected by the units
+# of the response: lmerTest differentiates with respect to the residual SD with
+# an absolute step, so take those derivatives from a rescaled copy of the fit.
+# Estimates, SEs and F values are those of the original fit.
+st_lmer_units <- function(fit) {
+  mf <- stats::model.frame(fit)
+  k <- st_scale_factor(mf[[1L]])
+  if (k == 1 || !methods::is(fit, "lmerModLmerTest")) return(fit)
+  mf[[1L]] <- mf[[1L]] * k
+  copy <- suppressWarnings(suppressMessages(lmerTest::lmer(
+    stats::formula(fit), data = mf, REML = lme4::isREML(fit),
+    contrasts = attr(lme4::getME(fit, "X"), "contrasts"))))
+  n <- length(copy@Jac_list)                    # the random-effect parameters, then the residual SD
+  unit <- diag(c(rep(1, n - 1), 1 / k), n)
+  fit@vcov_varpar <- unit %*% copy@vcov_varpar %*% unit
+  fit@Jac_list <- lapply(seq_len(n), function(i) copy@Jac_list[[i]] / (if (i == n) k else k^2))
+  fit
+}
+
 # ---- multiplicity ------------------------------------------------------------
 
 ST_ADJUST_LABELS <- c(
@@ -375,7 +417,7 @@ st_normality_table <- function(x, alpha = 0.05) {
       Test = test, stat_name = stat_name, statistic = stat, p = p,
       Passed = if (is.na(p)) "" else if (p > alpha) "Yes" else "No", stringsAsFactors = FALSE)
   }
-  constant <- n < 3 || stats::sd(x) < 1e-12 * max(1, abs(mean(x)))
+  constant <- n < 3 || stats::sd(x) <= 1e-12 * abs(mean(x))
   if (!constant && n <= 5000) {
     sw <- stats::shapiro.test(x)
     add("Shapiro\u2013Wilk", "W", unname(sw$statistic), sw$p.value)
@@ -947,7 +989,7 @@ st_check_aliased <- function(coefs, labels) {
   bad <- is.na(coefs)
   if (!any(bad)) return(invisible(NULL))
   aui_stop("Perfect collinearity: the following term", if (sum(bad) > 1) "s" else "", " cannot be estimated because ",
-           if (sum(bad) > 1) "they are exact combinations" else "it is an exact combination", " of other predictors: ",
+           if (sum(bad) > 1) "they are (almost) exact combinations" else "it is an (almost) exact combination", " of other predictors: ",
            paste(labels[bad], collapse = ", "), ". Remove the redundant predictor",
            " (for example one of two variables that carry the same information, or a category that is fully determined by another variable).")
 }

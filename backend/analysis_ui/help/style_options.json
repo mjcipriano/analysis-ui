@@ -1,24 +1,24 @@
 {
   "title": {
-    "help": "Heading printed above the graph. Leave empty for none.",
+    "help": "Heading printed above the graph. Leave empty for none. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*.",
     "info": "Most journals want no title inside the figure itself — the description goes in the figure legend. A title is useful on slides and posters, where it should state the finding (“Drug X halves tumor growth”) rather than name the axes."
   },
   "subtitle": {
-    "help": "A smaller second line under the title, for example the sample or the condition."
+    "help": "A smaller second line under the title, for example the sample or the condition. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*."
   },
   "x_label": {
-    "help": "Text under the X axis. Leave empty for automatic; type a single space to hide it.",
+    "help": "Text under the X axis. Leave empty for automatic; type a single space to hide it. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*.",
     "info": "Always include the unit, for example “Time (min)” or “Concentration (µM)”. If the axis is logarithmic and shows the original values, the unit stays the same; do not write “log” in the title unless the tick labels themselves are logarithms."
   },
   "y_label": {
-    "help": "Text beside the Y axis. Leave empty for automatic; type a single space to hide it.",
+    "help": "Text beside the Y axis. Leave empty for automatic; type a single space to hide it. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*.",
     "info": "Say what was measured and in which unit, for example “Tumor volume (mm³)”. If values were normalized, say to what: “Expression (% of control)”."
   },
   "legend_title": {
-    "help": "Heading above the legend entries. Leave empty for automatic; type a single space to hide it."
+    "help": "Heading above the legend entries. Leave empty for automatic; type a single space to hide it. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*."
   },
   "caption": {
-    "help": "Small text under the graph, for example n per group or what the error bars show.",
+    "help": "Small text under the graph, for example n per group or what the error bars show. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*.",
     "info": "A graph with error bars is not interpretable unless the reader knows what they are. A caption such as “Mean ± SD, n = 6 mice per group” removes the ambiguity. For publication this information usually belongs in the figure legend instead."
   },
   "theme": {
@@ -213,5 +213,33 @@
   },
   "facet_labels": {
     "help": "Prints the name of each panel above it."
+  },
+  "series_styles": {
+    "help": "Gives one series its own look: color, marker shape and size, line style and width, fill or hatching, open or solid; it can also hide the series or read it on a right-hand Y axis.",
+    "info": "Click the series on the graph to change it. Which settings apply depends on the graph type: hatching needs a filled shape, line styles need lines. Differ by more than color (shape, dashes, hatching) when the figure may be printed in gray or read by color-blind people. A hidden series is only left out of the drawing: significance brackets and fits of the others are not recalculated."
+  },
+  "y2_label": {
+    "help": "Text beside the right-hand Y axis. Leave empty to name the series that are read on it; type a single space to hide it. For superscript type ^{…}, for subscript _{…}, and *asterisks* around a word for italics: CFU mL^{-1}, IC_{50}, *E. coli*.",
+    "info": "The right-hand axis appears when a series is assigned to it. Always give the unit, so a reader knows which axis a series belongs to."
+  },
+  "y2_min": {
+    "help": "Where the right-hand Y axis starts. Leave empty for automatic. Only used when a series is on the right.",
+    "info": "Two axes let the writer of a graph slide one series against the other: any two curves can be made to overlap or cross. Keep the automatic limits unless there is a reason you can state, and never read the crossing of two series on different axes as meaningful."
+  },
+  "y2_max": {
+    "help": "Where the right-hand Y axis ends. Leave empty for automatic. Only used when a series is on the right."
+  },
+  "y2_scale": {
+    "help": "Spacing of values along the right-hand Y axis. Only used when a series is on the right.",
+    "choices": {
+      "linear": "Equal distances mean equal differences. The default.",
+      "log10": "Equal distances mean equal ratios; each major tick is 10 times the previous one.",
+      "log2": "Each major tick is a doubling.",
+      "sqrt": "A milder compression than a log axis that can still show 0."
+    }
+  },
+  "minor_ticks": {
+    "help": "Adds short unlabelled ticks between the labelled ones on numeric axes.",
+    "info": "Helps a reader estimate values between labels. Logarithmic axes show their minor ticks without this option."
   }
 }

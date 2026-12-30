@@ -19,6 +19,41 @@ scripts/       make_samples.py, render_gallery.py
 
 Run the tests with `cd backend && .venv/bin/python -m pytest -q`.
 
+## Testing the desktop application
+
+`tests/e2e/desktop_e2e.py` drives the application the way a person does: every example and table type, Python and
+R analyses, matplotlib, ggplot2 and interactive graphs, figures (also from interactive graphs, with a time limit
+on “Composing…”), icons, PNG/PDF/SVG/PowerPoint/Word/Excel exports saved by the app, Connect to Claude (into a
+temporary folder, then talking to the MCP server it configured), reload and restart, a second start, and zoom.
+It needs `pip install playwright` only (no `playwright install`).
+
+```bash
+(cd frontend && npm run build)
+python tests/e2e/desktop_e2e.py --out /tmp/e2e                                   # the source, shown by Chrome
+python tests/e2e/desktop_e2e.py --app dist/analysis-ui/analysis-ui --out /tmp/e2e     # a frozen build
+python tests/e2e/desktop_e2e.py --out /tmp/e2e --only figure,zoom                 # some scenarios
+```
+
+On Linux and macOS it runs the launcher in browser mode and attaches to a Chrome over the DevTools protocol; on
+Windows it attaches to the app's own WebView2 window (`--app …\analysis-ui.exe`), and only there does it test the
+real zoom with real mouse and keyboard input. The report (`report.md`, `report.json`), a screenshot per step, the
+app's log and the exported files are in `--out`.
+
+In GitHub Actions:
+
+| workflow | what | when |
+|---|---|---|
+| `windows-test.yml` | Windows installer only, then the window test | by hand, or a push to `windows-test/**` |
+| `build-desktop.yml` | all installers; window test on Windows Full | by hand, or called for a release |
+| `release.yml` | draft release, build, publish if Windows Full passed | pushes to `main` with a new version |
+| `tests.yml` | the backend tests on Windows, macOS and Linux | pull requests that touch `backend/`, or by hand |
+
+```bash
+gh workflow run windows-test.yml --ref my-branch                     # -f edition=lite|both
+gh workflow run windows-test.yml -f reuse_run=<run id>               # same installer, new test script
+gh workflow run tests.yml -f os='["windows-latest"]'
+```
+
 ## 1. Writing a Python analysis
 
 ```python

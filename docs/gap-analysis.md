@@ -1,6 +1,6 @@
 # Gap analysis: what biology papers need vs. what Analysis UI does
 
-*Written for release 0.5.0; updated for 0.6.0.*
+*Written for release 0.5.0; updated for 0.6.0 and 0.12.0.*
 
 ## How this was done
 
@@ -79,6 +79,26 @@ Evidence used (retrieved from PubMed):
 | Bayesian alternative | JZS Bayes-factor t test |
 | Genomics result plots | MA plot and Manhattan plot |
 | Sample attrition | CONSORT-style flow diagram |
+
+## Gaps closed in 0.12.0
+
+| Gap | Added |
+|---|---|
+| Changing a graph where you see it | Click titles, axes, legend, data sets or empty space |
+| Per data set appearance | Symbol, line, fill pattern, open or solid, hide |
+| Two scales on one graph | Right-hand Y axis |
+| Species names and units in labels | Italic, superscript and subscript; minor ticks |
+| Evidence that the numbers are right | [Validation report](validation.md) |
+
+## Planned next
+
+- **Figure finishing** — image brightness, contrast, channel colour and merge;
+  connectors that stay attached; freehand shapes; schematic templates; own and
+  imported icons.
+- **More icons.**
+- **Drug discovery** — plate-reader import, own curve equations and global
+  fitting, drug-combination synergy, spider and swimmer plots; later binding
+  kinetics and pharmacokinetics.
 
 ## Gaps that remain
 

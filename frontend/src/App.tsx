@@ -7,6 +7,7 @@ import { AiImport, AiSettings, Assistant, useAiReady } from './components/Assist
 import { Board } from './components/Board'
 import { CommandPalette } from './components/CommandPalette'
 import { ExportAll } from './components/ExportAll'
+import { ZoomControl, zoomMenuEntries } from './components/ZoomControl'
 import { NewSchematicHost } from './components/NewSchematic'
 import { MethodsDialog } from './components/Methods'
 import { GraphView } from './components/GraphView'
@@ -143,6 +144,7 @@ export default function App() {
             { divider: true },
             { label: 'AI settings (API key)…', icon: 'sliders', onClick: () => setUi({ aiSettings: true }) },
             { label: 'Connect to Claude…', icon: 'link', hint: 'your account', onClick: () => setUi({ claudeConnect: true }) },
+            ...zoomMenuEntries(catalog.desktop),
           ]}><Icon name="folder" /> File <Icon name="down" size={12} /></MenuButton>
           <button className="btn ghost" onClick={() => file.current?.click()} title={aiOn && loadAiConfig().importWithAi ? 'Import a file (AI helps structure it)' : 'Import a file'}><Icon name="upload" /> Import</button>
           <button className={`btn ${ui.assistant ? 'accent-soft' : 'ghost'}`} onClick={() => setUi({ assistant: !ui.assistant })} title={`Assistant (${mac ? '⌘' : 'Ctrl'}+J)`}><Icon name="sparkle" /> Assistant</button>
@@ -180,6 +182,7 @@ export default function App() {
       {paste && <PasteDialog onClose={() => setPaste(false)} />}
       {ui.aiSettings && <AiSettings onClose={() => setUi({ aiSettings: false })} />}
       <ClaudeConnect />
+      <ZoomControl />
       {exportAll && <ExportAll onClose={() => setExportAll(false)} />}
       <NewSchematicHost />
       {methods && <MethodsDialog onClose={() => setMethods(false)} />}

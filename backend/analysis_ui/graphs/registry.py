@@ -25,7 +25,7 @@ from ..core.context import Context
 from ..core.dataset import excluded_frame, frame_to_r, jsonable, to_frame
 from ..core.errors import AnalysisError
 from ..core.registry import clean_options
-from . import axes, style
+from . import axes, markup, series, style
 
 log = logging.getLogger("analysis_ui")
 
@@ -114,6 +114,24 @@ def _label(user: str | None, default: str) -> str:
     return user.strip()        # a single space hides the label
 
 
+def _texts(d: GraphDef, o: dict) -> dict:
+    """The effective title and axis titles (markup as typed; "" = none drawn)."""
+    names = {opt["name"] for opt in d.options}
+    lab = o["_labels"]
+    return {"title": lab["title"], "x_label": lab["x"].strip() if "x_label" in names else "",
+            "y_label": lab["y"].strip() if "y_label" in names else "",
+            "y2_label": o["_y2"]["title"] if "_y2" in o else ""}
+
+
+def _rich_texts(o: dict, texts: dict) -> dict:
+    """``{string: runs}`` for every drawn label that has markup (for the ggplot2
+    engine; the Python engines parse the strings themselves)."""
+    strings = list(o["_labels"].values())
+    if "_y2" in o:
+        strings += [o["_y2"]["title"], *o["_y2"]["labels"]]
+    return {s: [list(r) for r in markup.parse(s)] for s in strings if markup.has_markup(s)}
+
+
 def _summary_request(d: GraphDef, given: dict | None) -> dict:
     """Requests with ``layout="summary"`` (pre-computed means): refuse the types
     that need individual values, and file an SD / SEM column sent as ``error``
@@ -142,6 +160,8 @@ def build_payload(spec: dict, data: dict | None) -> tuple[dict, dict]:
     if d is None:
         raise AnalysisError(f"Unknown graph type: {spec.get('type')}")
     opts = clean_options(d.options, _summary_request(d, spec.get("options")))
+    if "series_styles" in opts:
+        opts["series_styles"] = series.clean((spec.get("options") or {}).get("series_styles", opts["series_styles"]))
     df = to_frame(data)
     ctx = Context(df, opts, excluded=excluded_frame(data, df))
     ctx._labels = {o["name"]: o["label"] for o in d.options}
@@ -156,12 +176,22 @@ def build_payload(spec: dict, data: dict | None) -> tuple[dict, dict]:
         "y": _label(o.get("y_label"), prep.y_label),
         "legend": _label(o.get("legend_title"), prep.legend_title),
     }
+    # series styles, hidden series and the right-hand axis (before breaks and insets: they see what is drawn)
+    meta_series, series_features = series.apply(d.render_type, o, prep, bool(prep.computed.get("facets")))
     axes.resolve(d.render_type, o, prep.frames, prep.computed, prep.warnings)   # broken axes, inset
+    texts = _texts(d, o)
+    if o.get("minor_ticks"):                                   # linear axes (log axes have minor ticks already)
+        o["_minor"] = [a for a in ("x", "y") if f"{a}_scale" in o and o[f"{a}_scale"] in ("linear", "sqrt")]
+    rich = _rich_texts(o, texts)
+    if rich:
+        o["_rich"] = rich
     payload = {"type": d.render_type, "options": o, "frames": prep.frames,
                "computed": prep.computed}
-    meta = {"groups": [{"name": n, "color": c}
-                       for n, c in zip(o["_color_names"], o["_color_values"])],
+    meta = {"groups": [{"name": s["name"], "color": s["color"]} for s in meta_series],       # hidden ones included
+            "series": meta_series, "series_features": series_features, "texts": texts,
             "warnings": prep.warnings, "type": d.id}
+    if "_y2" in o:
+        meta["y2"] = {k: o["_y2"][k] for k in ("min", "max", "scale")}
     return payload, meta
 
 

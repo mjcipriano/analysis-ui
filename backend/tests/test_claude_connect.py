@@ -47,7 +47,7 @@ def test_missing_file_is_created(tmp_path):
     done = cc.add_to_claude(COMMAND, env, "linux")
     path = config(tmp_path)
     assert done == {"written": [str(path)], "backups": []}
-    assert json.loads(path.read_text()) == {"mcpServers": {"analysis-ui": {"command": COMMAND["command"], "args": []}}}
+    assert json.loads(path.read_text(encoding="utf-8")) == {"mcpServers": {"analysis-ui": {"command": COMMAND["command"], "args": []}}}
     if os.name == "posix":
         assert path.stat().st_mode & 0o777 == 0o600          # it may hold other servers' keys later
     assert not list(path.parent.glob(".aui-*"))               # no temporary file left
@@ -99,7 +99,7 @@ def test_a_file_that_cannot_be_merged_safely_is_left_alone(tmp_path, content):
 def test_empty_file_counts_as_empty(tmp_path):
     path = put(config(tmp_path), "  \n")
     cc.add_to_claude(COMMAND, linux_env(tmp_path), "linux")
-    assert json.loads(path.read_text())["mcpServers"]["analysis-ui"]
+    assert json.loads(path.read_text(encoding="utf-8"))["mcpServers"]["analysis-ui"]
 
 
 def test_remove_takes_only_our_entry(tmp_path):
@@ -121,7 +121,7 @@ def test_a_linked_configuration_stays_a_link(tmp_path):
     path.parent.mkdir(parents=True)
     path.symlink_to(real)
     cc.add_to_claude(COMMAND, linux_env(tmp_path), "linux")
-    assert path.is_symlink() and json.loads(real.read_text())["mcpServers"]["analysis-ui"]
+    assert path.is_symlink() and json.loads(real.read_text(encoding="utf-8"))["mcpServers"]["analysis-ui"]
 
 
 # ------------------------------------------------- where it is on Windows
@@ -152,7 +152,7 @@ def test_windows_store_package_without_a_standard_folder(tmp_path):
     (tmp_path / "Local" / "Packages" / "ClaudeHelper_abc").mkdir()
     assert live(tmp_path) == [STORE] and cc.claude_found(env, "win32")
     cc.add_to_claude(COMMAND, env, "win32")
-    assert json.loads((tmp_path / STORE).read_text())["mcpServers"]["analysis-ui"]
+    assert json.loads((tmp_path / STORE).read_text(encoding="utf-8"))["mcpServers"]["analysis-ui"]
     assert not (tmp_path / "Roaming").exists()
 
 
@@ -187,7 +187,7 @@ def test_windows_one_broken_file_means_nothing_is_written(tmp_path):
     put(tmp_path / STORE, "{broken")
     with pytest.raises(cc.ConfigError):
         cc.add_to_claude(COMMAND, env, "win32")
-    assert (tmp_path / STANDARD).read_text() == '{"mcpServers": {}}' and not backups(tmp_path / STANDARD)
+    assert (tmp_path / STANDARD).read_text(encoding="utf-8") == '{"mcpServers": {}}' and not backups(tmp_path / STANDARD)
 
 
 def test_windows_claude_data_folders(tmp_path):
@@ -350,7 +350,7 @@ def test_add_status_remove_and_download(claude_home):
     added = c.post("/api/claude/add", json={}, headers=SAME).json()
     assert added["status"] == "ok" and added["connected"] and added["current"] and len(added["written"]) == 1
     path = Path(added["written"][0])
-    assert claude_home in path.parents and json.loads(path.read_text())["mcpServers"]["analysis-ui"] == added["command"]
+    assert claude_home in path.parents and json.loads(path.read_text(encoding="utf-8"))["mcpServers"]["analysis-ui"] == added["command"]
     ext = c.get("/api/claude/extension")
     assert ext.status_code == 200 and "analysis-ui.mcpb" in ext.headers["content-disposition"]
     manifest = json.loads(zipfile.ZipFile(io.BytesIO(ext.content)).read("manifest.json"))
@@ -359,7 +359,7 @@ def test_add_status_remove_and_download(claude_home):
     assert removed["status"] == "ok" and not removed["connected"]
     put(path, "{oops")
     broken = c.post("/api/claude/add", json={}, headers=SAME).json()
-    assert broken["status"] == "error" and "not valid JSON" in broken["message"] and path.read_text() == "{oops"
+    assert broken["status"] == "error" and "not valid JSON" in broken["message"] and path.read_text(encoding="utf-8") == "{oops"
 
 
 def test_connect_endpoints_only_answer_the_app_on_this_computer(claude_home, monkeypatch):

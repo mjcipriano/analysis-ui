@@ -4,12 +4,17 @@
 .mixed_anova_classic <- function(d, within, between, factors, names, levmap, options, alpha) {
   aui_need("afex")
   corr <- aui_opt(options, "sphericity", "gg")
-  fit <- st_quiet(st_try(
-    afex::aov_ez(id = "subject", dv = "y", data = d, within = within,
+  run_afex <- function(data) st_quiet(st_try(
+    afex::aov_ez(id = "subject", dv = "y", data = data, within = within,
                  between = if (length(between)) between else NULL, type = 3, include_aov = FALSE,
                  anova_table = list(es = "ges", correction = "none")),
     "The repeated-measures ANOVA could not be computed for this design."))$value
-  s <- st_quiet(summary(fit))$value
+  fit <- run_afex(d)
+  # the ANOVA table of very small or very large values is computed on a rescaled
+  # copy (car's tests break down there); F, df and P do not depend on the unit
+  k <- st_scale_factor(d$y)
+  fit_table <- if (k == 1) fit else run_afex(transform(d, y = y * k))
+  s <- st_quiet(summary(fit_table))$value
   ut <- unclass(s$univariate.tests)
   ut <- ut[rownames(ut) != "(Intercept)", , drop = FALSE]
   terms <- rownames(ut)
@@ -24,7 +29,7 @@
     pc <- adj[, if (corr == "gg") "Pr(>F[GG])" else "Pr(>F[HF])"][hit]
     p <- ifelse(is.na(pc), p, pc)
   }
-  at <- as.data.frame(st_quiet(stats::anova(fit, es = "ges", correction = "none"))$value)
+  at <- as.data.frame(st_quiet(stats::anova(fit_table, es = "ges", correction = "none"))$value)
   ges <- at$ges[match(terms, rownames(at))]
   df1 <- ut[, "num Df"]; df2 <- ut[, "den Df"]
   f <- ut[, "F value"]
@@ -33,7 +38,7 @@
   aui_table("Repeated-measures ANOVA", data.frame(
     Source = st_pretty(terms, names),
     Type = ifelse(vapply(strsplit(terms, ":", fixed = TRUE), function(t) any(t %in% within), logical(1)), "Within", "Between"),
-    SS = ut[, "Sum Sq"], df = df1, SSe = ut[, "Error SS"], dfe = df2,
+    SS = ut[, "Sum Sq"] / k^2, df = df1, SSe = ut[, "Error SS"] / k^2, dfe = df2,
     F = f, eps = eps, p = p, stars = aui_stars(p), ges = ges, stringsAsFactors = FALSE),
     formats = c(p = "p", stars = "stars", df = "int", dfe = "int"),
     labels = c(Type = "Effect type", SSe = "SS error", dfe = "df error", eps = "\u03b5 applied", p = "P value", stars = "Summary",
@@ -100,7 +105,7 @@
   fit_with <- function(extra) {
     form <- stats::as.formula(paste("y ~", fixed, "+ (1 | subject)",
                                     if (length(extra)) paste0(" + ", paste0("(1 | ", extra, ")", collapse = " + ")) else ""))
-    st_quiet(st_with_sum_contrasts(lmerTest::lmer(form, data = d, REML = TRUE)))$value
+    st_lmer_units(st_quiet(st_with_sum_contrasts(lmerTest::lmer(form, data = d, REML = TRUE)))$value)
   }
   wanted <- .lmm_random_terms(within)
   used <- wanted

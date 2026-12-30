@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .. import markup
 from .base import PT, Plot, Z_FILL, Z_LINE, Z_POINT, Z_REF, esc, fmt, mix, point_style, rgba
 
 EM_FILL = 0.95                # font size as a fraction of the em unit of an "em" canvas
@@ -157,7 +158,7 @@ def ma_plot(p: Plot):
     status = df["status"].astype(str).to_numpy()
     counts = c.get("counts") or {}
     size, alpha = p.num("point_size", 3.0), p.num("point_alpha", 0.7)
-    xlab, ylab = esc(p.labels.get("x") or "Mean"), esc(p.labels.get("y") or "Log fold change")
+    xlab, ylab = markup.html(p.labels.get("x") or "Mean"), markup.html(p.labels.get("y") or "Log fold change")
     p.ref_lines()
     if o.get("show_thresholds", True):
         kw = dict(color=mix(p.ink, p.panel_bg, 0.45), lw=0.8)

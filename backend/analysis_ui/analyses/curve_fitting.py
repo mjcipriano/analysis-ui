@@ -176,7 +176,7 @@ def derived_values(fit: Fit, ci: dict | None = None) -> list[dict]:
         v0 = fn(dict(p, **fixed))
         grad = np.zeros(len(names))
         for i, nm in enumerate(names):
-            h = 1e-6 * max(abs(p[nm]), 1e-6)
+            h = 1e-6 * (abs(p[nm]) or 1e-6)          # relative: Km may be 1e-9 mol/L
             up, dn = dict(p, **fixed), dict(p, **fixed)
             up[nm] += h
             dn[nm] -= h
@@ -663,7 +663,8 @@ def _band_crossings(fit: Fit, y0: float, xhat: float, kind: str = "confidence") 
         for i in np.where(np.diff(np.sign(f)) != 0)[0]:
             try:
                 root = optimize.brentq(
-                    lambda v: float(fit.band([v], kind=kind)[band_idx][0]) - y0, g[i], g[i + 1])
+                    lambda v: float(fit.band([v], kind=kind)[band_idx][0]) - y0, g[i], g[i + 1],
+                    xtol=max(abs(g[i + 1] - g[i]) * 1e-10, 1e-300))
             except (ValueError, RuntimeError):
                 root = float(g[i])
             if root < xhat and not (below > root):

@@ -676,7 +676,7 @@ def _data_rds(df: pd.DataFrame) -> bytes:
             env["LC_ALL"] = "C.UTF-8"
         try:
             proc = subprocess.run([exe, "--vanilla", script], capture_output=True, text=True, timeout=180, env=env,
-                                  creationflags=NO_WINDOW)
+                                  encoding="utf-8", errors="replace", creationflags=NO_WINDOW)   # Windows: not cp1252
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise AnalysisError(f"R could not write the .rds file: {exc}") from None
         if proc.returncode != 0 or not os.path.exists(out_path):

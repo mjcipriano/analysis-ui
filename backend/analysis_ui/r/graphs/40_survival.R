@@ -50,15 +50,19 @@ render_survival <- function(ctx) {
                        data = med, linewidth = lw(0.8), linetype = "33", show.legend = FALSE))
     }
   }
-  add(geom_step(aes(x = .data$time, y = .data$surv, colour = .data$key, group = .data$key), data = curve,
-                direction = "hv", linewidth = lw(line_pt), show.legend = TRUE))
+  step_m <- aes(x = .data$time, y = .data$surv, colour = .data$key, group = .data$key)
+  if (is.null(ctx$series)) {
+    add(geom_step(step_m, data = curve, direction = "hv", linewidth = lw(line_pt), show.legend = TRUE))
+  } else layers <- c(layers, series_lines(ctx, geom_step, step_m, curve, line_pt, direction = "hv"))
   cens <- ctx$frames$censor
   if (opt_flag(o, "show_censors", TRUE) && has_rows(cens)) {
     cens <- keyed(cens)
     cens <- cens[is.finite(cens$time) & is.finite(cens$surv), , drop = FALSE]
     h <- max(3, line_pt * 2.2) / P$h * diff(ax_y$lim)            # tick half-height in data units
+    cens_pt <- if (is.null(ctx$series)) max(0.8, line_pt * 0.6)
+               else pmax(0.8, sty_each(ctx, cens$key, "line_width", line_pt) * 0.6)
     add(geom_segment(aes(x = .data$time, xend = .data$time, y = .data$surv - h, yend = .data$surv + h,
-                         colour = .data$key), data = cens, linewidth = lw(max(0.8, line_pt * 0.6)), show.legend = FALSE))
+                         colour = .data$key), data = cens, linewidth = lw(cens_pt), show.legend = FALSE))
   }
   p_label <- opt_chr(comp, "p_label", "")
   if (opt_flag(o, "show_p", TRUE) && nzchar(p_label)) {
@@ -86,6 +90,7 @@ render_survival <- function(ctx) {
   ax_x <- axis_on_page(ax_x, P$w, TRUE); ax_y <- axis_on_page(ax_y, P$h, FALSE)
   angle <- tick_angle(opt_chr(o, "x_tick_angle", "auto"))
   x_scale <- function() if (is.null(xbreaks)) axis_scale(ctx, ax_x) else axis_scale(ctx, ax_x, breaks = xbreaks, labels = fmt_num(xbreaks))
+  if (!is.null(ctx$series)) layers <- series_legend(layers, keys, line_glyph(ctx, line_pt))
   p <- ggplot() + ref_lines(ctx, ax_x, ax_y) + layers + x_scale() +
     (if (is.null(ybreaks)) axis_scale(ctx, ax_y) else axis_scale(ctx, ax_y, breaks = ybreaks, labels = fmt_num(ybreaks))) +
     colour_scales(ctx, keys, legend = legend, key_w = 2) +

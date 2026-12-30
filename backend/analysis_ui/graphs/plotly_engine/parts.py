@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from .base import PT, Plot, Z_FILL, contrast_text, esc, fmt
-from .categorical import edge_color
+from .categorical import Cell, _legend, body_style, edge_color
 
 
 # ===================================================================== pie
@@ -99,8 +99,12 @@ def count_bar(p: Plot):
     of = " of this category" if has_group else " of all"
     hover = [(f"<b>{esc(G[k])}</b> · {esc(X[k])}" if has_group else f"<b>{esc(X[k])}</b>")
              + f"<br>Count: {fmt(CNT[k])}<br>{fmt(PCT[k], 3)}%{of}" for k in range(len(df))]
+    styles = None
+    if p.series:
+        styles = [body_style(p, Cell(float(pos[k]), 1.0, str(G[k]), colors[k], np.array([])), alpha, outline, olw)
+                  for k in range(len(df))]
     p.bars(pos, base + V, width, base=base, colors=colors, alpha=alpha,
-           edge=[edge_color(outline, c, p.ink) for c in colors], lw=lw, keys=list(G), hovertext=hover)
+           edge=[edge_color(outline, c, p.ink) for c in colors], lw=lw, keys=list(G), hovertext=hover, styles=styles)
     has_text = any(T)
     if has_text:
         fs = p.fonts["tick"] * 0.9
@@ -118,9 +122,7 @@ def count_bar(p: Plot):
                 p.text(x, y, T[k], size=fs, xanchor="left" if p.flip else "center",
                        yanchor="middle" if p.flip else "bottom", xshift=3 * PT if p.flip else 0,
                        yshift=0 if p.flip else 1 * PT)
-    for g in gs:
-        col = p.color(g)
-        p.lg_patch(g, col, alpha, ec=edge_color(outline, col, p.ink) if lw > 0 else "none", lw=min(lw, 1.5))
+    _legend(p, gs, "patch", alpha=alpha, outline=outline, outline_width=olw)
     if not has_group:
         p.legend_auto = "none"
     p.cat_axis(xs)

@@ -5,6 +5,7 @@ import json
 import os
 import socket
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -44,23 +45,23 @@ def test_lock_file_roundtrip_and_stale_lock(tmp_path):
     assert desktop.running_instance(tmp_path) is None             # our own lock is not "another instance"
     # the lock of a process that is gone: nothing answers on its port
     free = desktop.choose_port(base=0, tries=1)
-    path.write_text(json.dumps({"pid": 999999, "port": free, "token": "x"}))
+    path.write_text(json.dumps({"pid": 999999, "port": free, "token": "x"}), encoding="utf-8")
     assert desktop.running_instance(tmp_path, timeout=0.5) is None
     desktop.remove_lock(tmp_path)                                 # not ours: stays
     assert path.exists()
     desktop.write_lock(tmp_path, 4321, "tok")
     desktop.remove_lock(tmp_path)
     assert not path.exists()
-    path.write_text("not json")
+    path.write_text("not json", encoding="utf-8")
     assert desktop.read_lock(tmp_path) is None
 
 
 def test_user_data_dir_per_platform(tmp_path):
     assert desktop.user_data_dir({"AUI_DATA_DIR": str(tmp_path)}) == tmp_path
     assert desktop.user_data_dir({"LOCALAPPDATA": r"C:\Users\me\AppData\Local", "USERPROFILE": r"C:\Users\me"}, "win32").name == "AnalysisUI"
-    assert str(desktop.user_data_dir({"HOME": "/Users/me"}, "darwin")) == "/Users/me/Library/Application Support/Analysis UI"
-    assert str(desktop.user_data_dir({"HOME": "/home/me"}, "linux")) == "/home/me/.local/share/analysis-ui"
-    assert str(desktop.user_data_dir({"HOME": "/home/me", "XDG_DATA_HOME": "/data"}, "linux")) == "/data/analysis-ui"
+    assert desktop.user_data_dir({"HOME": "/Users/me"}, "darwin").as_posix() == "/Users/me/Library/Application Support/Analysis UI"
+    assert desktop.user_data_dir({"HOME": "/home/me"}, "linux").as_posix() == "/home/me/.local/share/analysis-ui"
+    assert desktop.user_data_dir({"HOME": "/home/me", "XDG_DATA_HOME": "/data"}, "linux").as_posix() == "/data/analysis-ui"
 
 
 # ------------------------------------------------------------------ arguments
@@ -79,7 +80,7 @@ def test_arguments():
 # ------------------------------------------------------------------ finding R
 def _touch(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("")
+    path.write_text("", encoding="utf-8")
     return path
 
 
@@ -161,8 +162,8 @@ def test_browser_discovery_windows(tmp_path):
     env = {"ProgramFiles(x86)": r"C:\Program Files (x86)", "ProgramFiles": r"C:\Program Files", "LOCALAPPDATA": r"C:\Users\me\AppData\Local"}
     nothing = lambda name: None                                      # noqa: E731
     cands = plotly_export.browser_candidates("win32", env, tmp_path, nothing)
-    assert cands[0].endswith("Program Files (x86)/Microsoft/Edge/Application/msedge.exe")      # Edge first, then Chrome
-    assert [c.split("/")[-1] for c in cands[:6]] == ["msedge.exe"] * 3 + ["chrome.exe"] * 3
+    assert Path(cands[0]).as_posix().endswith("Program Files (x86)/Microsoft/Edge/Application/msedge.exe")      # Edge first, then Chrome
+    assert [Path(c).name for c in cands[:6]] == ["msedge.exe"] * 3 + ["chrome.exe"] * 3
     assert plotly_export.find_browser("win32", env, tmp_path, nothing) is None
     chrome = _touch(tmp_path / "C" / "Users" / "me" / "AppData" / "Local" / "Google" / "Chrome" / "Application" / "chrome.exe")
     assert plotly_export.find_browser("win32", env, tmp_path, nothing) == str(chrome)
@@ -229,7 +230,7 @@ def desktop_client(monkeypatch, tmp_path):
     desktop_api.state.take_pending()
     yield TestClient(app), desktop_api
     desktop_api.state.take_pending()
-    desktop_api.state.save_dialog = desktop_api.state.on_activate = desktop_api.state.on_quit = None
+    desktop_api.state.save_dialog = desktop_api.state.on_activate = desktop_api.state.on_quit = desktop_api.state.zoom = None
 
 
 def test_open_file_is_handed_to_the_web_app_once(desktop_client, tmp_path):
@@ -253,7 +254,7 @@ def test_second_start_activates_the_running_app(desktop_client, tmp_path):
     seen = []
     api.state.on_activate = lambda: seen.append("activated")
     data = tmp_path / "data.csv"
-    data.write_text("a,b\n1,2\n")
+    data.write_text("a,b\n1,2\n", encoding="utf-8")
     assert client.post("/api/desktop/activate", json={"token": "wrong", "open": [str(data)]}).status_code == 403
     assert seen == [] and api.state.take_pending() == []
     r = client.post("/api/desktop/activate", json={"token": api.state.token, "open": [str(data), str(tmp_path / "nope.csv")]}).json()
@@ -266,12 +267,12 @@ def test_second_start_activates_the_running_app(desktop_client, tmp_path):
 def test_save_through_the_native_dialog(desktop_client, tmp_path, monkeypatch):
     client, api = desktop_client
     monkeypatch.delenv("AUI_DESKTOP_SAVE_DIR", raising=False)
-    assert api.info() == {"native": False, "save_dialog": False}
+    assert api.info() == {"native": False, "save_dialog": False, "zoom": False}
     assert client.post("/api/desktop/save?name=fig.png", content=b"PNG").json()["status"] == "unavailable"      # → browser download
     asked = []
     api.state.save_dialog = lambda name: asked.append(name) or str(tmp_path / "chosen" / name)
     monkeypatch.setenv("AUI_DESKTOP", "native")
-    assert api.info() == {"native": True, "save_dialog": True}
+    assert api.info() == {"native": True, "save_dialog": True, "zoom": False}
     r = client.post("/api/desktop/save?name=Figure%201.png", content=b"\x89PNG data").json()
     assert r["status"] == "ok" and asked == ["Figure 1.png"] and (tmp_path / "chosen" / "Figure 1.png").read_bytes() == b"\x89PNG data"
     api.state.save_dialog = lambda name: None                                  # the user cancelled
@@ -294,6 +295,99 @@ def test_catalog_tells_the_web_app_about_the_desktop(monkeypatch):
     assert cat["desktop"] is None and cat["engines"]["r_hint"] == ""
     monkeypatch.setenv("AUI_DESKTOP", "browser")
     assert TestClient(app).get("/api/catalog").json()["desktop"]["native"] is False
+
+
+# ----------------------------------------------- zoom, and the debugging port
+def test_zoom_steps():
+    z = desktop.next_zoom
+    assert z(1.0, "in") == 1.1 and z(1.1, "in") == 1.25 and z(1.0, "out") == 0.9 and z(2.7, "reset") == 1.0
+    assert z(1.37, "in") == 1.5 and z(1.37, "out") == 1.25                  # a factor left by Ctrl+wheel
+    assert z(5.0, "in") == 5.0 and z(0.25, "out") == 0.25 and z(1.23, "get") == 1.23
+    assert z(1.0999999, "in") == 1.25                                       # floating point noise is not a step
+    with pytest.raises(ValueError):
+        z(1.0, "bigger")
+
+
+def test_zoom_endpoint(desktop_client):
+    client, api = desktop_client
+    assert client.post("/api/desktop/zoom", json={"action": "reset"}).json() == {"status": "unavailable"}
+    factor = [2.0]
+
+    def zoom(action):
+        factor[0] = desktop.next_zoom(factor[0], action)
+        return factor[0]
+
+    api.state.zoom = zoom
+    assert api.info()["zoom"] is True
+    assert client.post("/api/desktop/zoom", json={"action": "get"}).json() == {"status": "ok", "zoom": 2.0}
+    assert client.post("/api/desktop/zoom", json={"action": "reset"}).json()["zoom"] == 1.0
+    assert client.post("/api/desktop/zoom", json={"action": "huge"}).status_code == 422
+    assert client.post("/api/desktop/zoom", json={"action": "in"}, headers={"Origin": "https://example.com"}).status_code == 403
+    assert factor[0] == 1.0
+
+    def broken(action):
+        raise RuntimeError("the window is gone")
+
+    api.state.zoom = broken
+    assert client.post("/api/desktop/zoom", json={"action": "in"}).json()["status"] == "error"
+
+
+def test_window_zoom_per_platform():
+    window = object()                                                       # only used when it is called
+    assert callable(desktop.window_zoom(window, "win32")) and callable(desktop.window_zoom(window, "darwin"))
+    assert desktop.window_zoom(window, "linux") is None
+
+
+def test_debug_port_is_off_unless_asked_for():
+    assert desktop.debug_port({}) is None
+    assert desktop.debug_port({"AUI_DEBUG_PORT": "9222"}) == 9222
+    for bad in ("", "no", "80", "70000", "9222 --remote-allow-origins=*"):
+        assert desktop.debug_port({"AUI_DEBUG_PORT": bad}) is None, bad
+
+
+def test_alt_and_f10_alone_do_not_open_the_window_menu():
+    from types import SimpleNamespace as Key
+
+    def handled(value, control=False, shift=False):
+        event = Key(KeyValue=value, Control=control, Shift=shift, Handled=False)
+        desktop.keep_menu_closed(None, event)
+        return event.Handled
+
+    assert handled(0x12) and handled(0x79)                                  # Alt, F10
+    assert not handled(0x12, control=True)                                  # AltGr is Ctrl+Alt
+    assert not handled(0x12, shift=True) and not handled(0x79, shift=True)  # Shift+F10 is the context menu
+    assert not handled(0x73) and not handled(ord("A"))                      # Alt+F4, any other key
+
+
+def test_web_view_is_configured_once(monkeypatch):
+    """``configure_webview2`` against a stand-in for pywebview's WebView2 backend: no pinch zoom, no window menu."""
+    import types
+
+    calls = []
+
+    class EdgeChrome:
+        def on_webview_ready(self, sender, args):
+            calls.append("pywebview")
+
+    backend = types.ModuleType("webview.platforms.edgechromium")
+    backend.EdgeChrome = EdgeChrome
+    platforms = types.ModuleType("webview.platforms")
+    platforms.edgechromium = backend
+    monkeypatch.setitem(sys.modules, "webview", types.ModuleType("webview"))
+    monkeypatch.setitem(sys.modules, "webview.platforms", platforms)
+    monkeypatch.setitem(sys.modules, "webview.platforms.edgechromium", backend)
+    desktop.configure_webview2()
+    desktop.configure_webview2()                                            # a second call changes nothing
+    settings = types.SimpleNamespace(IsPinchZoomEnabled=True)
+    class Event(list):                                                      # a .NET event: "+=" subscribes
+        def __iadd__(self, handler):
+            self.append(handler)
+            return self
+
+    sender = types.SimpleNamespace(CoreWebView2=types.SimpleNamespace(Settings=settings), KeyDown=Event(), KeyUp=Event())
+    EdgeChrome().on_webview_ready(sender, types.SimpleNamespace(IsSuccess=True))
+    assert calls == ["pywebview"] and settings.IsPinchZoomEnabled is False
+    assert sender.KeyDown == [desktop.keep_menu_closed] and sender.KeyUp == [desktop.keep_menu_closed]
 
 
 # ------------------------------------------------------------- the smoke test

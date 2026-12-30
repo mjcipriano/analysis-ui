@@ -346,10 +346,11 @@ def predict(fit: dict, x0: np.ndarray, kind: str = "mean") -> tuple[np.ndarray, 
     return yhat, fit["tc"] * fit["syx"] * np.sqrt(var)
 
 
-def runs_test(resid: np.ndarray) -> dict:
+def runs_test(resid: np.ndarray, scale: float = 0.0) -> dict:
     """Wald–Wolfowitz runs test on the signs of residuals (ordered by X).
-    One-tailed exact P value: probability of this few runs or fewer."""
-    s = np.sign(resid[np.abs(resid) > 1e-12 * max(1.0, float(np.max(np.abs(resid))) if len(resid) else 1.0)])
+    One-tailed exact P value: probability of this few runs or fewer.
+    ``scale``: size of the Y values, below 1e-12 of which a residual is rounding noise."""
+    s = np.sign(resid[np.abs(resid) > 1e-12 * scale])
     n1, n2 = int(np.sum(s > 0)), int(np.sum(s < 0))
     out = {"above": n1, "below": n2, "runs": math.nan, "p": math.nan}
     if n1 == 0 or n2 == 0:
@@ -505,7 +506,8 @@ def linear_regression(ctx: Context) -> Results:
         sl.add_row(g=name, f=f["f"], dfn=1, dfd=f["df"], p=f["p"], stars=stars(f["p"]),
                    sig=("Significant" if f["p"] < alpha else "Not significant") if np.isfinite(f["p"]) else "")
     sl.note("F test of the null hypothesis that the slope is zero (equivalent to the two-tailed t test of the slope).")
-    perfect = [n for n, f in fits.items() if f["df"] > 0 and f["rss"] <= 1e-20 * max(1.0, f["ybar"] ** 2)]
+    perfect = [n for n, f in fits.items()
+               if f["df"] > 0 and f["rss"] <= 1e-20 * float(np.mean(np.asarray(sets[n][1]) ** 2))]
     if perfect:
         r.warn("The points lie exactly on a line for: " + ", ".join(perfect) + ". Standard errors are zero and "
                "P values are not meaningful.")
@@ -516,8 +518,8 @@ def linear_regression(ctx: Context) -> Results:
                       ("runs", "Number of runs", "int"), ("p", "P value (runs test)", "p"),
                       ("dev", "Deviation from linearity", "text")])
         for name, f in fits.items():
-            x = sets[name][0]
-            rn = runs_test(f["resid"][np.argsort(x, kind="stable")])
+            x, y = sets[name]
+            rn = runs_test(f["resid"][np.argsort(x, kind="stable")], float(np.max(np.abs(y))))
             rt.add_row(g=name, dev=("Significant" if rn["p"] < alpha else "Not significant") if np.isfinite(rn["p"]) else "not tested", **rn)
         rt.note("A run is a series of consecutive points (ordered by X) on the same side of the line. "
                 "One-tailed exact P value: the chance of so few runs if the points were randomly scattered around "

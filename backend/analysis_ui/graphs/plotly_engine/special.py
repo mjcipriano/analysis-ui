@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import PT, Plot, Z_FILL, Z_LINE, Z_POINT, Z_REF, esc, fmt, mix, point_style, rgba, tidy_labels
+from .. import markup
+from .base import LINE_STYLES, PT, Plot, Z_FILL, Z_LINE, Z_POINT, Z_REF, esc, fmt, mix, point_style, rgba, tidy_labels
 from .categorical import edge_color
 
 
@@ -74,9 +75,11 @@ def roc(p: Plot):
         auc = f"<br>AUC = {cv['auc']:.3f}" if cv.get("auc") is not None else ""
         if cv.get("lo") is not None and cv.get("hi") is not None and auc:
             auc += f" (95% CI {cv['lo']:.3f} – {cv['hi']:.3f})"
-        p.line(f, t, col, lw, z=Z_LINE, key=name, note=False, cliponaxis=False,
+        s = p.sty(name)
+        glw, pat = s.get("line_width", lw), LINE_STYLES[s.get("line_style", "solid")]
+        p.line(f, t, col, glw, z=Z_LINE, key=name, note=False, cliponaxis=False, pattern=pat,
                hover=f"<b>{esc(name)}</b><br>Sensitivity: %{{y{f3}<br>1 − Specificity: %{{x{f3}{auc}<extra></extra>")
-        p.lg_line(cv.get("label") or name if o.get("show_auc", True) else name, col, lw, key=name)
+        p.lg_line(cv.get("label") or name if o.get("show_auc", True) else name, col, glw, pat, key=name)
     p.num_axis("x", None, lo=0.0, hi=top, pad_lo=0.015, pad_hi=0.015)
     p.num_axis("y", None, lo=0.0, hi=top, pad_lo=0.015, pad_hi=0.015)
     p.panel.x.user_angle = True
@@ -94,7 +97,7 @@ def volcano(p: Plot):
     status = df["status"].astype(str).to_numpy()
     counts = c.get("counts") or {}
     size, alpha = p.num("point_size", 3.5), p.num("point_alpha", 0.75)
-    xlab = esc(p.labels.get("x") or "Effect")
+    xlab = markup.html(p.labels.get("x") or "Effect")
     p.ref_lines()
     if o.get("show_thresholds", True):
         kw = dict(color=mix(p.ink, p.panel_bg, 0.45), lw=0.8, pattern=(4, 3))
@@ -142,7 +145,7 @@ def forest(p: Plot):
     col = p.color("Estimate")
     lw = p.num("line_width", 1.4)
     rows = np.arange(n, dtype=float)
-    xlab = esc(p.labels.get("x") or "Estimate")
+    xlab = markup.html(p.labels.get("x") or "Estimate")
     ref = c.get("ref_line")
     try:
         ref = float(ref) if ref is not None else None

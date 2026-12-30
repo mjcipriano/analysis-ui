@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .base import (Plot, Z_FILL, Z_LINE, Z_POINT, Z_SUMMARY, beeswarm, kde_curve, mix,
+from matplotlib.patches import Polygon, Rectangle
+
+from .base import (HATCHES, LINE_STYLES, Plot, Z_FILL, Z_LINE, Z_POINT, Z_SUMMARY, beeswarm, kde_curve, mix,
                    point_style, rgba)
 
 UP_COLOR, DOWN_COLOR = "#D7402B", "#2C6FBB"
@@ -93,23 +95,66 @@ def edge_color(outline: str, color: str, ink: str) -> str:
     return {"match": color, "black": ink, "white": "#FFFFFF"}.get(outline, "none")
 
 
+def body_style(p: Plot, c: Cell, alpha: float, outline: str, outline_width: float) -> dict:
+    """Fill, outline and hatching of the bar / box / violin of one cell."""
+    s = p.sty(c.key)
+    ec = edge_color(outline, c.color, p.ink)
+    lw = outline_width if outline != "none" else 0.0
+    if "edge" in s:                                  # unfilled, or its own outline style / width
+        ec = s["edge"]
+        lw = s.get("outline_width") or (lw if lw > 0 else 1.2)
+    return {"face": rgba(c.color, 0.0 if s.get("open") else alpha), "ec": ec, "lw": lw,
+            "ls": LINE_STYLES[s.get("outline_style", "solid")],
+            "hatch": HATCHES.get(s.get("pattern")), "hatch_color": s.get("hatch")}
+
+
+def hatch_polygon(p: Plot, c, v, style: dict, zorder: float):
+    p.ax.add_patch(Polygon(np.column_stack(p.xy(np.asarray(c, dtype=float), np.asarray(v, dtype=float))),
+                           closed=True, facecolor="none", edgecolor=style["hatch_color"], hatch=style["hatch"],
+                           linewidth=0, zorder=zorder))
+
+
 def draw_bars(p: Plot, cells: list[Cell], base: float, width_frac: float, alpha: float, outline: str,
               outline_width: float):
     cells = [c for c in cells if np.isfinite(c.center)]
     if not cells:
         return
     lw = outline_width if outline != "none" else 0.0
-    p.bars([c.pos for c in cells], [c.center for c in cells], [c.slot * width_frac for c in cells], base=base,
-           color=[rgba(c.color, alpha) for c in cells],
-           edgecolor=[edge_color(outline, c.color, p.ink) for c in cells] if lw > 0 else "none",
-           linewidth=lw, zorder=Z_FILL)
-    for c in cells:
-        c.raise_top(c.center, base)
+    bases = p.bar_bases([c.key for c in cells], base)
+    args = ([c.pos for c in cells], [c.center for c in cells], [c.slot * width_frac for c in cells])
+    if not p.series:
+        p.bars(*args, base=bases, color=[rgba(c.color, alpha) for c in cells],
+               edgecolor=[edge_color(outline, c.color, p.ink) for c in cells] if lw > 0 else "none",
+               linewidth=lw, zorder=Z_FILL)
+    else:
+        styled_bars(p, cells, args, bases, alpha, outline, outline_width)
+    for c, b in zip(cells, np.broadcast_to(np.asarray(bases, dtype=float), (len(cells),))):
+        c.raise_top(c.center, b)
+
+
+def styled_bars(p: Plot, cells: list[Cell], args: tuple, bases, alpha: float, outline: str, outline_width: float):
+    styles = [body_style(p, c, alpha, outline, outline_width) for c in cells]
+    bars = p.bars(*args, base=bases, color=[s["face"] for s in styles],
+                  edgecolor=[s["ec"] for s in styles], linewidth=[s["lw"] for s in styles], zorder=Z_FILL)
+    for patch, s in zip(bars.patches, styles):
+        patch.set_linestyle(s["ls"])
+        if s["hatch"]:
+            p.ax.add_patch(Rectangle(patch.get_xy(), patch.get_width(), patch.get_height(), facecolor="none",
+                                     edgecolor=s["hatch_color"], hatch=s["hatch"], linewidth=0, zorder=Z_FILL + 0.05))
 
 
 def draw_errors(p: Plot, cells: list[Cell], cap_frac: float, lw: float, color=None, direction: str = "both"):
     if not cells:
         return
+    widths = [p.sty(c.key).get("line_width", lw) for c in cells]
+    if len(set(widths)) > 1:                         # one pass per thickness
+        for w in sorted(set(widths)):
+            _errors(p, [c for c, v in zip(cells, widths) if v == w], cap_frac, w, color, direction)
+    else:
+        _errors(p, cells, cap_frac, widths[0], color, direction)
+
+
+def _errors(p: Plot, cells: list[Cell], cap_frac: float, lw: float, color, direction: str):
     colors = color if color is not None else [c.color for c in cells]
     p.errorbars([c.pos for c in cells], [c.center for c in cells], [c.lo for c in cells], [c.hi for c in cells],
                 cap=0.0, lw=lw, color=colors, direction=direction)
@@ -137,14 +182,23 @@ def draw_center_lines(p: Plot, cells: list[Cell], width_frac: float, lw: float, 
         return
     h = np.array([c.slot * width_frac / 2 for c in cells])
     pos, cen = np.array([c.pos for c in cells]), np.array([c.center for c in cells])
+    kw = {}
+    styles = [p.sty(c.key) for c in cells]
+    if any("line_width" in s or "line_style" in s for s in styles):
+        lw = [max(s["line_width"] * 1.5, 1.2) if "line_width" in s else lw for s in styles]
+        kw["linestyles"] = [LINE_STYLES[s.get("line_style", "solid")] for s in styles]
     p.segments(pos - h, cen, pos + h, cen, colors=color if color is not None else [c.color for c in cells],
-               linewidths=lw, zorder=Z_SUMMARY)
+               linewidths=lw, zorder=Z_SUMMARY, **kw)
     for c in cells:
         c.raise_top(c.center)
 
 
 def cell_style(p: Plot, c: Cell, on_fill: bool = False, size: float | None = None, alpha: float | None = None):
-    return point_style(p.opt("point_shape", "circle"), c.color, p.num("point_size", 5) if size is None else size,
+    s = p.sty(c.key)
+    if "size" in s:                                  # ``size`` given: the small replicates of a means plot
+        size = s["size"] if size is None else max(s["size"] * size / max(p.num("point_size", 6), 0.1), 1.0)
+    return point_style(s.get("shape") or p.opt("point_shape", "circle"), c.color,
+                       p.num("point_size", 5) if size is None else size,
                        p.num("point_alpha", 0.9) if alpha is None else alpha, p.opt("point_color", "group"),
                        ink=p.ink, on_fill=on_fill)
 
@@ -166,7 +220,7 @@ def draw_points(p: Plot, cells: list[Cell], layout: str, half: float | None = No
     def emit(offsets: dict):
         by_color: dict = {}
         for c in cells:
-            by_color.setdefault(c.color, []).append(c)
+            by_color.setdefault((c.color, c.key) if p.series else c.color, []).append(c)
         for group in by_color.values():
             pos = np.concatenate([c.pos + offset + offsets[c.index] for c in group])
             p.scatter(pos, np.concatenate([c.values for c in group]), styles[group[0].index], zorder=zorder)
@@ -214,13 +268,15 @@ def box_stats(v: np.ndarray, mode: str) -> dict:
 
 def draw_boxes(p: Plot, cells: list[Cell], *, whiskers: str = "tukey", outliers: bool = True, mean: bool = False,
                notch: bool = False, width_frac: float = 0.6, alpha: float = 0.6, outline: str = "match",
-               outline_width: float = 1.0, caps: bool = True, zorder=Z_FILL):
+               outline_width: float = 1.0, caps: bool = True, zorder=Z_FILL, styled: bool = True):
     cells = [c for c in cells if len(c.values)]
     if not cells:
         return
     lw = max(outline_width, 0.0) if outline != "none" else 0.0
     line_lw = lw if lw > 0 else 1.0
     shapes, faces, edges = [], [], []
+    styled = styled and bool(p.series)
+    widths, dashes, hatches, whisker_lw = [], [], [], []
     W = {"c0": [], "v0": [], "c1": [], "v1": [], "col": []}       # whiskers and caps
     M = {"c0": [], "v0": [], "c1": [], "v1": [], "col": []}       # medians
     out_c, out_v, out_col, mean_c, mean_v = [], [], [], [], []
@@ -229,6 +285,9 @@ def draw_boxes(p: Plot, cells: list[Cell], *, whiskers: str = "tukey", outliers:
         w = c.slot * width_frac
         l, r = c.pos - w / 2, c.pos + w / 2
         ec = edge_color(outline, c.color, p.ink)
+        bs = body_style(p, c, alpha, outline, outline_width) if styled else None
+        if bs:
+            ec = bs["ec"]
         line_col = c.color if ec == "none" else ec
         med_half = w / 2
         if notch and len(c.values) > 1 and s["q3"] > s["q1"]:
@@ -239,9 +298,15 @@ def draw_boxes(p: Plot, cells: list[Cell], *, whiskers: str = "tukey", outliers:
                            [s["q1"], s["q1"], nlo, s["med"], nhi, s["q3"], s["q3"], nhi, s["med"], nlo]))
         else:
             shapes.append(([l, r, r, l], [s["q1"], s["q1"], s["q3"], s["q3"]]))
-        faces.append(rgba(c.color, alpha))
+        faces.append(bs["face"] if bs else rgba(c.color, alpha))
         edges.append(ec)
+        if bs:
+            widths.append(bs["lw"]); dashes.append(bs["ls"])
+            if bs["hatch"]:
+                hatches.append((shapes[-1], bs))
         cap = w * 0.22 if caps else 0.0
+        if bs:
+            whisker_lw += [bs["lw"] if bs["lw"] > 0 else 1.0] * (4 if cap else 2)
         for a, b in ((s["lo"], s["q1"]), (s["q3"], s["hi"])):
             W["c0"].append(c.pos); W["v0"].append(a); W["c1"].append(c.pos); W["v1"].append(b); W["col"].append(line_col)
         if cap:
@@ -257,9 +322,16 @@ def draw_boxes(p: Plot, cells: list[Cell], *, whiskers: str = "tukey", outliers:
         if mean:
             mean_c.append(c.pos); mean_v.append(float(np.mean(c.values)))
         c.raise_top(s["hi"], c.values.max() if outliers else s["hi"])
-    p.polys(shapes, facecolors=faces, edgecolors=edges if lw > 0 else "none", linewidths=lw, zorder=zorder,
-            joinstyle="miter")
-    p.segments(W["c0"], W["v0"], W["c1"], W["v1"], colors=W["col"], linewidths=line_lw, zorder=zorder + 0.1)
+    if styled:
+        p.polys(shapes, facecolors=faces, edgecolors=edges, linewidths=widths, linestyles=dashes, zorder=zorder,
+                joinstyle="miter")
+        for shape, bs in hatches:
+            hatch_polygon(p, *shape, bs, zorder + 0.05)
+    else:
+        p.polys(shapes, facecolors=faces, edgecolors=edges if lw > 0 else "none", linewidths=lw, zorder=zorder,
+                joinstyle="miter")
+    p.segments(W["c0"], W["v0"], W["c1"], W["v1"], colors=W["col"], linewidths=whisker_lw if styled else line_lw,
+               zorder=zorder + 0.1)
     p.segments(M["c0"], M["v0"], M["c1"], M["v1"], colors=M["col"], linewidths=max(line_lw * 1.6, 1.6),
                zorder=zorder + 0.2)
     if out_c:
@@ -285,6 +357,8 @@ def draw_violins(p: Plot, cells: list[Cell], *, inner: str = "box", scale: str =
     peak = max((k[1].max() for k in curves.values() if k is not None), default=1.0) or 1.0
     nmax = max(len(c.values) for c in cells)
     shapes, faces, edges = [], [], []
+    styled = bool(p.series)
+    widths, dashes, hatches = [], [], []
     Q = {"c0": [], "v0": [], "c1": [], "v1": [], "col": [], "ls": []}
     flat = {"c0": [], "v0": [], "c1": [], "v1": [], "col": []}
     inner_cells = []
@@ -308,8 +382,14 @@ def draw_violins(p: Plot, cells: list[Cell], *, inner: str = "box", scale: str =
         left = centre - hw if side <= 0 else np.full_like(hw, centre)
         right = centre + hw if side >= 0 else np.full_like(hw, centre)
         shapes.append((np.concatenate([left, right[::-1]]), np.concatenate([grid, grid[::-1]])))
-        faces.append(rgba(c.color, alpha))
-        edges.append(ec)
+        if styled:
+            bs = body_style(p, c, alpha, outline, outline_width)
+            faces.append(bs["face"]); edges.append(bs["ec"]); widths.append(bs["lw"]); dashes.append(bs["ls"])
+            if bs["hatch"]:
+                hatches.append((shapes[-1], bs))
+        else:
+            faces.append(rgba(c.color, alpha))
+            edges.append(ec)
         c.raise_top(grid.max())
         if inner == "quartiles":
             qs = np.percentile(c.values, [25, 50, 75])
@@ -320,8 +400,14 @@ def draw_violins(p: Plot, cells: list[Cell], *, inner: str = "box", scale: str =
                 Q["col"].append(p.ink if outline == "black" else p.accent(c.color, 0.45))
         elif inner in ("box", "mean_sd"):
             inner_cells.append(c)
-    p.polys(shapes, facecolors=faces, edgecolors=edges if lw > 0 else "none", linewidths=lw, zorder=Z_FILL,
-            joinstyle="round")
+    if styled:
+        p.polys(shapes, facecolors=faces, edgecolors=edges, linewidths=widths, linestyles=dashes, zorder=Z_FILL,
+                joinstyle="round")
+        for shape, bs in hatches:
+            hatch_polygon(p, *shape, bs, Z_FILL + 0.05)
+    else:
+        p.polys(shapes, facecolors=faces, edgecolors=edges if lw > 0 else "none", linewidths=lw, zorder=Z_FILL,
+                joinstyle="round")
     if flat["c0"]:
         p.segments(flat["c0"], flat["v0"], flat["c1"], flat["v1"], colors=flat["col"], linewidths=max(lw, 1.2),
                    zorder=Z_FILL)
@@ -397,15 +483,23 @@ def _legend(p: Plot, keys: list[str], kind: str, *, alpha: float = 1.0, auto: st
     """One legend entry per colour key."""
     for k in keys:
         col = p.color(k)
+        s = p.sty(k)
         if kind == "patch":
             outline = kw.get("outline", "match")
             lw = kw.get("outline_width", 1.0) if outline != "none" else 0.0
-            p.lg_patch(k, col, alpha, ec=edge_color(outline, col, p.ink) if lw > 0 else "none", lw=min(lw, 1.5))
+            if not s:
+                p.lg_patch(k, col, alpha, ec=edge_color(outline, col, p.ink) if lw > 0 else "none", lw=min(lw, 1.5))
+            else:
+                bs = body_style(p, Cell(0.0, 1.0, k, col, np.array([])), alpha, outline, lw)
+                p.lg_patch(k, col, bs["face"][3], ec=bs["ec"] if bs["lw"] > 0 else "none", lw=min(bs["lw"], 2.0),
+                           ls=bs["ls"], hatch=bs["hatch"], hatch_color=bs["hatch_color"])
         elif kind == "point":
-            p.lg_point(k, point_style(p.opt("point_shape", "circle"), col, min(p.num("point_size", 5), 9),
+            p.lg_point(k, point_style(s.get("shape") or p.opt("point_shape", "circle"), col,
+                                      min(s.get("size") or p.num("point_size", 5), 9 if "size" not in s else 14),
                                       1.0, p.opt("point_color", "group"), ink=p.ink))
         else:
-            p.lg_line(k, col, kw.get("lw", 1.5), st=kw.get("st", {}).get(k))
+            p.lg_line(k, col, s.get("line_width", kw.get("lw", 1.5)), ls=LINE_STYLES[s.get("line_style", "solid")],
+                      st=kw.get("st", {}).get(k))
     p.legend_auto = auto
 
 
@@ -482,7 +576,7 @@ def raincloud(p: Plot):
                  width_frac=0.42, alpha=alpha, outline="match", outline_width=1.0, side=s, offset=0.07 * s, cut=1.0)
     if p.opt("show_box", True):
         draw_boxes(p, cells, whiskers="tukey", outliers=False, width_frac=0.09, alpha=min(alpha + 0.2, 1.0),
-                   outline="match", outline_width=1.0, caps=False, zorder=Z_LINE)
+                   outline="match", outline_width=1.0, caps=False, zorder=Z_LINE, styled=False)
     draw_points(p, cells, "jitter", half=0.10, offset=-0.20 * s)
     _legend(p, groups, "patch", alpha=alpha, auto="none")
     _wrap_up(p, cells, groups, excluded_offset=-0.20 * s)
@@ -542,10 +636,13 @@ def grouped_bar(p: Plot):
         if ok:
             lw = olw if outline != "none" else 0.0
             tops = np.array(bases) + np.array([c.center for c in ok])
-            p.bars([c.pos for c in ok], tops, [c.slot * wf for c in ok], base=np.array(bases),
-                   color=[rgba(c.color, alpha) for c in ok],
-                   edgecolor=[edge_color(outline, c.color, p.ink) for c in ok] if lw > 0 else "none",
-                   linewidth=lw, zorder=Z_FILL)
+            args = ([c.pos for c in ok], tops, [c.slot * wf for c in ok])
+            if p.series:
+                styled_bars(p, ok, args, np.array(bases), alpha, outline, olw)
+            else:
+                p.bars(*args, base=np.array(bases), color=[rgba(c.color, alpha) for c in ok],
+                       edgecolor=[edge_color(outline, c.color, p.ink) for c in ok] if lw > 0 else "none",
+                       linewidth=lw, zorder=Z_FILL)
     else:
         base = p.bar_base([c.center for c in cells] + [c.lo for c in cells])
         draw_bars(p, cells, base, wf, alpha, outline, olw)
@@ -610,12 +707,13 @@ def interaction_line(p: Plot):
     for g in gs:
         mine = sorted((c for c in cells if c.key == g and np.isfinite(c.center)), key=lambda c: c.pos)
         col = p.color(g)
-        st = point_style(p.opt("point_shape", "circle"), col, p.num("point_size", 6), 1.0,
-                         p.opt("point_color", "group"), ink=p.ink)
+        s = p.sty(g)
+        st = point_style(s.get("shape") or p.opt("point_shape", "circle"), col, s.get("size") or p.num("point_size", 6),
+                         1.0, p.opt("point_color", "group"), ink=p.ink)
         styles[g] = st
         if mine:
-            p.line([c.pos for c in mine], [c.center for c in mine], color=col, linewidth=lw, zorder=Z_LINE,
-                   solid_joinstyle="round")
+            p.line([c.pos for c in mine], [c.center for c in mine], color=col, linewidth=s.get("line_width", lw),
+                   linestyle=LINE_STYLES[s.get("line_style", "solid")], zorder=Z_LINE, solid_joinstyle="round")
             draw_errors(p, mine, p.num("error_cap", 0.25), p.num("error_width", 1.0))
             p.scatter([c.pos for c in mine], [c.center for c in mine], st, zorder=Z_SUMMARY + 0.1)
             for c in mine:
@@ -624,7 +722,8 @@ def interaction_line(p: Plot):
         draw_points(p, cells, "swarm", half=min(0.06, 0.4 / ng), size=max(p.num("point_size", 6) * 0.55, 1.5),
                     alpha=min(p.num("point_alpha", 0.9), 0.55), zorder=Z_LINE - 0.2)
     for g in gs:
-        p.lg_line(g, p.color(g), lw, st=styles[g])
+        s = p.sty(g)
+        p.lg_line(g, p.color(g), s.get("line_width", lw), ls=LINE_STYLES[s.get("line_style", "solid")], st=styles[g])
     _wrap_up(p, cells, xs, grouped=True, brackets=False)
 
 

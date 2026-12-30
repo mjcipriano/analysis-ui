@@ -2,6 +2,10 @@
 # data: value (numeric), group (factor)
 
 .oneway_tests <- function(value, group) {
+  # work on the differences from the first value: with many constant leading
+  # digits (NIST SmLs07-09) sums of the raw values would lose a further digit
+  origin <- value[1]
+  value <- value - origin
   n <- as.numeric(tapply(value, group, length))
   mu <- as.numeric(tapply(value, group, mean))
   v <- as.numeric(tapply(value, group, stats::var))
@@ -9,7 +13,7 @@
   grand <- mean(value)
   ssb <- sum(n * (mu - grand)^2)
   ssw <- sum((value - stats::ave(value, group))^2)
-  list(n = n, mean = mu, var = v, k = k, N = N, ssb = ssb, ssw = ssw, sst = ssb + ssw,
+  list(n = n, mean = mu + origin, var = v, k = k, N = N, ssb = ssb, ssw = ssw, sst = ssb + ssw,
        dfb = k - 1, dfw = N - k)
 }
 

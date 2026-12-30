@@ -6,10 +6,10 @@ SHAPE_CYCLE <- c(16, 15, 17, 18, 1, 0, 2, 5)
 # shared tail of every graph with two numeric axes
 xy_assemble <- function(ctx, ax_x, ax_y, layers, legend, keys, key_labels = NULL, key_w = 1, extra_cols = NULL,
                         scales = list(), coord = NULL, theme_extra = NULL, dark = TRUE,
-                        x_breaks = NULL, y_breaks = NULL, y_scale = NULL) {
+                        x_breaks = NULL, y_breaks = NULL, y_scale = NULL, glyph = NULL) {
   parts <- list(y_scale = y_scale, ax_x = ax_x, ax_y = ax_y, layers = layers, legend = legend, keys = keys, key_labels = key_labels,
                 key_w = key_w, extra_cols = extra_cols, scales = scales, coord = coord, theme_extra = theme_extra,
-                dark = dark, x_breaks = x_breaks, y_breaks = y_breaks)
+                dark = dark, x_breaks = x_breaks, y_breaks = y_breaks, glyph = glyph)
   if (isTRUE(ctx$collect)) parts else xy_finish(ctx, parts)
 }
 
@@ -28,7 +28,9 @@ xy_finish <- function(ctx, parts) {
         else if (free_y) list(free_axis_scale(ctx, ax_y), facet_limits(panel_axes("ax_y"), "y", Fc$levels))
         else axis_scale(ctx, ax_y, breaks = parts$y_breaks, labels = if (!is.null(parts$y_breaks)) fmt_num(parts$y_breaks))
   coord <- parts$coord %||% coord_cartesian(xlim = if (!free_x) ax_x$lim, ylim = if (!free_y) ax_y$lim, expand = FALSE)
-  plot <- ggplot() + ref_lines(ctx, ax_x, ax_y) + parts$layers + sx + sy +
+  layers <- parts$layers
+  if (!is.null(ctx$series) && !is.null(parts$glyph)) layers <- series_legend(layers, keys, parts$glyph)
+  plot <- ggplot() + ref_lines(ctx, ax_x, ax_y) + layers + sx + sy +
     colour_scales(ctx, keys, labels = parts$key_labels, extra = c(if (parts$dark) dark_extra(ctx, keys), parts$extra_cols),
                   legend = parts$legend, key_w = parts$key_w) + parts$scales +
     coord + (if (!is.null(Fc)) facet_layers(ctx)) +
@@ -116,7 +118,20 @@ render_xy <- function(ctx) {
   add <- function(...) layers <<- c(layers, list(...))
   lt_map <- style == "auto"
   lt_const <- switch(style, dashed = "42", dotted = "13", "solid")
+  # "auto" shapes and dashes follow the position of a series in the full list, hidden ones included
+  place <- vapply(keys, function(k) as.numeric(comp$series_index[[k]] %||% (match(k, keys) - 1)), numeric(1))
+  auto_dash <- stats::setNames(LINETYPES[place %% length(LINETYPES) + 1], keys)
+  series_dash <- function(k) {
+    s <- sty(ctx, k)$line_style
+    if (!is.null(s)) unname(SERIES_DASH[s]) else if (lt_map) unname(auto_dash[k]) else lt_const
+  }
   line_geom <- function(geom, data, mapping, ...) {
+    if (!is.null(ctx$series)) {                        # one layer per series: its own thickness and dashes
+      args <- list(...); args$show.legend <- FALSE
+      return(lapply(unique(as.character(data$key)), function(k) do.call(geom, c(list(
+        mapping, data = data[as.character(data$key) == k, , drop = FALSE],
+        linewidth = lw(sty(ctx, k)$line_width %||% line_pt), linetype = series_dash(k)), args))))
+    }
     if (lt_map) { mapping$linetype <- quote(.data$key); geom(mapping, data = data, linewidth = lw(line_pt), ...) }
     else geom(mapping, data = data, linewidth = lw(line_pt), linetype = lt_const, ...)
   }
@@ -162,7 +177,12 @@ render_xy <- function(ctx) {
   d_pt <- opt_num(o, "point_size", 6)
   spec <- marker_spec(ctx, mode = "group")
   point_layer <- function(df, spec, show.legend) {
-    if (shape_opt == "auto" && !bubbles) {
+    if (shape_opt == "auto" && !bubbles && !is.null(ctx$series)) {
+      for (k in keys) if (is.null(ctx$series[[k]]$shape)) spec$ctx$series[[k]]$shape <-
+          SERIES_SHAPES[place[[k]] %% length(SERIES_SHAPES) + 1]
+      spec$args$shape <- "circle"
+      marker_layer(spec, df, show.legend = show.legend)
+    } else if (shape_opt == "auto" && !bubbles) {
       geom_point(aes(x = .data$x, y = .data$y, colour = .data$key, shape = .data$key), data = df,
                  size = pt_size(d_pt, 16), stroke = max(0.6, min(d_pt / 6, 1.6)) / 1.417, alpha = spec$alpha,
                  show.legend = show.legend)
@@ -177,8 +197,10 @@ render_xy <- function(ctx) {
     eb$lo[!is.finite(eb$lo)] <- eb$center[!is.finite(eb$lo)]
     eb$hi[!is.finite(eb$hi)] <- eb$center[!is.finite(eb$hi)]
     cap <- 2 * opt_num(o, "error_cap", 3) / P$w * diff(ax_x$tlim)
+    error_pt <- if (is.null(ctx$series)) max(0.75, min(line_pt * 0.7, 1.5))
+                else pmax(0.75, pmin(sty_each(ctx, eb$key, "line_width", line_pt) * 0.7, 1.5))
     if (nrow(eb)) add(geom_errorbar(aes(x = .data$x, ymin = .data$lo, ymax = .data$hi, colour = .data$key), data = eb,
-                                    width = cap, linewidth = lw(max(0.75, min(line_pt * 0.7, 1.5))), show.legend = FALSE))
+                                    width = cap, linewidth = lw(error_pt), show.legend = FALSE))
   }
   if (show_points) {
     if (is.null(centre)) {
@@ -221,12 +243,24 @@ render_xy <- function(ctx) {
   title <- if (nzchar(ctx$labels$legend)) ctx$labels$legend else NULL
   guide <- legend_guide(ctx, legend, legend_labels, key_w)       # same guide on every scale, so the legends merge
   scales <- list()
-  if (lt_map) scales <- c(scales, list(scale_linetype_manual(
-    values = stats::setNames(LINETYPES[(seq_along(keys) - 1) %% length(LINETYPES) + 1], keys),
+  if (lt_map && is.null(ctx$series)) scales <- c(scales, list(scale_linetype_manual(
+    values = auto_dash, breaks = keys, labels = legend_labels, name = title, drop = FALSE, guide = guide)))
+  if (shape_opt == "auto" && !bubbles && is.null(ctx$series)) scales <- c(scales, list(scale_shape_manual(
+    values = stats::setNames(SHAPE_CYCLE[place %% length(SHAPE_CYCLE) + 1], keys),
     breaks = keys, labels = legend_labels, name = title, drop = FALSE, guide = guide)))
-  if (shape_opt == "auto" && !bubbles) scales <- c(scales, list(scale_shape_manual(
-    values = stats::setNames(SHAPE_CYCLE[(seq_along(keys) - 1) %% length(SHAPE_CYCLE) + 1], keys),
-    breaks = keys, labels = legend_labels, name = title, drop = FALSE, guide = guide)))
+  # the legend key of a series with its own styles
+  glyph <- if (!is.null(ctx$series) && !bubbles) function(k) {
+    g <- list()
+    if (has_lines || !show_points) g$line <- list(colour = unname(group_cols(ctx, k)),
+                                                  width = as.numeric(sty(ctx, k)$line_width %||% line_pt),
+                                                  dash = series_dash(k))
+    if (show_points) {
+      a <- spec$args
+      a$shape <- if (shape_opt == "auto") SERIES_SHAPES[place[[k]] %% length(SERIES_SHAPES) + 1] else shape_opt
+      g$point <- series_marker(ctx, k, a)
+    }
+    g
+  }
   if (bubbles) {
     size_title <- opt_chr(o, "size", "Size")
     scales <- c(scales, list(
@@ -243,7 +277,7 @@ render_xy <- function(ctx) {
   }
   xy_assemble(ctx, ax_x, ax_y, layers, legend, keys, key_labels = stats::setNames(legend_labels, keys),
               key_w = key_w, scales = scales, theme_extra = extra,
-              x_breaks = ctx$inset_ticks$x, y_breaks = ctx$inset_ticks$y)
+              x_breaks = ctx$inset_ticks$x, y_breaks = ctx$inset_ticks$y, glyph = glyph)
 }
 
 # Zoomed inset (options$`_inset`, see graphs/axes.py): the graph is rendered again
@@ -255,7 +289,8 @@ xy_inset_layers <- function(ctx, ins, ax_x, ax_y, P) {
   if (length(box) != 4 || length(rx) != 2 || length(ry) != 2) return(list())
   ci <- ctx
   ci$is_inset <- TRUE
-  for (k in c("x_min", "x_max", "y_min", "y_max", "x_tick_step", "y_tick_step", "_x_break", "_y_break")) ci$o[[k]] <- NULL
+  for (k in c("x_min", "x_max", "y_min", "y_max", "x_tick_step", "y_tick_step", "_x_break", "_y_break", "_y_range",
+              "_y2", "_minor")) ci$o[[k]] <- NULL
   ci$o$legend_position <- "none"; ci$o$x_tick_angle <- "0"
   ci$labels <- lapply(ci$labels, function(l) "")
   ci$th$frame <- "box"; ci$th$grid <- "none"; ci$th$axis_width <- max(ctx$th$axis_width * 0.8, 0.6)

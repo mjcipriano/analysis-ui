@@ -95,7 +95,7 @@ def test_new_types_are_registered_with_guides_and_gallery_cases():
         assert pub["guide"]["summary"] and pub["guide"].get("references")
         assert (ROOT / "frontend" / "public" / "thumbs" / f"{gid}.png").exists()
     assert GRAPHS["clustered_heatmap"].render_type == "heatmap"          # an option preset, not a new renderer
-    ids = {s["id"] for s in json.loads((ROOT / "backend" / "analysis_ui" / "sample_data" / "index.json").read_text())}
+    ids = {s["id"] for s in json.loads((ROOT / "backend" / "analysis_ui" / "sample_data" / "index.json").read_text(encoding="utf-8"))}
     assert {"superplot_cells", "gene_sets", "marker_genes"} <= ids
 
 
@@ -103,7 +103,7 @@ def test_every_engine_has_a_drawer_for_the_new_types():
     from analysis_ui.graphs import mpl, plotly_engine
     for gid in NEW_TYPES:
         assert gid in mpl.DRAWERS and gid in plotly_engine.DRAWERS
-    r = (ROOT / "backend" / "analysis_ui" / "r" / "graphs" / "80_modern.R").read_text()
+    r = (ROOT / "backend" / "analysis_ui" / "r" / "graphs" / "80_modern.R").read_text(encoding="utf-8")
     for gid in NEW_TYPES:
         assert f'register("{gid}"' in r
 

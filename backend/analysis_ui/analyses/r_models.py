@@ -128,7 +128,7 @@ def prepare_multiple_regression(ctx: Context):
     optional = [("w", weights, "num")] if weights else []
     df, names, dropped, private = _predictor_frame(ctx, [("y", dep, "num")], optional=optional)
     check_numeric(df, "y", dep, "outcome")
-    df["row_id"] = df.attrs["rows"].astype(float)
+    df["row_id"] = np.asarray(df.attrs["rows"], dtype=float)
     if weights:
         if (df["w"] < 0).any():
             raise AnalysisError(f"The weights in “{weights}” must not be negative.")

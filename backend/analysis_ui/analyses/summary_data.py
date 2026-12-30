@@ -219,7 +219,7 @@ def expand(table: SummaryTable) -> pd.DataFrame:
 
 
 def constant(mean: float, sd: float) -> bool:
-    return not math.isfinite(sd) or sd <= 1e-12 * max(1.0, abs(mean))
+    return not math.isfinite(sd) or sd <= 1e-12 * abs(mean)      # relative: data may be in mol/L
 
 
 def graph_options(ctx: Context) -> dict:

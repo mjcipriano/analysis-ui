@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Callable
 
 APP_NAME = "Analysis UI"
 HOST = "127.0.0.1"
@@ -323,6 +324,157 @@ class Server:
             pass
 
 
+# -------------------------------------------------------------------- zoom
+#: The steps of Ctrl+plus / Ctrl+minus in the app's window (those of Edge and Chrome).
+ZOOM_STEPS = (0.25, 1 / 3, 0.5, 2 / 3, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0)
+
+
+def next_zoom(current: float, action: str) -> float:
+    """The zoom factor after ``action`` (``in``, ``out``, ``reset`` or ``get``) at the factor ``current``. Zooming
+    with the mouse wheel leaves factors between two steps: "in" and "out" then go to the neighbouring step."""
+    if action == "reset":
+        return 1.0
+    if action == "in":
+        return next((z for z in ZOOM_STEPS if z > current * 1.01), max(current, ZOOM_STEPS[-1]))
+    if action == "out":
+        return next((z for z in reversed(ZOOM_STEPS) if z < current / 1.01), min(current, ZOOM_STEPS[0]))
+    if action == "get":
+        return current
+    raise ValueError(f"unknown zoom action {action!r}")
+
+
+def _winforms_zoom(window) -> Callable[[str], float]:
+    """Windows: the zoom factor of the WebView2 control, read and set on the thread of the window."""
+
+    def zoom(action: str) -> float:
+        import System
+
+        form = window.native
+        control = form.browser.webview
+        out: dict = {}
+
+        def apply():
+            try:
+                current = float(control.ZoomFactor)
+                target = next_zoom(current, action)
+                if abs(target - current) > 1e-6:
+                    control.ZoomFactor = float(target)
+                out["zoom"] = float(control.ZoomFactor)
+            except Exception as exc:
+                out["error"] = f"{type(exc).__name__}: {exc}"
+            return None
+
+        form.Invoke(System.Func[System.Object](apply))
+        if "zoom" not in out:
+            raise RuntimeError(out.get("error") or "the window did not answer")
+        return out["zoom"]
+
+    return zoom
+
+
+def _cocoa_zoom(window) -> Callable[[str], float]:      # pragma: no cover  (macOS only)
+    """macOS: the page zoom of the WKWebView (macOS 11 and later), on the main thread."""
+
+    def zoom(action: str) -> float:
+        from PyObjCTools import AppHelper
+        from webview.platforms.cocoa import BrowserView
+
+        view = BrowserView.instances[window.uid].webview
+        out: dict = {}
+        done = threading.Event()
+
+        def apply():
+            try:
+                current = float(view.pageZoom())
+                target = next_zoom(current, action)
+                if abs(target - current) > 1e-6:
+                    view.setPageZoom_(target)
+                out["zoom"] = float(view.pageZoom())
+            except Exception as exc:
+                out["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                done.set()
+
+        AppHelper.callAfter(apply)
+        if not done.wait(5) or "zoom" not in out:
+            raise RuntimeError(out.get("error") or "the window did not answer")
+        return out["zoom"]
+
+    return zoom
+
+
+def window_zoom(window, platform: str | None = None) -> Callable[[str], float] | None:
+    """How to read and change the zoom of the app's own window, or None where the app cannot (Linux)."""
+    platform = platform or sys.platform
+    if platform == "win32":
+        return _winforms_zoom(window)
+    if platform == "darwin":
+        return _cocoa_zoom(window)
+    return None
+
+
+# ---------------------------------------------- settings of the web view
+def debug_port(env: dict | None = None) -> int | None:
+    """``AUI_DEBUG_PORT``: open the Chrome DevTools protocol of the app's window on this port of this computer, so
+    that automated tests can drive the real window (Windows). Off unless the variable is set; anything that can
+    reach the port controls the app, so it is for testing only."""
+    env = os.environ if env is None else env
+    raw = (env.get("AUI_DEBUG_PORT") or "").strip()
+    if not raw:
+        return None
+    if raw.isdigit() and 1024 <= int(raw) <= 65535:
+        return int(raw)
+    log.warning("AUI_DEBUG_PORT=%r is not a port number between 1024 and 65535: ignored", raw)
+    return None
+
+
+#: Virtual key codes that open the window's menu in Windows when they are tapped on their own: Alt and F10.
+MENU_KEYS = (0x12, 0x79)
+
+
+def keep_menu_closed(sender, e) -> None:
+    """A key event of the web view (WinForms ``KeyDown`` / ``KeyUp``). A tap of Alt or F10 makes Windows enter the
+    window's menu, in a loop of its own that runs while the web view is waiting for the application, and the app
+    stops answering. The app has no such menu: the key is marked as dealt with. Combinations (Alt+F4, AltGr,
+    Shift+F10) are left alone."""
+    if e.KeyValue in MENU_KEYS and not e.Control and not e.Shift:
+        e.Handled = True
+
+
+def configure_webview2() -> None:
+    """Windows: what pywebview does not offer. Pinch zoom (touch screens, touchpads) is switched off: unlike the
+    ordinary zoom it cannot be undone by the app, so a stray gesture would leave the interface magnified. The View
+    controls (Ctrl+plus, Ctrl+minus, Ctrl+0) and Ctrl+wheel stay. A tap of Alt or F10 no longer opens the
+    window's menu (:func:`keep_menu_closed`)."""
+    try:
+        from webview.platforms import edgechromium
+    except Exception as exc:
+        log.debug("no WebView2 backend to configure: %s", exc)
+        return
+    original = edgechromium.EdgeChrome.on_webview_ready
+    if getattr(original, "_aui_patched", False):
+        return
+
+    def on_webview_ready(self, sender, args):
+        original(self, sender, args)          # applies pywebview's settings and starts loading the page
+        try:
+            if args.IsSuccess:
+                sender.CoreWebView2.Settings.IsPinchZoomEnabled = False
+                log.info("pinch zoom is off")
+        except Exception as exc:              # an old WebView2 runtime without the setting
+            log.warning("pinch zoom stays on: %s", exc)
+        try:
+            if args.IsSuccess:
+                sender.KeyDown += keep_menu_closed
+                sender.KeyUp += keep_menu_closed
+                log.info("Alt and F10 do not open the window's menu")
+        except Exception as exc:
+            log.warning("Alt and F10 still open the window's menu: %s", exc)
+
+    on_webview_ready._aui_patched = True
+    edgechromium.EdgeChrome.on_webview_ready = on_webview_ready
+
+
 # ------------------------------------------------------------ native window
 def webview2_available() -> bool:
     """Windows: is the Edge WebView2 runtime installed? (Without it pywebview would fall back to the Internet
@@ -416,11 +568,18 @@ def run_native(server: Server, data_dir: Path, state) -> bool:
     try:
         webview.settings["ALLOW_DOWNLOADS"] = True
         webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        if sys.platform == "win32":
+            configure_webview2()
+        port = debug_port()
+        if port:
+            webview.settings["REMOTE_DEBUGGING_PORT"] = port
+            log.warning("AUI_DEBUG_PORT is set: the window can be controlled through port %d of this computer", port)
         window = webview.create_window(APP_NAME, server.url + "/?desktop=1", width=1360, height=880, min_size=(960, 620),
                                        text_select=True, zoomable=True)
         window.events.shown += lambda *a: shown.set()
         window.events.closed += lambda *a: None
         state.save_dialog, state.on_activate, state.on_pending = save_dialog, activate, pending
+        state.zoom = window_zoom(window)
         state.on_quit = lambda: window.destroy()
         (data_dir / "webview").mkdir(parents=True, exist_ok=True)
         kwargs = {"private_mode": False, "storage_path": str(data_dir / "webview")}
@@ -430,12 +589,12 @@ def run_native(server: Server, data_dir: Path, state) -> bool:
         webview.start(**kwargs)
     except Exception as exc:
         log.exception("The native window failed")
-        state.save_dialog = state.on_activate = state.on_pending = state.on_quit = None
+        state.save_dialog = state.on_activate = state.on_pending = state.on_quit = state.zoom = None
         if shown.is_set():                            # it was there and broke: do not pop up a browser as well
             return True
         log.warning("Using the browser instead: %s", exc)
         return False
-    state.save_dialog = state.on_activate = state.on_pending = state.on_quit = None
+    state.save_dialog = state.on_activate = state.on_pending = state.on_quit = state.zoom = None
     return True
 
 
@@ -743,6 +902,19 @@ def smoke_test(base: str, expect_r: bool = False, expect_umap: bool = False, exp
         numeric = [c["name"] for c in data["columns"] if c["type"] == "continuous"][:6]
         return data, numeric
 
+    def c_office_files():
+        # the templates these libraries read were once missing from the frozen application (macOS, Linux)
+        res = js("/api/analyses/run", {"analysis": "ttest_unpaired", "options": {"columns": cols[:2]}, "data": wide})
+        layout = {"panels": [{"graph": dict(bar, engine="matplotlib"), "data": wide}], "cols": 1, "width": 4, "panel_height": 3}
+        for path, payload in (
+                ("/api/export/graph", {"graph": dict(bar, engine="matplotlib"), "data": wide, "format": "pptx", "dpi": 100}),
+                ("/api/export/layout", {"layout": layout, "format": "pptx", "dpi": 100}),
+                ("/api/export/results", {"title": "Smoke test", "format": "docx",
+                                         "items": [{"name": "t test", "results": res.get("results")}]})):
+            status, body = call(path, payload)
+            need(status == 200 and body.startswith(b"PK"), f"{path} {payload['format']}: {message(body)}")
+        return "PowerPoint (graph, figure) and Word"
+
     def c_tsne():
         data, numeric = biomarkers()
         res = js("/api/analyses/run", {"analysis": "tsne", "options": {"variables": numeric, "perplexity": 10, "seed": 1}, "data": data})
@@ -826,6 +998,7 @@ def smoke_test(base: str, expect_r: bool = False, expect_umap: bool = False, exp
     check("matplotlib graph and export", c_mpl)
     check("cairo", c_office)
     check("figure with icon to PNG and PDF", c_figure)
+    check("PowerPoint and Word export", c_office_files)
     check("t-SNE", c_tsne)
     check("UMAP", c_umap, required=expect_umap)
     check("Plotly graph and static export", c_plotly, required=expect_plotly_export)

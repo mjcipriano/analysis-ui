@@ -1,0 +1,250 @@
+{
+ "AtmWtAg.dat": {
+  "sources": [
+   {
+    "sha256": "41d7748bb1f870d8400017c53993eea65862ffd482aae1693be84d93245c303f",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/AtmWtAg.dat"
+   }
+  ]
+ },
+ "BoxBOD.dat": {
+  "sources": [
+   {
+    "sha256": "406992ecdd177696e45662e927ad26947d9f3b095e02537d50fc880f982d720a",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/BoxBOD.dat"
+   }
+  ]
+ },
+ "DanWood.dat": {
+  "sources": [
+   {
+    "sha256": "e8d05d54bc3646796cf8d5291c5e39c826049df4771587263357d76c18c393c2",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/DanWood.dat"
+   }
+  ]
+ },
+ "Eckerle4.dat": {
+  "sources": [
+   {
+    "sha256": "b91c6505f0f0c8504e1b4c87b2a043368a8e18bd5ecb5efeb7a0fb346e9a3e10",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Eckerle4.dat"
+   }
+  ]
+ },
+ "Filip.json": {
+  "sources": [
+   {
+    "sha256": "f6a55469412cdb389441b200af26167d07bf5e3a5d5d54ad3c80d52f54429376",
+    "url": "https://raw.githubusercontent.com/ampl/gsl/master/multifit/test_filip.c"
+   },
+   {
+    "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
+    "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "Longley.json": {
+  "sources": [
+   {
+    "sha256": "ce1a827fc4a872b541102b6c00c6ecd7040341375508a3da8aeff1ea38e1e30b",
+    "url": "https://raw.githubusercontent.com/ampl/gsl/master/multifit/test_longley.c"
+   },
+   {
+    "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
+    "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "MGH17.dat": {
+  "sources": [
+   {
+    "sha256": "8f8c6156dce64a48fd475388401d0e51fd1ab08d55e2f72978b69e7256ae3674",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/MGH17.dat"
+   }
+  ]
+ },
+ "Misra1a.dat": {
+  "sources": [
+   {
+    "sha256": "45c8da1de19d1cd0bdcefe06e333dee7ec8b31fa5c58b4eada427a7777853650",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1a.dat"
+   }
+  ]
+ },
+ "Misra1d.dat": {
+  "sources": [
+   {
+    "sha256": "55a26f4017fe7580cc59692527068d29c94f95f27ca1f4472916d3ac29b663f8",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Misra1d.dat"
+   }
+  ]
+ },
+ "NoInt1.json": {
+  "sources": [
+   {
+    "sha256": "420f233c3533cad4809e55f7efdc9c38a6b9331f6c968b86585fd385c9fb01e0",
+    "url": "https://raw.githubusercontent.com/JuliaStats/GLM.jl/master/test/runtests.jl"
+   }
+  ]
+ },
+ "NoInt2.json": {
+  "sources": [
+   {
+    "sha256": "420f233c3533cad4809e55f7efdc9c38a6b9331f6c968b86585fd385c9fb01e0",
+    "url": "https://raw.githubusercontent.com/JuliaStats/GLM.jl/master/test/runtests.jl"
+   }
+  ]
+ },
+ "Norris.dat": {
+  "sources": [
+   {
+    "sha256": "cc3fd14d1c5fa891d5653000c9d7732c30db842cca49fc051abde1c19d67ab7d",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_linregress/Norris.dat"
+   }
+  ]
+ },
+ "Pontius.json": {
+  "sources": [
+   {
+    "sha256": "de0d160bda6b6ba240acc8c68fca96122075522f40baec862d26bdd93df4d96a",
+    "url": "https://raw.githubusercontent.com/ampl/gsl/master/multifit/test_pontius.c"
+   }
+  ]
+ },
+ "Rat42.dat": {
+  "sources": [
+   {
+    "sha256": "a06bacb7113903cfbf607b5243d4525b58929172f60ac54c764a268525fdda83",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Rat42.dat"
+   }
+  ]
+ },
+ "Rat43.dat": {
+  "sources": [
+   {
+    "sha256": "5bcbb16649254975701acb2e07a5658a2248ce90cc22bc6f52e35e2a4cc0ee9e",
+    "url": "https://raw.githubusercontent.com/lmfit/lmfit-py/1.3.4/NIST_STRD/Rat43.dat"
+   }
+  ]
+ },
+ "SiRstv.dat": {
+  "sources": [
+   {
+    "sha256": "c7dc09da0d6a9f37f80caff0f45fd688e883303120e2d776cfab94efb1b4ef13",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SiRstv.dat"
+   }
+  ]
+ },
+ "SmLs01.dat": {
+  "sources": [
+   {
+    "sha256": "29d9c979d46d845ed72c0fb0ed79083c8313833bbcf72040326640d87e2e40e4",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs01.dat"
+   }
+  ]
+ },
+ "SmLs02.dat": {
+  "sources": [
+   {
+    "sha256": "9c23f2c51935740a123d6882ee41b874b697b3618bdfe2915d1b76370817a080",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs02.dat"
+   }
+  ]
+ },
+ "SmLs03.dat": {
+  "sources": [
+   {
+    "sha256": "eb23c78904a4d0a238a144503a4f7db7eb849be21937ef1e20f1dbff2d264355",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs03.dat"
+   }
+  ]
+ },
+ "SmLs04.dat": {
+  "sources": [
+   {
+    "sha256": "7c8f87a60245f5c7467418a7725855cce71608273964966e5da954c22ad5fa57",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs04.dat"
+   }
+  ]
+ },
+ "SmLs05.dat": {
+  "sources": [
+   {
+    "sha256": "8894da0165059fb0cf2d377d6d087f10c2842b50cf1b47e737cc64ec14253d11",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs05.dat"
+   }
+  ]
+ },
+ "SmLs06.dat": {
+  "sources": [
+   {
+    "sha256": "ae23a4613f8b46098984fa422b7db1ef16270f7f20c2787f128d57f0e2b778df",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs06.dat"
+   }
+  ]
+ },
+ "SmLs07.dat": {
+  "sources": [
+   {
+    "sha256": "42d492d7577ebe456fa9a204789ea8370c844f508aa3242a8e57c1976b133890",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs07.dat"
+   }
+  ]
+ },
+ "SmLs08.dat": {
+  "sources": [
+   {
+    "sha256": "aabc5043423a82786b79fca02b04f8f31f9bcfef25683f15a67edcf359c84d18",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs08.dat"
+   }
+  ]
+ },
+ "SmLs09.dat": {
+  "sources": [
+   {
+    "sha256": "aa610b390c8d947ec258e32df0f43467fcb1820f47c5ce25a993ae1d9c715ae7",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.1/scipy/stats/tests/data/nist_anova/SmLs09.dat"
+   }
+  ]
+ },
+ "Wampler1.json": {
+  "sources": [
+   {
+    "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
+    "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "Wampler2.json": {
+  "sources": [
+   {
+    "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
+    "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "Wampler3.json": {
+  "sources": [
+   {
+    "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
+    "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "Wampler4.json": {
+  "sources": [
+   {
+    "sha256": "d4292c50cfae0d6d1a075513622109199d1934f83327fa82269393e50832fb87",
+    "url": "https://raw.githubusercontent.com/apache/commons-math/master/commons-math-legacy/src/test/java/org/apache/commons/math4/legacy/stat/regression/MillerUpdatingRegressionTest.java"
+   }
+  ]
+ },
+ "univariate.json": {
+  "sources": [
+   {
+    "sha256": "517483fdbb74f4a233724fedefd6bba059a1fb01173b1916be888c4aee23b90c",
+    "url": "https://raw.githubusercontent.com/ampl/gsl/master/statistics/test_nist.c"
+   }
+  ]
+ }
+}

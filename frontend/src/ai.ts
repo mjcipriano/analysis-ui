@@ -72,7 +72,9 @@ function describeSchema(schema: OptionDef[]): string {
   }
   const own = schema.filter((o) => !style.has(o.section ?? ''))
   const look = schema.filter((o) => style.has(o.section ?? '') && !['group_colors', 'annotations'].includes(o.type))
-  return own.map(line).join('\n') + (look.length ? `\nLook-and-feel options (all optional): ${look.map((o) => o.name + (o.type === 'choice' ? `{${o.choices?.map((c) => c.value).join('|')}}` : '')).join(', ')}` : '')
+  const perSeries = schema.some((o) => o.type === 'series_styles')
+  return own.map(line).join('\n') + (look.length ? `\nLook-and-feel options (all optional): ${look.filter((o) => o.type !== 'series_styles').map((o) => o.name + (o.type === 'choice' ? `{${o.choices?.map((c) => c.value).join('|')}}` : '')).join(', ')}` : '')
+    + (perSeries ? '\nOne data set at a time: series_styles {"<data set name>": {color "#RRGGBB", shape, size, line_style "solid"|"dashed"|"dotted", line_width, pattern "none"|"diagonal"|"back_diagonal"|"cross"|"horizontal"|"vertical"|"dots", fill "solid"|"open", axis "left"|"right", hidden}}; send the whole object, it replaces the old one' : '')
 }
 
 async function runTool(name: string, args: any): Promise<any> {
