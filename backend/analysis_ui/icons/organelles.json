@@ -386,6 +386,425 @@
     "outline": "#3D405B"
    },
    "svg": "<ellipse cx=\"70\" cy=\"45\" rx=\"65\" ry=\"40\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.5\" fill-opacity=\"0.4\"/><line x1=\"21.5\" y1=\"49.3\" x2=\"16.5\" y2=\"58\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"118.5\" y1=\"49.3\" x2=\"123.5\" y2=\"58\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"19.7\" y1=\"47.5\" x2=\"11\" y2=\"52.5\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"120.3\" y1=\"47.5\" x2=\"129\" y2=\"52.5\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"19\" y1=\"45\" x2=\"9\" y2=\"45\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"121\" y1=\"45\" x2=\"131\" y2=\"45\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"19.7\" y1=\"42.5\" x2=\"11\" y2=\"37.5\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"120.3\" y1=\"42.5\" x2=\"129\" y2=\"37.5\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"21.5\" y1=\"40.7\" x2=\"16.5\" y2=\"32\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"118.5\" y1=\"40.7\" x2=\"123.5\" y2=\"32\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><path d=\"M24,45 Q70,-9 116,45\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24,45 Q70,27 116,45\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24,45 Q70,63 116,45\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24,45 Q70,99 116,45\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"66\" y=\"11.5\" width=\"8\" height=\"13\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><rect x=\"66\" y=\"29.5\" width=\"8\" height=\"13\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><rect x=\"66\" y=\"47.5\" width=\"8\" height=\"13\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><rect x=\"66\" y=\"65.5\" width=\"8\" height=\"13\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"24\" cy=\"45\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"116\" cy=\"45\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/>"
+  },
+  {
+   "id": "organelle_nucleolus",
+   "name": "Nucleolus",
+   "keywords": "ribosome biogenesis rRNA fibrillar centre granular component",
+   "viewBox": "0 0 115 116",
+   "colors": {
+    "fill": "#B39DDB",
+    "accent": "#7A5FA8",
+    "detail": "#5B3F8F",
+    "fill2": "#E6DAF5",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-1.2 -2.0)\"><path d=\"M111.8 55.7 C112.1 66.4 111.1 79.4 105.2 88.1 C99.3 96.8 87.7 103.7 76.7 107.9 C65.6 112.1 48.9 115.2 39 113.1 C29 111.1 22.2 103.9 16.7 95.5 C11.2 87.1 5.9 72.9 5.8 62.5 C5.7 52.2 8.8 42.1 16 33.3 C23.1 24.4 37.6 13.8 48.5 9.5 C59.3 5.2 71.7 5.1 80.9 7.5 C90 9.9 98.1 16 103.3 24.1 C108.5 32.1 111.5 45 111.8 55.7Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"44\" cy=\"46\" r=\"14\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"44\" cy=\"46\" r=\"6\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"76\" cy=\"58\" r=\"14\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"76\" cy=\"58\" r=\"6\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"52\" cy=\"80\" r=\"14\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"52\" cy=\"80\" r=\"6\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"39\" cy=\"63.5\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"49.6\" cy=\"68.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"70.1\" cy=\"25.2\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"21.1\" cy=\"87\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"40.7\" cy=\"38.7\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"99.7\" cy=\"57.6\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"86.9\" cy=\"58.1\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"71.1\" cy=\"32\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"70.8\" cy=\"89.4\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"61.9\" cy=\"79.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"73.7\" cy=\"25.1\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"80.7\" cy=\"67.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"44.1\" cy=\"22.5\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"89.2\" cy=\"57.8\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"77.5\" cy=\"90.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"77.1\" cy=\"93.7\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"51.6\" cy=\"84.1\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"55.6\" cy=\"94.8\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"90.3\" cy=\"27.8\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"30.9\" cy=\"37.4\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"97.2\" cy=\"54.9\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"70.1\" cy=\"44.1\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"60.6\" cy=\"50.9\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"48.1\" cy=\"66.8\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"66.7\" cy=\"92.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"74.6\" cy=\"94.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"88.5\" cy=\"99.3\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"73.7\" cy=\"33\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"88.9\" cy=\"97.2\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"92.4\" cy=\"65.5\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"77.1\" cy=\"36.9\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"86.5\" cy=\"65.9\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"42.8\" cy=\"25.1\" r=\"2.6\" fill=\"{{detail}}\"/><circle cx=\"88.3\" cy=\"99.2\" r=\"2.6\" fill=\"{{detail}}\"/></g>"
+  },
+  {
+   "id": "organelle_nuclear_envelope",
+   "name": "Nuclear envelope segment",
+   "keywords": "double membrane nuclear lamina pores",
+   "viewBox": "0 0 198 66",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-0.0 -5.6) scale(0.990)\"><rect x=\"4\" y=\"14\" width=\"54\" height=\"13\" rx=\"6.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"4\" y=\"40\" width=\"54\" height=\"13\" rx=\"6.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"84\" y=\"14\" width=\"54\" height=\"13\" rx=\"6.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"84\" y=\"40\" width=\"54\" height=\"13\" rx=\"6.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"164\" y=\"14\" width=\"30\" height=\"13\" rx=\"6.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"164\" y=\"40\" width=\"30\" height=\"13\" rx=\"6.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"58\" y=\"10\" width=\"10\" height=\"47\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/><rect x=\"74\" y=\"10\" width=\"10\" height=\"47\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/><rect x=\"138\" y=\"10\" width=\"10\" height=\"47\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/><rect x=\"154\" y=\"10\" width=\"10\" height=\"47\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/><polyline points=\"4,68 12,62 20,68 28,62 36,68 44,62 52,68 60,62 68,68 76,62 84,68 92,62 100,68 108,62 116,68 124,62 132,68 140,62 148,68 156,62 164,68 172,62 180,68 188,62 196,68\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><polyline points=\"4,62 12,68 20,62 28,68 36,62 44,68 52,62 60,68 68,62 76,68 84,62 92,68 100,62 108,68 116,62 124,68 132,62 140,68 148,62 156,68 164,62 172,68 180,62 188,68 196,62\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_chromatin_fibre",
+   "name": "Chromatin fibre (beads on a string)",
+   "keywords": "nucleosomes histones DNA packaging epigenetics",
+   "viewBox": "0 0 183 64",
+   "colors": {
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(2.5 -15.0)\"><path d=\"M2,56 C20,40 26,26 40,28 C62,30 52,66 72,66 C94,66 84,26 106,28 C128,30 118,66 138,64 C152,62 158,48 176,44\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"38\" cy=\"32\" rx=\"15\" ry=\"13\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><path d=\"M23 27 q15,8 30,0 M24 36 q14,7 28,0\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"70\" cy=\"62\" rx=\"15\" ry=\"13\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><path d=\"M55 57 q15,8 30,0 M56 66 q14,7 28,0\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"106\" cy=\"32\" rx=\"15\" ry=\"13\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><path d=\"M91 27 q15,8 30,0 M92 36 q14,7 28,0\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"138\" cy=\"60\" rx=\"15\" ry=\"13\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><path d=\"M123 55 q15,8 30,0 M124 64 q14,7 28,0\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_mito_fission",
+   "name": "Mitochondrial fission",
+   "keywords": "DRP1 division fragmentation dynamics mitochondria",
+   "viewBox": "0 0 155 68",
+   "colors": {
+    "fill": "#F4B183",
+    "accent": "#E07A5F",
+    "fill2": "#FBE3CF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(1.5 -20.8)\"><g transform=\"translate(36 46) rotate(-12)\"><ellipse cx=\"0\" cy=\"0\" rx=\"34\" ry=\"20\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"29\" ry=\"15\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><polyline points=\"-24,-11 -16,11 -8,-11 0,11 8,-11 16,11 24,-11\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"translate(116 46) rotate(12)\"><ellipse cx=\"0\" cy=\"0\" rx=\"34\" ry=\"20\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"29\" ry=\"15\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><polyline points=\"-24,-11 -16,11 -8,-11 0,11 8,-11 16,11 24,-11\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><rect x=\"71\" y=\"28\" width=\"9\" height=\"36\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><line x1=\"66\" y1=\"80\" x2=\"43.2\" y2=\"80\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><polygon points=\"36,80 45,74.4 45,85.6\" fill=\"{{outline}}\" stroke=\"{{outline}}\" stroke-width=\"1\" stroke-linejoin=\"round\"/><line x1=\"86\" y1=\"80\" x2=\"108.8\" y2=\"80\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><polygon points=\"116,80 107,85.6 107,74.4\" fill=\"{{outline}}\" stroke=\"{{outline}}\" stroke-width=\"1\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_mito_fusion",
+   "name": "Mitochondrial fusion",
+   "keywords": "MFN OPA1 elongation dynamics mitochondria",
+   "viewBox": "0 0 152 110",
+   "colors": {
+    "fill": "#F4B183",
+    "fill2": "#FBE3CF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.0 -7.0)\"><g transform=\"translate(36 30)\"><ellipse cx=\"0\" cy=\"0\" rx=\"32\" ry=\"19\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"27\" ry=\"14\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><polyline points=\"-22,-10 -14.7,10 -7.3,-10 0,10 7.3,-10 14.7,10 22,-10\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><g transform=\"translate(116 30)\"><ellipse cx=\"0\" cy=\"0\" rx=\"32\" ry=\"19\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"27\" ry=\"14\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><polyline points=\"-22,-10 -14.7,10 -7.3,-10 0,10 7.3,-10 14.7,10 22,-10\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><line x1=\"56\" y1=\"58\" x2=\"63.7\" y2=\"62.4\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><polygon points=\"70,66 59.4,66.4 65,56.7\" fill=\"{{outline}}\" stroke=\"{{outline}}\" stroke-width=\"1\" stroke-linejoin=\"round\"/><line x1=\"96\" y1=\"58\" x2=\"88.3\" y2=\"62.4\" stroke=\"{{outline}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><polygon points=\"82,66 87,56.7 92.6,66.4\" fill=\"{{outline}}\" stroke=\"{{outline}}\" stroke-width=\"1\" stroke-linejoin=\"round\"/><g transform=\"translate(76 92)\"><ellipse cx=\"0\" cy=\"0\" rx=\"68\" ry=\"21\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"63\" ry=\"16\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><polyline points=\"-58,-12 -38.7,12 -19.3,-12 0,12 19.3,-12 38.7,12 58,-12\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g></g>"
+  },
+  {
+   "id": "organelle_damaged_mitochondrion",
+   "name": "Damaged mitochondrion",
+   "keywords": "mitochondrial dysfunction depolarised ROS stress",
+   "viewBox": "0 0 127 89",
+   "colors": {
+    "fill": "#C9B7A6",
+    "accent": "#D1495B",
+    "fill2": "#EFE6DC",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-2.5 -5.5)\"><path d=\"M123.7 48.5 C123.1 54.3 119.2 58.7 112.7 62.9 C106.1 67.1 93.8 70.9 84.3 73.6 C74.7 76.3 64.6 79.8 55.5 79.1 C46.4 78.4 36.1 74 29.5 69.7 C23 65.3 19.3 58.6 16.2 53.1 C13.1 47.6 8.4 42.2 11 36.5 C13.7 30.9 23.8 22.9 31.9 19.2 C40 15.6 50.2 16 59.4 14.8 C68.7 13.6 78 10 87.5 12.1 C96.9 14.2 109.9 21.4 115.9 27.5 C122 33.5 124.2 42.6 123.7 48.5Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M111.6 48.5 C111 53.3 104 54.7 97.3 58.6 C90.7 62.4 80.2 69.8 71.6 71.4 C63 73 53.5 70.9 45.8 68 C38.1 65 28.9 58.6 25.4 53.9 C21.9 49.1 21.8 44 25 39.3 C28.1 34.6 35.6 28.7 44.5 25.8 C53.3 22.9 68.6 21.3 78 21.9 C87.5 22.5 95.7 24.9 101.3 29.4 C106.9 33.8 112.3 43.6 111.6 48.5Z\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><polyline points=\"36,40 44,52 52,38\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><polyline points=\"64,58 74,44 80,52\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><polyline points=\"86,36 96,46\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><polygon points=\"118,9 120,14.5 125.8,13.5 122,18 125.8,22.5 120,21.5 118,27 116,21.5 110.2,22.5 114,18 110.2,13.5 116,14.5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><polygon points=\"14,67 16,72.5 21.8,71.5 18,76 21.8,80.5 16,79.5 14,85 12,79.5 6.2,80.5 10,76 6.2,71.5 12,72.5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><polygon points=\"108,73 110,78.5 115.8,77.5 112,82 115.8,86.5 110,85.5 108,91 106,85.5 100.2,86.5 104,82 100.2,77.5 106,78.5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_mitophagy",
+   "name": "Mitophagy",
+   "keywords": "autophagy mitochondrion quality control PINK1 Parkin",
+   "viewBox": "0 0 135 129",
+   "colors": {
+    "fill": "#F4B183",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#FBE3CF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-4.0 -4.0)\"><path d=\"M84,10 C40,0 6,28 8,70 C10,116 60,140 102,124 C128,114 138,94 134,78 C130,70 122,74 120,82 C114,104 86,118 58,110 C26,100 20,72 26,54 C34,30 60,20 90,28 C100,30 104,14 84,10Z\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"translate(72 68) rotate(-20)\"><ellipse cx=\"0\" cy=\"0\" rx=\"36\" ry=\"24\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><ellipse cx=\"0\" cy=\"0\" rx=\"31\" ry=\"19\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><polyline points=\"-26,-15 -17.3,15 -8.7,-15 0,15 8.7,-15 17.3,15 26,-15\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g><circle cx=\"52\" cy=\"46\" r=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"80\" cy=\"40\" r=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"102\" cy=\"62\" r=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"44\" cy=\"80\" r=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"90\" cy=\"94\" r=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"64\" cy=\"98\" r=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/></g>"
+  },
+  {
+   "id": "organelle_stress_granule",
+   "name": "Stress granule",
+   "keywords": "RNA granule G3BP phase separation translation arrest",
+   "viewBox": "0 0 112 115",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-1.8 -5.8)\"><path d=\"M109.4 58.7 C108.3 66.5 101.2 78.7 96.5 85 C91.8 91.3 86.3 91.3 81 96.5 C75.8 101.7 72.9 115 64.9 116.2 C57 117.3 40.4 109.1 33.5 103.4 C26.6 97.8 28.1 89.4 23.6 82.3 C19.2 75.1 8.7 68.1 6.7 60.5 C4.8 52.9 7.2 43 11.8 36.6 C16.3 30.2 25.2 26.7 33.9 22.3 C42.7 17.9 55.4 11 64.4 10.1 C73.5 9.2 81.8 12.3 88.2 17 C94.6 21.7 99.3 31.2 102.9 38.1 C106.4 45.1 110.5 50.9 109.4 58.7Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\" fill-opacity=\"0.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M30 40 C30.1 40.5 30.4 42.2 30.8 42.9 C31.1 43.7 31.6 44.3 32.1 44.6 C32.7 44.8 33.4 44.7 34.2 44.4 C35 44.1 36 43.4 36.9 42.9 C37.8 42.4 38.8 41.7 39.6 41.4 C40.4 41.2 41.1 41 41.7 41.2 C42.3 41.5 42.7 42.1 43 42.9 C43.4 43.7 43.6 44.9 43.8 45.8 C44.1 46.8 44.3 48 44.6 48.8 C45 49.6 45.4 50.2 45.9 50.4 C46.5 50.7 47.3 50.5 48.1 50.2 C48.9 50 49.8 49.3 50.7 48.8 C51.6 48.3 52.6 47.6 53.4 47.3 C54.2 47 54.9 46.8 55.5 47.1 C56.1 47.3 56.5 48 56.8 48.7 C57.2 49.5 57.5 51.2 57.6 51.7\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M52 26 C51.7 26.4 50.7 27.8 50.4 28.6 C50.1 29.4 50 30.1 50.2 30.7 C50.4 31.3 51 31.7 51.8 32.1 C52.6 32.5 53.7 32.7 54.7 33 C55.7 33.3 56.9 33.5 57.6 33.9 C58.4 34.2 59 34.7 59.2 35.3 C59.5 35.8 59.3 36.6 59 37.4 C58.7 38.1 58 39.1 57.4 40 C56.9 40.9 56.2 41.8 55.9 42.6 C55.6 43.4 55.4 44.1 55.6 44.7 C55.9 45.3 56.5 45.7 57.2 46.1 C58 46.5 59.2 46.7 60.2 47 C61.1 47.3 62.3 47.5 63.1 47.8 C63.8 48.2 64.5 48.7 64.7 49.2 C64.9 49.8 64.7 50.6 64.4 51.3 C64.1 52.1 63.1 53.5 62.9 54\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M60 62 C60.5 62.2 62 63 62.8 63.2 C63.6 63.4 64.4 63.5 64.9 63.2 C65.5 62.9 65.8 62.2 66.1 61.4 C66.4 60.6 66.4 59.4 66.6 58.4 C66.7 57.4 66.8 56.2 67.1 55.4 C67.4 54.6 67.7 53.9 68.2 53.6 C68.8 53.3 69.5 53.4 70.4 53.6 C71.2 53.8 72.2 54.4 73.2 54.8 C74.1 55.2 75.1 55.8 76 56 C76.8 56.2 77.5 56.3 78.1 56 C78.6 55.7 79 55 79.3 54.2 C79.5 53.4 79.6 52.2 79.7 51.2 C79.9 50.2 80 49 80.2 48.2 C80.5 47.4 80.9 46.7 81.4 46.4 C82 46.1 82.7 46.2 83.5 46.4 C84.3 46.6 85.9 47.4 86.3 47.6\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M30 76 C30.4 76.3 31.6 77.6 32.3 78 C33 78.4 33.7 78.7 34.4 78.6 C35 78.5 35.5 77.9 36 77.2 C36.5 76.6 36.9 75.4 37.4 74.5 C37.8 73.6 38.2 72.5 38.7 71.8 C39.2 71.1 39.7 70.6 40.4 70.4 C41 70.3 41.7 70.6 42.4 71 C43.1 71.5 43.9 72.4 44.7 73 C45.5 73.7 46.3 74.6 47 75 C47.7 75.4 48.4 75.7 49.1 75.6 C49.7 75.5 50.2 74.9 50.7 74.3 C51.2 73.6 51.6 72.4 52.1 71.5 C52.5 70.6 52.9 69.5 53.4 68.8 C53.9 68.1 54.4 67.6 55.1 67.5 C55.7 67.3 56.4 67.6 57.1 68.1 C57.8 68.5 59 69.7 59.4 70\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M58 88 C58.2 88.5 58.7 90.1 59.1 90.9 C59.5 91.6 60 92.2 60.6 92.4 C61.2 92.5 61.9 92.3 62.7 92 C63.4 91.6 64.3 90.8 65.2 90.2 C66 89.6 66.9 88.8 67.7 88.5 C68.4 88.1 69.2 87.9 69.8 88.1 C70.3 88.3 70.8 88.9 71.2 89.6 C71.7 90.3 72 91.5 72.3 92.4 C72.7 93.4 73 94.6 73.4 95.3 C73.8 96 74.3 96.6 74.9 96.8 C75.5 97 76.2 96.7 77 96.4 C77.8 96 78.7 95.2 79.5 94.6 C80.3 94.1 81.2 93.3 82 92.9 C82.8 92.5 83.5 92.3 84.1 92.5 C84.7 92.7 85.1 93.3 85.6 94 C86 94.7 86.5 96.4 86.7 96.9\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"74\" cy=\"36\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"44\" cy=\"54\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"86\" cy=\"74\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"66\" cy=\"46\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"46\" cy=\"92\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"30\" cy=\"62\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g>"
+  },
+  {
+   "id": "organelle_p_body",
+   "name": "Processing body (P-body)",
+   "keywords": "mRNA decay decapping RNA granule condensate",
+   "viewBox": "0 0 108 104",
+   "colors": {
+    "fill": "#C9CDEB",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-3.8 -4.0)\"><circle cx=\"56\" cy=\"56\" r=\"48\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\" fill-opacity=\"0.6\"/><circle cx=\"40\" cy=\"42\" r=\"11\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"68\" cy=\"34\" r=\"11\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"76\" cy=\"62\" r=\"11\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"72\" r=\"11\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"34\" cy=\"66\" r=\"11\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><path d=\"M42 56 C42.1 56.4 42.5 57.8 42.8 58.4 C43.1 59 43.5 59.5 44 59.6 C44.4 59.8 45 59.5 45.6 59.2 C46.2 58.8 46.9 58.1 47.5 57.5 C48.1 56.9 48.8 56.2 49.4 55.8 C50 55.5 50.6 55.2 51 55.4 C51.5 55.5 51.9 56 52.2 56.6 C52.5 57.2 52.7 58.2 53 59 C53.3 59.8 53.5 60.8 53.8 61.4 C54.1 62 54.5 62.5 55 62.6 C55.4 62.8 56 62.5 56.6 62.2 C57.2 61.8 57.9 61.1 58.5 60.5 C59.1 59.9 59.8 59.2 60.4 58.8 C61 58.5 61.6 58.2 62 58.4 C62.5 58.5 62.9 59 63.2 59.6 C63.5 60.2 63.9 61.6 64 62\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M56 46 C56.1 46.4 56.5 47.8 56.8 48.4 C57.1 49 57.5 49.5 58 49.6 C58.4 49.8 59 49.5 59.6 49.2 C60.2 48.8 60.9 48.1 61.5 47.5 C62.1 46.9 62.8 46.2 63.4 45.8 C64 45.5 64.6 45.2 65 45.4 C65.5 45.5 65.9 46 66.2 46.6 C66.5 47.2 66.7 48.2 67 49 C67.3 49.8 67.5 50.8 67.8 51.4 C68.1 52 68.5 52.5 69 52.6 C69.4 52.8 70 52.5 70.6 52.2 C71.2 51.8 71.9 51.1 72.5 50.5 C73.1 49.9 73.8 49.2 74.4 48.8 C75 48.5 75.6 48.2 76 48.4 C76.5 48.5 76.9 49 77.2 49.6 C77.5 50.2 77.9 51.6 78 52\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M58 84 C58.1 84.4 58.5 85.8 58.8 86.4 C59.1 87 59.5 87.5 60 87.6 C60.4 87.8 61 87.5 61.6 87.2 C62.2 86.8 62.9 86.1 63.5 85.5 C64.1 84.9 64.8 84.2 65.4 83.8 C66 83.5 66.6 83.2 67 83.4 C67.5 83.5 67.9 84 68.2 84.6 C68.5 85.2 68.7 86.2 69 87 C69.3 87.8 69.5 88.8 69.8 89.4 C70.1 90 70.5 90.5 71 90.6 C71.4 90.8 72 90.5 72.6 90.2 C73.2 89.8 73.9 89.1 74.5 88.5 C75.1 87.9 75.8 87.2 76.4 86.8 C77 86.5 77.6 86.2 78 86.4 C78.5 86.5 78.9 87 79.2 87.6 C79.5 88.2 79.9 89.6 80 90\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M92,88 l16,-10 v20Z\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_condensate",
+   "name": "Biomolecular condensate",
+   "keywords": "liquid-liquid phase separation LLPS droplet membraneless",
+   "viewBox": "0 0 138 101",
+   "colors": {
+    "fill": "#9AD0C2",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-4.2 -5.0)\"><path d=\"M94 55.1 C94.2 63.7 93.9 72.7 88.2 79.4 C82.6 86.1 70.2 93.6 60.1 95.2 C49.9 96.9 34.9 93.6 27.3 89.4 C19.7 85.2 17.4 78.9 14.3 70.1 C11.2 61.4 6.9 46.1 8.8 37 C10.6 27.8 16.5 19.9 25.3 15.3 C34.1 10.7 51.3 7.3 61.6 9.4 C71.9 11.4 81.6 20.2 87 27.8 C92.4 35.4 93.8 46.5 94 55.1Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\" fill-opacity=\"0.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"114\" cy=\"78\" r=\"24\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\" fill-opacity=\"0.6\"/><circle cx=\"100\" cy=\"22\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\" fill-opacity=\"0.6\"/><circle cx=\"30\" cy=\"40\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"48\" cy=\"30\" r=\"4.6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"68\" cy=\"44\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"40\" cy=\"62\" r=\"4.6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"60\" cy=\"66\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"50\" cy=\"48\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"72\" cy=\"66\" r=\"4.6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"28\" cy=\"58\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"58\" cy=\"82\" r=\"4.6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"108\" cy=\"72\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"122\" cy=\"84\" r=\"4.6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"116\" cy=\"68\" r=\"4.6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"100\" cy=\"22\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><ellipse cx=\"34\" cy=\"24\" rx=\"12\" ry=\"6\" fill=\"{{fill2}}\" fill-opacity=\"0.7\"/></g>"
+  },
+  {
+   "id": "organelle_mvb",
+   "name": "Multivesicular body",
+   "keywords": "MVB late endosome intraluminal vesicles exosome biogenesis ESCRT",
+   "viewBox": "0 0 128 128",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "fill2": "#E4EDFB",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-2.0 -2.0)\"><circle cx=\"66\" cy=\"66\" r=\"60\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\"/><circle cx=\"66\" cy=\"66\" r=\"50\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"46\" cy=\"42\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"46\" cy=\"42\" r=\"3.4\" fill=\"{{accent}}\"/><circle cx=\"76\" cy=\"36\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"76\" cy=\"36\" r=\"3.4\" fill=\"{{accent}}\"/><circle cx=\"94\" cy=\"62\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"94\" cy=\"62\" r=\"3.4\" fill=\"{{accent}}\"/><circle cx=\"40\" cy=\"72\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"40\" cy=\"72\" r=\"3.4\" fill=\"{{accent}}\"/><circle cx=\"66\" cy=\"66\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"66\" cy=\"66\" r=\"3.4\" fill=\"{{accent}}\"/><circle cx=\"82\" cy=\"92\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"82\" cy=\"92\" r=\"3.4\" fill=\"{{accent}}\"/><circle cx=\"52\" cy=\"98\" r=\"12\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"98\" r=\"3.4\" fill=\"{{accent}}\"/></g>"
+  },
+  {
+   "id": "organelle_melanosome",
+   "name": "Melanosome",
+   "keywords": "pigment melanin granule skin melanocyte",
+   "viewBox": "0 0 108 69",
+   "colors": {
+    "fill": "#A8745A",
+    "accent": "#5B3A29",
+    "fill2": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-6.0 -9.5)\"><g transform=\"translate(60 44) rotate(-20)\"><ellipse cx=\"0\" cy=\"0\" rx=\"52\" ry=\"26\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\"/><line x1=\"-32\" y1=\"-20\" x2=\"-26\" y2=\"20\" stroke=\"{{accent}}\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"-14\" y1=\"-20\" x2=\"-8\" y2=\"20\" stroke=\"{{accent}}\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"4\" y1=\"-20\" x2=\"10\" y2=\"20\" stroke=\"{{accent}}\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><line x1=\"22\" y1=\"-20\" x2=\"28\" y2=\"20\" stroke=\"{{accent}}\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><ellipse cx=\"-22\" cy=\"-12\" rx=\"12\" ry=\"5\" fill=\"{{fill2}}\" fill-opacity=\"0.4\"/></g></g>"
+  },
+  {
+   "id": "organelle_synaptic_vesicle",
+   "name": "Synaptic vesicle",
+   "keywords": "neurotransmitter SV2 synaptotagmin SNARE neuron",
+   "viewBox": "0 0 126 128",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(3.5 3.5)\"><circle cx=\"62\" cy=\"62\" r=\"42\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3.4\"/><circle cx=\"62\" cy=\"62\" r=\"32\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"52\" r=\"5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"70\" cy=\"48\" r=\"5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"78\" cy=\"68\" r=\"5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"58\" cy=\"76\" r=\"5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"44\" cy=\"68\" r=\"5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"62\" cy=\"62\" r=\"5\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><g transform=\"translate(62 16)\"><rect x=\"-6\" y=\"-16\" width=\"12\" height=\"22\" rx=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/></g><g transform=\"translate(103.7 42.6) rotate(65)\"><rect x=\"-6\" y=\"-16\" width=\"12\" height=\"22\" rx=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/></g><g transform=\"translate(97.2 91.6) rotate(130)\"><rect x=\"-6\" y=\"-16\" width=\"12\" height=\"22\" rx=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/></g><g transform=\"translate(46.3 105.2) rotate(200)\"><rect x=\"-6\" y=\"-16\" width=\"12\" height=\"22\" rx=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/></g><g transform=\"translate(16 62) rotate(270)\"><rect x=\"-6\" y=\"-16\" width=\"12\" height=\"22\" rx=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/></g><g transform=\"translate(29.5 29.5) rotate(315)\"><rect x=\"-6\" y=\"-16\" width=\"12\" height=\"22\" rx=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/></g></g>"
+  },
+  {
+   "id": "organelle_clathrin_coated_pit",
+   "name": "Clathrin-coated pit",
+   "keywords": "endocytosis receptor-mediated clathrin AP2 dynamin",
+   "viewBox": "0 0 194 120",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(7.0 -2.5)\"><path d=\"M2,26 H40 C54,26 50,42 50,56 C50,104 130,104 130,56 C130,42 126,26 140,26 H178\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2,26 H40 C54,26 50,42 50,56 C50,104 130,104 130,56 C130,42 126,26 140,26 H178\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><polygon points=\"151.1,66.8 144.6,74.4 134.8,72.7 131.4,63.3 137.8,55.6 147.6,57.4\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><polygon points=\"140.2,92.4 131,96.5 122.9,90.6 124,80.7 133.1,76.6 141.2,82.5\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><polygon points=\"118.1,111.2 108.2,110.7 103.6,101.8 109.1,93.4 119.1,93.9 123.6,102.9\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><polygon points=\"90,118 81.3,113 81.3,103 90,98 98.7,103 98.7,113\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><polygon points=\"61.9,111.2 56.4,102.9 60.9,93.9 70.9,93.4 76.4,101.8 71.8,110.7\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><polygon points=\"39.8,92.4 38.8,82.5 46.9,76.6 56,80.7 57.1,90.6 49,96.5\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><polygon points=\"28.9,66.8 32.4,57.4 42.2,55.6 48.6,63.3 45.2,72.7 35.4,74.4\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linejoin=\"round\"/><path d=\"M68 80.8 l-6,-12 h12Z\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M90 90 l-6,-12 h12Z\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M112 80.8 l-6,-12 h12Z\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"74\" cy=\"12\" r=\"6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"98\" cy=\"12\" r=\"6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g>"
+  },
+  {
+   "id": "organelle_coated_vesicle",
+   "name": "Coated vesicle",
+   "keywords": "clathrin COPI COPII vesicle transport cage",
+   "viewBox": "0 0 123 117",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#FFFFFF",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-2.5 -5.5)\"><circle cx=\"64\" cy=\"64\" r=\"34\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\"/><circle cx=\"64\" cy=\"64\" r=\"25\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><polygon points=\"121,64 114.5,75.3 101.5,75.3 95,64 101.5,52.7 114.5,52.7\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"110.1,97.5 98.2,102.8 87.7,95.2 89.1,82.2 101,76.9 111.5,84.6\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"81.6,118.2 68.9,115.5 64.9,103.1 73.6,93.5 86.3,96.2 90.3,108.5\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"46.4,118.2 37.7,108.5 41.7,96.2 54.4,93.5 63.1,103.1 59.1,115.5\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"17.9,97.5 16.5,84.6 27,76.9 38.9,82.2 40.3,95.2 29.8,102.8\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"7,64 13.5,52.7 26.5,52.7 33,64 26.5,75.3 13.5,75.3\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"17.9,30.5 29.8,25.2 40.3,32.8 38.9,45.8 27,51.1 16.5,43.4\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"46.4,9.8 59.1,12.5 63.1,24.9 54.4,34.5 41.7,31.8 37.7,19.5\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"81.6,9.8 90.3,19.5 86.3,31.8 73.6,34.5 64.9,24.9 68.9,12.5\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><polygon points=\"110.1,30.5 111.5,43.4 101,51.1 89.1,45.8 87.7,32.8 98.2,25.2\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linejoin=\"round\"/><circle cx=\"56\" cy=\"56\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"74\" cy=\"68\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"58\" cy=\"74\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/></g>"
+  },
+  {
+   "id": "organelle_caveola",
+   "name": "Caveola",
+   "keywords": "caveolin flask invagination membrane endocytosis",
+   "viewBox": "0 0 158 111",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(7.0 -15.0)\"><path d=\"M2,24 H34 C52,24 56,34 50,46 C30,82 46,108 72,108 C98,108 114,82 94,46 C88,34 92,24 110,24 H142\" fill=\"none\" stroke=\"{{outline}}\" stroke-width=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2,24 H34 C52,24 56,34 50,46 C30,82 46,108 72,108 C98,108 114,82 94,46 C88,34 92,24 110,24 H142\" fill=\"none\" stroke=\"{{fill}}\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"106.8\" y1=\"61.3\" x2=\"116.2\" y2=\"57.9\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"108.4\" y1=\"80.4\" x2=\"118.3\" y2=\"82.2\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"100.3\" y1=\"97.8\" x2=\"108\" y2=\"104.2\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"85.9\" y1=\"108.3\" x2=\"89.6\" y2=\"117.6\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"111\" x2=\"72\" y2=\"121\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"58.1\" y1=\"108.3\" x2=\"54.4\" y2=\"117.6\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"43.7\" y1=\"97.8\" x2=\"36\" y2=\"104.2\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"35.6\" y1=\"80.4\" x2=\"25.7\" y2=\"82.2\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"37.2\" y1=\"61.3\" x2=\"27.8\" y2=\"57.9\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_cytoskeleton_stress_fibres",
+   "name": "Actin stress fibres",
+   "keywords": "cytoskeleton actomyosin focal adhesion contractility",
+   "viewBox": "0 0 151 111",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#C9CDEB",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-2.2 -8.8)\"><path d=\"M148 62.6 C146.4 71.8 139.3 80.6 131.9 87 C124.5 93.3 115.6 96.2 103.5 100.9 C91.3 105.6 73.1 117.2 58.9 115.4 C44.6 113.6 26.8 99.7 18.1 90.2 C9.5 80.6 5.3 68.5 7 58.1 C8.6 47.6 19.9 34.6 28.2 27.5 C36.4 20.3 44.9 17.2 56.3 15.1 C67.8 12.9 82.6 11.8 96.8 14.6 C111 17.3 133.1 23.8 141.7 31.8 C150.2 39.8 149.6 53.4 148 62.6Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" fill-opacity=\"0.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"24\" y1=\"38\" x2=\"116\" y2=\"90\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"38\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"116\" cy=\"90\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><line x1=\"32\" y1=\"26\" x2=\"132\" y2=\"72\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"26\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"132\" cy=\"72\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><line x1=\"26\" y1=\"72\" x2=\"110\" y2=\"22\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><circle cx=\"26\" cy=\"72\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"110\" cy=\"22\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><line x1=\"44\" y1=\"92\" x2=\"134\" y2=\"40\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"92\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"134\" cy=\"40\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><line x1=\"20\" y1=\"54\" x2=\"80\" y2=\"100\" stroke=\"{{accent}}\" stroke-width=\"3.4\" stroke-linecap=\"round\"/><circle cx=\"20\" cy=\"54\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><circle cx=\"80\" cy=\"100\" r=\"5\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.6\"/><ellipse cx=\"78\" cy=\"56\" rx=\"18\" ry=\"14\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/></g>"
+  },
+  {
+   "id": "organelle_focal_adhesion",
+   "name": "Focal adhesion",
+   "keywords": "integrin talin vinculin paxillin mechanotransduction matrix",
+   "viewBox": "0 0 148 121",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#E9B44C",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(2.0 0.8)\"><rect x=\"2\" y=\"100\" width=\"140\" height=\"16\" rx=\"4\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><line x1=\"8\" y1=\"100\" x2=\"14\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"22\" y1=\"100\" x2=\"28\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"36\" y1=\"100\" x2=\"42\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"100\" x2=\"56\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"64\" y1=\"100\" x2=\"70\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"100\" x2=\"84\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"92\" y1=\"100\" x2=\"98\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"106\" y1=\"100\" x2=\"112\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"120\" y1=\"100\" x2=\"126\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><rect x=\"2\" y=\"56\" width=\"140\" height=\"12\" rx=\"5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><line x1=\"30\" y1=\"100\" x2=\"30\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"30\" y1=\"100\" x2=\"30\" y2=\"68\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><line x1=\"44\" y1=\"100\" x2=\"36\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"44\" y1=\"100\" x2=\"36\" y2=\"68\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><line x1=\"68\" y1=\"100\" x2=\"68\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"68\" y1=\"100\" x2=\"68\" y2=\"68\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><line x1=\"82\" y1=\"100\" x2=\"74\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"82\" y1=\"100\" x2=\"74\" y2=\"68\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><line x1=\"106\" y1=\"100\" x2=\"106\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"106\" y1=\"100\" x2=\"106\" y2=\"68\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><line x1=\"120\" y1=\"100\" x2=\"112\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"7\" stroke-linecap=\"round\"/><line x1=\"120\" y1=\"100\" x2=\"112\" y2=\"68\" stroke=\"{{accent}}\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><circle cx=\"34\" cy=\"46\" r=\"9\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"60\" cy=\"46\" r=\"9\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"84\" cy=\"46\" r=\"9\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"108\" cy=\"46\" r=\"9\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><line x1=\"6\" y1=\"4\" x2=\"34\" y2=\"40\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"30\" y1=\"4\" x2=\"60\" y2=\"40\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"4\" x2=\"84\" y2=\"40\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"138\" y1=\"4\" x2=\"108\" y2=\"40\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_desmosome",
+   "name": "Desmosome",
+   "keywords": "cell junction cadherin plaque keratin adhesion epithelium",
+   "viewBox": "0 0 155 116",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.5 -2.0)\"><rect x=\"48\" y=\"6\" width=\"12\" height=\"108\" rx=\"4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"94\" y=\"6\" width=\"12\" height=\"108\" rx=\"4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"34\" y=\"30\" width=\"14\" height=\"60\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"106\" y=\"30\" width=\"14\" height=\"60\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><line x1=\"60\" y1=\"36\" x2=\"94\" y2=\"36\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"36\" r=\"2.6\" fill=\"{{outline}}\"/><line x1=\"60\" y1=\"44\" x2=\"94\" y2=\"44\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"44\" r=\"2.6\" fill=\"{{outline}}\"/><line x1=\"60\" y1=\"52\" x2=\"94\" y2=\"52\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"52\" r=\"2.6\" fill=\"{{outline}}\"/><line x1=\"60\" y1=\"60\" x2=\"94\" y2=\"60\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"60\" r=\"2.6\" fill=\"{{outline}}\"/><line x1=\"60\" y1=\"68\" x2=\"94\" y2=\"68\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"68\" r=\"2.6\" fill=\"{{outline}}\"/><line x1=\"60\" y1=\"76\" x2=\"94\" y2=\"76\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"76\" r=\"2.6\" fill=\"{{outline}}\"/><line x1=\"60\" y1=\"84\" x2=\"94\" y2=\"84\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"84\" r=\"2.6\" fill=\"{{outline}}\"/><path d=\"M34,38 C14,26 24,52 4,40\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M120,38 C140,26 130,52 150,40\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M34,52 C14,40 24,66 4,54\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M120,52 C140,40 130,66 150,54\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M34,66 C14,54 24,80 4,68\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M120,66 C140,54 130,80 150,68\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M34,80 C14,68 24,94 4,82\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M120,80 C140,68 130,94 150,82\" fill=\"none\" stroke=\"{{detail}}\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_adherens_junction",
+   "name": "Epithelial junctional complex",
+   "keywords": "apical junction tight adherens desmosome epithelial polarity",
+   "viewBox": "0 0 130 140",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#E9B44C",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-2.0 0.0)\"><path d=\"M6,4 H62 V136 H6Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M72,4 H128 V136 H72Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"62\" y1=\"20\" x2=\"72\" y2=\"20\" stroke=\"{{accent}}\" stroke-width=\"6\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"28\" x2=\"72\" y2=\"28\" stroke=\"{{accent}}\" stroke-width=\"6\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"36\" x2=\"72\" y2=\"36\" stroke=\"{{accent}}\" stroke-width=\"6\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"60\" x2=\"72\" y2=\"60\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"66\" x2=\"72\" y2=\"66\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"72\" x2=\"72\" y2=\"72\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"78\" x2=\"72\" y2=\"78\" stroke=\"{{detail}}\" stroke-width=\"4\" stroke-linecap=\"round\"/><rect x=\"52\" y=\"102\" width=\"10\" height=\"18\" rx=\"3\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><rect x=\"72\" y=\"102\" width=\"10\" height=\"18\" rx=\"3\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><line x1=\"62\" y1=\"106\" x2=\"72\" y2=\"106\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"111\" x2=\"72\" y2=\"111\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"62\" y1=\"116\" x2=\"72\" y2=\"116\" stroke=\"{{outline}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_microvilli",
+   "name": "Microvilli (brush border)",
+   "keywords": "apical surface absorption epithelium actin",
+   "viewBox": "0 0 166 108",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.0 -8.0)\"><path d=\"M4,86 L10,86 V18 Q18,6 26,18 V86 L32,86 V18 Q40,6 48,18 V86 L54,86 V18 Q62,6 70,18 V86 L76,86 V18 Q84,6 92,18 V86 L98,86 V18 Q106,6 114,18 V86 L120,86 V18 Q128,6 136,18 V86 L142,86 V18 Q150,6 158,18 V86 L162,86 V112 H4Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"14.6\" y1=\"20\" x2=\"14.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"21.4\" y1=\"20\" x2=\"21.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"36.6\" y1=\"20\" x2=\"36.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"43.4\" y1=\"20\" x2=\"43.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"58.6\" y1=\"20\" x2=\"58.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"65.4\" y1=\"20\" x2=\"65.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"80.6\" y1=\"20\" x2=\"80.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"87.4\" y1=\"20\" x2=\"87.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"102.6\" y1=\"20\" x2=\"102.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"109.4\" y1=\"20\" x2=\"109.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"124.6\" y1=\"20\" x2=\"124.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"131.4\" y1=\"20\" x2=\"131.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"146.6\" y1=\"20\" x2=\"146.6\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"153.4\" y1=\"20\" x2=\"153.4\" y2=\"96\" stroke=\"{{accent}}\" stroke-width=\"2\" stroke-linecap=\"round\"/><line x1=\"8\" y1=\"94\" x2=\"158\" y2=\"94\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-dasharray=\"6 4\" stroke-linecap=\"round\"/><line x1=\"8\" y1=\"103\" x2=\"158\" y2=\"103\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-dasharray=\"6 4\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_filopodia_lamellipodium",
+   "name": "Lamellipodium and filopodia",
+   "keywords": "leading edge cell migration actin protrusion Arp2/3",
+   "viewBox": "0 0 158 140",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-2.0 3.8)\"><path d=\"M6,132 V62 C20,52 34,60 40,44 L30,6 C34,0 38,2 40,8 L56,40 C66,34 76,34 84,30 L92,4 C96,-2 100,0 100,6 L98,30 C110,30 116,38 126,40 L150,22 C156,20 158,24 154,28 L134,48 C142,58 142,70 140,80 C136,108 100,132 60,132Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"34\" y1=\"10\" x2=\"58\" y2=\"86\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"94\" y1=\"8\" x2=\"82\" y2=\"82\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"150\" y1=\"26\" x2=\"96\" y2=\"90\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"60\" x2=\"70\" y2=\"52\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"60\" y1=\"72\" x2=\"96\" y2=\"50\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"76\" x2=\"118\" y2=\"58\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"46\" y1=\"80\" x2=\"84\" y2=\"64\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><circle cx=\"52\" cy=\"106\" r=\"18\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/></g>"
+  },
+  {
+   "id": "organelle_axoneme",
+   "name": "Axoneme cross-section (9+2)",
+   "keywords": "cilium flagellum microtubule doublets dynein ciliopathy",
+   "viewBox": "0 0 132 132",
+   "colors": {
+    "fill": "#C9A7D9",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#F1E6F4",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-4.0 -4.0)\"><circle cx=\"70\" cy=\"70\" r=\"62\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"3\"/><circle cx=\"70\" cy=\"70\" r=\"54\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"110\" y1=\"70\" x2=\"80\" y2=\"70\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"110\" cy=\"70\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"107.2\" cy=\"80.6\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"100.6\" y1=\"95.7\" x2=\"77.7\" y2=\"76.4\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"100.6\" cy=\"95.7\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"91.6\" cy=\"102\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"76.9\" y1=\"109.4\" x2=\"71.7\" y2=\"79.8\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"76.9\" cy=\"109.4\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"66\" cy=\"108.4\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"50\" y1=\"104.6\" x2=\"65\" y2=\"78.7\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"104.6\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"42.2\" cy=\"96.9\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"32.4\" y1=\"83.7\" x2=\"60.6\" y2=\"73.4\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"32.4\" cy=\"83.7\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"31.5\" cy=\"72.7\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"32.4\" y1=\"56.3\" x2=\"60.6\" y2=\"66.6\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"32.4\" cy=\"56.3\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"38.7\" cy=\"47.3\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"50\" y1=\"35.4\" x2=\"65\" y2=\"61.3\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"35.4\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"60.6\" cy=\"32.5\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"76.9\" y1=\"30.6\" x2=\"71.7\" y2=\"60.2\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"76.9\" cy=\"30.6\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"86.9\" cy=\"35.3\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"100.6\" y1=\"44.3\" x2=\"77.7\" y2=\"63.6\" stroke=\"{{outline}}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"100.6\" cy=\"44.3\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"105.3\" cy=\"54.3\" r=\"7\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"70\" cy=\"70\" r=\"9\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"61\" cy=\"70\" r=\"0.1\" fill=\"none\"/><circle cx=\"65\" cy=\"68\" r=\"6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"77\" cy=\"72\" r=\"6\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/></g>"
+  },
+  {
+   "id": "organelle_centriole_cross_section",
+   "name": "Centriole cross-section (9×3)",
+   "keywords": "centrosome basal body microtubule triplets cartwheel",
+   "viewBox": "0 0 131 131",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#F6E6D0",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-4.5 -4.5)\"><circle cx=\"70\" cy=\"70\" r=\"62\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\" fill-opacity=\"0.5\" stroke-dasharray=\"5 4\"/><g transform=\"translate(114 70) rotate(125)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(103.7 98.3) rotate(165)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(77.6 113.3) rotate(205)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(48 108.1) rotate(245)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(28.7 85) rotate(285)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(28.7 55) rotate(325)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(48 31.9) rotate(365)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(77.6 26.7) rotate(405)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><g transform=\"translate(103.7 41.7) rotate(445)\"><circle cx=\"-9\" cy=\"0\" r=\"6.4\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"0\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"0\" r=\"6.4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g><circle cx=\"70\" cy=\"70\" r=\"9\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><line x1=\"79\" y1=\"70\" x2=\"104\" y2=\"70\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"76.9\" y1=\"75.8\" x2=\"96\" y2=\"91.9\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"71.6\" y1=\"78.9\" x2=\"75.9\" y2=\"103.5\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"65.5\" y1=\"77.8\" x2=\"53\" y2=\"99.4\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"61.5\" y1=\"73.1\" x2=\"38.1\" y2=\"81.6\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"61.5\" y1=\"66.9\" x2=\"38.1\" y2=\"58.4\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"65.5\" y1=\"62.2\" x2=\"53\" y2=\"40.6\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"71.6\" y1=\"61.1\" x2=\"75.9\" y2=\"36.5\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"76.9\" y1=\"64.2\" x2=\"96\" y2=\"48.1\" stroke=\"{{detail}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_kinetochore",
+   "name": "Kinetochore attachment",
+   "keywords": "centromere microtubule spindle checkpoint chromosome segregation",
+   "viewBox": "0 0 164 126",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-13.8 -2.0)\"><path d=\"M32,6 C52,6 46,40 62,52 C78,62 62,72 58,82 C52,96 56,124 34,124 C14,124 22,94 28,78 C32,68 42,62 30,52 C16,40 12,6 32,6Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"64\" cy=\"62\" rx=\"10\" ry=\"18\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><line x1=\"72\" y1=\"52\" x2=\"172\" y2=\"36\" stroke=\"{{outline}}\" stroke-width=\"6\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"52\" x2=\"172\" y2=\"36\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"62\" x2=\"172\" y2=\"62\" stroke=\"{{outline}}\" stroke-width=\"6\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"62\" x2=\"172\" y2=\"62\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"72\" x2=\"172\" y2=\"88\" stroke=\"{{outline}}\" stroke-width=\"6\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"72\" x2=\"172\" y2=\"88\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_midbody",
+   "name": "Cytokinesis (midbody)",
+   "keywords": "abscission cleavage furrow cell division actomyosin ring",
+   "viewBox": "0 0 198 96",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-0.0 -5.5) scale(0.990)\"><path d=\"M44,10 C74,10 82,40 92,46 H108 C118,40 126,10 156,10 C184,10 196,32 196,54 C196,76 184,98 156,98 C126,98 118,68 108,62 H92 C82,68 74,98 44,98 C16,98 4,76 4,54 C4,32 16,10 44,10Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"44\" cy=\"54\" r=\"19\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><circle cx=\"156\" cy=\"54\" r=\"19\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><line x1=\"78\" y1=\"50\" x2=\"122\" y2=\"50\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"54\" x2=\"122\" y2=\"54\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"58\" x2=\"122\" y2=\"58\" stroke=\"{{outline}}\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><rect x=\"96\" y=\"44\" width=\"8\" height=\"20\" rx=\"3\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/></g>"
+  },
+  {
+   "id": "organelle_primary_cilium_signalling",
+   "name": "Primary cilium on a cell",
+   "keywords": "sensory antenna Hedgehog ciliopathy basal body",
+   "viewBox": "0 0 140 121",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "detail": "#81B29A",
+    "fill2": "#C9CDEB",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.0 -9.0)\"><path d=\"M4,82 C40,78 46,82 62,82 V20 Q70,6 78,20 V82 C96,82 112,78 136,82 V126 H4Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"67\" y1=\"18\" x2=\"67\" y2=\"86\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"73\" y1=\"18\" x2=\"73\" y2=\"86\" stroke=\"{{detail}}\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"61\" y=\"84\" width=\"18\" height=\"14\" rx=\"4\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/><circle cx=\"62\" cy=\"34\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"78\" cy=\"48\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"62\" cy=\"62\" r=\"4.6\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"1.4\"/><circle cx=\"30\" cy=\"108\" r=\"12\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"38\" cy=\"20\" r=\"4\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.2\"/><circle cx=\"102\" cy=\"30\" r=\"4\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.2\"/><circle cx=\"110\" cy=\"56\" r=\"4\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.2\"/><circle cx=\"30\" cy=\"50\" r=\"4\" fill=\"{{detail}}\" stroke=\"{{outline}}\" stroke-width=\"1.2\"/></g>"
+  },
+  {
+   "id": "organelle_dendritic_spine",
+   "name": "Dendritic spines",
+   "keywords": "neuron synapse plasticity postsynaptic density",
+   "viewBox": "0 0 164 85",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.0 -25.0)\"><path d=\"M4,82 H26 C36,82 36,70 34,58 C22,52 20,30 38,30 C56,30 54,52 44,58 C42,70 42,82 52,82 H72 C78,82 78,60 76,50 C74,42 90,42 88,50 C86,60 86,82 94,82 H108 C118,82 118,66 114,54 C100,56 96,38 112,34 C128,22 146,34 138,48 C134,56 124,54 122,56 C120,68 122,82 132,82 H160 V106 H4Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M32,34 Q39,30 46,34\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M78,46 Q82,44 86,46\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M112,34 Q122,29 132,36\" fill=\"none\" stroke=\"{{accent}}\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_growth_cone",
+   "name": "Axon growth cone",
+   "keywords": "neuron axon guidance filopodia neurite outgrowth",
+   "viewBox": "0 0 154 114",
+   "colors": {
+    "fill": "#A9C4EE",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.0 -2.0)\"><path d=\"M4,96 C30,88 52,80 68,66 C74,52 70,36 62,14 C70,20 80,34 84,44 C88,30 98,14 110,6 C104,24 100,36 100,46 C110,40 130,30 146,30 C132,40 118,50 112,58 C124,58 140,64 150,74 C130,72 116,72 104,74 C110,84 116,98 116,112 C104,98 96,86 86,82 C64,92 36,104 4,110Z\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"8\" y1=\"103\" x2=\"74\" y2=\"72\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"74\" y1=\"72\" x2=\"66\" y2=\"22\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"68\" x2=\"106\" y2=\"12\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"80\" y1=\"70\" x2=\"140\" y2=\"34\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"82\" y1=\"74\" x2=\"142\" y2=\"72\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><line x1=\"80\" y1=\"76\" x2=\"112\" y2=\"106\" stroke=\"{{accent}}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></g>"
+  },
+  {
+   "id": "organelle_axon_myelin_section",
+   "name": "Myelinated axon (cross-section)",
+   "keywords": "myelin sheath g-ratio Schwann oligodendrocyte demyelination",
+   "viewBox": "0 0 123 123",
+   "colors": {
+    "fill": "#B39DDB",
+    "accent": "#F6D49A",
+    "fill2": "#E6DAF5",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(-0.5 -0.5)\"><circle cx=\"62\" cy=\"62\" r=\"58\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"62\" cy=\"62\" r=\"51\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"62\" cy=\"62\" r=\"44\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"62\" cy=\"62\" r=\"37\" fill=\"{{fill2}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"62\" cy=\"62\" r=\"30\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2\"/><circle cx=\"62\" cy=\"62\" r=\"23\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.6\"/><circle cx=\"54\" cy=\"54\" r=\"3.6\" fill=\"{{outline}}\" fill-opacity=\"0.5\"/><circle cx=\"70\" cy=\"58\" r=\"3.6\" fill=\"{{outline}}\" fill-opacity=\"0.5\"/><circle cx=\"60\" cy=\"72\" r=\"3.6\" fill=\"{{outline}}\" fill-opacity=\"0.5\"/><circle cx=\"72\" cy=\"70\" r=\"3.6\" fill=\"{{outline}}\" fill-opacity=\"0.5\"/></g>"
+  },
+  {
+   "id": "organelle_collagen_fibril",
+   "name": "Collagen fibril",
+   "keywords": "triple helix banded fibre fibrosis stroma",
+   "viewBox": "0 0 176 65",
+   "colors": {
+    "fill": "#F6D49A",
+    "accent": "#C98A3D",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(0.0 -6.0)\"><rect x=\"4\" y=\"10\" width=\"168\" height=\"17\" rx=\"8.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"12\" y=\"11.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"38\" y=\"11.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"64\" y=\"11.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"90\" y=\"11.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"116\" y=\"11.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"142\" y=\"11.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"4\" y=\"30\" width=\"168\" height=\"17\" rx=\"8.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"24\" y=\"31.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"50\" y=\"31.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"76\" y=\"31.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"102\" y=\"31.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"128\" y=\"31.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"154\" y=\"31.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"4\" y=\"50\" width=\"168\" height=\"17\" rx=\"8.5\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"2.4\"/><rect x=\"12\" y=\"51.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"38\" y=\"51.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"64\" y=\"51.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"90\" y=\"51.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"116\" y=\"51.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/><rect x=\"142\" y=\"51.5\" width=\"9\" height=\"14\" fill=\"{{accent}}\" fill-opacity=\"0.7\"/></g>"
+  },
+  {
+   "id": "organelle_glycogen_granules",
+   "name": "Glycogen granules",
+   "keywords": "carbohydrate storage liver muscle metabolism",
+   "viewBox": "0 0 126 128",
+   "colors": {
+    "fill": "#F6D49A",
+    "accent": "#E07A5F",
+    "outline": "#3D405B"
+   },
+   "svg": "<g transform=\"translate(1.0 2.0)\"><line x1=\"62\" y1=\"62\" x2=\"92\" y2=\"62\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"92\" y1=\"62\" x2=\"113.6\" y2=\"46.2\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"113.6\" cy=\"46.2\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"92\" y1=\"62\" x2=\"113.6\" y2=\"77.8\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"113.6\" cy=\"77.8\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"92\" cy=\"62\" r=\"8\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"62\" x2=\"77\" y2=\"88\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"77\" y1=\"88\" x2=\"101.5\" y2=\"98.8\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"101.5\" cy=\"98.8\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"77\" y1=\"88\" x2=\"74.1\" y2=\"114.6\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"74.1\" cy=\"114.6\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"77\" cy=\"88\" r=\"8\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"62\" x2=\"47\" y2=\"88\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"47\" y1=\"88\" x2=\"49.9\" y2=\"114.6\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"49.9\" cy=\"114.6\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"47\" y1=\"88\" x2=\"22.5\" y2=\"98.8\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"22.5\" cy=\"98.8\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"47\" cy=\"88\" r=\"8\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"62\" x2=\"32\" y2=\"62\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"32\" y1=\"62\" x2=\"10.4\" y2=\"77.8\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"10.4\" cy=\"77.8\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"32\" y1=\"62\" x2=\"10.4\" y2=\"46.2\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"10.4\" cy=\"46.2\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"32\" cy=\"62\" r=\"8\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"62\" x2=\"47\" y2=\"36\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"47\" y1=\"36\" x2=\"22.5\" y2=\"25.2\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"22.5\" cy=\"25.2\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"47\" y1=\"36\" x2=\"49.9\" y2=\"9.4\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"49.9\" cy=\"9.4\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"47\" cy=\"36\" r=\"8\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"62\" y1=\"62\" x2=\"77\" y2=\"36\" stroke=\"{{outline}}\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"77\" y1=\"36\" x2=\"74.1\" y2=\"9.4\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"74.1\" cy=\"9.4\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><line x1=\"77\" y1=\"36\" x2=\"101.5\" y2=\"25.2\" stroke=\"{{outline}}\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"101.5\" cy=\"25.2\" r=\"7.6\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"77\" cy=\"36\" r=\"8\" fill=\"{{fill}}\" stroke=\"{{outline}}\" stroke-width=\"1.8\"/><circle cx=\"62\" cy=\"62\" r=\"11\" fill=\"{{accent}}\" stroke=\"{{outline}}\" stroke-width=\"2.2\"/></g>"
   }
  ]
 }

@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { api } from '../api'
 import { defaultsOf, isVisible } from '../data'
+import { notesSpec } from '../figure'
 import { useStore } from '../store'
 import type { AnalysisItem, GraphItem, OptionDef } from '../types'
 import { Icon, Modal } from './ui'
@@ -62,16 +64,26 @@ export function MethodsDialog({ onClose }: { onClose: () => void }) {
     const usedR = analyses.some((a) => c.analyses.find((d) => d.id === a.analysisId)?.engine === 'r') || engines.includes('ggplot2')
     const usedPy = analyses.some((a) => c.analyses.find((d) => d.id === a.analysisId)?.engine === 'python') || engines.some((e) => e !== 'ggplot2')
     const sw = [usedR && `R ${c.engines.r_version ?? ''}`.trim(), usedPy && 'Python (SciPy, statsmodels)'].filter(Boolean).join(' and ')
-    parts.push(`Analyses were performed with Analysis UI ${c.version}${sw ? `, which uses ${sw}` : ''}${engines.length ? `; graphs were drawn with ${engines.join(' and ')}` : ''}.`)
+    if (analyses.length || graphs.length) parts.push(`Analyses were performed with Analysis UI ${c.version}${sw ? `, which uses ${sw}` : ''}${engines.length ? `; graphs were drawn with ${engines.join(' and ')}` : ''}.`)
     return parts.join(' ')
   }, [s.items, s.sheets, s.catalog])
-  const copy = async () => { try { await navigator.clipboard.writeText(text); s.toast('Methods text copied.') } catch { s.toast('Copying is not allowed by the browser here.', 'error') } }
+  // how the pictures of the figures are displayed (journals ask for this)
+  const [images, setImages] = useState('')
+  useEffect(() => {
+    const figures = s.layouts.flatMap((l) => { const layout = notesSpec(l); return layout ? [{ name: l.name, layout }] : [] })
+    if (!figures.length) { setImages(''); return }
+    let alive = true
+    api.figureNotes(figures).then((r) => { if (alive && r.status === 'ok') setImages(r.paragraph) }).catch(() => { if (alive) setImages('[The image display settings could not be read: check them in each figure.]') })
+    return () => { alive = false }
+  }, [s.layouts])
+  const full = [text, images].filter(Boolean).join('\n\n')
+  const copy = async () => { try { await navigator.clipboard.writeText(full); s.toast('Methods text copied.') } catch { s.toast('Copying is not allowed by the browser here.', 'error') } }
   return (
     <Modal title="Methods paragraph (draft)" onClose={onClose} width={680}
       footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" onClick={copy}><Icon name="copy" /> Copy</button></>}>
       <p className="muted">Assembled from the analyses and graphs in this project. It lists what was run and with which settings; add your design (what n is, how groups were assigned, why values were excluded) and check every sentence before using it.</p>
-      <textarea className="methods-text" readOnly rows={11} value={text} onFocus={(e) => e.currentTarget.select()} />
-      {!s.items.length && <p className="muted small">Run an analysis first.</p>}
+      <textarea className="methods-text" readOnly rows={11} value={full} onFocus={(e) => e.currentTarget.select()} />
+      {!full && <p className="muted small">Run an analysis first.</p>}
     </Modal>
   )
 }

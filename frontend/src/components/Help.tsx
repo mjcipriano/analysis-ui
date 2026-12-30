@@ -235,6 +235,7 @@ const TABS: { id: NonNullable<ReturnType<typeof useStore.getState>['ui']['help']
   { id: 'choose', label: 'Which analysis?', icon: 'wand' },
   { id: 'analyses', label: 'Analyses', icon: 'results' },
   { id: 'graphs', label: 'Graphs', icon: 'graph' },
+  { id: 'figures', label: 'Making figures', icon: 'layers' },
   { id: 'glossary', label: 'Glossary', icon: 'info' },
   { id: 'keys', label: 'Shortcuts', icon: 'sliders' },
 ]
@@ -364,6 +365,18 @@ export function HelpCenter() {
           {help.tab === 'graphs' && (
             <Browser items={catalog.graphs} categories={catalog.graph_categories} selected={help.id} onSelect={(id) => go('graphs', id)}
               render={(d) => d.guide ? <GuideView guide={d.guide} name={d.name} /> : <div className="guide"><h2>{d.name}</h2><p>{d.description}</p></div>} />
+          )}
+          {help.tab === 'figures' && catalog.figure_guide?.topics && (
+            <div className="guide" data-testid="figure-guide">
+              <h2>{catalog.figure_guide.title}</h2>
+              <p className="guide-summary">{catalog.figure_guide.summary}</p>
+              {catalog.figure_guide.topics.map((t) => (
+                <section key={t.id} id={`figure-help-${t.id}`}><h3>{t.title}</h3>
+                  {t.text?.map((p, i) => <p key={i}>{p}</p>)}
+                  {t.points && <Bullets items={t.points} />}
+                </section>
+              ))}
+            </div>
           )}
           {help.tab === 'glossary' && (
             <div className="glossary">

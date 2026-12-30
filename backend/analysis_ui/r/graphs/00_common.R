@@ -1003,12 +1003,47 @@ bracket_layers <- function(ctx, br, ax, panel_len_pt) {
 }
 
 # ---- devices -----------------------------------------------------------------
-open_device <- function(req, ctx) {
+# Whether cairo can find a font family by name. It only sees fonts that are installed on the computer (not the
+# ones registered for svglite / ragg), and silently draws any other in a substitute.
+INSTALLED_FONTS <- new.env()
+cairo_has_font <- function(family) {
+  if (tolower(family) %in% c("", "sans", "serif", "mono", "symbol")) return(TRUE)
+  if (is.null(INSTALLED_FONTS$families)) {
+    INSTALLED_FONTS$families <- tryCatch(tolower(unique(systemfonts::system_fonts()$family)),
+                                         error = function(e) character(0))
+  }
+  !length(INSTALLED_FONTS$families) || tolower(family) %in% INSTALLED_FONTS$families
+}
+
+# Vector formats that cairo cannot make correctly here are drawn with svglite and finished by the Python side
+# (graphs/svgtext.py). req$can_convert: whether that side can make PDF / EPS from an SVG.
+use_svglite <- function(req, ctx) {
+  fmt <- req$format %||% "svg"
+  if (!fmt %in% c("svg", "pdf", "eps") || (fmt == "svg" && isTRUE(req$editable_text))) return(FALSE)
+  if (!aui_cairo_ok()) {
+    if (fmt != "svg" && !isTRUE(req$can_convert)) {
+      aui_stop("Saving ", toupper(fmt), " from the ggplot2 engine needs R's cairo graphics, which do not load on ",
+               "this computer (on a Mac they need XQuartz, https://www.xquartz.org), or the Python package ",
+               "cairosvg. PNG, TIFF and SVG work without.")
+    }
+    return(TRUE)
+  }
+  !cairo_has_font(ctx$f$family) && requireNamespace("svglite", quietly = TRUE) &&
+    (fmt == "svg" || isTRUE(req$can_convert))
+}
+
+open_device <- function(req, ctx, portable = FALSE) {
   fmt <- req$format %||% "svg"
   w <- ctx$W; h <- ctx$H
   dpi <- opt_num(req, "dpi", 300)
   bg <- if (ctx$th$transparent) "transparent" else ctx$th$bg
   fam <- ctx$f$family
+  if (portable) {
+    aui_need("svglite")
+    svglite::svglite(req$file, width = w, height = h,
+                     bg = if (fmt == "eps" && ctx$th$transparent) "white" else bg)
+    return(invisible(grDevices::dev.cur()))
+  }
   switch(fmt,
     svg = if (isTRUE(req$editable_text)) svglite::svglite(req$file, width = w, height = h, bg = bg)
           else grDevices::svg(req$file, width = w, height = h, bg = bg, family = fam),
@@ -1032,7 +1067,8 @@ render <- function(req) {
   fn <- RENDERERS[[req$type %||% ""]]
   if (is.null(fn)) aui_stop("The ggplot2 engine cannot draw '", req$type, "' yet.")
   if (!is.finite(ctx$W) || !is.finite(ctx$H) || ctx$W <= 0 || ctx$H <= 0) aui_stop("The figure size is not valid.")
-  dev <- open_device(req, ctx)
+  portable <- use_svglite(req, ctx)
+  dev <- open_device(req, ctx, portable)
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev), add = TRUE)
   plot <- fn(ctx)
   plot <- richify(ctx, plot)
@@ -1042,8 +1078,8 @@ render <- function(req) {
   if (inherits(plot, "grob")) grid::grid.draw(plot) else print(plot)
   draw_annotations(ctx)
   grDevices::dev.off(dev)
-  if (identical(req$format %||% "svg", "svg") && !isTRUE(req$editable_text)) svg_point_units(req$file)
-  list(ok = TRUE)
+  if (identical(req$format %||% "svg", "svg") && !portable && !isTRUE(req$editable_text)) svg_point_units(req$file)
+  list(ok = TRUE, portable = portable)
 }
 
 # Cairo writes the SVG size as bare numbers (= CSS pixels in a browser) although

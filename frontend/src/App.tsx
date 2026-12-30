@@ -14,6 +14,7 @@ import { GraphView } from './components/GraphView'
 import { HelpCenter } from './components/Help'
 import { LayoutView } from './components/LayoutView'
 import { addImagesToLayout, isImageFile } from './figureImport'
+import { notesSpec } from './figure'
 import { AnalysisPicker, GraphGallery } from './components/Pickers'
 import { SheetView } from './components/SheetView'
 import { NewTableDialog, TableTypeDialog } from './components/TableDialogs'
@@ -140,7 +141,7 @@ export default function App() {
             { label: 'Open project or data file…', icon: 'folder', onClick: () => file.current?.click() },
             { label: 'Save project', icon: 'save', onClick: saveProject, disabled: !sheets.length, hint: '.aui.json' },
             { label: 'Export everything…', icon: 'download', onClick: () => setExportAll(true), disabled: !sheets.length && !layouts.length, hint: 'zip' },
-            { label: 'Methods paragraph…', icon: 'results', onClick: () => setMethods(true), disabled: !items.length, hint: 'draft' },
+            { label: 'Methods paragraph…', icon: 'results', onClick: () => setMethods(true), disabled: !items.length && !layouts.some((l) => notesSpec(l)), hint: 'draft' },
             { divider: true },
             { label: 'AI settings (API key)…', icon: 'sliders', onClick: () => setUi({ aiSettings: true }) },
             { label: 'Connect to Claude…', icon: 'link', hint: 'your account', onClick: () => setUi({ claudeConnect: true }) },

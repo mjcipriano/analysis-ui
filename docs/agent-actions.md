@@ -32,11 +32,12 @@ referred to by id **or** by name (case-insensitive) everywhere.
 | `get_item` | `item` | item result plus `options` |
 | `exclude_values` | `table`, `cells: [{column, row}]` (0-based rows), `include?` | `{table, changed, excluded: [{column, row, value}]}` |
 | `graph_from_analysis` | `item` (an analysis) | the new graph, as `add_graph`, plus `note` |
-| `create_schematic` | `width_mm?`, `height_mm?`, `name?`, `background?` | `{id, name, width_mm, height_mm, page: {width: 1, height}}` |
+| `create_schematic` | `width_mm?`, `height_mm?`, `name?`, `background?`, `template?` (`timeline` \| `animal_study` \| `cell_assay` \| `signalling` \| `bispecific`) | `{id, name, width_mm, height_mm, page: {width: 1, height}}` |
 | `search_icons` | `query`, `category?`, `limit?` | `{total, categories, icons: [{id, name, category, colors, height_per_width}]}` |
-| `get_figure` | `layout` | `{id, name, width_in, page: {width: 1, height}, elements: [{index, …}]}` |
-| `add_figure_elements` | `layout`, `elements: [{kind: "text"\|"icon"\|"shape", …}]` | as `get_figure`, plus `added`, `first_index` |
+| `get_figure` | `layout` | `{id, name, width_in, panels: [{number, label, kind, name?}], page: {width: 1, height}, elements: [{index, id, …}]}` |
+| `add_figure_elements` | `layout`, `elements: [{kind: "text"\|"icon"\|"shape", id?, …}]`; lines take `from?` / `to?` (`{element: id, side?}` or `{panel: letter, side?}`) and `gap?`; `shape: "path"` takes `points`, `smooth?`, `closed?` | as `get_figure`, plus `added`, `first_index` |
 | `update_figure_elements` | `layout`, `updates?: [{index, set}]`, `remove?: [index]` | as `get_figure` |
+| `set_image_display` | `layout`, `image` (panel letter, name or element index), `settings?` (`black`, `white` in file units, `brightness`, `contrast`, `gamma`, `invert`, `grayscale`, `color`), `channels?: [{index, …}]`, `reset?` | `{image, bit_depth, channels?, applied}` |
 | `delete_item` | `item` | `{deleted}` |
 | `list_styles` | – | `{styles: [{id, label, description, builtin}], default_style}` |
 | `apply_style` | `style` (id or label), `graphs?` (ids/names; default: every graph), `set_default?` (bool: also use for new graphs) | `{applied: n}` |

@@ -196,7 +196,10 @@ _RESPONSE = [6.1, 4.8, 8.9, 9.6, 17.2, 19.0, 36.8, 33.1, 63.0, 66.4, 82.5, 86.9,
 @case("nonlinear_regression", "Weighted fits: 1/Y² (observed) and 1/Y² (fitted, reweighted)", "independent",
       "R nls with weights; reweighting iterated in R; a fixed 16-point dose–response set")
 def weighted(c):
-    ref = R(_LOGISTIC + """x <- inp$x; y <- inp$y; ctl <- nls.control(tol = 1e-9, maxiter = 500)
+    # tol 1e-7 (still far finer than the 6 digits compared): the reweighted refits start at the answer, where a
+    # relative offset of 1e-9 is below rounding noise and nls gives up with "step factor reduced below minFactor"
+    # on some machines
+    ref = R(_LOGISTIC + """x <- inp$x; y <- inp$y; ctl <- nls.control(tol = 1e-7, maxiter = 500)
 fit <- function(w, start) nls(y ~ fpl(B, T, E, H, x), start = start, weights = w, control = ctl)
 st <- list(B = 5, T = 100, E = 2, H = 1.2)
 a <- fit(1/y^2, st); out$obs <- unname(coef(a)); out$obs_se <- unname(summary(a)$coefficients[, 2])
@@ -217,7 +220,7 @@ out$irls <- unname(coef(f))""", x=_DOSE, y=_RESPONSE)
 def molar(c):
     ref = R(_LOGISTIC + """x <- inp$x; y <- inp$y
 f <- nls(y ~ fpl(B, T, E, H, x), start = list(B = 5, T = 100, E = 2, H = 1.2),
-         control = nls.control(tol = 1e-9, maxiter = 500))
+         control = nls.control(tol = 1e-7, maxiter = 500))      # 1e-9 is below rounding noise on some machines
 s <- summary(f)$coefficients; out$coef <- unname(s[, 1]); out$se <- unname(s[, 2])""", x=_DOSE, y=_RESPONSE)
     for unit, factor in (("mol/L (×1e-6)", 1e-6), ("×1e-12", 1e-12), ("×1e6", 1e6)):
         rows = app("nonlinear_regression", {"dose": [v * factor for v in _DOSE], "response": _RESPONSE}, x="dose",

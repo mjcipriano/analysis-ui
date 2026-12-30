@@ -102,4 +102,6 @@ s=rod(28,24,36,14,-25,sw=2)+rod(92,48,38,14,20,sw=2)+rod(34,82,34,13,10,sw=2)+o+
 s+="".join(circ(x,y,7,fill=A,sw=2) for x,y in [(50,50),(62,58),(48,64)])+"".join(circ(x,y,5.5,fill=F2,sw=1.8) for x,y in [(14,54),(24,60),(82,78),(93,80),(104,78)])
 s+=stroke(wv(60,86,-10,3,1,0),O,1.8)[:0]+circ(74,36,4.5,fill=F2,sw=1.8)
 add("microbe_microbiome","Microbiome mix","gut microbiota community flora commensal bacteria mixed",s,vb=(120,100),fill=TEAL,accent=VIOLET,detail=CORAL,fill2=YELLOW)
+import more_microbes
+more_microbes.build(L)
 L.save()

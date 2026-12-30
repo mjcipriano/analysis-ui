@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, exportFile } from '../api'
 import { download, safeName, svgUrl, uid } from '../format'
-import { buildLayout, CANVAS_MAX_MM, CANVAS_MIN_MM, canvasBackground, CVD, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, markerList, matchImageSettings, MAX_HEIGHT_MM, MM, newLanes, newMarkers, newTextPanel, panelLetters, panelsPatch, pictureFrames, splitList } from '../figure'
+import { buildLayout, CANVAS_MAX_MM, CANVAS_MIN_MM, canvasBackground, CVD, depthOf, IMAGE_ACCEPT, JOURNAL_WIDTHS, layoutPanels, markerList, matchImageSettings, MAX_HEIGHT_MM, MM, newLanes, newMarkers, newTextPanel, panelLetters, panelsPatch, pictureFrames, splitList } from '../figure'
 import { addImagesToLayout, replaceImageInLayout, useImagesImporting } from '../figureImport'
+import { ImageAdjustSection } from './ImageAdjust'
 import { layoutCells, layoutRows, TEMPLATES } from '../layoutCells'
 import { useStore } from '../store'
 import type { Corner, FigElement, GraphItem, IconDef, ImageAnnotation, ImagePanel, LayoutItem, LayoutPanel, TextPanel } from '../types'
-import { commitElements, DEFAULT_STYLE, defaultIconSize, drawnCentre, elementsOf, freeSpot, newIcon, newText, patchElements, rememberIcon, useFonts, useIconLibrary, type ElementStyle, type ElementTool } from '../elements'
+import { commitElements, DEFAULT_STYLE, defaultIconSize, drawnCentre, elementsOf, freeSpot, newIcon, newText, patchElements, rememberIcon, setPanelTargets, useFonts, useIconLibrary, type ElementStyle, type ElementTool } from '../elements'
 import { ElementLayer, type LayerHandle } from './ElementLayer'
 import { ElementPanel } from './ElementPanel'
 import { ICON_DRAG, IconPicker } from './IconPicker'
@@ -21,12 +22,13 @@ function useLayoutSpec(layout: LayoutItem) {
   const items = useStore((s) => s.items)
   const sheets = useStore((s) => s.sheets)
   const catalog = useStore((s) => s.catalog)
+  const icons = useStore((s) => s.icons)
   return useMemo(() => {
-    const state = { items, sheets, catalog }
+    const state = { items, sheets, catalog, icons }
     const built = buildLayout(layout, state, 'preview')
     const key = JSON.stringify(buildLayout(layout, state, 'key').spec)
     return { ...built, key, count: built.panels.length }
-  }, [layout.graphIds, layout.panels, layout.template, layout.title, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize, layout.canvas, items, sheets, catalog])
+  }, [layout.graphIds, layout.panels, layout.template, layout.title, layout.cols, layout.width, layout.panelHeight, layout.gap, layout.labels, layout.labelSize, layout.canvas, items, sheets, catalog, icons])
 }
 
 function ExportLayout({ layout, onClose }: { layout: LayoutItem; onClose: () => void }) {
@@ -239,8 +241,8 @@ function MatchSettings({ source, others, onApply, onClose }: { source: ImagePane
 function ImageEditor({ panel, size, problem, set, anno, others, onReplace, onMatch }: { panel: ImagePanel; size: { w: number; h: number }; problem?: string; set: (patch: Partial<ImagePanel>) => void
   anno: AnnoProps; others: ImagePanel[]; onReplace: (file: File, page: number) => void; onMatch: () => void }) {
   const replaceInput = useRef<HTMLInputElement>(null)
-  const [page, setPage] = useState(panel.pdf?.page ?? 1)
-  useEffect(() => { setPage(panel.pdf?.page ?? 1) }, [panel.id, panel.pdf?.page])
+  const [page, setPage] = useState(panel.pdf?.page ?? panel.frames?.page ?? 1)
+  useEffect(() => { setPage(panel.pdf?.page ?? panel.frames?.page ?? 1) }, [panel.id, panel.pdf?.page, panel.frames?.page])
   const bar = panel.scaleBar
   const setBar = (patch: Partial<ImagePanel['scaleBar']>) => set({ scaleBar: { ...bar, ...patch } })
   const setCap = (patch: Partial<ImagePanel['caption']>) => set({ caption: { ...panel.caption, ...patch } })
@@ -260,6 +262,11 @@ function ImageEditor({ panel, size, problem, set, anno, others, onReplace, onMat
           <button className="btn small" data-testid="match-settings" disabled={!others.length} onClick={onMatch} title={others.length ? 'Copy fit, zoom, border and scale-bar style to other image panels' : 'Needs another image panel in this figure'}><Icon name="copy" size={13} /> Match image settings…</button>
         </div>
         <input ref={replaceInput} type="file" accept={IMAGE_ACCEPT} hidden data-testid="replace-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onReplace(f, page) }} />
+        {panel.frames && <div className="pdf-page">
+          <span>TIFF frame</span>
+          <input type="number" min={1} max={panel.frames.pages} step={1} value={page} aria-label="TIFF frame" onChange={(e) => setPage(Math.max(1, Math.round(Number(e.target.value)) || 1))} />
+          <span className="muted small">of {panel.frames.pages} — to show another frame, set the number and choose the file again with “Replace image”. “Merge channels” with this file adds every frame as a channel.</span>
+        </div>}
         {panel.pdf && panel.pdf.pages > 1 && <div className="pdf-page">
           <span>PDF page</span>
           <input type="number" min={1} max={panel.pdf.pages} step={1} value={page} aria-label="PDF page" onChange={(e) => setPage(Math.max(1, Math.round(Number(e.target.value)) || 1))} />
@@ -282,6 +289,8 @@ function ImageEditor({ panel, size, problem, set, anno, others, onReplace, onMat
       <Color label="Background (behind the image)" value={panel.background} onChange={(v) => set({ background: v })} allowNone="None" />
       <Color label="Panel letter colour" value={panel.labelColor ?? ''} onChange={(v) => set({ labelColor: v })} allowNone="Auto" />
       <div className="field-help">The panel letter is drawn on the image. Auto picks white on a dark image and the normal label colour on a light one.</div>
+
+      <ImageAdjustSection key={panel.id} image={panel} pixels={{ w: panel.width, h: panel.height }} vector={panel.vector || !!panel.pdf} onChange={(p) => set(p as Partial<ImagePanel>)} />
 
       <div className="sub-head">Scale bar</div>
       <label className="field check"><input type="checkbox" checked={bar.show} onChange={(e) => setBar({ show: e.target.checked })} /><span>Show a scale bar</span></label>
@@ -476,6 +485,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
   const [elSelRaw, setElSelRaw] = useState<string[]>([])
   const [elEditing, setElEditing] = useState<string | null>(null)
   const [snap, setSnap] = useState(true)
+  const [editPoints, setEditPoints] = useState<string | null>(null)
   const [elStyle, setElStyle] = useState<ElementStyle>(DEFAULT_STYLE)
   const [iconsOpen, setIconsOpen] = useState<null | { replace?: string }>(null)
   const paper = useRef<HTMLDivElement>(null)
@@ -624,12 +634,23 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
     rememberIcon(icon.id)
     setIconsOpen(null)
   }
+  // what connectors can hold on to among the panels: the pictures of image panels, else the panel's cell
+  const panelTargets = useMemo(() => {
+    let image = 0
+    return new Map(panels.map((p, i) => {
+      const f = p.kind === 'image' ? frames[image++] : undefined, r = rects[i]
+      return [p.id, f ? { x: f.x * layout.width * 72, y: f.y * hIn * 72, w: f.w * layout.width * 72, h: f.h * hIn * 72 } : { x: (r?.x ?? 0) * 72, y: (r?.y ?? 0) * 72, w: (r?.w ?? 0) * 72, h: (r?.h ?? 0) * 72 }] as const
+    }))
+  }, [panels, frames, rects, layout.width, hIn])
+  setPanelTargets(layout.id, panelTargets)
+  const panelNames = Object.fromEntries(panels.map((p, i) => [p.id, letters[i] || String(i + 1)]))
+
   const addFreeImage = async (file: File) => {
     try {
       const res = await api.importImage(file)
       if (res.status !== 'ok') { toast(res.message, 'error'); return }
       const img = res.image, w = Math.min(0.15, pageH * 0.6 * img.width / img.height)
-      addElement({ id: uid('el'), kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height,
+      addElement({ id: uid('el'), kind: 'image', name: String(img.name || 'Image'), src: img.src, ...(img.preview ? { preview: img.preview } : {}), px: img.width, py: img.height, ...depthOf(img), ...(img.levels ? { adjust: { black: img.levels.black, white: img.levels.white } } : {}),
         x: 0.5 - w / 2, y: Math.max(0, pageH / 2 - w * img.height / img.width / 2), w })
     } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be added.`, 'error') }
   }
@@ -700,7 +721,7 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
               })}
               <ElementLayer ref={layer} layoutId={layout.id} elements={elements} W={layout.width * 72} H={hIn * 72} ptPx={scale * 96 / 72} tool={elTool} setTool={setElTool}
                 selected={elSel} onSelect={setElSel} editing={elEditing} setEditing={setElEditing} snap={snap} style={newStyleEl} lib={lib}
-                panelRects={rects.map((r) => ({ x: r.x * 72, y: r.y * 72, w: r.w * 72, h: r.h * 72 }))} />
+                panelRects={rects.map((r) => ({ x: r.x * 72, y: r.y * 72, w: r.w * 72, h: r.h * 72 }))} panels={panelTargets} editPoints={editPoints} setEditPoints={setEditPoints} />
             </div>
           )}
           {ready && !layout.svg && layout.status !== 'error' && <div className="empty-state"><Spinner size={22} /><p>Composing…</p></div>}
@@ -712,13 +733,14 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
             <button className="link" onClick={toggleHints} title={hints ? 'Hide the shortcuts' : 'Show the shortcuts for working on the figure'}>{hints ? 'Shortcuts ▾' : 'Shortcuts ▸'}</button>
             {hints && <span>
               <b>Drag</b> move · <b>Shift</b>-drag straight · <b>Alt/⌥</b>-drag copy · <b>Ctrl/⌘</b> while dragging: no snapping · <b>Arrows</b> nudge (Shift ×10) · <b>Tab</b> next element · <b>Esc</b> deselect ·
-              {' '}<b>Ctrl/⌘ Z / Y</b> undo, redo · <b>Ctrl/⌘ D</b> duplicate · <b>Ctrl/⌘ G</b> group · <b>[ ]</b> order · <b>Del</b> remove · <b>Double-click</b> text / empty space · <b>Right-click</b> menu ·
+              {' '}<b>Ctrl/⌘ Z / Y</b> undo, redo · <b>Ctrl/⌘ D</b> duplicate · <b>Ctrl/⌘ G</b> group · <b>[ ]</b> order · <b>Del</b> remove · <b>Double-click</b> text / empty space · <b>Enter</b> edit the points of a drawn shape · drop a line end on an object to attach it (<b>Alt/⌥</b>: not) · <b>Right-click</b> menu ·
               {' '}several selected: drag a corner to scale (Shift: text sizes too), the round handle to turn
             </span>}
           </div>}
       </section>
       <aside className="panel right">
-        <div className="panel-head"><div><div className="panel-title">{isCanvas ? 'Schematic' : 'Figure layout'}</div><div className="panel-sub">{isCanvas ? 'A free canvas for text, icons, shapes and images' : 'Graphs, images and text on one page with panel labels'}</div></div></div>
+        <div className="panel-head"><div><div className="panel-title">{isCanvas ? 'Schematic' : 'Figure layout'}</div><div className="panel-sub">{isCanvas ? 'A free canvas for text, icons, shapes and images' : 'Graphs, images and text on one page with panel labels'}</div></div>
+          <button className="btn ghost small" data-testid="figure-help" title="How to make a clear figure: templates, arrows, drawing, microscopy images" onClick={() => useStore.getState().setUi({ help: { tab: 'figures' } })}><Icon name="info" size={13} /> Guide</button></div>
         <div className="options">
           {!isCanvas && <div className="opt-section plain"><div className="opt-section-body">
             <div className="field">
@@ -762,7 +784,8 @@ export function LayoutView({ layout }: { layout: LayoutItem }) {
           </div></div>}
           {ready && <ElementPanel layout={layout} U={layout.width * 72} lib={lib} selected={elSel} onSelect={setElSel} tool={elTool} setTool={setElTool} snap={snap} setSnap={setSnap}
             setStyle={(patch) => setElStyle((st) => ({ ...st, ...patch }))} openIcons={(replace) => setIconsOpen(iconsOpen && !replace ? null : { replace })} iconsOpen={!!iconsOpen}
-            onAddImage={() => freeImageInput.current?.click()} onEditText={(id) => { setElSel([id]); setElEditing(id) }} palette={figurePalette} />}
+            onAddImage={() => freeImageInput.current?.click()} onEditText={(id) => { setElSel([id]); setElEditing(id) }} palette={figurePalette}
+            editPoints={editPoints} setEditPoints={setEditPoints} panelNames={panelNames} />}
           <input ref={freeImageInput} type="file" accept={IMAGE_ACCEPT} hidden data-testid="free-image-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFreeImage(f) }} />
           {pickedPanel?.kind === 'image' && <ImageEditor key={pickedPanel.id} panel={pickedPanel} size={sizes[pickedIndex]} problem={problems.find((x) => x.id === pickedPanel.id)?.text} set={(patch) => patchPanel(pickedPanel.id, patch)}
             anno={{ tool, setTool, selected: annoSel, setSelected: setAnnoSel, setStyle: (patch) => setAnnoStyle((st) => ({ ...st, ...patch })) }}

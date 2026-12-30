@@ -3,7 +3,7 @@
 import { uid } from './format'
 import { layoutCells, layoutRows } from './layoutCells'
 import { graphSpec, wireForItem } from './runner'
-import type { Catalog, GraphItem, ImageAnnotation, ImagePanel, LaneLabels, LayoutItem, LayoutPanel, MarkerLabels, Sheet, TextPanel } from './types'
+import type { Catalog, GraphItem, IconDef, ImageAnnotation, ImagePanel, ImageProcessing, LaneLabels, LayoutItem, LayoutPanel, MarkerLabels, Sheet, TextPanel } from './types'
 
 export const MM = 25.4
 export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.tif,.tiff,.gif,.webp,.bmp,.svg,.pdf,image/png,image/jpeg,image/tiff,image/gif,image/webp,image/svg+xml,application/pdf'
@@ -50,9 +50,35 @@ export function newImagePanel(img: any): ImagePanel {
     scaleBar: { show: false, length: 50, unit: cal?.unit ?? 'µm', pixelsPerUnit: cal?.pixels_per_unit ?? 0, position: 'bottom-right', color: '#FFFFFF', thickness: 2, label: true, labelSize: 7 },
     caption: { text: '', position: 'bottom-left', color: '#FFFFFF', size: 8 },
     labelColor: '', notes: img.notes ?? [],
-    ...(img.pdf ? { pdf: { page: img.page ?? 1, pages: img.pages ?? 1 } } : {}),
+    ...depthOf(img), ...(img.levels ? { adjust: { black: img.levels.black, white: img.levels.white } } : {}),
+    ...(img.pdf ? { pdf: { page: img.page ?? 1, pages: img.pages ?? 1 } } : img.pages > 1 ? { frames: { page: img.page ?? 1, pages: img.pages } } : {}),
   }
 }
+
+/** The bit depth and value range of an imported file, as a panel or free image stores them. */
+export function depthOf(img: any): Pick<ImageProcessing, 'bitDepth' | 'valueRange' | 'importRange'> {
+  return { ...(img.bit_depth ? { bitDepth: img.bit_depth } : {}), ...(img.value_range ? { valueRange: img.value_range } : {}), ...(img.import_range ? { importRange: img.import_range } : {}) }
+}
+
+/** The display settings and channels of a picture as the backend wants them (`src` of each channel is chosen by
+ *  `pick`). Empty when the picture is shown as it is. */
+export function processingSpec(p: ImageProcessing, pick: (c: { id: string; src: string; preview?: string }) => string): Record<string, any> {
+  const a = p.adjust && Object.values(p.adjust).some((v) => v !== undefined && v !== '' && v !== false) ? p.adjust : undefined
+  return {
+    ...(p.channels?.length ? {
+      channels: p.channels.map((c) => ({
+        src: pick(c), name: c.name, color: c.color, gamma: c.gamma ?? 1, visible: c.visible !== false,
+        ...(c.black !== undefined ? { black: c.black } : {}), ...(c.white !== undefined ? { white: c.white } : {}),
+        ...(c.bitDepth ? { bit_depth: c.bitDepth } : {}), ...(c.valueRange ? { value_range: c.valueRange } : {}),
+      })),
+    } : {}),
+    ...(a && !p.channels?.length ? { adjust: a } : {}),
+    ...(p.bitDepth ? { bit_depth: p.bitDepth } : {}), ...(p.valueRange ? { value_range: p.valueRange } : {}), ...(p.importRange ? { import_range: p.importRange } : {}),
+  }
+}
+
+/** Stands for a picture in the key that says when the preview must be drawn again. */
+const srcKey = (id: string, src: string) => `${id}:${src.length}:${src.slice(-24)}`
 
 /** Swap the file of an image panel for a newly imported one (`img`: the reply of the image import) and keep
  *  everything else: fit, crop, border, scale bar, caption, annotations and labels. Mirrors
@@ -70,12 +96,20 @@ export function replaceImage(p: ImagePanel, img: any): { panel: ImagePanel; note
     scaleBar = { ...scaleBar, pixelsPerUnit: cal.pixels_per_unit, unit: cal.unit || scaleBar.unit }
     notes.push(`The scale-bar calibration was read from the new file (${cal.pixels_per_unit} px per ${cal.unit || 'unit'}).`)
   } else if (!samePixels && scaleBar.pixelsPerUnit > 0) notes.push('The new image has a different pixel size: check the scale-bar calibration.')
-  const { pdf: _pdf, preview: _preview, ...rest } = p
+  const { pdf: _pdf, frames: _frames, preview: _preview, channels: _channels, bitDepth: _bits, valueRange: _range, importRange: _imported, adjust, ...rest } = p
+  // the display range is in the units of the file: with 16-bit data (or a change of depth) start again from the new file's
+  let settings = adjust
+  if (img.levels || (p.bitDepth ?? 8) !== (img.bit_depth ?? 8)) {
+    const { black: _b, white: _w, ...kept } = adjust ?? {}
+    settings = { ...kept, ...(img.levels ? { black: img.levels.black, white: img.levels.white } : {}) }
+    if (!Object.keys(settings).length) settings = undefined
+  }
   return {
     panel: {
       ...rest, name: String(img.name || p.name), src: img.src, ...(img.preview ? { preview: img.preview } : {}),
+      ...depthOf(img), ...(settings ? { adjust: settings } : {}),
       width: img.width, height: img.height, origWidth: nw, origHeight: nh, vector: !!img.vector, scaleBar, notes: img.notes ?? [],
-      ...(img.pdf ? { pdf: { page: img.page ?? 1, pages: img.pages ?? 1 } } : {}),
+      ...(img.pdf ? { pdf: { page: img.page ?? 1, pages: img.pages ?? 1 } } : img.pages > 1 ? { frames: { page: img.page ?? 1, pages: img.pages } } : {}),
     },
     notes,
   }
@@ -94,9 +128,15 @@ export function matchImageSettings(from: ImagePanel, to: ImagePanel): { panel: I
     else calibration = 'missing'
   }
   const unit = calibration === 'kept' && to.scaleBar.pixelsPerUnit > 0 && to.scaleBar.unit !== from.scaleBar.unit ? to.scaleBar.unit : from.scaleBar.unit
+  // the same display settings, so that intensities can be compared (not across bit depths, whose ranges differ)
+  const sameDepth = (from.bitDepth ?? 8) === (to.bitDepth ?? 8)
+  const look: Partial<ImagePanel> = {}
+  if (from.channels?.length && to.channels?.length === from.channels.length)
+    look.channels = to.channels.map((c, i) => ({ ...c, color: from.channels![i].color, black: from.channels![i].black, white: from.channels![i].white, gamma: from.channels![i].gamma, visible: from.channels![i].visible }))
+  else if (!from.channels?.length && !to.channels?.length && sameDepth) look.adjust = from.adjust ? { ...from.adjust } : undefined
   return {
     panel: {
-      ...to, fit: from.fit, zoom: from.zoom, offsetX: from.offsetX, offsetY: from.offsetY, border: from.border, background: from.background,
+      ...to, ...look, fit: from.fit, zoom: from.zoom, offsetX: from.offsetX, offsetY: from.offsetY, border: from.border, background: from.background,
       labelColor: from.labelColor,
       // a bar in another unit than the target's calibration would be wrong: then the target keeps its own length too
       scaleBar: { ...from.scaleBar, pixelsPerUnit: ppu, unit, length: unit === from.scaleBar.unit ? from.scaleBar.length : to.scaleBar.length },
@@ -207,8 +247,8 @@ export interface BuiltLayout {
 }
 
 /** The backend request for a layout. `preview` sends the small copies of large images. */
-export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; catalog: Catalog | null }, mode: 'preview' | 'full' | 'key' = 'full'): BuiltLayout {
-  if (l.canvas) return buildCanvas(l, mode)
+export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; catalog: Catalog | null; icons?: IconDef[] }, mode: 'preview' | 'full' | 'key' = 'full'): BuiltLayout {
+  if (l.canvas) return buildCanvas(l, s, mode)
   const all = layoutPanels(l)
   const panels = all.filter((p) => p.kind !== 'graph' || s.items.some((i) => i.id === p.graphId && i.kind === 'graph'))
   const { cols, cells } = layoutCells(l.template, panels.length, l.cols)
@@ -233,7 +273,8 @@ export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; c
     return {
       kind: 'image', cell, ...(p.labelColor ? { label_color: p.labelColor } : {}),
       image: {
-        src: mode === 'key' ? p.id : mode === 'preview' ? p.preview ?? p.src : p.src,
+        src: mode === 'key' ? srcKey(p.id, p.src) : mode === 'preview' ? p.preview ?? p.src : p.src,
+        ...processingSpec(p, (c) => (mode === 'key' ? srcKey(c.id, c.src) : mode === 'preview' ? c.preview ?? c.src : c.src)),
         px_width: p.origWidth, px_height: p.origHeight,
         fit: p.fit, zoom: p.zoom, offset_x: p.offsetX, offset_y: p.offsetY, border: p.border, background: p.background || 'none',
         ...(bar.show && !problem ? { scale_bar: { length: bar.length, unit: bar.unit, pixels_per_unit: bar.pixelsPerUnit, position: bar.position, color: bar.color, thickness: bar.thickness, label: bar.label, label_size: bar.labelSize } } : {}),
@@ -245,18 +286,42 @@ export function buildLayout(l: LayoutItem, s: { items: any[]; sheets: Sheet[]; c
     }
   })
   // Free elements are drawn by the app itself on top of the preview (so that dragging them is immediate);
-  // the server draws them in every export.
+  // the server draws them in every export. Panels carry their id, so that connectors can name them.
   const elements = mode === 'full' ? elementSpec(l) : undefined
-  const spec = { panels: out, cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '', ...(elements ? { elements } : {}) }
+  const spec = { panels: out.map((p, i) => ({ ...p, id: panels[i].id })), cols, width: l.width, panel_height: l.panelHeight, gap: l.gap, labels: l.labels, label_size: l.labelSize, title: l.title ?? '', ...(elements ? { elements, ...iconSpec(l, s.icons) } : {}) }
   const heightIn = rows * l.panelHeight + (rows - 1) * l.gap + (l.title ? 16 * 1.6 / 72 : 0)
   const top = l.title ? 16 * 1.6 / 72 : 0
   const rects = cells.map((c, i) => ({ x: c.col * (cw + l.gap), y: top + c.row * (l.panelHeight + l.gap), w: sizes[i].w, h: sizes[i].h }))
   return { spec, panels, sizes, rects, rows, heightIn, problems }
 }
 
-/** The elements of a layout as the backend wants them (without the app's own bookkeeping). */
-function elementSpec(l: LayoutItem): Record<string, any>[] | undefined {
-  return l.elements?.length ? l.elements.map(({ id: _id, locked: _l, group: _g, ...e }) => { const { preview: _p, ...rest } = e as any; return rest }) : undefined
+/** The elements of a layout as the backend wants them (without the app's own bookkeeping). The ids stay: attached
+ *  connectors name the element they hold on to. */
+export function elementSpec(l: LayoutItem): Record<string, any>[] | undefined {
+  return l.elements?.length ? l.elements.map(({ locked: _l, group: _g, ...e }) => {
+    const { preview: _p, bitDepth: _b, valueRange: _v, importRange: _i, adjust: _a, channels: _c, ...rest } = e as any
+    return e.kind === 'image' ? { ...rest, ...processingSpec(e, (c) => c.src) } : rest
+  }) : undefined
+}
+/** The imported ("My icons") drawings the figure uses travel with it. */
+function iconSpec(l: LayoutItem, icons: IconDef[] | undefined): { icons?: IconDef[] } {
+  const used = new Set((l.elements ?? []).map((e) => (e.kind === 'icon' ? e.icon : '')))
+  const mine = (icons ?? []).filter((i) => used.has(i.id))
+  return mine.length ? { icons: mine } : {}
+}
+
+/** What the notes on image adjustments need of a figure: the panels in order (for their letters) and the
+ *  display settings of its pictures. Of the files only the first bytes go along (they say the bit depth).
+ *  Null when no picture of the figure can have been adjusted. */
+export function notesSpec(l: LayoutItem): Record<string, any> | null {
+  let any = false
+  const image = (p: ImageProcessing & { name: string; src: string }) => {
+    if (p.adjust || p.channels?.length || (p.bitDepth ?? 8) > 8 || p.importRange) any = true
+    return { name: p.name, src: p.src.slice(0, 64), ...processingSpec(p, (c) => c.src.slice(0, 64)) }
+  }
+  const panels = l.canvas ? [] : layoutPanels(l).map((p) => (p.kind === 'image' ? { kind: 'image', image: image(p) } : { kind: p.kind }))
+  const elements = (l.elements ?? []).flatMap((e) => (e.kind === 'image' ? [{ kind: 'image', ...image(e) }] : []))
+  return any ? { panels, elements, labels: l.labels } : null
 }
 
 export const CANVAS_MIN_MM = 20, CANVAS_MAX_MM = 1000
@@ -266,11 +331,11 @@ export function canvasBackground(l: LayoutItem): string | null {
   return b === 'transparent' ? null : /^#[0-9A-Fa-f]{6}$/.test(b) ? b.toUpperCase() : '#FFFFFF'
 }
 /** A schematic: a figure without panels — one free page of a chosen size for text, icons, shapes and images. */
-function buildCanvas(l: LayoutItem, mode: 'preview' | 'full' | 'key'): BuiltLayout {
+function buildCanvas(l: LayoutItem, s: { icons?: IconDef[] }, mode: 'preview' | 'full' | 'key'): BuiltLayout {
   const heightIn = Math.min(Math.max(l.canvas!.height || 4, CANVAS_MIN_MM / MM), CANVAS_MAX_MM / MM)
   const bg = canvasBackground(l)
   const elements = mode === 'full' ? elementSpec(l) : undefined
-  const spec = { panels: [], width: l.width, canvas: { height: heightIn }, labels: 'none', ...(bg ? { background: bg } : { transparent: true }), ...(elements ? { elements } : {}) }
+  const spec = { panels: [], width: l.width, canvas: { height: heightIn }, labels: 'none', ...(bg ? { background: bg } : { transparent: true }), ...(elements ? { elements, ...iconSpec(l, s.icons) } : {}) }
   return { spec, panels: [], sizes: [], rects: [], rows: 0, heightIn, problems: [] }
 }
 /** What a new schematic canvas stores (for `addLayout`): sizes in millimetres. */

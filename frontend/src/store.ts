@@ -3,7 +3,7 @@ import { api } from './api'
 import { blankSheet, defaultsOf, inferType, isBlank, migrateOptions, newColumn, sheetFromWire, uniqueName, columnLetter } from './data'
 import { uid } from './format'
 import type { Engine, SeriesStyle } from './types'
-import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, TableKind, StyleSet, WireColumn, WireSheet } from './types'
+import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, IconDef, LayoutItem, Selection, Sheet, TableKind, StyleSet, WireColumn, WireSheet } from './types'
 import { setDesktop } from './desktop'
 import { createSheet, dataSets, isSetBased, isValueColumn, nameColumns, nextSetName, structureSheet, valueColumn, analysisView, isSummary, type NewTable } from './tables'
 import { addDataSet, pasteIntoTable } from './tableOps'
@@ -12,6 +12,11 @@ import { recordGraphEdit, stepGraph } from './edit/history'
 import { applyLooks, looksByOrder, SERIES_DATA_OPTIONS, withoutSeriesColors } from './edit/series'
 
 export type Item = AnalysisItem | GraphItem
+
+/** A "My icons" entry of a project file that has the expected shape (its drawing is checked by the server, and the
+ *  app shows it only as a picture, which cannot run anything). */
+const isStoredIcon = (i: any): i is IconDef => !!i && typeof i.id === 'string' && /^my_[0-9a-f]{8,32}$/.test(i.id) && typeof i.name === 'string' && typeof i.svg === 'string'
+  && typeof i.viewBox === 'string' && /^0 0 [\d.]+ [\d.]+$/.test(i.viewBox) && !!i.colors && Object.values(i.colors).every((c) => typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c))
 
 interface Toast { id: string; text: string; kind: 'info' | 'error' }
 
@@ -23,6 +28,8 @@ interface Project {
   layouts?: LayoutItem[]
   styles?: StyleSet[]
   defaultStyle?: string | null
+  /** "My icons": drawings imported from SVG files (cleaned by the server) and kept in the project */
+  icons?: IconDef[]
 }
 
 interface State extends Project {
@@ -36,7 +43,7 @@ interface State extends Project {
   /** true while an external agent (MCP) or the assistant is driving the app */
   agentBusy: boolean
   /** which overlay is open */
-  ui: { assistant: boolean; aiSettings: boolean; claudeConnect: boolean; palette: boolean; newTable: { tab?: 'types' | 'guide'; kind?: TableKind } | null; tableType: string | null; aiImport: { files?: File[]; text?: string } | null; help: { tab: 'start' | 'tables' | 'choose' | 'analyses' | 'graphs' | 'glossary' | 'keys'; id?: string } | null }
+  ui: { assistant: boolean; aiSettings: boolean; claudeConnect: boolean; palette: boolean; newTable: { tab?: 'types' | 'guide'; kind?: TableKind } | null; tableType: string | null; aiImport: { files?: File[]; text?: string } | null; help: { tab: 'start' | 'tables' | 'choose' | 'analyses' | 'graphs' | 'figures' | 'glossary' | 'keys'; id?: string } | null }
   setUi: (patch: Partial<State['ui']>) => void
   allStyles: () => StyleSet[]
   applyStyle: (styleId: string, graphIds?: string[]) => number
@@ -45,6 +52,9 @@ interface State extends Project {
   setDefaultStyle: (id: string | null) => void
   setMulti: (ids: string[]) => void
   deleteItems: (ids: string[]) => void
+  icons: IconDef[]
+  addIcon: (icon: IconDef) => void
+  removeIcon: (id: string) => void
   addLayout: (graphIds?: string[], patch?: Partial<LayoutItem>) => string
   patchLayout: (id: string, patch: Partial<LayoutItem>) => void
   deleteLayout: (id: string) => void
@@ -263,7 +273,10 @@ export const useStore = create<State>((set, get) => ({
   setDark: (dark) => set({ dark }),
   setProjectName: (name) => set({ name }),
   projectId: uid('p'),
-  newProject: () => set({ projectId: uid('p'), name: 'Untitled project', sheets: [], items: [], layouts: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
+  icons: [],
+  addIcon: (icon) => set((s) => ({ icons: [...s.icons.filter((i) => i.id !== icon.id), icon] })),
+  removeIcon: (id) => set((s) => ({ icons: s.icons.filter((i) => i.id !== id) })),
+  newProject: () => set({ icons: [], projectId: uid('p'), name: 'Untitled project', sheets: [], items: [], layouts: [], multi: [], defaultStyle: null, selection: { kind: 'welcome' }, past: [], future: [] }),
   loadProject: (p) => set({
     projectId: (p as any).projectId || uid('p'),
     name: p.name || 'Untitled project',
@@ -271,6 +284,7 @@ export const useStore = create<State>((set, get) => ({
     items: (p.items ?? []).map((it) => ({ ...it, status: it.status === 'running' ? 'idle' : it.status })),
     layouts: (p.layouts ?? []).map((l) => ({ ...l, status: l.status === 'running' ? 'idle' : l.status })),
     styles: [...get().styles.filter((x) => !(p.styles ?? []).some((y) => y.id === x.id)), ...(p.styles ?? [])],
+    icons: (Array.isArray(p.icons) ? p.icons : []).filter(isStoredIcon),
     defaultStyle: p.defaultStyle ?? null, multi: [],
     selection: p.sheets?.length ? { kind: 'sheet', id: p.sheets[0].id } : { kind: 'welcome' },
     past: [], future: [],
@@ -858,7 +872,7 @@ export function projectSnapshot(includeOutputs = true): Project & { format: stri
   return {
     format: 'analysis-ui-project', version: 1, projectId: s.projectId, name: s.name, sheets: s.sheets,
     layouts: s.layouts.map((l) => (includeOutputs ? l : { ...l, svg: undefined, ranKey: undefined, status: 'idle' as const })),
-    styles: s.styles, defaultStyle: s.defaultStyle,
+    styles: s.styles, defaultStyle: s.defaultStyle, icons: s.icons,
     items: includeOutputs ? s.items : s.items.map((it) => {
       const { ...rest } = it as any
       delete rest.results; delete rest.svg; delete rest.figure; delete rest.meta; delete rest.ranKey
@@ -887,7 +901,7 @@ export async function restoreSession() {
       idbSet('prefs', { dark: s.dark, defaultEngine: s.defaultEngine }).catch(() => {})
     }
     if (s.styles !== prev.styles) idbSet('styles', s.styles).catch(() => {})
-    if (s.sheets === prev.sheets && s.items === prev.items && s.layouts === prev.layouts && s.name === prev.name && s.selection === prev.selection && s.styles === prev.styles && s.defaultStyle === prev.defaultStyle) return
+    if (s.sheets === prev.sheets && s.items === prev.items && s.layouts === prev.layouts && s.name === prev.name && s.selection === prev.selection && s.styles === prev.styles && s.defaultStyle === prev.defaultStyle && s.icons === prev.icons) return
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
       idbSet('session', { ...projectSnapshot(true), selection: useStore.getState().selection }).catch(() => {})

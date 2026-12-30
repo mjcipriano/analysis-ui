@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from 'react'
 import { uid } from './format'
 import { useStore } from './store'
-import type { BoxElement, FigElement, IconCategory, IconDef, IconElement, LineElement, TextElement } from './types'
+import { attachEnds, endShape, onTarget, pathGeometry, relax, simplify, SIDES, sidePoint, type Target } from './shapes'
+import type { Attach, BoxElement, FigElement, IconCategory, IconDef, IconElement, LineElement, TextElement } from './types'
 
 export type Pt = { x: number; y: number }
 export interface Box { x: number; y: number; w: number; h: number }
@@ -14,6 +15,8 @@ export const SYMBOLS = ['α', 'β', 'γ', 'δ', 'ε', 'θ', 'κ', 'λ', 'µ', '�
 export const LINE_SHAPES = ['line', 'arrow', 'curve']
 export const isLine = (e: FigElement): e is LineElement => e.kind === 'shape' && LINE_SHAPES.includes(e.shape)
 export const isBox = (e: FigElement): e is BoxElement => e.kind === 'shape' && !LINE_SHAPES.includes(e.shape)
+/** A polygon, curve or freehand drawing (it moves, resizes and turns like a box). */
+export const isPath = (e: FigElement): e is BoxElement & { shape: 'path' } => e.kind === 'shape' && e.shape === 'path'
 const r5 = (v: number) => Math.round(v * 100000) / 100000
 
 // ------------------------------------------------------------------ icon library
@@ -30,15 +33,36 @@ function loadLibrary() {
     library = { categories: d.categories, byId }
   }).catch(() => { library = { categories: [], byId: new Map() } }).finally(() => { libraryLoading = false; libListeners.forEach((f) => f()) })
 }
+export const MY_ICONS = 'my_icons'
+export const isMyIcon = (id: string) => id.startsWith('my_')
+let merged: { base: IconLibrary; mine: IconDef[]; lib: IconLibrary } | null = null
+/** The built-in library with the project's imported icons as the first category. */
+export function withMyIcons(base: IconLibrary | null, mine: IconDef[]): IconLibrary | null {
+  if (!base || !mine.length) return base
+  if (merged?.base === base && merged.mine === mine) return merged.lib
+  const byId = new Map(base.byId)
+  for (const i of mine) { const [, , w, h] = i.viewBox.split(' ').map(Number); byId.set(i.id, { ...i, category: 'My icons', w, h }) }
+  merged = { base, mine, lib: { categories: [{ id: MY_ICONS, name: 'My icons', icons: mine }, ...base.categories], byId } }
+  return merged.lib
+}
+export const currentLibrary = () => withMyIcons(library, useStore.getState().icons)
 /** The icon library (null until it has loaded). */
 export function useIconLibrary(): IconLibrary | null {
   loadLibrary()
-  return useSyncExternalStore((f) => { libListeners.add(f); return () => libListeners.delete(f) }, () => library)
+  const base = useSyncExternalStore((f) => { libListeners.add(f); return () => libListeners.delete(f) }, () => library)
+  const mine = useStore((s) => s.icons)
+  return withMyIcons(base, mine)
 }
 /** The shapes of an icon with its colours filled in. The markup comes from the server, which validates every icon
  *  (shape elements and a fixed set of attributes only) and re-writes it, so it is safe to insert. */
 export function iconMarkup(icon: IconDef, colors?: Record<string, string>): string {
-  return icon.svg.replace(/\{\{([a-z0-9_]+)\}\}/g, (_m, slot) => { const c = colors?.[slot]; return c && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : icon.colors[slot] ?? '#888888' })
+  const svg = icon.svg.replace(/\{\{([a-z0-9_]+)\}\}/g, (_m, slot) => { const c = colors?.[slot]; return c && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : icon.colors[slot] ?? '#888888' })
+  if (!isMyIcon(icon.id)) return svg
+  // An imported icon comes from a project file that anyone may have edited: it is shown as a picture, in which
+  // nothing can run or load, never inserted as markup.
+  const [, , w, h] = icon.viewBox.split(' ').map(Number)
+  const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${svg}</svg>`
+  return `<image x="0" y="0" width="${Number(w)}" height="${Number(h)}" href="data:image/svg+xml,${encodeURIComponent(doc)}"/>`
 }
 
 const RECENT_KEY = 'aui-recent-icons'
@@ -260,13 +284,8 @@ export function lineGeometry(e: LineElement, U: number) {
   const unit = (a: Pt, b: Pt) => { const d = Math.hypot(b.x - a.x, b.y - a.y); return d > 1e-9 ? { x: (b.x - a.x) / d, y: (b.y - a.y) / d } : { x: 1, y: 0 } }
   const ends: LineEndPart[] = [], trims: number[] = []
   for (const [style, tip, other] of [[e.head, p1, ctrl ?? p0], [e.tail, p0, ctrl ?? p1]] as const) {
-    const u = unit(other, tip)
-    let trim = 0
-    const b = { x: tip.x - u.x * hs, y: tip.y - u.y * hs }
-    if (style === 'triangle') { ends.push({ kind: 'polygon', points: [tip, { x: b.x - u.y * hs * 0.4, y: b.y + u.x * hs * 0.4 }, { x: b.x + u.y * hs * 0.4, y: b.y - u.x * hs * 0.4 }] }); trim = hs * 0.9 }
-    else if (style === 'open') ends.push({ kind: 'polyline', points: [{ x: b.x - u.y * hs * 0.45, y: b.y + u.x * hs * 0.45 }, tip, { x: b.x + u.y * hs * 0.45, y: b.y - u.x * hs * 0.45 }] })
-    else if (style === 'tbar') ends.push({ kind: 'polyline', points: [{ x: tip.x - u.y * hs * 0.6, y: tip.y + u.x * hs * 0.6 }, { x: tip.x + u.y * hs * 0.6, y: tip.y - u.x * hs * 0.6 }] })
-    else if (style === 'circle') { const r = hs * 0.38; ends.push({ kind: 'circle', cx: tip.x - u.x * r, cy: tip.y - u.y * r, r }); trim = r }
+    const { part, trim } = endShape(style, tip, unit(other, tip), hs)
+    if (part) ends.push(part)
     trims.push(trim)
   }
   const reach = ctrl ? (length + Math.hypot(ctrl.x - p0.x, ctrl.y - p0.y) + Math.hypot(p1.x - ctrl.x, p1.y - ctrl.y)) / 2 : length
@@ -352,18 +371,120 @@ export function snapMove(b: Bounds, xs: number[], ys: number[], tol: number): { 
 // --------------------------------------------------------------- new elements
 export interface ElementStyle { font: string; size: number; color: string; stroke: string; width: number; fill: string }
 export const DEFAULT_STYLE: ElementStyle = { font: '', size: 9, color: '#111111', stroke: '#111111', width: 1.25, fill: '' }
-export type ElementTool = null | 'text' | 'line' | 'arrow' | 'inhibit' | 'curve' | 'rect' | 'roundrect' | 'ellipse' | 'bracket' | 'brace'
+export type ElementTool = null | 'text' | 'line' | 'arrow' | 'inhibit' | 'curve' | 'rect' | 'roundrect' | 'ellipse' | 'bracket' | 'brace' | 'pen' | 'polygon' | 'spline'
 export const TOOL_LIST: [Exclude<ElementTool, null>, string, string][] = [
   ['text', 'Text', 'Click where the text goes (or double-click empty space any time)'],
   ['arrow', 'Arrow', 'Drag from the tail to the tip'], ['inhibit', 'Inhibit ⊣', 'Drag towards the target: the line ends in a T-bar'],
   ['curve', 'Curved', 'Drag from the tail to the tip, then drag the middle handle to bend it'], ['line', 'Line', 'Drag from one end to the other'],
   ['rect', 'Box', 'Drag from corner to corner'], ['roundrect', 'Rounded', 'Drag from corner to corner'], ['ellipse', 'Ellipse', 'Drag from corner to corner'],
   ['bracket', 'Bracket', 'Drag from corner to corner; flip or turn it afterwards'], ['brace', 'Brace', 'Drag from corner to corner; flip or turn it afterwards'],
+  ['pen', 'Draw', 'Draw freehand with the button held down; the line is smoothed and can be edited point by point'],
+  ['polygon', 'Polygon', 'Click corner by corner; click the first one, double-click or press Enter to finish'],
+  ['spline', 'Blob / curve', 'Click the points a smooth curve goes through; click the first one to close it, or press Enter'],
 ]
+/** The tools that draw by clicking points or by following the pointer. */
+export const PATH_TOOLS = ['pen', 'polygon', 'spline']
+/** A path element from points in units of the page width. */
+export function newPath(points: Pt[], smooth: boolean, closed: boolean, st: ElementStyle): BoxElement {
+  return fitPath({ id: uid('el'), kind: 'shape', shape: 'path', x: 0, y: 0, w: 1, h: 1, points: points.map((p) => [p.x, p.y]), smooth, closed: closed && points.length > 2, stroke: st.stroke, width: st.width, dash: 'solid', fill: closed ? st.fill : '', head: 'none', tail: 'none' })
+}
+/** A freehand stroke (units of the page width) as a smoothed path; `tol` is how much detail to drop. */
+export function newFreehand(raw: Pt[], tol: number, st: ElementStyle): BoxElement | null {
+  if (raw.length < 2) return null
+  const first = raw[0], last = raw[raw.length - 1]
+  const length = raw.reduce((s, p, i) => (i ? s + Math.hypot(p.x - raw[i - 1].x, p.y - raw[i - 1].y) : 0), 0)
+  if (length < tol * 4) return null
+  const closed = raw.length > 8 && Math.hypot(last.x - first.x, last.y - first.y) < tol * 6 && length > tol * 30
+  let pts = simplify(relax(raw), tol)
+  if (closed && pts.length > 3 && Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y) < tol * 6) pts = pts.slice(0, -1)
+  if (pts.length > 400) pts = simplify(pts, tol * 3)
+  return newPath(pts.slice(0, 2000), true, closed, st)
+}
+/** Give a path whose points are fractions of its box (any box) the tightest box around them. The shape on the
+ *  page does not move, also when it is turned. */
+export function fitPath<T extends BoxElement>(e: T): T {
+  const abs = (e.points ?? []).map(([u, v]) => ({ x: e.x + u * e.w, y: e.y + v * e.h }))
+  const x0 = Math.min(...abs.map((p) => p.x)), x1 = Math.max(...abs.map((p) => p.x))
+  const y0 = Math.min(...abs.map((p) => p.y)), y1 = Math.max(...abs.map((p) => p.y))
+  const w = Math.max(x1 - x0, 0.0005), h = Math.max(y1 - y0, 0.0005)
+  const oldC = { x: e.x + e.w / 2, y: e.y + e.h / 2 }, newC = { x: x0 + w / 2, y: y0 + h / 2 }
+  const c = rotatePoint(newC, oldC, e.rotation ?? 0)          // where the new middle is on the page
+  return { ...e, x: r5(c.x - w / 2), y: r5(c.y - h / 2), w: r5(w), h: r5(h), points: abs.map((p) => [r5((p.x - x0) / w), r5((p.y - y0) / h)] as [number, number]) }
+}
+/** The points of a path in points on the page, before its turn. */
+export const pathPoints = (e: BoxElement, U: number): Pt[] => (e.points ?? []).map(([u, v]) => ({ x: (e.x + u * e.w) * U, y: (e.y + v * e.h) * U }))
+export const headSize = (e: { head_size?: number; width: number }) => (e.head_size && e.head_size > 0 ? e.head_size : 3 * e.width + 4)
+export const pathParts = (e: BoxElement, U: number) => pathGeometry(pathPoints(e, U), !!e.smooth, !!e.closed, e.head ?? 'none', e.tail ?? 'none', headSize(e))
+
+// ------------------------------------------------------------------ connectors
+/** Where the panels of a figure are (points on the page, by panel id): connectors can hold on to them. */
+const panelBoxes = new Map<string, Map<string, Box>>()
+export function setPanelTargets(layoutId: string, boxes: Map<string, Box>) { panelBoxes.set(layoutId, boxes) }
+export const panelTargetsOf = (layoutId: string) => panelBoxes.get(layoutId) ?? new Map<string, Box>()
+
+export function targetOfElement(e: FigElement, U: number, lib: IconLibrary | null): Target | null {
+  if (isLine(e)) return null
+  const b = elementBox(e, U, lib)
+  return { c: drawnCentre(e, U, lib), w: b.w, h: b.h, rot: rotation(e), ellipse: e.kind === 'shape' && e.shape === 'ellipse' }
+}
+export const targetOfPanel = (b: Box): Target => ({ c: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, w: b.w, h: b.h, rot: 0, ellipse: false })
+
+/** The list with every attached line moved onto what it holds on to. With `drop`, ends whose target no longer
+ *  exists are detached (they stay where they were). */
+export function resolveConnectors(list: FigElement[], U: number, lib: IconLibrary | null, panels: Map<string, Box>, drop = false): FigElement[] {
+  if (!list.some((e) => isLine(e) && (e.from || e.to))) return list
+  const byId = new Map(list.map((e) => [e.id, e]))
+  let changed = false
+  const out = list.map((e) => {
+    if (!isLine(e) || !(e.from || e.to)) return e
+    let next: LineElement = e
+    const ends = (['from', 'to'] as const).map((key) => {
+      const at = e[key]
+      if (!at) return null
+      const other = at.element !== undefined ? byId.get(at.element) : undefined
+      const box = at.panel !== undefined ? panels.get(at.panel) : undefined
+      const t = other ? targetOfElement(other, U, lib) : box ? targetOfPanel(box) : null
+      if (!t) {
+        if (drop && (at.element !== undefined ? !other : panels.size > 0)) { const { [key]: _gone, ...rest } = next; next = rest as LineElement }
+        return null
+      }
+      return { t, at }
+    })
+    if (ends[0] || ends[1]) {
+      const [a, b] = attachEnds({ x: e.x * U, y: e.y * U }, { x: e.x2 * U, y: e.y2 * U }, e.bend || 0, ends[0], ends[1], e.gap ?? 2)
+      const moved = { x: r5(a.x / U), y: r5(a.y / U), x2: r5(b.x / U), y2: r5(b.y / U) }
+      if (moved.x !== e.x || moved.y !== e.y || moved.x2 !== e.x2 || moved.y2 !== e.y2) next = { ...next, ...moved }
+    }
+    if (next !== e) changed = true
+    return next
+  })
+  return changed ? out : list
+}
+
+/** What a line end dropped at `p` (points) should hold on to: the topmost element under it, else a panel. Near the
+ *  middle of a side it sticks to that side, elsewhere it follows the outline. */
+export function attachAt(list: FigElement[], p: Pt, U: number, lib: IconLibrary | null, panels: Map<string, Box>, except: string[], near: number): { at: Attach; t: Target } | null {
+  const pick = (t: Target, what: Omit<Attach, 'side'>) => {
+    const side = SIDES.find((s) => { const q = sidePoint(t, s, 0); return Math.hypot(q.x - p.x, q.y - p.y) <= near }) ?? 'auto'
+    return { at: { ...what, side }, t }
+  }
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i]
+    if (except.includes(e.id) || isLine(e)) continue
+    const t = targetOfElement(e, U, lib)
+    // a background shape that covers a large part of the page is not what a line is meant to stick to
+    if (t && t.w * t.h < 0.2 * U * U && onTarget(t, p, near / 2)) return pick(t, { element: e.id })
+  }
+  for (const [id, box] of panels) {
+    const t = targetOfPanel(box)
+    if (onTarget(t, p, near / 2) && !onTarget({ ...t, w: t.w * 0.6, h: t.h * 0.6 }, p, 0)) return pick(t, { panel: id })       // near the edge of a panel only: drawing on a panel stays free
+  }
+  return null
+}
 export function newText(x: number, y: number, st: ElementStyle, text = 'Text'): TextElement {
   return { id: uid('el'), kind: 'text', x: r5(x), y: r5(y), text, font: st.font, size: st.size, bold: false, italic: false, underline: false, color: st.color, align: 'left', background: '', border: '', line_spacing: 1.2 }
 }
-export function newShape(tool: Exclude<ElementTool, null | 'text'>, a: Pt, b: Pt, st: ElementStyle): FigElement {
+export function newShape(tool: Exclude<ElementTool, null | 'text' | 'pen' | 'polygon' | 'spline'>, a: Pt, b: Pt, st: ElementStyle): FigElement {
   const base = { id: uid('el'), kind: 'shape' as const, stroke: st.stroke, width: st.width, dash: 'solid' as const }
   if (tool === 'line' || tool === 'arrow' || tool === 'curve' || tool === 'inhibit') {
     return { ...base, shape: tool === 'inhibit' ? 'arrow' : tool, x: r5(a.x), y: r5(a.y), x2: r5(b.x), y2: r5(b.y), head: tool === 'line' ? 'none' : tool === 'inhibit' ? 'tbar' : 'triangle', tail: 'none', bend: tool === 'curve' ? 0.2 : 0 }
@@ -452,6 +573,7 @@ export function flipElement(e: FigElement, C: Pt, axis: 'h' | 'v', U: number, li
   if (e.kind === 'text') return textAt(e, mir(drawnCentre(e, U, lib)), rot, U)
   const b = elementBox(e, U, lib)
   const out: any = { ...boxAt(e, mir({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), b.w, b.h, U), rotation: rot || undefined }
+  if (isPath(e)) { out.points = (e.points ?? []).map(([u, v]) => (axis === 'h' ? [r5(1 - u), v] : [u, r5(1 - v)])); return out }
   if (axis === 'h') out.flip_h = !(e as any).flip_h
   else if (e.kind === 'icon' || e.kind === 'image') out.flip_v = !e.flip_v            // boxes, brackets and braces are the same upside down
   return out
@@ -468,6 +590,7 @@ export function elementName(e: FigElement, lib: IconLibrary | null): string {
   if (e.kind === 'icon') return lib?.byId.get(e.icon)?.name ?? e.icon
   if (e.kind === 'image') return e.name || 'Image'
   if (isLine(e)) return e.head === 'tbar' ? 'Inhibition arrow' : e.bend ? 'Curved arrow' : e.head !== 'none' || e.tail !== 'none' ? 'Arrow' : 'Line'
+  if (isPath(e)) return e.closed ? (e.smooth ? 'Closed curve' : 'Polygon') : e.smooth ? 'Curve' : 'Polyline'
   return ({ rect: 'Rectangle', roundrect: 'Rounded rectangle', ellipse: 'Ellipse', bracket: 'Bracket', brace: 'Brace' } as Record<string, string>)[e.shape]
 }
 
@@ -487,7 +610,7 @@ export function commitElements(layoutId: string, next: FigElement[], tag?: strin
   const h = historyOf(layoutId), now = Date.now()
   if (!(tag && h.tag === tag && now - h.at < 1000 && h.past.length)) h.past = [...h.past.slice(-79), l.elements ?? []]
   h.future = []; h.tag = tag; h.at = now
-  useStore.getState().patchLayout(layoutId, { elements: next })
+  useStore.getState().patchLayout(layoutId, { elements: resolveConnectors(next, l.width * 72, currentLibrary(), panelTargetsOf(layoutId), true) })
 }
 export function undoElements(layoutId: string): boolean {
   const l = layoutOf(layoutId), h = historyOf(layoutId)
@@ -511,13 +634,32 @@ export function patchElements(layoutId: string, ids: string[], patch: (e: FigEle
 }
 export function deleteElements(layoutId: string, ids: string[]) { commitElements(layoutId, elementsOf(layoutId).filter((e) => !ids.includes(e.id))) }
 
+/** A connector that is moved on its own lets go of what it was attached to; one that moves together with its
+ *  target (`moving`: the ids being moved) stays attached. */
+export function detachFrom<T extends FigElement>(e: T, moving: string[]): T {
+  if (!isLine(e) || !(e.from || e.to)) return e
+  const out: any = { ...e }
+  for (const key of ['from', 'to'] as const) {
+    const at = out[key] as Attach | undefined
+    if (at && !(at.element !== undefined && moving.includes(at.element))) delete out[key]
+  }
+  return out as T
+}
 /** Copies with new ids; groups stay together but separate from their originals. */
 export function copiesOf(list: FigElement[], dx: number, dy: number): FigElement[] {
-  const groups = new Map<string, string>()
+  const groups = new Map<string, string>(), ids = new Map(list.map((e) => [e.id, uid('el')]))
   return list.map((e) => {
-    const c = moved({ ...e, id: uid('el'), locked: undefined } as FigElement, dx, dy)
+    const c: any = moved({ ...e, id: ids.get(e.id)!, locked: undefined } as FigElement, dx, dy)
     if (e.group) { if (!groups.has(e.group)) groups.set(e.group, uid('grp')); c.group = groups.get(e.group) }
-    return c
+    // a copied connector holds on to the copies; an end whose target was not copied is let go
+    for (const key of ['from', 'to'] as const) {
+      const at: Attach | undefined = c[key]
+      if (!at) continue
+      const twin = at.element !== undefined ? ids.get(at.element) : undefined
+      if (twin) c[key] = { ...at, element: twin }
+      else delete c[key]
+    }
+    return c as FigElement
   })
 }
 export function duplicateElements(layoutId: string, ids: string[]): string[] {
@@ -576,6 +718,21 @@ export function alignElements(layoutId: string, ids: string[], how: AlignHow, U:
     const dx = how === 'left' ? u.x0 - b.x0 : how === 'right' ? u.x1 - b.x1 : how === 'center' ? (u.x0 + u.x1 - b.x0 - b.x1) / 2 : 0
     const dy = how === 'top' ? u.y0 - b.y0 : how === 'bottom' ? u.y1 - b.y1 : how === 'middle' ? (u.y0 + u.y1 - b.y0 - b.y1) / 2 : 0
     return moved(e, dx / U, dy / U)
+  }))
+}
+/** Give the selected shapes the width and/or height of the largest of them (icons and images keep their shape). */
+export function matchSize(layoutId: string, ids: string[], what: 'width' | 'height', U: number, lib: IconLibrary | null) {
+  const all = elementsOf(layoutId), sel = all.filter((e) => ids.includes(e.id) && !e.locked && !isLine(e) && e.kind !== 'text')
+  if (sel.length < 2) return
+  const boxes = new Map(sel.map((e) => [e.id, elementBox(e, U, lib)]))
+  const size = Math.max(...[...boxes.values()].map((b) => (what === 'width' ? b.w : b.h)))
+  commitElements(layoutId, all.map((e) => {
+    const b = boxes.get(e.id)
+    if (!b) return e
+    const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
+    if (isBox(e)) return boxAt(e, c, what === 'width' ? size : b.w, what === 'height' ? size : b.h, U)
+    const k = size / (what === 'width' ? b.w : b.h)
+    return boxAt(e, c, b.w * k, b.h * k, U)
   }))
 }
 /** Equal gaps between the elements, from the first to the last one. */

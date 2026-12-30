@@ -354,7 +354,7 @@ def test_add_status_remove_and_download(claude_home):
     ext = c.get("/api/claude/extension")
     assert ext.status_code == 200 and "analysis-ui.mcpb" in ext.headers["content-disposition"]
     manifest = json.loads(zipfile.ZipFile(io.BytesIO(ext.content)).read("manifest.json"))
-    assert manifest["server"]["mcp_config"]["command"] == sys.executable and len(manifest["tools"]) == 39
+    assert manifest["server"]["mcp_config"]["command"] == sys.executable and len(manifest["tools"]) == 40
     removed = c.post("/api/claude/remove", json={}, headers=SAME).json()
     assert removed["status"] == "ok" and not removed["connected"]
     put(path, "{oops")
@@ -460,7 +460,8 @@ def test_disconnect_used_by_the_uninstaller(claude_home, capsys):
 
 
 def test_smoke_check_rejects_noise_on_stdout():
-    noisy = [sys.executable, "-c", "print('hello'); import sys; sys.stdin.read()"]
+    # flush: Python holds print() back on a pipe unless PYTHONUNBUFFERED is set, and this child then waits for input
+    noisy = [sys.executable, "-c", "print('hello', flush=True); import sys; sys.stdin.read()"]
     with pytest.raises(AssertionError, match="not the protocol"):
         desktop.check_mcp_stdio(noisy, BASE, {"a"}, timeout=20)
     with pytest.raises(AssertionError, match="exited with code 3"):

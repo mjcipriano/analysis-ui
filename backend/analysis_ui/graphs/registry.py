@@ -216,16 +216,21 @@ def render_graph(spec: dict, data: dict | None, fmt: str = "svg", dpi: int = 300
         with MPL_LOCK:
             return mpl_render(payload), meta
     from ..core.rbridge import pool
+    from . import svgtext
     fd, path = tempfile.mkstemp(suffix="." + fmt, prefix="aui-graph-")
     os.close(fd)
     try:
-        pool().call({
+        reply = pool().call({
             "kind": "graph", "type": payload["type"], "options": jsonable(payload["options"]),
             "frames": {k: frame_to_r(v) for k, v in payload["frames"].items()},
             "computed": jsonable(payload["computed"]),
-            "format": fmt, "dpi": int(dpi), "editable_text": bool(editable_text), "file": path})
+            "format": fmt, "dpi": int(dpi), "editable_text": bool(editable_text), "file": path,
+            "can_convert": svgtext.can_convert_to_pdf()})
         with open(path, "rb") as fh:
-            return fh.read(), meta
+            data = fh.read()
+        if reply and reply.get("portable"):        # drawn with svglite: see graphs/svgtext.py
+            data = svgtext.convert(data, fmt)
+        return data, meta
     finally:
         try:
             os.unlink(path)

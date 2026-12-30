@@ -878,4 +878,7 @@ add("cell_oligodendrocyte", "Oligodendrocyte", "glia myelin sheath CNS white mat
     + "".join(body(Sh(rr_k(x, y, w, h, 7.5, seed=105 + i, bulge=.6, jit=.3)), fill=D, sw=2, depth=3, base=1.2, mid=False, wash=.25, glw=1.5) for i, (x, y, w, h) in enumerate(shs)),
     vb=(120, 100), fill="#F2B880", detail=SKY)
 
+import more_cells
+more_cells.build(globals())
+
 L.save()

@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, ai, figures, importer, layouts, transforms
+from . import __version__, adjust, ai, figure_templates, figures, importer, layouts, my_icons, transforms
 from . import help as help_content
 from .agent_bridge import bridge, event_stream
 from .claude_api import router as _claude_router
@@ -137,6 +137,7 @@ def catalog():
         "stylesets": style.stylesets(),
         "glossary": help_content.glossary(),
         "chooser": help_content.chooser(),
+        "figure_guide": help_content.figure_guide(),
         "ai": ai.server_config(),
         "transforms": transforms.TRANSFORMS,
         "curve_models": [{"id": m.id, "name": m.name, "equation": m.equation, "group": m.group}
@@ -239,6 +240,64 @@ def layout_check(req: LayoutCheck):
     """Pre-submission checks of a figure (text sizes, consistent styling, image resolution, page height)."""
     try:
         return {"status": "ok", "report": figures.check_layout(req.layout, req.min_pt, req.min_dpi, req.max_height_mm)}
+    except Exception as exc:
+        return _error(exc)
+
+
+@app.post("/api/icons/import")
+async def import_icon(file: UploadFile = File(...), name: str = Form("")):
+    """Turn an SVG file into a "My icons" icon: only shapes and colours are read, and a new drawing is written from
+    them (see ``my_icons``). The icon is returned; the app keeps it in the project."""
+    content = await file.read(my_icons.MAX_FILE + 1)
+    try:
+        from starlette.concurrency import run_in_threadpool
+        return {"status": "ok", **await run_in_threadpool(my_icons.import_svg, file.filename or "icon.svg", content, name)}
+    except Exception as exc:
+        return JSONResponse(_error(exc), status_code=400)
+
+
+@app.get("/api/figure-templates")
+def figure_template_list(previews: bool = True):
+    """Starting points for schematics (see ``figure_templates``), each with a small SVG picture of itself."""
+    out = []
+    for t in figure_templates.catalog():
+        if previews:
+            try:
+                t["preview"] = layouts.render_layout(figure_templates.layout_of(t), "svg").decode("utf-8")
+            except Exception:
+                t["preview"] = ""
+        out.append(t)
+    return {"status": "ok", "templates": out}
+
+
+class ImageRender(BaseModel):
+    image: dict[str, Any]
+    max_side: int = 1400
+    stats: bool = False
+
+
+@app.post("/api/images/render")
+def image_render(req: ImageRender):
+    """One picture as it will be drawn, with its display settings (or colour composite) applied, for the figure
+    editor; with ``stats`` also the intensity distribution of the original file(s) for the level sliders."""
+    try:
+        return {"status": "ok", "image": figures.displayed_image(req.image, max(16, min(req.max_side, 4000)), req.stats)}
+    except Exception as exc:
+        return _error(exc)
+
+
+class FigureNotes(BaseModel):
+    figures: list[dict[str, Any]]
+
+
+@app.post("/api/layouts/notes")
+def layout_notes(req: FigureNotes):
+    """What was applied to the images of figures (``[{"name", "layout"}]``; the picture data may be left out) and a
+    draft sentence for the methods section."""
+    try:
+        found = [(str(f.get("name") or "Figure")[:80], adjust.figure_notes(f.get("layout") or {})) for f in req.figures]
+        return {"status": "ok", "notes": [{"name": n, "images": x} for n, x in found if x],
+                "paragraph": adjust.methods_paragraph(found)}
     except Exception as exc:
         return _error(exc)
 

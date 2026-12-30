@@ -111,11 +111,33 @@ aui_table <- function(title, df, formats = NULL, labels = NULL, footnotes = NULL
                  footnotes = as.list(as.character(footnotes %||% character(0)))))
 }
 
+# Whether R's cairo devices work. capabilities("cairo") also says TRUE on a Mac without XQuartz, where the
+# library then fails to load and svg() / cairo_pdf() open nothing, so this opens one and looks.
+# AUI_R_NO_CAIRO=1 behaves like such a computer.
+.aui_cairo <- new.env()
+aui_cairo_ok <- function() {
+  if (nzchar(Sys.getenv("AUI_R_NO_CAIRO"))) return(FALSE)
+  if (is.null(.aui_cairo$ok)) {
+    path <- tempfile(fileext = ".svg")
+    before <- length(grDevices::dev.list())
+    try(suppressWarnings(grDevices::svg(path)), silent = TRUE)
+    .aui_cairo$ok <- length(grDevices::dev.list()) > before
+    if (.aui_cairo$ok) grDevices::dev.off()
+    unlink(path)
+  }
+  .aui_cairo$ok
+}
+
 # Attach a ggplot (or a function that draws with base graphics) as an SVG.
 aui_plot <- function(title, plot, width = 6, height = 4.2) {
   path <- tempfile(fileext = ".svg")
   on.exit(unlink(path), add = TRUE)
-  grDevices::svg(path, width = width, height = height)
+  if (aui_cairo_ok()) {
+    grDevices::svg(path, width = width, height = height)
+  } else {
+    aui_need("svglite")                     # the Python side turns its text into outlines
+    svglite::svglite(path, width = width, height = height)
+  }
   ok <- tryCatch({
     if (is.function(plot)) plot() else print(plot)
     TRUE

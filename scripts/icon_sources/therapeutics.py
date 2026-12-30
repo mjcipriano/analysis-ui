@@ -489,5 +489,8 @@ s += "".join(line(x, y - 4.5, x, y + 4.5, O, 1.6) for x, y in ((80, 40.8), (84, 
 s += stroke(arc(26, 86, 13, 110, 250), O, 2.4)[:0]
 add("tx_organ_graft", "Organ graft (kidney)", "organ transplant graft kidney transplantation allograft anastomosis donor organ rejection", s, vb=(104, 108), fill=RED, accent="#C97B63", detail=BLUE, fill2=GOLD)
 
+import more_therapeutics
+more_therapeutics.build(L)
+
 if __name__ == "__main__":
     L.save()

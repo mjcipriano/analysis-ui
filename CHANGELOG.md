@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.13.0
+
+**Figures**
+- Microscopy and blot images: black and white levels with a histogram,
+  brightness, contrast, gamma, invert, grayscale and pseudo-colour, and merging
+  single-channel images into a colour composite. The original is kept, 16-bit
+  TIFFs stay 16-bit, and a note of what was applied goes into the methods text.
+- Arrows and lines stay attached to icons, shapes, text and panels when you
+  move them.
+- Freehand pen, polygons and smooth curves, with point editing.
+- Schematic templates: timeline, animal study, cell assay, signalling pathway,
+  bispecific mechanism.
+- My icons: import your own SVG, recolour it and reuse it.
+
+**Icons**
+- 698 more, 1535 in total: tissues, animal studies and dosing, instruments,
+  assays, genetics, protein structures, plots and more.
+
+**Fixed: faults on particular systems**, found by running the tests on
+Windows, macOS and Linux.
+- Mac without XQuartz (most Macs): the ggplot2 engine drew nothing, and
+  analyses that use R and show a plot stopped with "cannot open the
+  connection" or "invalid font type".
+- Windows, ggplot2 engine: Inter, IBM Plex, Montserrat, DejaVu and the
+  Liberation fonts were silently replaced by Arial (SVG, PDF, EPS). On Linux
+  the same happened to fonts that are not installed system-wide.
+- Windows and most Macs: text in figure layouts was measured without kerning,
+  so super- and subscripts stood apart and wrapped lines could break
+  differently in the picture than in the PDF.
+- K-means could give slightly different clusters for the same data in another
+  unit.
+
 ## 0.12.0
 
 **Fixed: results that could be wrong — please re-run affected analyses**

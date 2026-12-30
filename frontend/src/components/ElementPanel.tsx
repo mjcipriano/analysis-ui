@@ -1,11 +1,13 @@
 import { useRef } from 'react'
 import { flushSync } from 'react-dom'
 import {
-  alignElements, canRedo, canUndo, commitElements, deleteElements, distributeElements, duplicateElements, elementName, elementsOf, flipElements, groupElements, isBox, isLine, patchElements,
+  alignElements, canRedo, canUndo, isPath, matchSize, resolveConnectors, panelTargetsOf, fitPath, commitElements, deleteElements, distributeElements, duplicateElements, elementName, elementsOf, flipElements, groupElements, isBox, isLine, patchElements,
   redoElements, reorderElements, SYMBOLS, textLayout, TOOL_LIST, undoElements, useFonts, withGroup, type AlignHow, type ElementStyle, type ElementTool, type IconLibrary,
 } from '../elements'
+import { SIDES } from '../shapes'
 import type { BoxElement, Dash, FigElement, FreeImageElement, IconElement, LayoutItem, LineElement, LineEnd, TextElement } from '../types'
 import { IconThumb } from './IconPicker'
+import { ImageAdjustSection } from './ImageAdjust'
 import { Icon } from './ui'
 
 interface Props {
@@ -24,6 +26,10 @@ interface Props {
   onEditText: (id: string) => void
   /** colours of the figure's graphs, for quick recolouring */
   palette: string[]
+  /** the path whose points are being edited on the figure */
+  editPoints: string | null; setEditPoints: (id: string | null) => void
+  /** letters of the panels, by panel id (to say what a connector is attached to) */
+  panelNames: Record<string, string>
 }
 
 const GREYS = ['#111111', '#555555', '#999999', '#CCCCCC', '#FFFFFF']
@@ -59,7 +65,7 @@ const Seg = <T extends string>({ value, options, onChange, wide }: { value: T; o
 const ENDS: [LineEnd, string][] = [['none', 'None'], ['triangle', 'Arrow ▶'], ['open', 'Open >'], ['tbar', 'T-bar ⊣'], ['circle', 'Ball ●']]
 const DASHES: [Dash, string][] = [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']]
 
-export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool, snap, setSnap, setStyle, openIcons, iconsOpen, onAddImage, onEditText, palette }: Props) {
+export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool, snap, setSnap, setStyle, openIcons, iconsOpen, onAddImage, onEditText, palette, editPoints, setEditPoints, panelNames }: Props) {
   const all = layout.elements ?? []
   const sel = all.filter((e) => selected.includes(e.id))
   const one = sel.length === 1 ? sel[0] : null
@@ -137,7 +143,7 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
     return <>
       <div className="icon-head"><IconThumb icon={def} colors={colors} size={40} /><div><b>{def.name}</b><div className="muted small">{def.category}</div></div><span style={{ flex: 1 }} />
         <button className="btn small" data-testid="icon-replace" onClick={() => openIcons(e.id)} title="Choose another icon; position, size and matching colours are kept">Replace…</button></div>
-      {Object.keys(def.colors).map((slot) => <Color key={slot} label={`${slot[0].toUpperCase()}${slot.slice(1)} colour`} value={colors[slot]} swatches={swatches} testid={`slot-${slot}`} onChange={(v) => setSlot(slot, v)} />)}
+      {Object.keys(def.colors).map((slot) => <Color key={slot} label={/^color\d+$/.test(slot) ? `Colour ${slot.slice(5)}` : `${slot[0].toUpperCase()}${slot.slice(1)} colour`} value={colors[slot]} swatches={swatches} testid={`slot-${slot}`} onChange={(v) => setSlot(slot, v)} />)}
       <div className="field"><div className="add-row">
         {'outline' in def.colors && <button className="btn small" data-testid="icon-match-outline" title={`Use the colour of the figure's text (${textColor}) for the outline`} onClick={() => setSlot('outline', textColor)}>Outline = text colour</button>}
         <button className="btn small" data-testid="icon-reset" disabled={!e.colors || !Object.keys(e.colors).length} onClick={() => patch({ colors: {} }, 'reset')}>Reset colours</button>
@@ -158,7 +164,34 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
     <Num label="Line width (pt)" value={e.width} min={0.25} max={12} step={0.25} onChange={(v) => { patch({ width: v }, 'width'); setStyle({ width: v }) }} />
     <div className="field"><div className="field-label">Line style</div><Seg value={e.dash} options={DASHES} onChange={(v) => patch({ dash: v }, 'dash')} /></div>
   </>
+  /** what an end of a line holds on to, with the side it leaves from and a way to let go */
+  const attached = (e: LineElement, key: 'from' | 'to') => {
+    const at = e[key]
+    if (!at) return null
+    const target = at.element !== undefined ? all.find((x) => x.id === at.element) : undefined
+    const name = at.element !== undefined ? (target ? elementName(target, lib) : 'a removed element') : `panel ${panelNames[String(at.panel)] || at.panel}`
+    const detach = () => {
+      // the end stays where it is drawn now
+      const now = resolveConnectors(elementsOf(id), U, lib, panelTargetsOf(id)).find((x) => x.id === e.id) as LineElement
+      const { [key]: _gone, ...rest } = e
+      commitElements(id, elementsOf(id).map((x) => (x.id === e.id ? { ...rest, ...(key === 'from' ? { x: now.x, y: now.y } : { x2: now.x2, y2: now.y2 }) } as FigElement : x)))
+    }
+    return (
+      <div className="field" data-testid={`attach-${key}`}>
+        <div className="field-label">{key === 'from' ? 'Start' : 'End'} is attached to <b>{name}</b></div>
+        <div className="add-row">
+          <select value={at.side ?? 'auto'} aria-label={`Side of the ${key === 'from' ? 'start' : 'end'}`} onChange={(ev) => patch({ [key]: { ...at, side: ev.target.value } }, `side-${key}`)}>
+            {SIDES.map((s) => <option key={s} value={s}>{s === 'auto' ? 'Nearest point (automatic)' : s === 'center' ? 'Centre' : `${s[0].toUpperCase()}${s.slice(1)} side`}</option>)}
+          </select>
+          <button className="btn small" data-testid={`detach-${key}`} onClick={detach}>Detach</button>
+        </div>
+      </div>
+    )
+  }
   const lineProps = (e: LineElement) => <>
+    {attached(e, 'from')}{attached(e, 'to')}
+    {(e.from || e.to) ? <Num label="Space between the line and the object (pt)" value={e.gap ?? 2} min={0} max={20} step={0.5} onChange={(v) => patch({ gap: v }, 'gap')} />
+      : <div className="field-help">Drag an end of the line onto an icon, shape, text or panel to attach it: it then follows the object when that is moved or resized.</div>}
     <div className="pair">
       <div className="field"><div className="field-label">Start</div><select value={e.tail} aria-label="Start of the line" onChange={(ev) => patch({ tail: ev.target.value }, 'tail')}>{ENDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
       <div className="field"><div className="field-label">End</div><select value={e.head} aria-label="End of the line" data-testid="el-head" onChange={(ev) => patch({ head: ev.target.value }, 'head')}>{ENDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
@@ -167,12 +200,25 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
     {stroke(e)}
     <Num label="Head size (pt; 0 = automatic)" value={e.head_size ?? 0} min={0} max={40} step={0.5} onChange={(v) => patch({ head_size: v }, 'hs')} />
     <Num label="Bend" value={e.bend} min={-1} max={1} step={0.02} onChange={(v) => patch({ bend: v }, 'bend')} />
-    <div className="field"><button className="btn small" onClick={() => patch({ x: e.x2, y: e.y2, x2: e.x, y2: e.y, bend: -e.bend }, 'rev')}>Reverse direction</button></div>
+    <div className="field"><button className="btn small" onClick={() => patch({ x: e.x2, y: e.y2, x2: e.x, y2: e.y, bend: -e.bend, from: e.to, to: e.from }, 'rev')}>Reverse direction</button></div>
     {common(e)}
   </>
   const boxProps = (e: BoxElement) => <>
+    {isPath(e) && <>
+      <div className="field"><div className="add-row">
+        <button className={`btn small ${editPoints === e.id ? 'on' : ''}`} data-testid="edit-points" disabled={!!e.locked} title="Drag the points on the figure (Enter)" onClick={() => { setTool(null); setEditPoints(editPoints === e.id ? null : e.id) }}>Edit points</button>
+        <button className={`btn small ${e.smooth ? 'on' : ''}`} data-testid="path-smooth" title="A smooth curve through the points, or straight edges" onClick={() => patch(fitPath({ ...e, smooth: !e.smooth }) as any, 'smooth')}>Smooth</button>
+        <button className={`btn small ${e.closed ? 'on' : ''}`} data-testid="path-closed" disabled={(e.points?.length ?? 0) < 3} title="Join the last point to the first: a closed shape can be filled" onClick={() => patch(fitPath({ ...e, closed: !e.closed }) as any, 'closed')}>Closed</button>
+      </div>
+        <div className="field-help">{editPoints === e.id ? 'Drag a point; drag a small circle between two points to add one; double-click a point to remove it. Esc finishes.' : `${e.points?.length ?? 0} points. Double-click the shape on the figure to edit them.`}</div>
+      </div>
+      {!e.closed && <div className="pair">
+        <div className="field"><div className="field-label">Start</div><select value={e.tail ?? 'none'} aria-label="Start of the path" onChange={(ev) => patch({ tail: ev.target.value }, 'tail')}>{ENDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
+        <div className="field"><div className="field-label">End</div><select value={e.head ?? 'none'} aria-label="End of the path" data-testid="path-head" onChange={(ev) => patch({ head: ev.target.value }, 'head')}>{ENDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
+      </div>}
+    </>}
     {stroke(e)}
-    {(e.shape === 'rect' || e.shape === 'roundrect' || e.shape === 'ellipse') && <>
+    {(e.shape === 'rect' || e.shape === 'roundrect' || e.shape === 'ellipse' || (e.shape === 'path' && e.closed)) && <>
       <Color label="Fill" value={e.fill} none="None" swatches={swatches} onChange={(v) => { patch({ fill: v }, 'fill'); setStyle({ fill: v }) }} />
       {e.fill && <Num label="Fill opacity" value={e.fill_opacity ?? 1} min={0} max={1} step={0.05} onChange={(v) => patch({ fill_opacity: v }, 'fo')} />}
     </>}
@@ -188,6 +234,7 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
       <button className={`btn small ${e.flip_v ? 'on' : ''}`} onClick={() => patch({ flip_v: !e.flip_v }, 'fv')}>Flip ↕</button>
     </div></div>
     {common(e)}
+    <ImageAdjustSection key={e.id} image={e} pixels={{ w: e.px, h: e.py }} vector={/^data:(image\/svg|application\/pdf)/.test(e.src)} onChange={(p) => patch(p, 'adjust')} />
   </>
 
   const aligns: [AlignHow, string, string][] = [['left', '⇤', 'Align left edges'], ['center', '↔', 'Align centres (horizontally)'], ['right', '⇥', 'Align right edges'], ['top', '⤒', 'Align top edges'], ['middle', '↕', 'Align middles (vertically)'], ['bottom', '⤓', 'Align bottom edges']]
@@ -228,6 +275,11 @@ export function ElementPanel({ layout, U, lib, selected, onSelect, tool, setTool
           {aligns.map(([how, glyph, title]) => <button key={how} className="btn small" title={title} data-align={how} onClick={() => alignElements(id, selected, how, U, lib)}>{glyph}</button>)}
           <button className="btn small" disabled={sel.length < 3} title="Distribute horizontally: equal gaps" data-align="dist-h" onClick={() => distributeElements(id, selected, 'h', U, lib)}>⇹ H</button>
           <button className="btn small" disabled={sel.length < 3} title="Distribute vertically: equal gaps" data-align="dist-v" onClick={() => distributeElements(id, selected, 'v', U, lib)}>⇳ V</button>
+        </div>}
+        {sel.length > 1 && <div className="tool-strip" data-testid="el-size">
+          <span className="muted small" style={{ alignSelf: 'center' }}>Same</span>
+          <button className="btn small" data-act="same-width" title="Make all selected as wide as the widest of them" onClick={() => matchSize(id, selected, 'width', U, lib)}>width</button>
+          <button className="btn small" data-act="same-height" title="Make all selected as tall as the tallest of them" onClick={() => matchSize(id, selected, 'height', U, lib)}>height</button>
         </div>}
         {one?.kind === 'text' && textProps(one)}
         {one?.kind === 'icon' && iconProps(one)}

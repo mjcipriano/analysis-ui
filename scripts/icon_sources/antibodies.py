@@ -802,5 +802,8 @@ for sd in ("L", "R"):
     a = r[sd]; antigen(c, *a["fr"].pt(a["top"] + 6.3, K / 2), r=6.8, seed=5 if sd == "L" else 9)
 fin(c, "ab_antigen_bound", "Antibody bound to antigen", "antibody antigen complex binding bivalent epitope paratope target engagement neutralising")
 
+import more_antibodies
+more_antibodies.build(globals())
+
 if __name__ == "__main__":
     L.save()

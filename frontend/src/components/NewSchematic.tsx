@@ -1,4 +1,7 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { api, type FigureTemplate } from '../api'
+import { svgUrl, uid } from '../format'
+import type { FigElement } from '../types'
 import { canvasPatch, CANVAS_MAX_MM, CANVAS_MIN_MM, JOURNAL_WIDTHS } from '../figure'
 import { uniqueName } from '../data'
 import { useStore } from '../store'
@@ -16,7 +19,34 @@ export function addSchematic(widthMm: number, heightMm: number, background = '',
   return s.addLayout([], { ...canvasPatch(widthMm, heightMm, background), cols: 1, name: name?.trim() || uniqueName('Schematic 1', s.layouts.map((l) => l.name)) })
 }
 
+/** The elements of a template with ids (and groups) of their own; connectors keep pointing at their targets. */
+export function templateElements(t: FigureTemplate): FigElement[] {
+  const ids = new Map(t.elements.map((e) => [e.id, uid('el')])), groups = new Map<string, string>()
+  return t.elements.map((e) => {
+    const out: any = JSON.parse(JSON.stringify(e))
+    out.id = ids.get(e.id)
+    if (e.group) { if (!groups.has(e.group)) groups.set(e.group, uid('g')); out.group = groups.get(e.group) }
+    for (const key of ['from', 'to']) if (out[key]?.element !== undefined) out[key].element = ids.get(out[key].element) ?? out[key].element
+    return out as FigElement
+  })
+}
+
+/** Loaded once; a failed request is tried again the next time the dialog opens. */
+let templateList: FigureTemplate[] | null = null
+function useTemplates(): FigureTemplate[] | null | 'failed' {
+  const [list, setList] = useState<FigureTemplate[] | null | 'failed'>(templateList)
+  useEffect(() => {
+    if (templateList) return
+    let alive = true
+    api.figureTemplates().then((r) => { if (r.status !== 'ok') throw new Error(r.message); templateList = r.templates; if (alive) setList(r.templates) }).catch(() => { if (alive) setList('failed') })
+    return () => { alive = false }
+  }, [])
+  return list
+}
+
 function Dialog() {
+  const templates = useTemplates()
+  const [picked, setPicked] = useState<FigureTemplate | null>(null)
   const [name, setName] = useState('')
   const [width, setWidth] = useState('183')
   const [height, setHeight] = useState('100')
@@ -26,15 +56,36 @@ function Dialog() {
   const ok = (v: number) => Number.isFinite(v) && v >= CANVAS_MIN_MM && v <= CANVAS_MAX_MM
   const presets = JOURNAL_WIDTHS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group })))
   const preset = presets.find((i) => i.mm === w)
+  const choose = (t: FigureTemplate | null) => {
+    setPicked(t)
+    setWidth(String(t ? t.width_mm : 183)); setHeight(String(t ? t.height_mm : 100))
+  }
   const create = () => {
     if (!ok(w) || !ok(h)) return
-    addSchematic(w, h, bg === 'white' ? '' : bg === 'transparent' ? 'transparent' : color, name)
+    const id = addSchematic(w, h, bg === 'white' ? '' : bg === 'transparent' ? 'transparent' : color, name || picked?.name)
+    if (picked) useStore.getState().patchLayout(id, { elements: templateElements(picked) })
     setOpen(false)
   }
   return (
-    <Modal title="New schematic" onClose={() => setOpen(false)} width={460}
+    <Modal title="New schematic" onClose={() => setOpen(false)} width={700}
       footer={<><button className="btn" onClick={() => setOpen(false)}>Cancel</button><button className="btn primary" data-testid="schematic-create" disabled={!ok(w) || !ok(h)} onClick={create}><Icon name="plus" /> Create</button></>}>
       <p className="muted" style={{ marginTop: 0 }}>A free canvas for a pathway, a workflow or a graphical abstract: place icons, text, arrows, shapes and images anywhere. It is exported like every other figure.</p>
+      <div className="field">
+        <div className="field-label">Start from</div>
+        <div className="template-cards" data-testid="figure-templates">
+          <button className={`template-card ${picked ? '' : 'on'}`} data-template="" onClick={() => choose(null)}>
+            <div className="template-preview" /><b>Empty canvas</b><span>Build the drawing yourself.</span>
+          </button>
+          {Array.isArray(templates) && templates.map((t) => (
+            <button key={t.id} className={`template-card ${picked?.id === t.id ? 'on' : ''}`} data-template={t.id} onClick={() => choose(t)}>
+              <div className="template-preview">{t.preview && <img src={svgUrl(t.preview)} alt="" />}</div><b>{t.name}</b><span>{t.description}</span>
+            </button>
+          ))}
+        </div>
+        {templates === null && <div className="field-help">Loading the templates…</div>}
+        {templates === 'failed' && <div className="field-help">The templates could not be loaded. An empty canvas can still be made.</div>}
+        {picked && <div className="field-help">A template is only a starting point: every icon, word and arrow in it can be changed, moved or deleted.</div>}
+      </div>
       <div className="field"><div className="field-label">Name</div><input type="text" value={name} placeholder="Schematic" aria-label="Name" onChange={(e) => setName(e.target.value)} /></div>
       <div className="field">
         <div className="field-label">Width</div>

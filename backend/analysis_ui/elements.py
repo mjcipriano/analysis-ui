@@ -38,11 +38,28 @@ block at its anchor ``x``).
   and ``_{…}`` give superscript and subscript. ``font`` is one of the
   installed families that graphs offer; characters it has no glyph for (Greek
   letters or arrows in some families) are set in a similar font that has them.
-* ``icon``: an icon of the library (``icons``); its height follows its shape.
+* ``icon``: an icon of the library (``icons``), or one the user imported (id ``my_…``, carried by the layout as
+  ``icons``; see ``my_icons``); its height follows its shape.
 * ``line`` / ``arrow`` / ``curve`` run from (x, y) to (x2, y2); ``head`` is
   drawn at (x2, y2), ``tail`` at (x, y). ``bend`` curves the line: its middle
   is moved sideways by that fraction of its length.
 * ``bracket`` and ``brace`` open to the right (``flip_h`` turns them).
+* ``path``: a polygon, curve or freehand drawing::
+
+      {"kind": "shape", "shape": "path", "x", "y", "w", "h", "points": [[u, v], …], "smooth": false,
+       "closed": true, "stroke", "width", "dash", "fill", "fill_opacity", "head", "tail", "rotation"}
+
+  ``points`` are fractions of the box (0, 0 = top left; 1, 1 = bottom right), so the shape is moved, resized and
+  turned like a rectangle. ``smooth`` runs a curve through the points; ``closed`` joins the last to the first and
+  allows a fill; ``head`` / ``tail`` put arrow ends on an open path.
+* **Connectors.** A ``line`` / ``arrow`` / ``curve`` may be attached at either end::
+
+      "from": {"element": "cellA", "side": "auto"}, "to": {"panel": 2, "side": "left"}, "gap": 2
+
+  ``element`` is the ``id`` of another element (not a line); ``panel`` the id, letter or number of a panel. ``side``
+  is "auto" (the outline, facing the other end), "top", "bottom", "left", "right" or "center"; ``gap`` is the free
+  space in points. The end is computed from the target every time the figure is drawn; ``x``, ``y``, ``x2``,
+  ``y2`` are only used when the target no longer exists.
 
 ``resolve`` checks the list and turns it into drawing instructions in points;
 ``svg``, ``draw`` (pixels) and ``pdf_layers`` (vector PDF) draw them, and
@@ -56,14 +73,19 @@ import math
 import re
 from functools import lru_cache
 
-from . import figures, icons
+from . import figures, icons, my_icons
 from .core.errors import AnalysisError
+from .fonts import text_width as font_width
 
 MAX_ELEMENTS = 400
 MAX_TEXT = 4000
 KINDS = ("text", "icon", "shape", "image")
 LINES = ("line", "arrow", "curve")
 BOXES = ("rect", "roundrect", "ellipse", "bracket", "brace")
+PATH = "path"
+ROTATES = BOXES + (PATH,)
+SIDES = ("auto", "top", "bottom", "left", "right", "center")
+MAX_POINTS = 2000
 ENDS = ("none", "triangle", "open", "tbar", "circle")
 DASHES = ("solid", "dashed", "dotted")
 SCRIPT_SIZE = 0.65           # superscript / subscript size, relative
@@ -96,20 +118,13 @@ def font_file(family: str, bold: bool = False, italic: bool = False) -> str | No
         return None
 
 
-@lru_cache(maxsize=256)
-def _measure_font(path: str | None):
-    from PIL import ImageFont
-    try:
-        return ImageFont.truetype(path, 200) if path else None
-    except Exception:       # pragma: no cover
-        return None
-
-
 def _width(text: str, size: float, path: str | None) -> float:
-    f = _measure_font(path)
-    if f is None:           # pragma: no cover
-        return len(text) * size * 0.55
-    return f.getlength(text) * size / 200.0
+    try:
+        if path:
+            return font_width(path, text, size)
+    except Exception:       # pragma: no cover  (an unreadable font file)
+        pass
+    return len(text) * size * 0.55
 
 
 @lru_cache(maxsize=128)
@@ -296,8 +311,15 @@ def _text(o: dict, U: float) -> dict:
             "pivot": (x, y + height / 2), "label": " ".join(_MARK.sub(lambda m: m.group(2), text).split())[:40]}
 
 
-def _icon(o: dict, U: float) -> dict:
-    icon = icons.get(o.get("icon"))
+def _icon(o: dict, U: float, mine: dict | None = None) -> dict:
+    wanted = str(o.get("icon"))
+    if wanted.startswith("my_"):
+        icon = (mine or {}).get(wanted)
+        if icon is None:
+            raise AnalysisError("this imported icon is not part of the figure's project any more. Import the SVG file "
+                                "again, or delete the element.")
+    else:
+        icon = icons.get(wanted)
     w = _num(o.get("w"), 0.1, 0.002, 10) * U
     return {"kind": "icon", "icon": icon, "colors": icons.resolve_colors(icon, o.get("colors")),
             "x": _num(o.get("x"), 0.1, -5, 5) * U, "y": _num(o.get("y"), 0.1, -5, 50) * U, "w": w,
@@ -306,7 +328,7 @@ def _icon(o: dict, U: float) -> dict:
 
 
 def _image(o: dict, U: float) -> dict:
-    pic = figures.load_picture({"src": o.get("src"), "page": o.get("page")})
+    pic = figures.load_picture({k: o.get(k) for k in ("src", "page", "adjust", "channels")})
     w = _num(o.get("w"), 0.1, 0.002, 10) * U
     return {"kind": "image", "picture": pic, "x": _num(o.get("x"), 0.1, -5, 5) * U,
             "y": _num(o.get("y"), 0.1, -5, 50) * U, "w": w, "h": w * pic.ref_h / pic.ref_w,
@@ -316,8 +338,8 @@ def _image(o: dict, U: float) -> dict:
 
 def _shape(o: dict, U: float) -> dict:
     shape = str(o.get("shape") or "").lower()
-    if shape not in LINES + BOXES:
-        raise AnalysisError(f"unknown shape “{shape[:30]}”. Use {', '.join(LINES + BOXES)}.")
+    if shape not in LINES + BOXES + (PATH,):
+        raise AnalysisError(f"unknown shape “{shape[:30]}”. Use {', '.join(LINES + BOXES + (PATH,))}.")
     width = _num(o.get("width"), 1.0, 0.1, 40.0)
     e = {"kind": "shape", "shape": shape, "stroke": _color(o.get("stroke"), "#111111"), "width": width,
          "dash": _choice(o.get("dash"), DASHES, "solid"),
@@ -331,6 +353,8 @@ def _shape(o: dict, U: float) -> dict:
         e["bend"] = _num(o.get("bend"), 0.25 if shape == "curve" else 0.0, -3.0, 3.0)
         e["label"] = {"line": "Line", "arrow": "Arrow", "curve": "Curved arrow"}[shape] if e["head"] != "tbar" \
             else "Inhibition arrow"
+    elif shape == PATH:
+        _path(o, e, U, width)
     else:
         e["w"], e["h"] = _num(o.get("w"), 0.1, 0.0005, 10) * U, _num(o.get("h"), 0.1, 0.0005, 10) * U
         e["flip_h"] = bool(o.get("flip_h"))
@@ -340,6 +364,181 @@ def _shape(o: dict, U: float) -> dict:
         e["label"] = {"rect": "Rectangle", "roundrect": "Rounded rectangle", "ellipse": "Ellipse",
                       "bracket": "Bracket", "brace": "Brace"}[shape]
     return e
+
+
+def _path(o: dict, e: dict, U: float, width: float) -> None:
+    pts = o.get("points")
+    if not isinstance(pts, (list, tuple)) or not 2 <= len(pts) <= MAX_POINTS:
+        raise AnalysisError(f"a path needs 2 to {MAX_POINTS} points ([[u, v], …], fractions of its box).")
+    e["w"], e["h"] = _num(o.get("w"), 0.1, 0.0005, 10) * U, _num(o.get("h"), 0.1, 0.0005, 10) * U
+    clean = []
+    for p in pts:
+        if not isinstance(p, (list, tuple)) or len(p) != 2:
+            raise AnalysisError("every point of a path is a pair [u, v].")
+        u, v = _num(p[0], None, -2.0, 3.0), _num(p[1], None, -2.0, 3.0)
+        if u is None or v is None:
+            raise AnalysisError("a point of the path is not a number.")
+        clean.append((e["x"] + u * e["w"], e["y"] + v * e["h"]))
+    e["points"] = clean
+    e["smooth"] = o.get("smooth") is True
+    e["closed"] = o.get("closed") is True and len(clean) > 2
+    e["fill"] = _fill(o.get("fill")) if e["closed"] else None
+    e["fill_opacity"] = _num(o.get("fill_opacity"), 1.0, 0.0, 1.0)
+    e["head"] = "none" if e["closed"] else _choice(o.get("head"), ENDS, "none")
+    e["tail"] = "none" if e["closed"] else _choice(o.get("tail"), ENDS, "none")
+    hs = _num(o.get("head_size"), 0.0, 0.0, 200.0)
+    e["head_size"] = hs if hs > 0 else 3.0 * width + 4.0
+    e["label"] = ("Closed curve" if e["smooth"] else "Polygon") if e["closed"] else \
+        ("Curve" if e["smooth"] else "Polyline")
+
+
+# ------------------------------------------------------------------ connectors
+def _target_of_element(e: dict) -> dict | None:
+    """The box of an element a connector can hold on to: centre, size and turn, in points."""
+    if e["kind"] == "shape" and e["shape"] in LINES:
+        return None
+    if e["kind"] == "text":
+        x, y, w, h = e["box"]
+        cx, cy = _rot((x + w / 2, y + h / 2), e["pivot"], e["rotation"])
+    else:
+        w, h = e["w"], e["h"]
+        cx, cy = e["x"] + w / 2, e["y"] + h / 2
+    return {"c": (cx, cy), "w": w, "h": h, "rot": e["rotation"],
+            "ellipse": e["kind"] == "shape" and e["shape"] == "ellipse",
+            "flip_h": bool(e.get("flip_h")), "flip_v": bool(e.get("flip_v"))}
+
+
+def panel_targets(spec: dict) -> list[dict]:
+    """One box per panel of the figure (for an image panel: the picture itself, not the free space around it)."""
+    from . import layouts
+    panels, _width, _height, rects, _title, _tsize = layouts._geometry(spec)
+    try:
+        letters = layouts.panel_labels(panels, spec.get("labels") or "A")
+    except AnalysisError:
+        letters = [""] * len(panels)
+    out = []
+    for i, (p, rect) in enumerate(zip(panels, rects)):
+        x, y, w, h = rect
+        if figures.panel_kind(p) == "image":
+            plan = figures.plan_panel(p, rect)
+            im = next((q for q in plan.prims if isinstance(q, figures.Image)), None)
+            if im is not None:
+                x, y, w, h = im.x, im.y, im.w, im.h
+        out.append({"index": i, "id": str(p.get("id") or ""), "letter": letters[i], "c": ((x + w / 2) * 72, (y + h / 2) * 72),
+                    "w": w * 72, "h": h * 72, "rot": 0.0, "ellipse": False, "flip_h": False, "flip_v": False})
+    return out
+
+
+def _find_panel(panels: list[dict], ref) -> dict | None:
+    if isinstance(ref, str):
+        for t in panels:
+            if t["id"] and t["id"] == ref:
+                return t
+        for t in panels:
+            if t["letter"] and t["letter"].lower() == ref.strip().lower():
+                return t
+        if not ref.strip().isdigit():
+            return None
+    try:
+        n = int(ref)
+    except (TypeError, ValueError):
+        return None
+    return panels[n - 1] if 1 <= n <= len(panels) else None
+
+
+def side_point(t: dict, side: str, gap: float) -> tuple[float, float]:
+    cx, cy = t["c"]
+    dx, dy = {"top": (0.0, -t["h"] / 2 - gap), "bottom": (0.0, t["h"] / 2 + gap), "left": (-t["w"] / 2 - gap, 0.0),
+              "right": (t["w"] / 2 + gap, 0.0), "center": (0.0, 0.0)}[side]
+    return _rot((cx + dx, cy + dy), t["c"], t["rot"])
+
+
+def outline_point(t: dict, toward, gap: float) -> tuple[float, float]:
+    """Where the line from the middle of the target to ``toward`` leaves its outline, plus the gap."""
+    cx, cy = t["c"]
+    lx, ly = _rot(toward, t["c"], -t["rot"])
+    dx, dy = lx - cx, ly - cy
+    d = math.hypot(dx, dy)
+    hw, hh = max(t["w"] / 2, 0.01), max(t["h"] / 2, 0.01)
+    if d < 1e-6:
+        return (cx, cy)
+    if t["ellipse"]:
+        k = 1.0 / math.hypot(dx / hw, dy / hh)
+    else:
+        k = min(hw / abs(dx) if abs(dx) > 1e-9 else math.inf, hh / abs(dy) if abs(dy) > 1e-9 else math.inf)
+    k += gap / d
+    return _rot((cx + dx * k, cy + dy * k), t["c"], t["rot"])
+
+
+def _facing(t: dict, point) -> str:
+    """The side of the target nearest the direction of ``point``."""
+    cx, cy = t["c"]
+    lx, ly = _rot(point, t["c"], -t["rot"])
+    u, v = (lx - cx) / max(t["w"], 0.01), (ly - cy) / max(t["h"], 0.01)
+    if abs(u) > abs(v):
+        return "right" if u > 0 else "left"
+    return "bottom" if v > 0 else "top"
+
+
+def attach(e: dict, ends: list[tuple[dict, str] | None], gap: float) -> None:
+    """Move the ends of a connector onto its targets. ``ends`` = [from, to], each (target, side) or None."""
+    refs = [(e["x"], e["y"]), (e["x2"], e["y2"])]
+    for i, end in enumerate(ends):
+        if end:
+            t, side = end
+            refs[i] = t["c"] if side == "auto" else side_point(t, side, 0.0 if side == "center" else gap)
+    toward = [refs[1], refs[0]]
+    if abs(e["bend"]) > 1e-6:
+        (ax, ay), (bx, by) = refs
+        length = math.hypot(bx - ax, by - ay)
+        if length > 1e-6:
+            ctrl = ((ax + bx) / 2 - (by - ay) * 2 * e["bend"], (ay + by) / 2 + (bx - ax) * 2 * e["bend"])
+            toward = [ctrl, ctrl]
+    pts = [outline_point(end[0], toward[i], gap) if end and end[1] == "auto" else refs[i] for i, end in enumerate(ends)]
+    (e["x"], e["y"]), (e["x2"], e["y2"]) = pts
+
+
+def _connect(spec: dict, items: list, out: list[dict]) -> None:
+    by_id = {}
+    for e in out:
+        oid = str(items[e["n"] - 1].get("id") or "")
+        if oid:
+            by_id.setdefault(oid, e)
+    panels = None
+    for e in out:
+        if e["kind"] != "shape" or e["shape"] not in LINES:
+            continue
+        o = items[e["n"] - 1]
+        ends, bind = [None, None], [None, None]
+        for i, key in enumerate(("from", "to")):
+            ref = o.get(key)
+            if not isinstance(ref, dict):
+                continue
+            side = _choice(ref.get("side"), SIDES, "auto")
+            target, where = None, None
+            if ref.get("element") is not None:
+                other = by_id.get(str(ref["element"]))
+                if other is not None and other is not e:
+                    target = _target_of_element(other)
+                    where = {"n": other["n"]}
+            elif ref.get("panel") is not None:
+                if panels is None:
+                    panels = panel_targets(spec) if spec.get("panels") else []
+                target = _find_panel(panels, ref["panel"])
+                where = {"panel": target["index"]} if target else None
+            if target is None:
+                continue                                  # the target is gone: the stored end point stays
+            ends[i] = (target, side)
+            bind[i] = dict(where, target=target, side=side)
+        if not any(ends):
+            continue
+        attach(e, ends, _num(o.get("gap"), 2.0, 0.0, 100.0))
+        for i, b in enumerate(bind):
+            if b:
+                point = (e["x"], e["y"]) if i == 0 else (e["x2"], e["y2"])
+                if b["side"] == "auto":
+                    b["side"] = _facing(b["target"], point)
+        e["bind"] = bind
 
 
 def resolve(spec: dict, width: float) -> list[dict]:
@@ -355,6 +554,7 @@ def resolve(spec: dict, width: float) -> list[dict]:
         raise AnalysisError(f"A figure can hold at most {MAX_ELEMENTS} free elements.")
     U = width * 72.0
     out = []
+    mine = my_icons.of_figure(spec)
     for i, o in enumerate(items):
         try:
             if not isinstance(o, dict):
@@ -362,15 +562,16 @@ def resolve(spec: dict, width: float) -> list[dict]:
             kind = str(o.get("kind") or "").lower()
             if kind not in KINDS:
                 raise AnalysisError(f"unknown kind “{kind[:30]}”. Use text, icon, shape or image.")
-            e = {"text": _text, "icon": _icon, "shape": _shape, "image": _image}[kind](o, U)
+            e = _icon(o, U, mine) if kind == "icon" else {"text": _text, "shape": _shape, "image": _image}[kind](o, U)
         except AnalysisError as exc:
             raise AnalysisError(f"Element {i + 1}: {exc}") from None
         if not e:
             continue
         e["n"] = i + 1
-        e["rotation"] = _num(o.get("rotation"), 0.0, -3600.0, 3600.0) % 360.0 if e["kind"] != "shape" or e["shape"] in BOXES else 0.0
+        e["rotation"] = _num(o.get("rotation"), 0.0, -3600.0, 3600.0) % 360.0 if e["kind"] != "shape" or e["shape"] in ROTATES else 0.0
         e["opacity"] = _num(o.get("opacity"), 1.0, 0.0, 1.0)
         out.append(e)
+    _connect(spec, items, out)
     return out
 
 
@@ -379,6 +580,103 @@ def _rot(p, c, deg):
     t = math.radians(deg)
     dx, dy = p[0] - c[0], p[1] - c[1]
     return (c[0] + dx * math.cos(t) - dy * math.sin(t), c[1] + dx * math.sin(t) + dy * math.cos(t))
+
+
+def _end_shape(style: str, tip, ux: float, uy: float, hs: float):
+    """An arrow end at ``tip``, pointing along (ux, uy): (drawing or None, how much of the stroke it covers)."""
+    if style == "triangle":
+        bx, by = tip[0] - ux * hs, tip[1] - uy * hs
+        return ("polygon", [tip, (bx - uy * hs * 0.4, by + ux * hs * 0.4), (bx + uy * hs * 0.4, by - ux * hs * 0.4)]), hs * 0.9
+    if style == "open":
+        bx, by = tip[0] - ux * hs, tip[1] - uy * hs
+        return ("polyline", [(bx - uy * hs * 0.45, by + ux * hs * 0.45), tip, (bx + uy * hs * 0.45, by - ux * hs * 0.45)]), 0.0
+    if style == "tbar":
+        return ("polyline", [(tip[0] - uy * hs * 0.6, tip[1] + ux * hs * 0.6), (tip[0] + uy * hs * 0.6, tip[1] - ux * hs * 0.6)]), 0.0
+    if style == "circle":
+        r = hs * 0.38
+        return ("circle", (tip[0] - ux * r, tip[1] - uy * r, r)), r
+    return None, 0.0
+
+
+def path_segments(points, smooth: bool, closed: bool) -> list[tuple]:
+    """("M", p), then ("L", p) or ("C", c1, c2, p) for every edge, and ("Z",) for a closed path. A smooth path is
+    a Catmull-Rom spline through the points. frontend/src/geometry.ts (pathSegments) is the same."""
+    n = len(points)
+    out: list[tuple] = [("M", points[0])]
+    for i in range(n if closed else n - 1):
+        a, b = points[i], points[(i + 1) % n]
+        if not smooth:
+            if not (closed and i == n - 1):
+                out.append(("L", b))
+            continue
+        before = points[(i - 1) % n] if closed or i > 0 else a
+        after = points[(i + 2) % n] if closed or i + 2 < n else b
+        out.append(("C", (a[0] + (b[0] - before[0]) / 6, a[1] + (b[1] - before[1]) / 6),
+                    (b[0] - (after[0] - a[0]) / 6, b[1] - (after[1] - a[1]) / 6), b))
+    if closed:
+        out.append(("Z",))
+    return out
+
+
+def path_geometry(e: dict, trim: bool = True) -> dict:
+    """The stroke of a path (shortened under filled arrow heads) and its ends, before the rotation."""
+    segs = path_segments(e["points"], e["smooth"], e["closed"])
+    ends = []
+    if e["closed"] or len(segs) < 2:
+        return {"segments": segs, "ends": ends}
+    for style, last in ((e["head"], True), (e["tail"], False)):
+        if style == "none":
+            continue
+        seg = segs[-1] if last else segs[1]
+        start = (segs[-2][-1] if last else segs[0][1])
+        tip = seg[-1] if last else segs[0][1]
+        # the direction into the tip: from the nearest control point (or point) that is not the tip itself
+        near = list(seg[1:-1])[::-1] + [start] if last else list(seg[1:])
+        ux, uy = 1.0, 0.0
+        for q in near:
+            d = math.hypot(tip[0] - q[0], tip[1] - q[1])
+            if d > 1e-6:
+                ux, uy = (tip[0] - q[0]) / d, (tip[1] - q[1]) / d
+                break
+        shape, cut = _end_shape(style, tip, ux, uy, e["head_size"])
+        if shape:
+            ends.append(shape)
+        other = seg[-1] if not last else start
+        cut = min(cut, 0.45 * math.hypot(other[0] - tip[0], other[1] - tip[1]))
+        if not (trim and cut > 0):
+            continue
+        back = (tip[0] - ux * cut, tip[1] - uy * cut)
+
+        def shift(q):
+            return (q[0] - ux * cut, q[1] - uy * cut)
+        if last:
+            segs[-1] = ("L", back) if seg[0] == "L" else ("C", seg[1], shift(seg[2]), back)
+        else:
+            segs[0] = ("M", back)
+            if seg[0] == "C":
+                segs[1] = ("C", shift(seg[1]), seg[2], seg[3])
+    return {"segments": segs, "ends": ends}
+
+
+def flatten(segments, n: int = 16) -> list[tuple[float, float]]:
+    """The points of a path (curves sampled)."""
+    out: list[tuple[float, float]] = []
+    for seg in segments:
+        if seg[0] in ("M", "L"):
+            out.append(seg[1])
+        elif seg[0] == "C":
+            a, c1, c2, b = out[-1], *seg[1:]
+            for k in range(1, n + 1):
+                t = k / n
+                out.append(tuple((1 - t) ** 3 * a[j] + 3 * t * (1 - t) ** 2 * c1[j] + 3 * t * t * (1 - t) * c2[j]
+                                 + t ** 3 * b[j] for j in (0, 1)))
+        elif out:
+            out.append(out[0])
+    return out
+
+
+def segments_d(segments) -> str:
+    return "".join(seg[0] + " ".join(f"{p[0]:.3f} {p[1]:.3f}" for p in seg[1:]) for seg in segments)
 
 
 def line_geometry(e: dict) -> dict:
@@ -401,20 +699,9 @@ def line_geometry(e: dict) -> dict:
     ends, trims = [], []
     for style, tip, other in ((e["head"], p1, ctrl or p0), (e["tail"], p0, ctrl or p1)):
         ux, uy = unit(other, tip)
-        trim = 0.0
-        if style == "triangle":
-            bx, by = tip[0] - ux * hs, tip[1] - uy * hs
-            ends.append(("polygon", [tip, (bx - uy * hs * 0.4, by + ux * hs * 0.4), (bx + uy * hs * 0.4, by - ux * hs * 0.4)]))
-            trim = hs * 0.9
-        elif style == "open":
-            bx, by = tip[0] - ux * hs, tip[1] - uy * hs
-            ends.append(("polyline", [(bx - uy * hs * 0.45, by + ux * hs * 0.45), tip, (bx + uy * hs * 0.45, by - ux * hs * 0.45)]))
-        elif style == "tbar":
-            ends.append(("polyline", [(tip[0] - uy * hs * 0.6, tip[1] + ux * hs * 0.6), (tip[0] + uy * hs * 0.6, tip[1] - ux * hs * 0.6)]))
-        elif style == "circle":
-            r = hs * 0.38
-            ends.append(("circle", (tip[0] - ux * r, tip[1] - uy * r, r)))
-            trim = r
+        shape, trim = _end_shape(style, tip, ux, uy, hs)
+        if shape:
+            ends.append(shape)
         trims.append(trim)
     reach = length if ctrl is None else (length + math.hypot(ctrl[0] - p0[0], ctrl[1] - p0[1])
                                          + math.hypot(p1[0] - ctrl[0], p1[1] - ctrl[1])) / 2
@@ -469,6 +756,11 @@ def bounds(e: dict) -> tuple[float, float, float, float]:
         m = e["head_size"] + e["width"] + 1
         pts = [p for p in ((e["x"], e["y"]), (e["x2"], e["y2"]), g["path"][1]) if p]
         pts = [(p[0] + sx * m, p[1] + sy * m) for p in pts for sx in (-1, 1) for sy in (-1, 1)]
+    elif e["kind"] == "shape" and e["shape"] == PATH:
+        m = e["head_size"] + e["width"] * 2 + 1
+        c = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
+        pts = [_rot((p[0] + sx * m, p[1] + sy * m), c, e["rotation"])
+               for p in flatten(path_geometry(e, trim=False)["segments"], 8) for sx in (-1, 1) for sy in (-1, 1)]
     else:
         m = e.get("width", 0.0) + 1
         c = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
@@ -486,6 +778,9 @@ def outline(e: dict) -> tuple[float, float, float, float]:
     elif e["kind"] == "shape" and e["shape"] in LINES:
         a, c, b = line_geometry(dict(e, head="none", tail="none"))["path"]
         pts = curve_points((a, c, b))
+    elif e["kind"] == "shape" and e["shape"] == PATH:
+        c = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
+        pts = [_rot(p, c, e["rotation"]) for p in flatten(path_geometry(e, trim=False)["segments"])]
     else:
         c = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
         pts = [_rot(p, c, e["rotation"]) for p in ((e["x"], e["y"]), (e["x"] + e["w"], e["y"]),
@@ -523,6 +818,19 @@ def _clean_png_url(pic) -> str:
     buf = io.BytesIO()
     pic.pil().save(buf, "PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _ends_svg(e: dict, ends: list) -> list[str]:
+    out = []
+    for what, v in ends:
+        if what == "polygon":
+            out.append(f'<polygon points="{" ".join(f"{x:.3f},{y:.3f}" for x, y in v)}" fill="{e["stroke"]}"/>')
+        elif what == "polyline":
+            out.append(f'<polyline points="{" ".join(f"{x:.3f},{y:.3f}" for x, y in v)}" fill="none" '
+                       f'stroke="{e["stroke"]}" stroke-width="{e["width"]:.2f}" stroke-linecap="round" stroke-linejoin="round"/>')
+        else:
+            out.append(f'<circle cx="{v[0]:.3f}" cy="{v[1]:.3f}" r="{v[2]:.3f}" fill="{e["stroke"]}"/>')
+    return out
 
 
 def svg_one(e: dict, for_cairo: bool = False) -> str:
@@ -573,20 +881,16 @@ def svg_one(e: dict, for_cairo: bool = False) -> str:
         g = line_geometry(e)
         a, c, b = g["path"]
         d = f"M{a[0]:.3f} {a[1]:.3f}" + (f"Q{c[0]:.3f} {c[1]:.3f} {b[0]:.3f} {b[1]:.3f}" if c else f"L{b[0]:.3f} {b[1]:.3f}")
-        out = [_head(e), f'<path d="{d}" fill="none" {stroke}/>']
-        for what, v in g["ends"]:
-            if what == "polygon":
-                out.append(f'<polygon points="{" ".join(f"{x:.3f},{y:.3f}" for x, y in v)}" fill="{e["stroke"]}"/>')
-            elif what == "polyline":
-                out.append(f'<polyline points="{" ".join(f"{x:.3f},{y:.3f}" for x, y in v)}" fill="none" '
-                           f'stroke="{e["stroke"]}" stroke-width="{e["width"]:.2f}" stroke-linecap="round" stroke-linejoin="round"/>')
-            else:
-                out.append(f'<circle cx="{v[0]:.3f}" cy="{v[1]:.3f}" r="{v[2]:.3f}" fill="{e["stroke"]}"/>')
-        return "".join(out) + "</g>"
+        return "".join([_head(e), f'<path d="{d}" fill="none" {stroke}/>', *_ends_svg(e, g["ends"])]) + "</g>"
     cx, cy = e["x"] + e["w"] / 2, e["y"] + e["h"] / 2
     turn = f' transform="rotate({e["rotation"]:.3f} {cx:.3f} {cy:.3f})"' if e["rotation"] else ""
     fill = f'fill="{e["fill"]}"' + (f' fill-opacity="{e["fill_opacity"]:.3g}"' if e["fill_opacity"] < 1 else "") \
         if e["fill"] else 'fill="none"'
+    if e["shape"] == PATH:
+        g = path_geometry(e)
+        join = ' stroke-linejoin="round"' + ("" if dash else ' stroke-linecap="round"')
+        return "".join([_head(e, turn), f'<path d="{segments_d(g["segments"])}" {fill} {stroke}{join}/>',
+                        *_ends_svg(e, g["ends"])]) + "</g>"
     if e["shape"] in ("rect", "roundrect"):
         r = f' rx="{e["radius"]:.2f}"' if e["shape"] == "roundrect" and e["radius"] else ""
         body = f'<rect x="{e["x"]:.3f}" y="{e["y"]:.3f}" width="{e["w"]:.3f}" height="{e["h"]:.3f}"{r} {fill} {stroke}/>'
@@ -638,8 +942,17 @@ def _composite(page, tile, x0: int, y0: int) -> None:
         page.paste(tile.convert("RGB"), (l, t), tile.getchannel("A"))
 
 
+def _kerned_pieces(run: dict, kerns: bool) -> list[tuple[float, str]]:
+    """What Pillow has to draw for a run: ``(offset in points, text)``. Where it cannot kern by itself (no fribidi
+    library), the letters are placed one by one at the kerned positions, so that they take the measured width."""
+    text, path, size = run["text"], run["path"], run["size"]
+    if kerns or not path:
+        return [(0.0, text)]
+    return [(_width(text[:i + 1], size, path) - _width(ch, size, path), ch) for i, ch in enumerate(text)]
+
+
 def _draw_text(page, e: dict, dpi: float) -> None:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, features
     k = dpi / 72.0
     px, py = e["pivot"]
     x, y, w, h = e["box"]
@@ -656,7 +969,7 @@ def _draw_text(page, e: dict, dpi: float) -> None:
         (x0, y0), (x1, y1) = at(x, y), at(x + w, y + h)
         d.rectangle([x0, y0, x1, y1], fill=e["background"],
                     outline=e["border"], width=max(1, round(e["border_width"] * k)) if e["border"] else 0)
-    fonts = {}
+    fonts, kerns = {}, features.check("raqm")
     for ln in e["lines"]:
         for r in ln["runs"]:
             f = fonts.get((r["path"], r["size"]))
@@ -666,7 +979,8 @@ def _draw_text(page, e: dict, dpi: float) -> None:
                 except Exception:       # pragma: no cover
                     f = ImageFont.load_default()
                 fonts[(r["path"], r["size"])] = f
-            d.text(at(ln["x"] + r["dx"], ln["baseline"] + r["dy"]), r["text"], font=f, fill=e["color"], anchor="ls")
+            for off, piece in _kerned_pieces(r, kerns):
+                d.text(at(ln["x"] + r["dx"] + off, ln["baseline"] + r["dy"]), piece, font=f, fill=e["color"], anchor="ls")
         if e["underline"] and ln["w"] > 0:
             uy = ln["baseline"] + e["size"] * 0.12
             d.line([at(ln["x"], uy), at(ln["x"] + ln["w"], uy)], fill=e["color"], width=max(1, round(e["size"] * 0.06 * k)))

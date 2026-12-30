@@ -178,6 +178,8 @@ def r_environment(base: dict | None = None) -> dict:
     fonts = Path(__file__).resolve().parent.parent / "fonts"
     if fonts.is_dir():
         env["AUI_FONT_DIR"] = str(fonts)
+    import matplotlib                                  # DejaVu, offered as a graph font, comes with it
+    env["AUI_DEJAVU_DIR"] = str(Path(matplotlib.get_data_path()) / "fonts" / "ttf")
     return env
 
 
@@ -324,7 +326,11 @@ class RPool:
             if isinstance(msg, list):
                 msg = "\n".join(str(m) for m in msg)
             raise AnalysisError(str(msg).strip())
-        return reply.get("result")
+        result = reply.get("result")
+        if request.get("kind") == "analysis":
+            from ..graphs.svgtext import outline_results      # plots drawn without cairo
+            outline_results(result)
+        return result
 
     def warm(self):
         """Start one worker in the background so the first request is fast."""

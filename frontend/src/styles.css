@@ -843,3 +843,27 @@ kbd { font: 600 10.500px var(--font); padding: 1px 5px; border-radius: 4px; bord
 .btn.mini-series { height: 26px; font-size: 12px; gap: 6px; }
 .edit-hidden { margin-top: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
 .edit-hidden > div { display: flex; justify-content: space-between; gap: 8px; }
+
+/* figure finishing: image display settings, attached connectors, templates */
+.histogram { display: block; width: 100%; height: 56px; background: var(--surface-2, #f4f4f5); border: 1px solid var(--border); border-radius: 4px; margin-bottom: 6px; }
+.histogram rect { fill: #9ca3af; }
+.histogram polyline { fill: none; stroke: #4f46e5; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.histogram line { stroke: #b45309; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.disclosure { border: 1px solid var(--border); border-left: 3px solid #4f46e5; border-radius: 4px; padding: 6px 8px; font-size: 12px; margin: 6px 0; }
+.disclosure.warn { border-left-color: #b45309; }
+.disclosure p { margin: 3px 0; overflow-wrap: anywhere; }
+.channel { border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; margin-bottom: 6px; }
+.channel summary { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; }
+.channel-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--border); flex: none; }
+.channel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.el-layer .el-handle.mid { fill: #eef2ff; opacity: 0.85; }
+.el-layer .el-attach { fill: rgba(16, 185, 129, 0.08); stroke: #059669; pointer-events: none; }
+.el-layer .el-attach-dot { fill: #fff; stroke: #059669; }
+.template-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; max-height: 340px; overflow: auto; }
+.template-card { display: flex; flex-direction: column; gap: 4px; text-align: left; border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--surface); color: inherit; cursor: pointer; }
+.template-card.on { border-color: #4f46e5; box-shadow: 0 0 0 1px #4f46e5; }
+.template-card .template-preview { height: 90px; background: #fff; border-radius: 3px; display: flex; align-items: center; justify-content: center; }
+.template-card .template-preview img { max-width: 100%; max-height: 100%; }
+.template-card span { font-size: 11px; color: var(--text-2); }
+.icon-cell .icon-remove { position: absolute; top: 1px; left: 4px; font-size: 14px; line-height: 1; color: #9ca3af; cursor: pointer; display: block; -webkit-line-clamp: unset; }
+.icon-cell .icon-remove:hover { color: #dc2626; }

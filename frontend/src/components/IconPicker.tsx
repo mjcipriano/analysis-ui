@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { favouriteIcons, iconMarkup, recentIcons, searchIcons, toggleFavouriteIcon, type IconLibrary } from '../elements'
+import { api } from '../api'
+import { favouriteIcons, iconMarkup, isMyIcon, MY_ICONS, recentIcons, searchIcons, toggleFavouriteIcon, type IconLibrary } from '../elements'
+import { useStore } from '../store'
 import type { IconDef } from '../types'
 import { Icon, Spinner } from './ui'
 
@@ -27,6 +29,32 @@ export function IconPicker({ lib, replacing, onPick, onClose }: { lib: IconLibra
   const [hover, setHover] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
+  // "My icons": SVG files of the user, cleaned by the server and kept in the project
+  const mine = useStore((s) => s.icons)
+  const toast = useStore((s) => s.toast)
+  const files = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const importFiles = async (list: File[]) => {
+    setBusy(true)
+    let added = 0
+    for (const file of list) {
+      try {
+        const res = await api.importIcon(file)
+        if (res.status !== 'ok') { toast(`“${file.name}” was not imported: ${res.message}`, 'error'); continue }
+        if (useStore.getState().icons.length >= 60 && !useStore.getState().icons.some((i) => i.id === res.icon.id)) { toast('A project holds at most 60 imported icons. Remove one first.', 'error'); break }
+        useStore.getState().addIcon(res.icon)
+        added++
+        if (res.notes.length) toast(`“${file.name}”: ${res.notes.join(' ')}`)
+      } catch (e: any) { toast(e?.message ?? `“${file.name}” could not be imported.`, 'error') }
+    }
+    setBusy(false)
+    if (added) { setQuery(''); setCategory(MY_ICONS) }
+  }
+  const removeMine = (id: string) => {
+    const used = useStore.getState().layouts.filter((l) => l.elements?.some((e) => e.kind === 'icon' && e.icon === id))
+    if (used.length) { toast(`This icon is used in ${used.map((l) => `“${l.name}”`).join(', ')}. Delete it there first.`, 'error'); return }
+    useStore.getState().removeIcon(id)
+  }
   useEffect(() => { input.current?.focus() }, [])
   useEffect(() => { setLimit(PAGE); if (grid.current) grid.current.scrollTop = 0 }, [query, category])
   const known = (ids: string[]) => (lib ? ids.map((id) => lib.byId.get(id)).filter((i): i is NonNullable<typeof i> => !!i) : [])
@@ -82,6 +110,9 @@ export function IconPicker({ lib, replacing, onPick, onClose }: { lib: IconLibra
         <b>{replacing ? `Replace “${replacing}”` : 'Icons'}</b>
         <span className="muted small">{lib ? `${total} icons` : ''}</span>
         <span style={{ flex: 1 }} />
+        <button className="btn small" data-testid="import-icon" disabled={busy} title="Add your own drawing (an SVG file). Only its shapes and colours are read; it is kept in this project and can be recoloured like the other icons."
+          onMouseDown={(e) => e.stopPropagation()} onClick={() => files.current?.click()}>{busy ? <Spinner /> : <Icon name="upload" size={12} />} Import SVG…</button>
+        <input ref={files} type="file" accept=".svg,.svgz,image/svg+xml" multiple hidden data-testid="icon-file" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; if (list.length) importFiles(list) }} />
         <label className="icon-size" title="Size of the thumbnails" onMouseDown={(e) => e.stopPropagation()}><Icon name="search" size={11} />
           <input type="range" min={28} max={96} step={4} value={thumb} aria-label="Thumbnail size" data-testid="icon-size" onChange={(e) => setSize(Number(e.target.value))} /></label>
         <button className="icon-btn small" onClick={onClose} title="Close" aria-label="Close icons"><Icon name="x" size={13} /></button>
@@ -96,12 +127,13 @@ export function IconPicker({ lib, replacing, onPick, onClose }: { lib: IconLibra
         <button className={category === null ? 'on' : ''} onClick={() => setCategory(null)}>All</button>
         {(favs.length > 0 || category === 'fav') && <button className={category === 'fav' ? 'on' : ''} data-category="fav" onClick={() => setCategory('fav')}>★ Favourites <span className="muted">{favs.length}</span></button>}
         {recent.length > 0 && <button className={category === 'recent' ? 'on' : ''} data-category="recent" onClick={() => setCategory('recent')}>Recent</button>}
-        {lib?.categories.map((c) => <button key={c.id} className={category === c.id ? 'on' : ''} data-category={c.id} onClick={() => setCategory(c.id)}>{c.name} <span className="muted">{c.icons.length}</span></button>)}
+        <button className={category === MY_ICONS ? 'on' : ''} data-category={MY_ICONS} onClick={() => setCategory(MY_ICONS)}>My icons <span className="muted">{mine.length}</span></button>
+        {lib?.categories.filter((c) => c.id !== MY_ICONS).map((c) => <button key={c.id} className={category === c.id ? 'on' : ''} data-category={c.id} onClick={() => setCategory(c.id)}>{c.name} <span className="muted">{c.icons.length}</span></button>)}
       </div>
       <div className="icon-grid" ref={grid} data-testid="icon-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${thumb + 30}px, 1fr))` }} onKeyDown={gridKey}
         onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 200 && limit < found.length) setLimit(limit + PAGE) }}>
         {!lib && <div className="icon-empty"><Spinner size={18} /></div>}
-        {lib && !found.length && <div className="icon-empty muted">{query.trim() ? `No icon matches “${query.trim()}”. Try a shorter or more general word.` : category === 'fav' ? 'No favourites yet: point at an icon and click its star.' : 'No icons here yet.'}</div>}
+        {lib && !found.length && <div className="icon-empty muted">{query.trim() ? `No icon matches “${query.trim()}”. Try a shorter or more general word.` : category === 'fav' ? 'No favourites yet: point at an icon and click its star.' : category === MY_ICONS ? 'No icons of your own yet. “Import SVG…” adds a drawing from a file; it is kept in this project.' : 'No icons here yet.'}</div>}
         {found.slice(0, limit).map((icon) => {
           const cat = lib?.byId.get(icon.id)?.category ?? '', fav = favIds.includes(icon.id)
           return (
@@ -112,6 +144,8 @@ export function IconPicker({ lib, replacing, onPick, onClose }: { lib: IconLibra
               <span>{icon.name}</span>
               <span className="icon-star" role="button" aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} title={fav ? 'Remove from favourites' : 'Add to favourites (F)'} data-testid="icon-star"
                 onClick={(e) => { e.stopPropagation(); e.preventDefault(); star(icon.id) }}>{fav ? '★' : '☆'}</span>
+              {isMyIcon(icon.id) && category === MY_ICONS && <span className="icon-remove" role="button" aria-label="Remove this icon from the project" title="Remove from the project" data-testid="icon-remove"
+                onClick={(e) => { e.stopPropagation(); e.preventDefault(); removeMine(icon.id) }}>×</span>}
             </button>
           )
         })}

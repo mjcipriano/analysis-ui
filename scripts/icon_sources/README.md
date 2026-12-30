@@ -14,4 +14,15 @@ this project and are released under the project's MIT licence.
 
 `cells.py` uses the shading kit in `cell_art.py` (needs numpy); `therapeutics.py`
 needs cairosvg and Pillow. The scripts in `b/` generate the lab equipment,
-organisms, anatomy and techniques files.
+organisms, anatomy and techniques files (run them from inside `b/`).
+
+`kit.py` holds the helpers shared by the newer scripts: view boxes fitted to
+the drawing, membranes, small antibodies, stroke lettering, plot axes, and
+reuse of the library's own drawings (needs numpy, cairosvg and Pillow, all in
+`backend/.venv`). It draws the categories of `tissues.py`, `in_vivo.py`,
+`instruments.py`, `assays.py`, `plots.py`, `genetics.py` and `structures.py`.
+
+A `more_<category>.py` file adds further icons to an existing category and is
+run by that category's script (`more_cells.py` by `cells.py`, and so on;
+`more_anatomy.py` by `b/gen_anat.py`), so run the category script, not the
+`more_` file. `symbols.json` has no script and is edited by hand.

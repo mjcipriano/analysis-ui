@@ -33,6 +33,7 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import pandas as pd
 
+from . import adjust as _adjust
 from . import figures as _figures
 from . import elements as _elements
 from . import layouts as _layouts
@@ -1910,6 +1911,7 @@ class _Deck:
             return box
 
         labels = []
+        panel_shapes: dict[int, Any] = {}             # what a connector attached to a panel can be glued to
         for i, (png, (rx, ry, rw, rh)) in enumerate(zip(pngs, rects)):
             lab = names[i]
             who = lab or i + 1
@@ -1918,12 +1920,13 @@ class _Deck:
                 pic = slide.shapes.add_picture(io.BytesIO(png), self._emu(ox + rx * scale), self._emu(oy + ry * scale),
                                                self._emu(rw * scale), self._emu(rh * scale))
                 pic.name = f"Panel {who}"
+                panel_shapes[i] = pic
             elif plan.kind == "text":
                 for q in plan.prims:
                     if isinstance(q, _figures.Rect):
                         rectangle(q, f"Text {who} background")
                 if plan.text["title"] or plan.text["body"]:
-                    text_panel(plan, f"Text {who}")
+                    panel_shapes[i] = text_panel(plan, f"Text {who}")
             elif plan.kind == "image":
                 count = 0
                 for q in plan.prims:
@@ -1950,6 +1953,7 @@ class _Deck:
                             pic.crop_left, pic.crop_top, pic.crop_right, pic.crop_bottom = q.crop_fractions()
                             pic.left, pic.top, pic.width, pic.height = place(q.x, q.y, q.w, q.h)
                         pic.name = f"Panel {who}"
+                        panel_shapes[i] = pic
                     elif isinstance(q, _figures.Rect):
                         rectangle(q, {"background": f"Panel {who} background", "border": f"Border {who}",
                                       "scale bar": f"Scale bar {who}"}.get(q.role, f"{q.role} {who}"))
@@ -1969,13 +1973,14 @@ class _Deck:
         els = _elements.resolve(spec, width)
         if els:
             self._free_elements(slide, els, lambda x, y: (self._emu(ox + x / 72 * scale), self._emu(oy + y / 72 * scale)),
-                                scale, dpi)
+                                scale, dpi, panel_shapes)
         self._notes(slide, notes or [])
         return slide
 
     # -- free elements of a figure: every one its own object, above the panels
-    def _free_elements(self, slide, els: list[dict], at, scale: float, dpi: int) -> None:
-        """``at(x, y)`` turns page points into slide EMU; ``scale`` is the enlargement of the figure on the slide."""
+    def _free_elements(self, slide, els: list[dict], at, scale: float, dpi: int, panel_shapes: dict | None = None) -> None:
+        """``at(x, y)`` turns page points into slide EMU; ``scale`` is the enlargement of the figure on the slide.
+        Straight connectors are glued to the objects they are attached to, so that they follow them in PowerPoint."""
         from pptx.enum.dml import MSO_LINE
         from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
         from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
@@ -2040,6 +2045,56 @@ class _Deck:
                 if e.get("flip_v"):
                     xfrm.set("flipV", "1")
 
+        made: dict[int, Any] = {}                       # element number -> its shape
+        glue: list[tuple[Any, list]] = []               # (connector, what its ends are attached to)
+
+        def custom(shapes, segments, turned):
+            """A freeform with real curves (PowerPoint's "Edit Points" works on it). ``turned`` maps page points."""
+            pts = [[turned(p) for p in seg[1:]] for seg in segments]
+            pts = [[at(*p) for p in group] for group in pts]
+            xs = [p[0] for group in pts for p in group]
+            ys = [p[1] for group in pts for p in group]
+            left, top, right, bottom = min(xs), min(ys), max(xs), max(ys)
+            fb = shapes.build_freeform(left, top)
+            fb.add_line_segments([(right, bottom)], close=False)
+            shp = fb.convert_to_shape()
+            geom = shp._element.spPr.find(qn("a:custGeom"))
+            path = geom.find(qn("a:pathLst")).find(qn("a:path"))
+            for child in list(path):
+                path.remove(child)
+            path.set("w", str(max(right - left, 1)))
+            path.set("h", str(max(bottom - top, 1)))
+            for seg, group in zip(segments, pts):
+                tag = {"M": "a:moveTo", "L": "a:lnTo", "C": "a:cubicBezTo", "Z": "a:close"}[seg[0]]
+                step = etree.SubElement(path, qn(tag))
+                for x, y in group:
+                    pt = etree.SubElement(step, qn("a:pt"))
+                    pt.set("x", str(int(x - left)))
+                    pt.set("y", str(int(y - top)))
+            return shp, geom, max(right - left, 1), max(bottom - top, 1)
+
+        def connection_sites(geom, w, h):
+            """Four places a connector can hold on to, in the order a rectangle has them: top, left, bottom, right."""
+            lst = geom.find(qn("a:cxnLst"))
+            if lst is None:
+                lst = etree.Element(qn("a:cxnLst"))
+                at_index = next((i for i, c in enumerate(geom) if c.tag in (qn("a:rect"), qn("a:pathLst"))), len(geom))
+                geom.insert(at_index, lst)
+            for x, y, ang in ((w // 2, 0, 16200000), (0, h // 2, 10800000), (w // 2, h, 5400000), (w, h // 2, 0)):
+                site = etree.SubElement(lst, qn("a:cxn"))
+                site.set("ang", str(ang))
+                pos = etree.SubElement(site, qn("a:pos"))
+                pos.set("x", str(int(x)))
+                pos.set("y", str(int(y)))
+
+        def bars_of(shapes, e, ends, name, turned=lambda p: p):
+            bars = [v for what, v in ends if what == "polyline" and len(v) == 2]
+            for k, bar in enumerate(bars):
+                con = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *at(*turned(bar[0])), *at(*turned(bar[1])))
+                flat(con)
+                stroke(con, dict(e, dash="solid"), e["opacity"])
+                con.name = f"{name} bar" + (f" {k + 1}" if len(bars) > 1 else "")
+
         for e in els:
             who = e["n"]
             if e["kind"] == "text":
@@ -2051,6 +2106,7 @@ class _Deck:
                 cx, cy = _elements._rot((x + w / 2, y + h / 2), e["pivot"], e["rotation"])
                 left, top = at(cx - w / 2, cy - h / 2)
                 box = slide.shapes.add_textbox(left, top, length(w), length(h))
+                made[who] = box
                 box.name = f"Text {who}: {e['label']}"
                 turn(box, e)
                 if e["background"]:
@@ -2104,6 +2160,7 @@ class _Deck:
                 left, top = at(cx - e["w"] / 2, cy - e["h"] / 2)
                 pic = slide.shapes.add_picture(io.BytesIO(png), left, top, length(e["w"]), length(e["h"]))
                 pic.name = f"Icon {who}: {e['label']}"
+                made[who] = pic
                 turn(pic, e)
                 self._svg_blip(slide, pic, _elements.icon_svg(e))
             elif e["kind"] == "image":
@@ -2121,6 +2178,7 @@ class _Deck:
                     data = q.data
                 pic = slide.shapes.add_picture(io.BytesIO(data), left, top, length(e["w"]), length(e["h"]))
                 pic.name = f"Image {who}: {e['label']}"
+                made[who] = pic
                 turn(pic, e)
                 flip(pic, e)
                 if e["opacity"] < 1:
@@ -2137,6 +2195,8 @@ class _Deck:
                 pts = _elements.curve_points(_elements.line_geometry(full)["path"])
                 if len(pts) == 2:
                     shp = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *at(*pts[0]), *at(*pts[1]))
+                    if e.get("bind"):
+                        glue.append((shp, e["bind"]))
                 else:
                     fb = shapes.build_freeform(*at(*pts[0]))
                     fb.add_line_segments([at(*pt) for pt in pts[1:]], close=False)
@@ -2154,6 +2214,35 @@ class _Deck:
                     con.name = f"{name} bar" + (f" {k + 1}" if len(bars) > 1 else "")
                 if group is not None:
                     group.name = name
+            elif e["shape"] == _elements.PATH:
+                centre = (e["x"] + e["w"] / 2, e["y"] + e["h"] / 2)
+
+                def turned(p, c=centre, deg=e["rotation"]):
+                    return _elements._rot(p, c, deg)
+                name = f"{e['label']} {who}"
+                g = _elements.path_geometry(e, trim=False)
+                bars = any(what == "polyline" and len(v) == 2 for what, v in g["ends"])
+                group = slide.shapes.add_group_shape() if bars else None
+                shapes = group.shapes if group is not None else slide.shapes
+                shp, geom, w, h = custom(shapes, g["segments"], turned)
+                flat(shp)
+                if e["fill"]:
+                    shp.fill.solid()
+                    shp.fill.fore_color.rgb = self._rgb(e["fill"])
+                    fill = shp._element.spPr.find(qn("a:solidFill"))
+                    if fill is not None:
+                        alpha(fill, e["fill_opacity"] * e["opacity"])
+                else:
+                    shp.fill.background()
+                ln = stroke(shp, e, e["opacity"])
+                line_end(ln, "tailEnd", e["head"])
+                line_end(ln, "headEnd", e["tail"])
+                shp.name = f"{name} line" if group is not None else name
+                connection_sites(geom, w, h)
+                bars_of(shapes, e, g["ends"], name, turned)
+                if group is not None:
+                    group.name = name
+                made[who] = shp
             else:
                 auto = {"rect": MSO_SHAPE.RECTANGLE, "roundrect": MSO_SHAPE.ROUNDED_RECTANGLE, "ellipse": MSO_SHAPE.OVAL,
                         "bracket": MSO_SHAPE.LEFT_BRACKET, "brace": MSO_SHAPE.LEFT_BRACE}[e["shape"]]
@@ -2175,6 +2264,26 @@ class _Deck:
                 stroke(shp, e, e["opacity"])
                 turn(shp, e)
                 flip(shp, e)
+                if e["shape"] not in ("bracket", "brace"):
+                    made[who] = shp
+
+        for con, bind in glue:
+            for tag, end in zip(("a:stCxn", "a:endCxn"), bind):
+                if not end or end["side"] == "center":
+                    continue
+                shp = made.get(end["n"]) if "n" in end else (panel_shapes or {}).get(end["panel"])
+                if shp is None:
+                    continue
+                side, target = end["side"], end["target"]
+                if target["flip_h"]:
+                    side = {"left": "right", "right": "left"}.get(side, side)
+                if target["flip_v"]:
+                    side = {"top": "bottom", "bottom": "top"}.get(side, side)
+                site = {"top": 0, "left": 1, "bottom": 2, "right": 3}[side] * (2 if target["ellipse"] else 1)
+                holder = con._element.find(qn("p:nvCxnSpPr")).find(qn("p:cNvCxnSpPr"))
+                link = etree.SubElement(holder, qn(tag))
+                link.set("id", str(shp.shape_id))
+                link.set("idx", str(site))
 
     def _svg_blip(self, slide, pic, svg: bytes) -> None:
         """Attach the SVG original to a PNG picture (PowerPoint 2016 and later show the SVG, which can be
@@ -2249,6 +2358,8 @@ def _layout_notes(spec: dict) -> list[str]:
                             if (p.get("image") or {}).get("markers") or (p.get("image") or {}).get("lanes") else ""))
         elif kind == "text":
             lines.append(f"Panel {who}: text box.")
+    for n in _adjust.figure_notes(spec):
+        lines.append(f"Display settings of {n['panel']}: {n['text']}.")
     if spec.get("elements"):
         if any(isinstance(e, dict) and e.get("kind") == "text" and e.get("w") for e in spec["elements"]):
             lines.append("Text with a set width is a wrapping text box of that width. PowerPoint breaks the lines itself, "
@@ -2256,8 +2367,11 @@ def _layout_notes(spec: dict) -> list[str]:
                          "the PDF, SVG and image exports.")
         lines.append("Free elements: every text is an editable text box in its own font; lines, arrows, rectangles, "
                      "ellipses, brackets and braces are PowerPoint shapes (an inhibition arrow is a group of a line "
-                     "and its bar); icons are pictures that carry their SVG drawing (PowerPoint 2016 or later: "
+                     "and its bar), polygons, curves and drawings are freeform shapes (Edit Points); icons are pictures that carry their SVG drawing (PowerPoint 2016 or later: "
                      "Graphics Format → Convert to Shape makes them editable).")
+        if any(isinstance(e, dict) and (e.get("from") or e.get("to")) for e in spec["elements"]):
+            lines.append("Straight attached lines and arrows are PowerPoint connectors glued to their shapes, so they "
+                         "follow when a shape is moved there. Curved attached arrows are drawn shapes: move them by hand.")
     return lines
 
 

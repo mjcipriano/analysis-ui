@@ -24,7 +24,7 @@ Word as objects you can keep editing ([details](docs/exporting.md)):
 ![Export dialog](docs/img/export.png)
 
 Draw schematics and assemble figures with the built-in figure tool and its
-library of 837 original, recolourable SVG biology icons
+library of 1535 original, recolourable SVG biology icons
 ([details](docs/user-guide.md)):
 
 ![Figure tool: a schematic drawn with icons, arrows and text](docs/img/figure-tool.png)
@@ -33,7 +33,7 @@ library of 837 original, recolourable SVG biology icons
 
 * **Figures** — combine graphs, images (micrographs, blots, PDF pages) and
   text into journal-sized multi-panel figures; annotate images; add free
-  text in any font, arrows and shapes; and drop in any of 837 original,
+  text in any font, arrows and shapes; and drop in any of 1535 original,
   recolourable SVG biology icons (cells, antibodies and bispecific formats,
   signalling, lab equipment, organisms, organs, clinical …) to draw
   schematics without leaving the app.

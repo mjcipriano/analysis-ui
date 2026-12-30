@@ -404,7 +404,7 @@ EXPECTED_TOOLS = {
     "list_samples", "list_styles", "get_state", "get_table", "create_table", "import_text", "import_file",
     "load_sample", "update_table", "delete_table", "add_analysis", "add_graph", "set_options", "get_item",
     "delete_item", "exclude_values", "graph_from_analysis", "create_schematic", "search_icons", "get_figure",
-    "add_figure_elements", "update_figure_elements", "apply_style", "save_style", "create_layout", "update_layout", "select", "get_graph_image",
+    "add_figure_elements", "update_figure_elements", "set_image_display", "apply_style", "save_style", "create_layout", "update_layout", "select", "get_graph_image",
     "get_layout_image", "export_graph", "export_layout", "run_analysis_on_data", "render_graph_from_data"}
 
 

@@ -263,4 +263,6 @@ add("clin_data_lock","Data safety lock","data protection privacy GDPR HIPAA data
     vb=(100,110))
 s="".join(poly([(x,12),(x+25,12),(x+37,32),(x+25,52),(x,52),(x+12,32)] if i else [(x,12),(x+25,12),(x+37,32),(x+25,52),(x,52)],fill=c,sw=2.4) for i,(x,c) in enumerate(((6,F),(39,A),(72,D),(105,F2))))
 add("clin_trial_phases","Clinical trial phases","phase I II III IV drug development pipeline stages translational",s,vb=(148,64),fill="#B9CCF5",fill2=MINT)
+import more_clinical
+more_clinical.build(L)
 L.save()

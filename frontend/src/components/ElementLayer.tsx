@@ -1,10 +1,13 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import {
+  attachAt, detachFrom, fitPath, headSize, isPath, newFreehand, newPath, pathParts, pathPoints, PATH_TOOLS, resolveConnectors,
   boxPath, canRedo, canUndo, commitElements, copiesOf, copyElements, dashArray, deleteElements, duplicateElements, elementBounds, elementBox, elementPivot, elementsOf, ensureFont, flipElements, genericFamily, groupElements,
   hasClipboard, isBox, isLine, lineGeometry, moved, newShape, newText, pasteElements, patchElements, redoElements, reorderElements, rotateElement, rotatePoint, rotation, scaleElement, snapMove, textLayout,
   undoElements, unionBounds, useFonts, withGroup, wrapWidth, iconMarkup, type Bounds, type Box, type ElementStyle, type ElementTool, type IconLibrary, type Pt,
 } from '../elements'
-import type { BoxElement, FigElement, LineElement, TextElement } from '../types'
+import { useShownImage } from './ImageAdjust'
+import { pathData, pathSegments, SIDES, sidePoint, type Target } from '../shapes'
+import type { BoxElement, FigElement, FreeImageElement, LineElement, TextElement } from '../types'
 import { Menu, type MenuEntry } from './ui'
 
 export interface LayerHandle {
@@ -29,6 +32,10 @@ interface Props {
   snap: boolean
   /** panel rectangles in points (snap targets) */
   panelRects: Box[]
+  /** what connectors can hold on to among the panels: their pictures in points, by panel id */
+  panels: Map<string, Box>
+  /** the path whose points are being edited */
+  editPoints: string | null; setEditPoints: (id: string | null) => void
   style: ElementStyle
   lib: IconLibrary | null
 }
@@ -36,6 +43,10 @@ interface Props {
 const r5 = (v: number) => Math.round(v * 100000) / 100000
 
 /** One element drawn as SVG in page points — the same drawing the server makes for exports. */
+function FreeImage({ e, w, h }: { e: FreeImageElement; w: number; h: number }) {
+  return <image href={useShownImage(e)} width={w} height={h} preserveAspectRatio="none" />
+}
+
 export function ElementShape({ e, U, lib, hit }: { e: FigElement; U: number; lib: IconLibrary | null; hit: number }) {
   const op = e.opacity !== undefined && e.opacity < 1 ? e.opacity : undefined
   if (e.kind === 'text') {
@@ -59,13 +70,28 @@ export function ElementShape({ e, U, lib, hit }: { e: FigElement; U: number; lib
     const t = `translate(${b.x + b.w / 2} ${b.y + b.h / 2})${e.rotation ? ` rotate(${e.rotation})` : ''} scale(${(b.w / w0) * (e.flip_h ? -1 : 1)} ${(b.h / h0) * (e.flip_v ? -1 : 1)}) translate(${-w0 / 2} ${-h0 / 2})`
     return (
       <g transform={t} opacity={op}>
-        {e.kind === 'image' ? <image href={e.preview ?? e.src} width={w0} height={h0} preserveAspectRatio="none" />
+        {e.kind === 'image' ? <FreeImage e={e} w={w0} h={h0} />
           : def ? <g dangerouslySetInnerHTML={{ __html: iconMarkup(def, e.colors) }} /> : <rect width={w0} height={h0} fill="#eee" stroke="#bbb" strokeDasharray="3 3" />}
         <rect width={w0} height={h0} fill="transparent" pointerEvents="all" />
       </g>
     )
   }
   const dash = dashArray(e.dash, e.width)
+  if (isPath(e)) {
+    const g = pathParts(e, U), cx = (e.x + e.w / 2) * U, cy = (e.y + e.h / 2) * U
+    const fill = e.closed && e.fill ? e.fill : 'none'
+    return (
+      <g transform={e.rotation ? `rotate(${e.rotation} ${cx} ${cy})` : undefined} opacity={op}>
+        <path d={g.d} fill={fill} fillOpacity={fill !== 'none' && (e.fill_opacity ?? 1) < 1 ? e.fill_opacity : undefined} stroke={e.stroke} strokeWidth={e.width} strokeDasharray={dash}
+          strokeLinejoin="round" strokeLinecap={dash ? undefined : 'round'} />
+        {g.ends.map((end, i) => end.kind === 'circle' ? <circle key={i} cx={end.cx} cy={end.cy} r={end.r} fill={e.stroke} />
+          : end.kind === 'polygon' ? <polygon key={i} points={end.points.map((p) => `${p.x},${p.y}`).join(' ')} fill={e.stroke} />
+            : <polyline key={i} points={end.points.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={e.stroke} strokeWidth={e.width} strokeLinecap="round" strokeLinejoin="round" />)}
+        <path d={g.full} fill="none" stroke="transparent" strokeWidth={Math.max(hit, e.width + hit / 2)} pointerEvents="stroke" />
+        {fill !== 'none' && <path d={g.full} fill="transparent" stroke="none" />}
+      </g>
+    )
+  }
   if (isLine(e)) {
     const g = lineGeometry(e, U)
     return (
@@ -97,8 +123,15 @@ export function ElementShape({ e, U, lib, hit }: { e: FigElement; U: number; lib
  * place: tools to draw, selection (click, Shift-click, rectangle), moving with snapping and guide lines,
  * resize and rotate handles, and the keyboard (arrows, Delete, copy / paste / duplicate, undo / redo, group).
  */
-export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer({ layoutId, elements, W, H, ptPx, tool, setTool, selected, onSelect, editing, setEditing, snap, panelRects, style, lib }, ref) {
+export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer({ layoutId, elements: stored, W, H, ptPx, tool, setTool, selected, onSelect, editing, setEditing, snap, panelRects, panels, editPoints, setEditPoints, style, lib }, ref) {
   const svg = useRef<SVGSVGElement>(null)
+  // attached lines are shown (and edited) where they really are, on their targets
+  const elements = useMemo(() => resolveConnectors(stored, W, lib, panels), [stored, W, lib, panels])
+  const [hover, setHover] = useState<Target | null>(null)          // the thing a line end is about to stick to
+  // a polygon or curve being clicked out; it belongs to the tool it was started with
+  const [clicked, setPoly] = useState<{ tool: ElementTool; pts: Pt[]; at: Pt | null }>({ tool: null, pts: [], at: null })
+  const poly = clicked.tool === tool ? clicked : { tool, pts: [] as Pt[], at: null }
+  const [stroke, setStroke] = useState<Pt[] | null>(null)          // a freehand stroke being drawn
   const [live, setLive] = useState<FigElement[] | null>(null)
   const [guides, setGuides] = useState<{ gx: number[]; gy: number[] }>({ gx: [], gy: [] })
   const [marquee, setMarquee] = useState<Bounds | null>(null)
@@ -107,7 +140,7 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
   const { version } = useFonts()
   void version                                    // text is measured again once a font file has loaded
   const U = W, px = 1 / ptPx                      // px: one screen pixel in points
-  const list = live ?? elements
+  const list = useMemo(() => (live ? resolveConnectors(live, W, lib, panels) : elements), [live, elements, W, lib, panels])
   const fontsUsed = [...new Set(list.filter((e): e is TextElement => e.kind === 'text').map((e) => e.font))].join('|')
   useEffect(() => { fontsUsed.split('|').forEach(ensureFont) }, [fontsUsed])
 
@@ -138,7 +171,7 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     const up = (ev: MouseEvent) => {
       window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up)
       if (latest) commitElements(layoutId, latest)
-      setLive(null); setGuides({ gx: [], gy: [] })
+      setLive(null); setGuides({ gx: [], gy: [] }); setHover(null)
       done?.(active, ev)
     }
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
@@ -172,7 +205,8 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
         if (!me.shiftKey || dy !== 0) dy += s.dy
         setGuides({ gx: me.shiftKey && dx === 0 ? [] : s.gx, gy: me.shiftKey && dy === 0 ? [] : s.gy })
       } else setGuides({ gx: [], gy: [] })
-      return base.map((x) => (movers.includes(x) ? moved(x, dx / U, dy / U) : x))
+      const ids2 = movers.map((x) => x.id)
+      return base.map((x) => (movers.includes(x) ? moved(detachFrom(x, ids2), dx / U, dy / U) : x))
     }, (active) => { if (active && copying) onSelect(movers.map((x) => x.id)) })
   }
   const focusPaper = () => { (svg.current?.parentElement as HTMLElement | null)?.focus({ preventScroll: true }) }
@@ -213,7 +247,8 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     const A = { x: hx > 0 ? b0.x0 : b0.x1, y: hy > 0 ? b0.y0 : b0.y1 }
     track(ev, (p, me) => {
       const k = Math.max(0.05, bw > 1e-6 ? (p.x - A.x) * hx / bw : 0, bh > 1e-6 ? (p.y - A.y) * hy / bh : 0)
-      return elements.map((x) => (ms.includes(x) ? scaleElement(x, A, k, U, lib, me.shiftKey) : x))
+      const ids = ms.map((x) => x.id)
+      return elements.map((x) => (ms.includes(x) ? scaleElement(detachFrom(x, ids), A, k, U, lib, me.shiftKey) : x))
     })
   }
   /** The turn handle of a selection of several elements: all of them turn about the middle of the selection. */
@@ -226,7 +261,8 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     track(ev, (p, me) => {
       let d = angle(p) - a0
       if (me.shiftKey) d = Math.round(d / 15) * 15
-      return elements.map((x) => (ms.includes(x) ? rotateElement(x, C, d, U, lib) : x))
+      const ids = ms.map((x) => x.id)
+      return elements.map((x) => (ms.includes(x) ? rotateElement(detachFrom(x, ids), C, d, U, lib) : x))
     })
   }
   const turn = (ev: React.MouseEvent, el: FigElement) => {
@@ -237,8 +273,10 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       return replace(el, { rotation: Math.round((((a % 360) + 360) % 360) * 10) / 10 })
     })
   }
+  const attachable = (p: Pt, me: MouseEvent | React.MouseEvent, except: string[]) => (me.ctrlKey || me.metaKey || me.altKey ? null : attachAt(elements, p, U, lib, panels, except, 10 * px))
   const dragEnd = (ev: React.MouseEvent, el: LineElement, which: 0 | 1) => {
     const lines = snapLines([el.id])
+    const key = which ? 'to' : 'from', otherKey = which ? 'from' : 'to'
     track(ev, (p, me) => {
       const other = which ? { x: el.x * U, y: el.y * U } : { x: el.x2 * U, y: el.y2 * U }
       let q = p
@@ -250,7 +288,15 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
         q = { x: p.x + s.dx, y: p.y + s.dy }
         setGuides({ gx: s.gx, gy: s.gy })
       }
-      return replace(el, which ? { x2: r5(q.x / U), y2: r5(q.y / U) } : { x: r5(q.x / U), y: r5(q.y / U) })
+      // dropped on an object, the end sticks to it (Alt or Ctrl: no); not to the one the other end holds
+      let hit = me.shiftKey ? null : attachable(p, me, [el.id])
+      const taken = el[otherKey]
+      if (hit && taken && hit.at.element === taken.element && hit.at.panel === taken.panel) hit = null
+      setHover(hit?.t ?? null)
+      const next: any = { ...el, ...(which ? { x2: r5(q.x / U), y2: r5(q.y / U) } : { x: r5(q.x / U), y: r5(q.y / U) }) }
+      if (hit) next[key] = hit.at
+      else delete next[key]
+      return elements.map((x) => (x.id === el.id ? (next as FigElement) : x))
     })
   }
   const dragBend = (ev: React.MouseEvent, el: LineElement) => {
@@ -262,6 +308,37 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       return replace(el, { bend: Math.round(Math.max(-3, Math.min(3, bend)) * 1000) / 1000 })
     })
   }
+
+  /** Drag a point of a path (or, from the middle of an edge, a new one). */
+  const dragPoint = (ev: React.MouseEvent, el: BoxElement, index: number, insert = false) => {
+    const c = { x: (el.x + el.w / 2) * U, y: (el.y + el.h / 2) * U }, rot = el.rotation ?? 0
+    const pts = [...(el.points ?? [])]
+    track(ev, (p) => {
+      const q = rotatePoint(p, c, -rot)
+      const point: [number, number] = [(q.x / U - el.x) / el.w, (q.y / U - el.y) / el.h]
+      const next = [...pts]
+      if (insert) next.splice(index, 0, point)
+      else next[index] = point
+      return replace(el, fitPath({ ...el, points: next }) as Partial<FigElement>)
+    })
+  }
+  const removePoint = (el: BoxElement, index: number) => {
+    const pts = (el.points ?? []).filter((_, i) => i !== index)
+    if (pts.length < 2) return
+    commitElements(layoutId, replace(el, fitPath({ ...el, points: pts, closed: el.closed && pts.length > 2 }) as Partial<FigElement>))
+  }
+  /** Store the path clicked out so far. */
+  const finishPoly = (pts: Pt[], closed: boolean) => {
+    setPoly({ tool: null, pts: [], at: null })
+    if (pts.length >= 2) {
+      const el = newPath(pts.map((p) => ({ x: p.x / U, y: p.y / U })), tool === 'spline', closed, style)
+      commitElements(layoutId, [...elementsOf(layoutId), el])
+      onSelect([el.id])
+    }
+    setTool(null)
+  }
+  useEffect(() => { setPoly((p) => (p.tool === tool ? p : { tool: null, pts: [], at: null })); setStroke(null); setHover(null) }, [tool])
+  useEffect(() => { if (editPoints && (selected.length !== 1 || selected[0] !== editPoints || tool)) setEditPoints(null) }, [selected, tool, editPoints])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const select = (b: Bounds) => elements.filter((e) => { const eb = bounds(e); return eb.x1 >= b.x0 && eb.x0 <= b.x1 && eb.y1 >= b.y0 && eb.y0 <= b.y1 })
   const openMenu = (ev: React.MouseEvent, ids: string[]) => {
@@ -299,6 +376,25 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
     ev.preventDefault(); ev.stopPropagation()
     if (editing) (document.activeElement as HTMLElement | null)?.blur()
     const s = toPt(ev)
+    if (tool === 'polygon' || tool === 'spline') {
+      const n = poly.pts.length, near = (a: Pt, b: Pt, d: number) => Math.hypot(a.x - b.x, a.y - b.y) < d * px
+      if (n >= 3 && near(s, poly.pts[0], 9)) finishPoly(poly.pts, true)
+      else if (!n || !near(s, poly.pts[n - 1], 4)) setPoly({ tool, pts: [...poly.pts, s], at: s })      // a double-click adds its point once
+      return
+    }
+    if (tool === 'pen') {
+      const pts: Pt[] = [s]
+      setStroke(pts)
+      const move = (me: MouseEvent) => { const p = toPt(me); const last = pts[pts.length - 1]; if (Math.hypot(p.x - last.x, p.y - last.y) >= 1.2 * px) { pts.push(p); setStroke([...pts]) } }
+      const up = () => {
+        window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up)
+        setStroke(null)
+        const el = newFreehand(pts.map((p) => ({ x: p.x / U, y: p.y / U })), 1.6 * px / U, style)
+        if (el) { commitElements(layoutId, [...elementsOf(layoutId), el]); onSelect([el.id]) }          // the pen stays on for the next stroke
+      }
+      window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+      return
+    }
     if (tool === 'text') {
       const t = newText(s.x / U, s.y / U, style)
       commitElements(layoutId, [...elementsOf(layoutId), t])
@@ -310,15 +406,27 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       let q = p
       if (shift && liney) { const d = Math.hypot(p.x - s.x, p.y - s.y), a = Math.round(Math.atan2(p.y - s.y, p.x - s.x) / (Math.PI / 12)) * (Math.PI / 12); q = { x: s.x + d * Math.cos(a), y: s.y + d * Math.sin(a) } }
       else if (shift) { const d = Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)); q = { x: s.x + d * Math.sign(p.x - s.x || 1), y: s.y + d * Math.sign(p.y - s.y || 1) } }
-      return newShape(kind, { x: s.x / U, y: s.y / U }, { x: q.x / U, y: q.y / U }, style)
+      return newShape(kind as Exclude<ElementTool, null | 'text' | 'pen' | 'polygon' | 'spline'>, { x: s.x / U, y: s.y / U }, { x: q.x / U, y: q.y / U }, style)
     }
-    const move = (me: MouseEvent) => setDraft(make(toPt(me), me.shiftKey))
+    // an arrow drawn from one object to another stays attached to both
+    const startHit = liney ? attachable(s, ev, []) : null
+    const joined = (p: Pt, me: MouseEvent) => {
+      const el: any = make(p, me.shiftKey)
+      const end = liney && !me.shiftKey ? attachable(p, me, []) : null
+      const same = startHit && end && startHit.at.element === end.at.element && startHit.at.panel === end.at.panel
+      if (startHit && !same) el.from = startHit.at
+      if (end && !same) el.to = end.at
+      setHover(same ? null : end?.t ?? null)
+      return el as FigElement
+    }
+    const move = (me: MouseEvent) => setDraft(joined(toPt(me), me))
     const up = (me: MouseEvent) => {
       window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up)
       setDraft(null)
       const p = toPt(me)
       // a plain click gives a shape of a default size
-      const el = Math.hypot(p.x - s.x, p.y - s.y) < 4 * px ? make(liney ? { x: s.x + 60, y: s.y } : kind === 'bracket' || kind === 'brace' ? { x: s.x + 10, y: s.y + 60 } : { x: s.x + 60, y: s.y + 40 }, false) : make(p, me.shiftKey)
+      const el = Math.hypot(p.x - s.x, p.y - s.y) < 4 * px ? make(liney ? { x: s.x + 60, y: s.y } : kind === 'bracket' || kind === 'brace' ? { x: s.x + 10, y: s.y + 60 } : { x: s.x + 60, y: s.y + 40 }, false) : joined(p, me)
+      setHover(null)
       commitElements(layoutId, [...elementsOf(layoutId), el])
       onSelect([el.id]); setTool(null)
     }
@@ -347,7 +455,14 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       }
       if (mod && k === 'v') { if (hasClipboard()) { e.preventDefault(); onSelect(pasteElements(layoutId)) } return }
       if (mod && k === 'a') { if (elements.length) { e.preventDefault(); onSelect(elements.map((x) => x.id)) } return }
-      if (e.key === 'Escape') { if (tool) setTool(null); else if (selected.length) onSelect([]); return }
+      if (poly.pts.length && (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Delete')) {
+        e.preventDefault()
+        if (e.key === 'Enter') finishPoly(poly.pts, tool === 'polygon')
+        else setPoly({ tool, pts: poly.pts.slice(0, -1), at: poly.at })
+        return
+      }
+      if (e.key === 'Escape') { if (editPoints) setEditPoints(null); else if (tool) setTool(null); else if (selected.length) onSelect([]); return }
+      if (e.key === 'Enter' && !mod && selected.length === 1) { const one = elements.find((x) => x.id === selected[0]); if (one && isPath(one) && !one.locked) { e.preventDefault(); setEditPoints(editPoints ? null : one.id); return } }
       if (!selected.length) return
       const free = elements.filter((x) => selected.includes(x.id) && !x.locked).map((x) => x.id)
       if (mod && k === 'c') { copyElements(layoutId, selected); return }
@@ -360,11 +475,11 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       if (e.key === '[') { reorderElements(layoutId, selected, 'backward'); return }
       const step = (e.shiftKey ? 10 : 1) / U
       const d = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : e.key === 'ArrowDown' ? [0, step] : null
-      if (d && free.length) { e.preventDefault(); patchElements(layoutId, free, (x) => moved(x, d[0], d[1]), 'nudge') }
+      if (d && free.length) { e.preventDefault(); patchElements(layoutId, free, (x) => moved(detachFrom(x, free), d[0], d[1]), 'nudge') }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [layoutId, elements, selected, tool])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layoutId, elements, selected, tool, poly, editPoints])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const hs = 8 * px                                   // handle size
   const handle = (key: string, p: Pt, cursor: string, down: (ev: React.MouseEvent) => void, round = false) => round
@@ -382,6 +497,24 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
             {handle('p1', g.p1, 'move', (ev) => dragEnd(ev, e, 1), true)}
             <rect className="el-handle bend" data-handle="bend" x={g.apex.x - hs / 2} y={g.apex.y - hs / 2} width={hs} height={hs} strokeWidth={px * 1.2} transform={`rotate(45 ${g.apex.x} ${g.apex.y})`} style={{ cursor: 'grab' }} onMouseDown={(ev) => dragBend(ev, e)}><title>Drag to bend the line</title></rect>
           </>}
+        </g>
+      )
+    }
+    if (isPath(e) && editPoints === e.id && !e.locked && !tool) {
+      const c = { x: (e.x + e.w / 2) * U, y: (e.y + e.h / 2) * U }
+      const pts = pathPoints(e, U), at = pts.map((p) => rotatePoint(p, c, e.rotation ?? 0))
+      const mids = pts.length <= 60 ? pathSegments(pts, !!e.smooth, !!e.closed).slice(1).filter((s) => s.c !== 'Z') : []
+      const middle = mids.map((s, i) => {
+        const a = pts[i], b = pts[(i + 1) % pts.length]
+        const m = s.c === 'C' ? { x: (a.x + 3 * s.p[0].x + 3 * s.p[1].x + b.x) / 8, y: (a.y + 3 * s.p[0].y + 3 * s.p[1].y + b.y) / 8 } : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+        return rotatePoint(m, c, e.rotation ?? 0)
+      })
+      if (e.closed && !e.smooth && pts.length <= 60) middle.push(rotatePoint({ x: (pts[pts.length - 1].x + pts[0].x) / 2, y: (pts[pts.length - 1].y + pts[0].y) / 2 }, c, e.rotation ?? 0))
+      return (
+        <g key={e.id} data-testid="el-points">
+          {middle.map((p, i) => <circle key={`m${i}`} className="el-handle mid" data-handle={`m${i}`} cx={p.x} cy={p.y} r={hs * 0.35} strokeWidth={px} style={{ cursor: 'copy' }} onMouseDown={(ev) => dragPoint(ev, e, i + 1, true)}><title>Drag to add a point here</title></circle>)}
+          {at.map((p, i) => <circle key={`v${i}`} className="el-handle" data-handle={`v${i}`} cx={p.x} cy={p.y} r={hs * 0.55} strokeWidth={px * 1.2} style={{ cursor: 'move' }} onMouseDown={(ev) => dragPoint(ev, e, i)}
+            onDoubleClick={(ev) => { ev.stopPropagation(); removePoint(e, i) }}><title>Drag to move the point, double-click to remove it</title></circle>)}
         </g>
       )
     }
@@ -459,12 +592,24 @@ export const ElementLayer = forwardRef<LayerHandle, Props>(function ElementLayer
       <svg ref={svg} className={`el-layer ${tool ? 'drawing' : ''}`} viewBox={`0 0 ${W} ${H}`} data-testid="element-layer">
         {list.map((e) => (
           <g key={e.id} className={`el ${e.locked ? 'locked' : ''}`} data-el={e.id} data-kind={e.kind === 'shape' ? e.shape : e.kind} style={{ opacity: editing === e.id ? 0.15 : undefined }}
-            onMouseDown={(ev) => downOn(ev, e)} onContextMenu={(ev) => { if (tool) return; const ids = selected.includes(e.id) ? selected : withGroup(elements, e.id); if (ids !== selected) onSelect(ids); openMenu(ev, ids) }} onDoubleClick={(ev) => { if (e.kind === 'text' && !e.locked && !tool) { ev.stopPropagation(); onSelect([e.id]); setEditing(e.id) } }}>
+            onMouseDown={(ev) => downOn(ev, e)} onContextMenu={(ev) => { if (tool) return; const ids = selected.includes(e.id) ? selected : withGroup(elements, e.id); if (ids !== selected) onSelect(ids); openMenu(ev, ids) }}
+            onDoubleClick={(ev) => { if (e.kind === 'text' && !e.locked && !tool) { ev.stopPropagation(); onSelect([e.id]); setEditing(e.id) } else if (isPath(e) && !e.locked && !tool) { ev.stopPropagation(); onSelect([e.id]); setEditPoints(e.id) } }}>
             <ElementShape e={e} U={U} lib={lib} hit={10 * px} />
           </g>
         ))}
-        {draft && <g opacity={0.7}><ElementShape e={draft} U={U} lib={lib} hit={0} /></g>}
-        {tool && <rect className="el-draw" x={0} y={0} width={W} height={H} fill="transparent" onMouseDown={drawDown} />}
+        {draft && <g opacity={0.7}><ElementShape e={resolveConnectors([...elements, draft], U, lib, panels).slice(-1)[0]} U={U} lib={lib} hit={0} /></g>}
+        {tool && <rect className="el-draw" x={0} y={0} width={W} height={H} fill="transparent" onMouseDown={drawDown}
+          onMouseMove={(ev) => { if (poly.pts.length) setPoly({ tool, pts: poly.pts, at: toPt(ev) }); else if ((tool === 'line' || tool === 'arrow' || tool === 'curve' || tool === 'inhibit') && !draft) setHover(attachable(toPt(ev), ev, [])?.t ?? null) }}
+          onDoubleClick={(ev) => { ev.stopPropagation(); if (poly.pts.length >= 2) finishPoly(poly.pts, tool === 'polygon') }} />}
+        {stroke && <polyline points={stroke.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={style.stroke} strokeWidth={style.width} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
+        {poly.pts.length > 0 && <g pointerEvents="none" data-testid="el-poly-draft">
+          <path d={pathData(pathSegments(poly.at ? [...poly.pts, poly.at] : poly.pts, tool === 'spline', false))} fill="none" stroke={style.stroke} strokeWidth={style.width} />
+          {poly.pts.map((p, i) => <circle key={i} className="el-handle" style={{ pointerEvents: 'none' }} cx={p.x} cy={p.y} r={(i === 0 ? 5 : 3) * px} strokeWidth={px} />)}
+        </g>}
+        {hover && <g pointerEvents="none" data-testid="el-attach">
+          <rect className="el-attach" x={hover.c.x - hover.w / 2} y={hover.c.y - hover.h / 2} width={hover.w} height={hover.h} transform={hover.rot ? `rotate(${hover.rot} ${hover.c.x} ${hover.c.y})` : undefined} strokeWidth={1.5 * px} />
+          {SIDES.map((s) => { const p = sidePoint(hover, s, 0); return <circle key={s} className="el-attach-dot" cx={p.x} cy={p.y} r={3.5 * px} strokeWidth={px} /> })}
+        </g>}
         {decorations}
         {groupBox}
         {guides.gx.map((x) => <line key={`gx${x}`} className="el-guide" x1={x} y1={0} x2={x} y2={H} strokeWidth={px} />)}

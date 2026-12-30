@@ -389,8 +389,11 @@ def test_import_tiff_16_bit_gif_webp_and_svg():
     assert out["src"].startswith("data:image/png") and out["format"] == "tiff" and (out["width"], out["height"]) == (64, 48)
     assert any("16-bit" in n for n in out["notes"])
     assert out["calibration"] == {"pixels_per_unit": 3.25, "unit": "µm"}
-    px = Image.open(io.BytesIO(base64.b64decode(out["src"].split(",", 1)[1]))).convert("L")
-    assert px.getpixel((0, 0)) == 0 and px.getpixel((63, 47)) == 255            # stretched to the full range
+    stored = Image.open(io.BytesIO(base64.b64decode(out["src"].split(",", 1)[1])))
+    assert stored.mode == "I;16" and (np.asarray(stored) == ramp).all()          # the original values are kept
+    assert out["bit_depth"] == 16
+    px = figures.load_picture({"src": out["src"], "adjust": out["levels"]}).pil().convert("L")
+    assert px.getpixel((0, 0)) == 0 and px.getpixel((63, 47)) == 255            # shown stretched to the full range
     for fmt in ("GIF", "WEBP", "BMP"):
         out = figures.import_image(f"x.{fmt.lower()}", png_bytes(fmt=fmt))
         assert out["src"].startswith("data:image/png") and any("converted to PNG" in n for n in out["notes"])

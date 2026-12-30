@@ -1,4 +1,4 @@
-import type { Catalog, Results, WireColumn, WireSheet } from './types'
+import type { Catalog, FigElement, IconDef, Results, WireColumn, WireSheet } from './types'
 import { download } from './format'
 
 /* Exports and figure layouts may need this window to draw an interactive graph while the request is still open
@@ -33,6 +33,9 @@ async function post<T>(url: string, body: unknown, signal?: AbortSignal, send: t
 }
 
 export type Reply<T> = ({ status: 'ok' } & T) | { status: 'error'; message: string }
+
+export interface ImageStats { histogram: number[]; range: [number, number]; min: number; max: number; auto: [number, number]; bit_depth: number }
+export interface FigureTemplate { id: string; name: string; description: string; width_mm: number; height_mm: number; elements: FigElement[]; preview?: string }
 
 /** "Connect to Claude": where Claude Desktop's settings are and whether they start this installation. */
 export interface ClaudeStatus {
@@ -104,6 +107,26 @@ export const api = {
       throw new Error(msg)
     }
     return res.blob()
+  },
+
+  /** One picture as it will be drawn (display settings or colour composite applied), with its intensity distribution. */
+  renderImage: (image: object, maxSide = 1200, stats = false) =>
+    post<Reply<{ image: { src: string; width: number; height: number; stats?: ImageStats | null; channels?: (ImageStats | null)[] } }>>('/api/images/render', { image, max_side: maxSide, stats }),
+
+  /** What was applied to the images of figures, with a draft sentence for the methods. */
+  figureNotes: (figures: { name: string; layout: object }[]) =>
+    post<Reply<{ notes: { name: string; images: { panel: string; text: string; linear: boolean }[] }[]; paragraph: string }>>('/api/layouts/notes', { figures }),
+
+  figureTemplates: async (previews = true): Promise<Reply<{ templates: FigureTemplate[] }>> => (await fetch(`/api/figure-templates?previews=${previews ? 1 : 0}`)).json(),
+
+  /** Clean an SVG file and turn it into a recolourable icon (nothing of the file itself is kept). */
+  importIcon: async (file: File, name = ''): Promise<Reply<{ icon: IconDef; notes: string[] }>> => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('name', name)
+    const res = await fetch('/api/icons/import', { method: 'POST', body: form })
+    if (!res.ok && res.headers.get('content-type')?.includes('json') !== true) throw new Error(`The server returned an error (${res.status}).`)
+    return res.json()
   },
 
   checkLayout: (layout: object, maxHeightMm: number | null, signal?: AbortSignal) =>
