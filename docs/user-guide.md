@@ -254,8 +254,8 @@ In an analysis:
 
 Click **Graph** and pick a type; the gallery shows what each looks like.
 
-- The **Format** panel on the right controls everything, each option with its
-  ⓘ. Double-click the title, an axis or the data to jump to the right setting.
+- **Change a graph by clicking on it** (see below). The **Format** panel on
+  the right controls everything, each option with its ⓘ.
 - **Engine**: draw with matplotlib or ggplot2 — the numbers are identical.
 - **Error bars**: SD shows how scattered the data are; SEM and 95% CI show how
   precisely the mean is known. Say which you used in the legend.
@@ -269,6 +269,45 @@ Click **Graph** and pick a type; the gallery shows what each looks like.
 - **Figure layouts** combine graphs, images and text into a multi-panel
   figure with A/B/C labels — see the next section.
 - **Export** PNG/TIFF up to 1200 dpi, or vector PDF/SVG.
+
+### Editing on the graph
+
+Point at a part of the graph: it lights up and says what a click will do. A
+click, a double click and a right click all do the same.
+
+| Click | What you can change |
+|---|---|
+| A title or axis title | The text, typed where it is. Enter or a click elsewhere keeps it, Esc drops it |
+| An axis or its tick labels | Title, minimum, maximum, scale, tick interval, axis break, label angle |
+| A bar, point, line or legend entry | That data set: colour, symbol and size, fill, line, pattern, left or right Y axis, hide |
+| The legend | Position and title. **Drag** it to move it to a side or an inside corner |
+| Significance labels | The test and how the labels read |
+| Empty space | Title, theme, colours, font size, width and height, grid lines, legend position |
+
+- Each kind of graph offers the data set settings it can draw: a survival
+  curve has colour and line, for example, and no symbol size.
+- **Data sets** in the Format panel has the same controls as a list. Use it to
+  find a data set you have hidden (**Show** is also in the settings you get
+  from empty space).
+- Put a data set on the **right Y axis** and the right axis gets its own title,
+  range and scale: click it, or look under Axes in the panel.
+- **Apply to all graphs of this table** gives the data set of the same name the
+  same colour, symbol, line and pattern in the other graphs of the table.
+- **Reset** in each popover puts just that part back.
+- **Ctrl/⌘ Z** undoes changes to the graph and **Ctrl/⌘ Shift Z** (or Y) redoes
+  them; the arrows above the graph do the same. Each graph has its own history,
+  separate from the one of the data tables, for as long as the app is open.
+- **Without a mouse:** Tab to a part of the graph, press Enter, and Esc to
+  close.
+- **Interactive engine:** dragging across the plot zooms in. **Reset zoom** (or a
+  double click) shows everything again. Zooming only affects the screen, not
+  exports.
+- **Copy this graph’s look / Paste look** carries the colours, symbols, lines
+  and patterns of single data sets over by their order (first to first), never
+  by name. Saved style sets do not include them, nor the right-axis settings.
+- A few drawings have no parts that can be picked out (ggplot2’s dot plot
+  matrix and flow diagram): a click there opens the graph settings, and the
+  Format panel has the rest.
 
 ## Figures: graphs, images and text on one page
 

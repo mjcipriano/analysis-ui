@@ -303,7 +303,7 @@ export function HelpCenter() {
                 ]} /></section>
               <section><h3>3 · Graph</h3>
                 <Bullets items={[
-                  'Click Graph and choose a type. Everything about its look is in the Format panel; double-click the title, an axis or the data to jump to the matching setting.',
+                  'Click Graph and choose a type. To change something, click it on the graph: a title, an axis, a bar or line, the legend, or empty space for the general settings. The Format panel has everything.',
                   'Switch between the matplotlib and ggplot2 engines at any time. Apply a style set (Nature, Science, slide …) to make all graphs of a project look alike, and combine graphs into multi-panel figures.',
                   'Export PNG or TIFF at up to 1200 dpi, or vector PDF/SVG.',
                 ]} /></section>
@@ -389,11 +389,12 @@ export function HelpCenter() {
                   [`${mod} + J`, 'Open or close the AI assistant'],
                   ['F1', 'Open this help'],
                   [`${mod} + V`, 'Paste cells into the table — or, anywhere else, create a new table from the clipboard'],
-                  [`${mod} + Z  /  ${mod} + Shift + Z`, 'Undo / redo changes to the data'],
+                  [`${mod} + Z  /  ${mod} + Shift + Z`, 'Undo / redo: changes to the data on a table, changes to the graph on a graph'],
                   ['▾ on a column header, or right-click it', 'Rename a column, change its type, reorder its categories, sort, transform'],
                   ['Select columns, then Analyze / Graph', 'Use only the selected columns'],
                   [`${mod}-click or Shift-click items in the sidebar`, 'Select several results or graphs for bulk actions (right-click)'],
-                  ['Double-click a graph', 'Jump to the setting for the title, an axis, the legend or the data'],
+                  ['Click part of a graph', 'Edit it there: title, axis, data set, legend; empty space for the graph settings. Drag the legend to move it'],
+                  ['Tab, then Enter, on a graph', 'The same without a mouse; Esc closes'],
                   ['Double-click a name', 'Rename a table, analysis, graph or figure'],
                   ['ⓘ next to an option', 'What the option does, when to change it, and what each choice means'],
                   ['Dotted-underlined column header', 'What that statistic means'],

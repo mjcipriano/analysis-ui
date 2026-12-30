@@ -1,12 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, exportFile } from '../api'
-import { download, safeName, svgUrl } from '../format'
+import { download, safeName } from '../format'
 import { graphSpec, useGraphRunner, wireForItem } from '../runner'
 import { analysisView } from '../tables'
 import { useStore } from '../store'
 import type { GraphDef, GraphItem, Palette, Sheet } from '../types'
 import { AnnotationLayer, AnnotationTool } from './AnnotationLayer'
+import { GraphEditLayer } from './GraphEditLayer'
+import { InlineSvg } from './InlineSvg'
+import type { SeriesInfo } from './SeriesControls'
+import { canRedoGraph, canUndoGraph } from '../edit/history'
+import { patchSeries, resetSeries, stylesOf, withoutSeriesColors, LOOK_KEYS } from '../edit/series'
 import { GuideView } from './Help'
 import { OptionsForm } from './OptionsForm'
 import { PlotlyView } from './PlotlyView'
@@ -158,6 +163,30 @@ export function GraphView({ item }: { item: GraphItem }) {
   const [focus, setFocus] = useState<{ name: string; nonce: number } | null>(null)
   const [tool, setTool] = useState<AnnotationTool>(null)
   const [about, setAbout] = useState(false)
+  const paper = useRef<HTMLDivElement>(null)
+  const drawing = useRef<{ svg: SVGSVGElement | null; plotly: any }>({ svg: null, plotly: null })
+  const [drawn, setDrawn] = useState(0)
+  const onSvgDrawn = useCallback((svg: SVGSVGElement | null) => { drawing.current.svg = svg; setDrawn((n) => n + 1) }, [])
+  const onPlotlyDrawn = useCallback((gd: any) => { drawing.current.plotly = gd; setDrawn((n) => n + 1) }, [])
+  const { undoGraph, redoGraph } = useStore.getState()
+  const catalogPalette = catalog?.palettes.find((p) => p.id === item.options.palette) ?? catalog?.palettes[0]
+  const others = useStore((s) => s.items.filter((i) => i.kind === 'graph' && i.sheetId === item.sheetId && i.id !== item.id).length)
+
+  // Ctrl/Cmd+Z and Y (or Shift+Z) on a graph undo changes to the graph, not to the data
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if (!(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y')) return
+      const t = e.target as HTMLInputElement
+      // text boxes keep their own undo
+      if (t?.tagName === 'TEXTAREA' || (t?.tagName === 'INPUT' && !['checkbox', 'radio', 'color', 'range', 'button'].includes(t.type)) || document.querySelector('.modal-backdrop')) return
+      e.preventDefault()
+      if (k === 'y' || e.shiftKey) redoGraph(item.id)
+      else undoGraph(item.id)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [item.id])   // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     const el = stage.current
@@ -183,23 +212,43 @@ export function GraphView({ item }: { item: GraphItem }) {
   const has = (name: string) => def.options.some((o) => o.name === name)
   const geometrySections = [...new Set(def.options.map((o) => o.section ?? ''))].filter((s) => !['Data', 'Titles & labels', 'Colors & theme', 'Axes', 'Legend', 'Fonts', 'Size', 'Significance', ''].includes(s))
 
-  /**
-   * Double-clicking a region of the graph jumps to the matching setting:
-   * the top edge is the title, the edges next to the axes are the axis titles,
-   * the right-hand margin is the legend and the middle is the data.
-   */
-  const jumpTo = (e: React.MouseEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height
-    const flip = !!item.options.flip
-    const order = fy < 0.13 ? ['title']
-      : fy > 0.87 ? [flip ? 'y_label' : 'x_label', 'caption']
-      : fx < 0.12 ? [flip ? 'x_label' : 'y_label']
-      : fx > 0.86 ? ['legend_position', 'legend_title', 'palette']
-      : [def.options.find((o) => geometrySections.includes(o.section ?? ''))?.name ?? 'palette', 'palette', 'colormap']
-    const name = order.find((n) => has(n)) ?? 'title'
-    setFocus({ name, nonce: Date.now() })
-  }
+  /** show one setting in the options panel */
+  const showOption = (name: string) => { if (has(name)) setFocus({ name, nonce: Date.now() }) }
+
+  const dataSets: SeriesInfo | undefined = (() => {
+    if (!has('series_styles') || !item.meta?.series) return undefined
+    const styles = stylesOf(item.options)
+    // hidden data sets stay listed even if the drawing leaves them out, so that they can be shown again
+    const listed = [...item.meta.series]
+    for (const [name, st] of Object.entries(styles)) if (st.hidden && !listed.some((s) => s.name === name)) listed.push({ name, color: st.color ?? '#999999' })
+    const change = (patch: Record<string, any>) => setOptions(item.id, patch)
+    return {
+      series: listed,
+      features: (item.meta.series_features ?? []) as string[],
+      styles,
+      swatches: catalogPalette?.colors ?? [],
+      others,
+      // read the store, not the render: two quick changes must both count
+      onPatch: (name, patch) => {
+        const now = useStore.getState().items.find((i) => i.id === item.id)
+        if (now) change({ series_styles: patchSeries(now.options, name, patch) })
+      },
+      onReset: (name) => change(resetSeries(item.options, name)),
+      isCustom: (name) => !!styles[name] || !!item.options.group_colors?.[name],
+      onApplyAll: (name) => {
+        const own: Record<string, any> = { ...styles[name], color: styles[name]?.color ?? listed.find((s) => s.name === name)?.color }
+        const look = Object.fromEntries(LOOK_KEYS.map((k) => [k, own[k]]))
+        const state = useStore.getState()
+        const rest = state.items.filter((i) => i.kind === 'graph' && i.sheetId === item.sheetId && i.id !== item.id
+          && catalog.graphs.find((g) => g.id === i.graphType)?.options.some((o) => o.name === 'series_styles'))
+        rest.forEach((g) => state.setOptions(g.id, { series_styles: patchSeries(g.options, name, look) }))
+        toast(rest.length ? `“${name}” now looks the same in ${rest.length} other graph${rest.length === 1 ? '' : 's'} of this table.` : 'No other graph of this table has settings for single data sets.')
+      },
+    }
+  })()
+
+  const shown = !!(item.engine === 'plotly' ? item.figure : item.svg) && item.status !== 'incomplete' && item.status !== 'error'
+  const analysis = sheet && analysisView(sheet, def.id)
 
   const copyImage = async () => {
     if (!sheet) return
@@ -219,6 +268,8 @@ export function GraphView({ item }: { item: GraphItem }) {
           <EditableText className="content-title" value={item.name} onCommit={(v) => renameItem(item.id, v)} />
           <div className="content-actions">
             {item.status === 'running' && <span className="status"><Spinner /> Drawing…</span>}
+            <button className="icon-btn" title="Undo a change to this graph (Ctrl+Z)" aria-label="Undo" disabled={!canUndoGraph(item.id)} onClick={() => undoGraph(item.id)}><Icon name="undo" /></button>
+            <button className="icon-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!canRedoGraph(item.id)} onClick={() => redoGraph(item.id)}><Icon name="redo" /></button>
             <StyleMenu graphIds={[item.id]} sourceId={item.id} />
             <button className="btn primary" onClick={() => setExporting(true)} disabled={!sheet}><Icon name="download" /> Export</button>
             <MenuButton className="btn" items={[
@@ -248,7 +299,7 @@ export function GraphView({ item }: { item: GraphItem }) {
               <button className={item.engine === 'ggplot2' ? 'on' : ''} disabled={!catalog.engines.r}
                 title={catalog.engines.r ? 'R · ggplot2' : 'R is not installed'} onClick={() => patchItem(item.id, { engine: 'ggplot2' })}>ggplot2</button>
               <button className={item.engine === 'plotly' ? 'on' : ''} disabled={!catalog.engines.plotly?.available}
-                title={catalog.engines.plotly?.available ? 'Interactive: point at marks to read values, drag to zoom, click legend entries to hide series' : 'Plotly is not installed'}
+                title={catalog.engines.plotly?.available ? 'Interactive: point at marks to read values, drag to zoom (double-click to zoom back out)' : 'Plotly is not installed'}
                 onClick={() => patchItem(item.id, { engine: 'plotly' })}>Interactive</button>
             </div>
           </div>
@@ -261,7 +312,7 @@ export function GraphView({ item }: { item: GraphItem }) {
           {has('palette') && (
             <div className="tool">
               <span className="tool-label">Colors</span>
-              <PalettePicker palettes={catalog.palettes} value={item.options.palette} onPick={(id) => setOptions(item.id, { palette: id, group_colors: {} })} />
+              <PalettePicker palettes={catalog.palettes} value={item.options.palette} onPick={(id) => setOptions(item.id, { palette: id, group_colors: {}, ...(has('series_styles') ? { series_styles: withoutSeriesColors(item.options).series_styles ?? {} } : {}) })} />
             </div>
           )}
           {has('colormap') && (
@@ -306,24 +357,20 @@ export function GraphView({ item }: { item: GraphItem }) {
               </div>
             </div>
           )}
-          {sheet && item.engine === 'plotly' && item.figure && item.status !== 'incomplete' && item.status !== 'error' && (
-            <div className={`graph-paper interactive ${item.status === 'running' ? 'stale' : ''} ${tool ? 'placing' : ''}`} style={{ width: natW * scale, height: natH * scale }}>
-              <PlotlyView figure={item.figure} width={natW} height={natH} scale={scale} onSvg={(svg) => patchItem(item.id, { svg })} />
+          {sheet && shown && (
+            <div ref={paper} key={item.engine === 'plotly' ? 'interactive' : 'static'}
+              className={`graph-paper ${item.engine === 'plotly' ? 'interactive' : ''} ${item.status === 'running' ? 'stale' : ''} ${item.engine !== 'plotly' && item.options.transparent ? 'checker' : ''} ${tool ? 'placing' : ''}`}
+              style={{ width: natW * scale, height: natH * scale }}>
+              {item.engine === 'plotly'
+                ? <PlotlyView figure={item.figure} width={natW} height={natH} scale={scale} onSvg={(svg) => patchItem(item.id, { svg })} onDrawn={onPlotlyDrawn} />
+                : <InlineSvg svg={item.svg!} label={item.name} onDrawn={onSvgDrawn} />}
               {has('annotations') && (
                 <AnnotationLayer items={Array.isArray(item.options.annotations) ? item.options.annotations : []} tool={tool}
                   onChange={(next) => setOptions(item.id, { annotations: next })} onToolDone={() => setTool(null)} />
               )}
-            </div>
-          )}
-          {sheet && item.engine !== 'plotly' && item.svg && item.status !== 'incomplete' && item.status !== 'error' && (
-            <div className={`graph-paper ${item.status === 'running' ? 'stale' : ''} ${item.options.transparent ? 'checker' : ''}`}
-              style={{ width: natW * scale, height: natH * scale }} onDoubleClick={jumpTo}
-              title="Double-click the title, an axis or the data to edit it">
-              <img src={svgUrl(item.svg)} alt={item.name} draggable={false} style={{ width: '100%', height: '100%' }} />
-              {has('annotations') && (
-                <AnnotationLayer items={Array.isArray(item.options.annotations) ? item.options.annotations : []} tool={tool}
-                  onChange={(next) => setOptions(item.id, { annotations: next })} onToolDone={() => setTool(null)} />
-              )}
+              <GraphEditLayer paper={paper} drawing={drawing} drawn={drawn} item={item} def={def} sheet={analysis}
+                width={natW} height={natH} scale={scale} disabled={!!tool} dataSets={dataSets}
+                onChange={(patch) => setOptions(item.id, patch)} onMore={showOption} />
             </div>
           )}
           {sheet && !(item.engine === 'plotly' ? item.figure : item.svg) && (item.status === 'idle' || item.status === 'running') && <div className="empty-state"><Spinner size={22} /><p>Drawing…</p></div>}
@@ -341,9 +388,9 @@ export function GraphView({ item }: { item: GraphItem }) {
             </div>
           </div>
         </div>
-        <OptionsForm schema={def.options} values={item.options} sheet={sheet && analysisView(sheet, def.id)} scope={`g:${def.render_type}`} searchable
-          groups={item.meta?.groups} onChange={(patch) => setOptions(item.id, patch)} focus={focus}
-          openSections={['Data', 'Titles & labels', ...geometrySections.slice(0, 1)]} />
+        <OptionsForm schema={def.options} values={item.options} sheet={analysis} scope={`g:${def.render_type}`} searchable
+          groups={item.meta?.groups} onChange={(patch) => setOptions(item.id, patch)} focus={focus} dataSets={dataSets}
+          openSections={['Data', 'Data sets', 'Titles & labels', ...geometrySections.slice(0, 1)]} />
       </aside>
       {about && def.guide && <Modal title={`About: ${def.name}`} onClose={() => setAbout(false)} width={640}><GuideView guide={def.guide} /></Modal>}
       {exporting && sheet && <ExportDialog item={item} def={def} sheet={sheet} onClose={() => setExporting(false)} />}

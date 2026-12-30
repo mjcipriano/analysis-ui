@@ -2,12 +2,14 @@ import { create } from 'zustand'
 import { api } from './api'
 import { blankSheet, defaultsOf, inferType, isBlank, migrateOptions, newColumn, sheetFromWire, uniqueName, columnLetter } from './data'
 import { uid } from './format'
-import type { Engine } from './types'
+import type { Engine, SeriesStyle } from './types'
 import type { AnalysisItem, Catalog, Cell, ColType, Column, GraphItem, LayoutItem, Selection, Sheet, TableKind, StyleSet, WireColumn, WireSheet } from './types'
 import { setDesktop } from './desktop'
 import { createSheet, dataSets, isSetBased, isValueColumn, nameColumns, nextSetName, structureSheet, valueColumn, analysisView, isSummary, type NewTable } from './tables'
 import { addDataSet, pasteIntoTable } from './tableOps'
 import { autofillFor, defOf, refill, syncItems } from './wiring'
+import { recordGraphEdit, stepGraph } from './edit/history'
+import { applyLooks, looksByOrder, SERIES_DATA_OPTIONS, withoutSeriesColors } from './edit/series'
 
 export type Item = AnalysisItem | GraphItem
 
@@ -52,7 +54,7 @@ interface State extends Project {
   toasts: Toast[]
   dark: boolean
   defaultEngine: Engine
-  styleClipboard: { options: Record<string, any>; engine: string } | null
+  styleClipboard: { options: Record<string, any>; engine: string; series: SeriesStyle[] } | null
   past: Sheet[][]
   future: Sheet[][]
 
@@ -112,6 +114,9 @@ interface State extends Project {
   changeGraphType: (id: string, graphType: string) => void
   copyStyle: (id: string) => void
   pasteStyle: (id: string) => void
+  /** undo / redo of the settings of one graph */
+  undoGraph: (id: string) => void
+  redoGraph: (id: string) => void
 }
 
 const MAX_UNDO = 40
@@ -184,7 +189,7 @@ function renameInOptions(items: Item[], catalog: Catalog | null, sheetId: string
 }
 
 const NOT_STYLE = new Set(['title', 'subtitle', 'caption', 'x_label', 'y_label', 'legend_title', 'group_colors', 'annotations',
-  'x_min', 'x_max', 'y_min', 'y_max', 'x_tick_step', 'y_tick_step', 'hlines', 'vlines', 'x_scale', 'y_scale', 'flip'])
+  'x_min', 'x_max', 'y_min', 'y_max', 'x_tick_step', 'y_tick_step', 'hlines', 'vlines', 'x_scale', 'y_scale', 'flip', ...SERIES_DATA_OPTIONS])
 const DATA_SECTIONS = new Set(['Data', 'Significance', 'Panels', 'Thresholds', 'Curve fit', 'Annotations', 'Inset'])
 // axis breaks, insets and axis limits describe one data set, not a look: a style set must not copy them to other graphs
 const DATA_NAME = /^(x|y)_break|^inset|^effect_(min|max)$/
@@ -203,8 +208,17 @@ export function mergeStyle(options: Record<string, any>, style: Record<string, a
     if (o.type === 'choice' && !o.choices?.some((c) => c.value === v)) continue
     out[o.name] = v
   }
-  if ('palette' in style) out.group_colors = {}
+  if ('palette' in style) { out.group_colors = {}; return withoutSeriesColors(out) }
   return out
+}
+
+/** Note what a change did to graphs, so that it can be undone on each of them. */
+function remembered(before: Item[], after: Item[]): Item[] {
+  after.forEach((it, i) => {
+    const was = before[i]?.id === it.id ? before[i] : before.find((x) => x.id === it.id)
+    if (was && was !== it && was.kind === 'graph' && it.kind === 'graph') recordGraphEdit(was, it)
+  })
+  return after
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -591,11 +605,21 @@ export const useStore = create<State>((set, get) => ({
   }),
 
   setOptions: (id, patch) => set((s) => ({
-    items: s.items.map((it) => (it.id === id ? ({ ...it, options: { ...it.options, ...patch } } as Item) : it)),
+    items: remembered(s.items, s.items.map((it) => (it.id === id ? ({ ...it, options: { ...it.options, ...patch } } as Item) : it))),
   })),
+  undoGraph: (id) => set((s) => {
+    const it = s.items.find((x) => x.id === id)
+    const next = it?.kind === 'graph' ? stepGraph(it, 'undo') : null
+    return next ? { items: s.items.map((x) => (x.id === id ? next : x)) } : {}
+  }),
+  redoGraph: (id) => set((s) => {
+    const it = s.items.find((x) => x.id === id)
+    const next = it?.kind === 'graph' ? stepGraph(it, 'redo') : null
+    return next ? { items: s.items.map((x) => (x.id === id ? next : x)) } : {}
+  }),
 
   resetOptions: (id) => set((s) => ({
-    items: s.items.map((it) => {
+    items: remembered(s.items, s.items.map((it) => {
       if (it.id !== id) return it
       const sheet = s.sheets.find((x) => x.id === it.sheetId)
       const schema = it.kind === 'analysis'
@@ -606,7 +630,7 @@ export const useStore = create<State>((set, get) => ({
       const fresh = defaultsOf(schema)
       for (const o of schema) if (o.type === 'variable' || o.type === 'variables' || o.name === 'layout') fresh[o.name] = it.options[o.name]
       return { ...it, options: sheet ? fresh : fresh } as Item
-    }),
+    })),
   })),
 
   renameItem: (id, name) => set((s) => ({ items: s.items.map((it) => (it.id === id ? ({ ...it, name: name.trim() || it.name } as Item) : it)) })),
@@ -629,14 +653,15 @@ export const useStore = create<State>((set, get) => ({
     const style = s.allStyles().find((x) => x.id === styleId || x.label.toLowerCase() === styleId.toLowerCase())
     if (!style) return 0
     let n = 0
+    const before = s.items
     set({
-      items: s.items.map((it) => {
+      items: remembered(before, s.items.map((it) => {
         if (it.kind !== 'graph' || (graphIds && !graphIds.includes(it.id))) return it
         const def = s.catalog?.graphs.find((g) => g.id === it.graphType)
         if (!def) return it
         n++
         return { ...it, options: mergeStyle(it.options, style.options, def.options) }
-      }),
+      })),
     })
     return n
   },
@@ -709,7 +734,7 @@ export const useStore = create<State>((set, get) => ({
     }
     const autoNamed = prev && it.name.startsWith(prev.name)
     return {
-      items: s.items.map((x) => (x.id === id ? ({ ...it, graphType, options, name: autoNamed ? uniqueName(next.name, s.items.filter((i) => i.id !== id).map((i) => i.name)) : it.name } as Item) : x)),
+      items: remembered(s.items, s.items.map((x) => (x.id === id ? ({ ...it, graphType, options, name: autoNamed ? uniqueName(next.name, s.items.filter((i) => i.id !== id).map((i) => i.name)) : it.name } as Item) : x))),
     }
   }),
 
@@ -720,12 +745,13 @@ export const useStore = create<State>((set, get) => ({
     if (!it || it.kind !== 'graph' || !def) return
     const options: Record<string, any> = {}
     const skip = new Set(['title', 'subtitle', 'caption', 'x_label', 'y_label', 'legend_title', 'group_colors',
-      'x_min', 'x_max', 'y_min', 'y_max', 'x_tick_step', 'y_tick_step', 'hlines', 'vlines'])
+      'x_min', 'x_max', 'y_min', 'y_max', 'x_tick_step', 'y_tick_step', 'hlines', 'vlines', ...SERIES_DATA_OPTIONS])
     for (const o of def.options) {
       if (o.section === 'Data' || o.section === 'Significance' || o.type === 'variable' || o.type === 'variables' || skip.has(o.name)) continue
       options[o.name] = it.options[o.name]
     }
-    set({ styleClipboard: { options, engine: it.engine } })
+    // individual looks of data sets travel by their order, never by name
+    set({ styleClipboard: { options, engine: it.engine, series: looksByOrder(it.options, it.meta?.series) } })
     s.toast('Style copied — open another graph and choose “Paste style”.')
   },
 
@@ -734,14 +760,18 @@ export const useStore = create<State>((set, get) => ({
     const it = s.items.find((x) => x.id === id)
     const def = it?.kind === 'graph' ? s.catalog?.graphs.find((g) => g.id === it.graphType) : undefined
     if (!clip || !it || it.kind !== 'graph' || !def) return {}
-    const options = { ...it.options }
+    let options = { ...it.options }
     for (const o of def.options) {
       const v = clip.options[o.name]
       if (v === undefined) continue
       if (o.type === 'choice' && !o.choices?.some((c) => c.value === v)) continue
       options[o.name] = v
     }
-    return { items: s.items.map((x) => (x.id === id ? ({ ...it, options, engine: clip.engine } as Item) : x)) }
+    if (def.options.some((o) => o.name === 'series_styles')) {
+      if ('palette' in clip.options) options = withoutSeriesColors(options)
+      options = applyLooks(options, it.meta?.series, clip.series)
+    }
+    return { items: remembered(s.items, s.items.map((x) => (x.id === id ? ({ ...it, options, engine: clip.engine } as Item) : x))) }
   }),
 }))
 

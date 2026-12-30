@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isVisible, levelsOf } from '../data'
-import type { Annotation, Column, OptionDef, Sheet } from '../types'
+import type { Annotation, Column, GraphSeries, OptionDef, Sheet } from '../types'
 import { InfoTip } from './Help'
+import { SeriesSections, type SeriesInfo } from './SeriesControls'
 import { Icon, TypeGlyph } from './ui'
 
 interface Props {
@@ -18,11 +19,16 @@ interface Props {
   openSections?: string[]
   /** reveal and focus one option (e.g. after double-clicking the graph) */
   focus?: { name: string; nonce: number } | null
+  /** the data sets of the drawn graph, for the "Data sets" section */
+  dataSets?: SeriesInfo
 }
 
 const openState = new Map<string, boolean>()
 
-export function OptionsForm({ schema, values, sheet, onChange, groups, scope, searchable, openSections, focus }: Props) {
+/** the section an option is listed in: per-data-set looks always have their own */
+const sectionOf = (o: OptionDef) => (o.type === 'series_styles' ? 'Data sets' : o.section ?? '')
+
+export function OptionsForm({ schema, values, sheet, onChange, groups, scope, searchable, openSections, focus, dataSets }: Props) {
   const [query, setQuery] = useState('')
   const [, force] = useState(0)
   const root = useRef<HTMLDivElement>(null)
@@ -32,7 +38,7 @@ export function OptionsForm({ schema, values, sheet, onChange, groups, scope, se
     const def = schema.find((o) => o.name === focus.name)
     if (!def) return
     setQuery('')
-    if (def.section) openState.set(`${scope}:${def.section}`, true)
+    if (sectionOf(def)) openState.set(`${scope}:${sectionOf(def)}`, true)
     force((n) => n + 1)
     const t = window.setTimeout(() => {
       const el = root.current?.querySelector<HTMLElement>(`[data-opt="${focus.name}"]`)
@@ -47,13 +53,21 @@ export function OptionsForm({ schema, values, sheet, onChange, groups, scope, se
     }, 60)
     return () => window.clearTimeout(t)
   }, [focus?.nonce])   // eslint-disable-line react-hooks/exhaustive-deps
-  const visible = useMemo(() => schema.filter((o) => isVisible(o, values)), [schema, values])
+  const series: GraphSeries[] = dataSets?.series ?? []
+  const styles = values.series_styles && typeof values.series_styles === 'object' ? values.series_styles : {}
+  // the right-hand axis is set up only once a data set is on it
+  const rightAxis = series.some((s) => (styles[s.name]?.axis ?? s.axis) === 'right')
+  const visible = schema.filter((o) => isVisible(o, values)
+    && !(o.name.startsWith('y2_') && !rightAxis)
+    && !(o.type === 'series_styles' && !series.length)
+    // one place for colours: the data sets, when they cover all the groups
+    && !(o.type === 'group_colors' && schema.some((x) => x.type === 'series_styles') && series.length > 0 && !!groups?.every((g) => series.some((s) => s.name === g.name))))
   const q = query.trim().toLowerCase()
-  const shown = q ? visible.filter((o) => `${o.label} ${o.section ?? ''} ${o.choices?.map((c) => c.label).join(' ') ?? ''}`.toLowerCase().includes(q)) : visible
+  const shown = q ? visible.filter((o) => `${o.label} ${sectionOf(o)} ${o.type === 'series_styles' ? series.map((s) => s.name).join(' ') : ''} ${o.choices?.map((c) => c.label).join(' ') ?? ''}`.toLowerCase().includes(q)) : visible
 
   const sections: { name: string; opts: OptionDef[] }[] = []
   for (const o of shown) {
-    const name = o.section ?? ''
+    const name = sectionOf(o)
     let s = sections.find((x) => x.name === name)
     if (!s) { s = { name, opts: [] }; sections.push(s) }
     s.opts.push(o)
@@ -87,8 +101,9 @@ export function OptionsForm({ schema, values, sheet, onChange, groups, scope, se
           )}
           {(!s.name || isOpen(s.name, i)) && (
             <div className="opt-section-body">
-              {s.opts.map((o) => (
-                <Field key={o.name} def={o} value={values[o.name]} values={values} schema={schema} sheet={sheet}
+              {s.opts.map((o) => (o.type === 'series_styles'
+                ? <SeriesSections key={o.name} info={dataSets!} />
+                : <Field key={o.name} def={o} value={values[o.name]} values={values} schema={schema} sheet={sheet}
                   groups={groups} onChange={(v) => onChange({ [o.name]: v })} />
               ))}
             </div>
@@ -110,7 +125,7 @@ interface FieldProps {
   onChange: (v: any) => void
 }
 
-function Field(p: FieldProps) {
+export function Field(p: FieldProps) {
   const { def } = p
   if (def.type === 'bool') {
     return (
@@ -257,7 +272,7 @@ function ChoiceField({ def, value, onChange }: FieldProps) {
   )
 }
 
-function NumberField({ def, value, onChange }: FieldProps) {
+export function NumberField({ def, value, onChange }: Pick<FieldProps, 'def' | 'value' | 'onChange'>) {
   const [draft, setDraft] = useState(value === null || value === undefined ? '' : String(value))
   const last = useRef(value)
   useEffect(() => {
