@@ -15,6 +15,10 @@ on:
         description: 'JSON list of runners, e.g. ["windows-latest"]'
         type: string
         default: '["windows-latest", "macos-latest", "ubuntu-latest"]'
+      diag:
+        description: 'temporary: diagnostics only'
+        type: string
+        default: 'false'
   workflow_call:
     inputs:
       os:
@@ -135,7 +139,13 @@ jobs:
           python -c "import locale, sys; print(sys.platform, locale.getpreferredencoding(False), 'utf8 mode', sys.flags.utf8_mode)"
           Rscript --version
 
+      - name: Diagnostics (temporary)
+        if: inputs.diag == 'true'
+        run: |
+          . "$RUNNER_TEMP/native-libs.sh"
+          python .github/ci-diag/diag.py
       - name: Tests
+        if: inputs.diag != 'true'
         working-directory: backend
         run: |
           set -uo pipefail
@@ -151,7 +161,7 @@ jobs:
           exit $code
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && inputs.diag != 'true'
         with:
           name: pytest-${{ matrix.os }}
           path: |
