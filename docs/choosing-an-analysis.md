@@ -145,6 +145,8 @@ Follow the questions; each path ends in a recommendation. The same guide is inte
         - → [Simple linear regression](analyses.md#simple-linear-regression): Gives slope, intercept and their confidence intervals, tests whether the slope differs from zero and can compare the lines of several groups.
       - *Summarize each curve as one number* (Glucose tolerance test; drug exposure over time)
         - → [Area under the curve](analyses.md#area-under-the-curve): Computes the area under each curve by the trapezoid rule, relative to a baseline you choose; computed per subject, the areas can then be compared between groups with a t test or ANOVA.
+      - *Fit several data sets together (kinetics, inhibition constants, shared parameters)*
+        - → [Global curve fit (shared parameters)](analyses.md#global-curve-fit-shared-parameters): Shares kon, koff, Ki or curve plateaus between data sets and tests whether a parameter differs between them.
       - *Test whether two fitted curves differ* (Does the drug shift the EC50?)
         - → [Nonlinear regression (curve fit)](analyses.md#nonlinear-regression-curve-fit): Fits each data set and can compare models or data sets (extra sum-of-squares F test or AICc) to ask whether one curve fits all or the parameters differ.
   - *Analyze counts or proportions* (The outcome is a category: responder or not, genotype, alive or dead at a fixed time)

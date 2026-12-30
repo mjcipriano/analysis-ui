@@ -64,6 +64,14 @@ A mouse still alive when the study ends at day 60, or a patient who moves away a
 
 See also: [Kaplan–Meier estimate](#kaplanmeier-estimate), [Log-rank test](#log-rank-test), [Hazard ratio](#hazard-ratio)
 
+## Cheng–Prusoff equation
+
+*Also shown as: Cheng-Prusoff, Cheng–Prusoff*
+
+**Converts an IC50 into Ki for a competitive inhibitor: Ki = IC50 / (1 + [S]/Km), or (1 + [L]/Kd) in binding assays.**
+
+It assumes competitive, reversible binding at one site, a Hill slope of 1 and free concentrations equal to those added. It fails for tight-binding inhibitors, whose IC50 depends on the enzyme concentration.
+
 ## Chi-square statistic
 
 *Also shown as: Chi-square, χ², chi2, Value / χ², Likelihood ratio*
@@ -344,6 +352,14 @@ The geometric mean is the antilog of the mean of the logarithms. Titers of 10, 1
 
 See also: [Lognormal distribution](#lognormal-distribution), [Mean](#mean), [Log transformation](#log-transformation)
 
+## Global fit
+
+*Also shown as: Global fitting, Global curve fit, Shared parameter*
+
+**One fit of several data sets at once, in which some parameters have a single value for all of them.**
+
+A global fit uses all data sets together to estimate the parameters they share, such as the rate constants of one compound measured at several concentrations. Some quantities can only be determined this way. It is only as good as the assumption that the shared values really are the same.
+
 ## Half-life and rate constant
 
 *Also shown as: K, Half-life, Tau, Y0, Plateau, KFast, KSlow, SpanFast, SpanSlow, Doubling time*
@@ -463,6 +479,22 @@ See also: [Censoring](#censoring), [Log-rank test](#log-rank-test), [Hazard rati
 Two pathologists who both call 90% of slides “benign” will agree on most slides by chance alone, so raw percent agreement flatters them. Kappa subtracts this chance agreement. Common labels (0.6 to 0.8 substantial, above 0.8 almost perfect) are only conventions. Kappa depends on how common each category is: for the same raters it is lower when one category is rare, so it cannot be compared freely between studies. For ordered categories, weighted kappa gives partial credit for near misses.
 
 See also: [Intraclass correlation](#intraclass-correlation), [Contingency table](#contingency-table)
+
+## Ki
+
+*Also shown as: Inhibition constant, Ki value*
+
+**The dissociation constant of an inhibitor: the concentration that would occupy half the target in the absence of substrate or ligand.**
+
+Unlike IC50, Ki does not depend on how much substrate or labelled ligand the assay used. For a competitive inhibitor the two are related by the Cheng–Prusoff equation, Ki = IC50 / (1 + S/Km).
+
+## kon and koff
+
+*Also shown as: kon, koff, Association rate constant, Dissociation rate constant*
+
+**How fast a ligand binds (kon, per concentration per time) and how fast the complex falls apart (koff, per time).**
+
+At equilibrium Kd = koff / kon. The half-life of the complex is ln 2 / koff and its residence time 1 / koff. In an association experiment the observed rate is kon × [ligand] + koff, so several concentrations are needed to separate the two.
 
 ## Leverage and Cook's distance
 
