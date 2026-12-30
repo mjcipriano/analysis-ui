@@ -41,6 +41,10 @@ library of 837 original, recolourable SVG biology icons
 * **Claude** — connect the app to Claude Desktop with one button and work by
   asking, signed in to your own Claude account ([how](docs/mcp.md)). The
   built-in assistant panel works with any OpenAI-compatible API key.
+* **Edit on the graph** — click a title, axis, legend or data set to change it;
+  style each data set, add a second Y axis, hatch fills.
+* **Validated** — results are compared with certified and independent
+  references ([report](docs/validation.md)).
 * **Table types** — column, grouped, XY, contingency, survival, parts of a
   whole, multiple variables and nested tables, each wired to the analyses and
   graphs that suit it, with a short guide to choosing one. Several also accept

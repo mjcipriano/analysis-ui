@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.12.0
+
+**Fixed: results that could be wrong — please re-run affected analyses**
+Found by the new validation suite; all concern very small numbers.
+- Curve fits with very small X values (for example concentrations in mol/L)
+  could give a wrong EC50 or Kd and wrong standard errors and intervals
+  (dose–response, Hill, Gompertz, standard-curve interpolation, curves on XY
+  graphs).
+- Nested tests, mixed models and some ANOVAs on very small measured values
+  (below about 0.00001) could give wrong P values without a warning, or refuse
+  the data.
+- Columns of very small values could be rejected as "all identical".
+- Two-phase decay could collapse into a single rate; mixed ANOVA with technical
+  replicates stopped with an error.
+
+**Fixed in the desktop app**
+- Pressing Alt or F10 froze the window until you clicked in it (Windows).
+- A zoomed window can be reset: Ctrl+0, Ctrl+plus and Ctrl+minus, the File
+  menu, and an "Actual size" button while zoomed.
+- PowerPoint export failed in the Linux (and likely macOS) app.
+- Installing R packages on Windows reported failure because of an unused
+  package.
+
+**Edit on the graph**
+- Click a title, axis, legend, bar, point or line, or empty space, to change it
+  where it is. Undo works for these changes.
+- Per data set: colour, symbol, size, line style and width, fill pattern, open
+  or solid, hide, and which Y axis.
+- A second (right-hand) Y axis.
+- Italic (`*E. coli*`), superscript and subscript in titles and axis labels;
+  minor ticks.
+
+**Validation**
+- docs/validation.md compares 57 of the 58 analyses with certified (NIST),
+  published or independently computed results, and the comparisons run with the
+  tests. t-SNE/UMAP has no reference value and is not covered.
+
+**Testing**
+- Every release now drives the real Windows window before it is published.
+
 ## 0.11.0
 
 **Security fix — please update from any earlier version**
