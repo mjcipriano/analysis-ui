@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
+
+**Figures**
+- Microscopy and blot images: black and white levels with a histogram,
+  brightness, contrast, gamma, invert, grayscale and pseudo-colour, and merging
+  single-channel images into a colour composite. The original is kept, 16-bit
+  TIFFs stay 16-bit, and a note of what was applied goes into the methods text.
+- Arrows and lines stay attached to icons, shapes, text and panels when you
+  move them.
+- Freehand pen, polygons and smooth curves, with point editing.
+- Schematic templates: timeline, animal study, cell assay, signalling pathway,
+  bispecific mechanism.
+- My icons: import your own SVG, recolour it and reuse it.
+
+**Icons**
+- 698 more, 1535 in total: tissues, animal studies and dosing, instruments,
+  assays, genetics, protein structures, plots and more.
 
 **Fixed: faults on particular systems**, found by running the tests on
 Windows, macOS and Linux.
