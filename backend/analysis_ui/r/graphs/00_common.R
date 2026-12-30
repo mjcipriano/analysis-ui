@@ -1028,7 +1028,8 @@ use_svglite <- function(req, ctx) {
     }
     return(TRUE)
   }
-  !cairo_has_font(ctx$f$family) && (fmt == "svg" || isTRUE(req$can_convert))
+  !cairo_has_font(ctx$f$family) && requireNamespace("svglite", quietly = TRUE) &&
+    (fmt == "svg" || isTRUE(req$can_convert))
 }
 
 open_device <- function(req, ctx, portable = FALSE) {
